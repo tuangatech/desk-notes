@@ -1,7 +1,7 @@
 :root {
   /* --paper is also the window's backgroundColor in tauri.conf.json. */
-  --paper: #dcecfb;
-  --paper-edge: #b9d6f1;
+  --paper: #d8efff;
+  --paper-edge: #b0dcff;
   --ink: #1f2d3d;
   --ink-soft: #4d647c;
   font-family: system-ui, sans-serif;
