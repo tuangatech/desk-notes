@@ -4,7 +4,7 @@
 
 One plain-text note that stays on top of your windows and stays the same on your Windows laptop, Mac and iPhone. The note is stored in [Andy](docs/10-sticky-note.md); this repo is the Windows and Mac app.
 
-> **Status: being built.** The window and tray icon exist; the note itself, syncing and installers do not yet. The features and install steps below describe how version 1 is designed to work.
+> **Status: being built.** The window, the tray icon and a note saved on the computer exist; syncing and installers do not yet. The features and install steps below describe how version 1 is designed to work.
 
 ## What it does
 
@@ -44,7 +44,7 @@ On first run the Settings page opens. Enter:
 
 The token is saved in Windows Credential Manager or the macOS Keychain. Never put it in a file in this repo, and never share it in a chat or an issue.
 
-If the token is rejected, check it before trying again: 5 wrong tries lock the API for 15 minutes.
+If the token is rejected, check it before trying again: 5 wrong tries lock your connection out for 15 minutes.
 
 ## Settings
 
@@ -96,6 +96,7 @@ npm run tauri build
 To run the Rust tests:
 
 ```powershell
+npm test
 cargo test --manifest-path src-tauri/Cargo.toml
 ```
 

@@ -1,6 +1,6 @@
 # Sticky Note: Technical Design
 
-**Status:** build step 1 done on Windows, not yet tried on macOS · **Last updated:** 2026-12-10
+**Status:** build steps 1 and 2 done on Windows, not yet tried on macOS · **Last updated:** 2026-12-10
 
 Related: [functional spec](01-functional-spec.md) · [Andy sticky spec](10-sticky-note.md)
 
@@ -101,8 +101,8 @@ sticky-note/
 | `set_pinned(pinned)` | Sets always-on-top, updates the tray check mark and tells the UI |
 | `sticky_get(if_none_match?)` | `GET /api/sticky` |
 | `sticky_put(content, base_version)` | `PUT /api/sticky`; adds `device`: `mac` or `windows` |
-| `read_state(name)`, `write_state(name, text)` | Only `buffer.json` and `settings.json` in the app data folder |
-| `set_aside_state(name)` | Renames a damaged or outdated file with a timestamp |
+| `read_state(name)`, `write_state(name, text)` | Only `buffer.json` and `settings.json` in the app data folder. Reading gives none when there is no file, and empty text when the file is not UTF-8 |
+| `set_aside_state(name)` | Renames a damaged or outdated file, adding the time in milliseconds (`buffer-<time>.json`) |
 | `open_web(backup_id?)` | Opens `/sticky` or `/sticky/backups/<id>` on the saved server in the default browser |
 | `quit_app()` | Exits after the UI has flushed |
 | `set_shortcut(keys?)` | Registers the show/hide shortcut, or removes it; reports when the keys are taken |
@@ -128,7 +128,7 @@ type ApiResult = { status: number; retryAfter: number | null; body: Record<strin
 
 ### 4.3 Files
 
-`write_state` writes a temporary file, flushes it to disk, then renames it over the old one. App data folder, with the identifier `com.andy.sticky`:
+`write_state` writes a temporary file (`buffer.json.tmp`), flushes it to disk, then renames it over the old one. App data folder, with the identifier `com.andy.sticky`:
 
 - Windows: `%APPDATA%\com.andy.sticky\`
 - macOS: `~/Library/Application Support/com.andy.sticky/`
@@ -152,12 +152,14 @@ type ApiResult = { status: number; retryAfter: number | null; body: Record<strin
 ### 4.5 Locking down the UI
 
 - Bundled assets only. Content Security Policy: `default-src 'self'`, with `connect-src` limited to Tauri's internal channel.
-- Capabilities: only the commands above, plus window drag and close (which Rust turns into hide), and the autostart enable, disable and is-enabled calls.
+- Capabilities: only the commands above, plus window drag and close (which Rust turns into hide), listening for events (`flush-and-quit`), and the autostart enable, disable and is-enabled calls.
 - The note is only ever placed in a `<textarea>` or `textContent`.
 
 ### 4.6 Quit
 
-Tray **Quit** sends `flush-and-quit` to the UI. The UI finishes the local write, tries one push (2 seconds at most), then calls `quit_app()`. If the UI does not answer within 3 seconds, Rust exits anyway.
+Tray **Quit** sends `flush-and-quit` to the UI. The UI finishes the local write, tries one push (2 seconds at most; from step 4), then calls `quit_app()`. If the UI does not answer within 3 seconds, Rust exits anyway.
+
+Other ways of ending the app (`Cmd+Q`, signing out, shutting down) skip this step. Each change is already on disk by then, so only a write still running can be lost.
 
 ## 5. Local data
 
@@ -167,6 +169,8 @@ Tray **Quit** sends `flush-and-quit` to the UI. The UI finishes the local write,
 { "schema": 1, "server_url": "https://…", "text": "…", "base_version": 10, "synced_text": "…", "dirty": false }
 ```
 
+`server_url` is `null` and `base_version` is `0` until a connection exists.
+
 `settings.json`
 
 ```json
@@ -175,8 +179,9 @@ Tray **Quit** sends `flush-and-quit` to the UI. The UI finishes the local write,
 
 Rules:
 - `buffer.ts` allows **one write in flight**. While it runs, only the newest pending text is kept and written next. Overlapping writes could leave older text on disk.
-- A file that cannot be parsed is set aside, never overwritten.
-- If the saved `server_url` differs from a newly accepted one, the buffer is set aside and the new server's note is loaded. A failed `connect` changes nothing.
+- A failed write is retried every second, with the newest text, and the status line says so.
+- A file that cannot be parsed is set aside, never overwritten. If it cannot be read or set aside, the editor stays read only, so typing cannot replace it.
+- If the saved `server_url` differs from a newly accepted one (`null` counts as different), the buffer is set aside and the new server's note is loaded. Text typed before the first connection is therefore never sent. A failed `connect` changes nothing.
 - The editor is read only while `connection()` returns none (never connected, disconnected, or the keychain cannot be read). A rejected token, being offline or a server error leave it editable.
 
 ## 6. Sync engine (`sync.ts`)
@@ -261,7 +266,7 @@ Full rules are in the [Andy spec, sections 4, 5 and 11](10-sticky-note.md). No s
 ## 9. Testing
 
 - **`sync.ts` (vitest, fake api and clock):** every row of the reply table; one request in flight; max-wait and idle timers; a late poll reply after a save is dropped; undoing local typing after a skipped poll still fetches the newer text; `429` blocks pushes from edits and focus.
-- **`buffer.ts`:** overlapping saves leave the newest text; a damaged file is set aside.
+- **`buffer.ts`:** overlapping saves leave the newest text; a failed write is retried; a damaged file is set aside; a file that cannot be read is left alone.
 - **`sticky-list`:** port the cases from `test_sticky_bullets` in Andy's `tests/test_features.py`. The script expects a browser, so the tests set `globalThis.window` before importing it.
 - **Rust:** address rules, atomic write, status mapping.
 - **Editing rule:** read only without a connection; editable when offline or after `401`.
@@ -329,7 +334,7 @@ Connect the app to `http://127.0.0.1:8099` with that token. Development never wr
 | Step | Content | Done when |
 |---|---|---|
 | 1 | Project scaffold, window, tray, remembered position, app icon, single instance | Stays on top; survives restart on Windows |
-| 2 | Local buffer | Killing the app mid-typing loses nothing |
+| 2 | Editor, local buffer, flush on quit. Editable without a connection until step 3 | Killing the app mid-typing loses nothing |
 | 3 | Rust commands, Settings page, keychain | Token only in the keychain; a wrong one is rejected |
 | 4 | Sync engine and its tests | Reply table and race tests pass; works against local Andy |
 | 5 | List helpers | Ported cases pass |
@@ -353,6 +358,8 @@ The check workflow was added early, after step 1, so macOS compile errors show u
 
 ## 13. Not yet verified
 
+Step 2 has unit tests (the local copy in `tests/buffer.test.ts`, the files in `state.rs`), and the page's wiring was run in a browser with a stand-in for the Rust side. The owner confirmed in the real app on 2026-12-10 that the text is kept after **Quit** right after typing and after ending the process while typing. Vietnamese Telex has not been reported on.
+
 Step 1 is checked on Windows. The tray click rule has unit tests, and the owner confirmed by hand on 2026-12-10: dragging and resizing, the hide button, show and hide from the tray, the same place and size after **Quit** and after ending the process, and no second window on a second start. Not tried:
 
 - The place after a Windows restart, and a saved place on a monitor that is gone.
@@ -365,3 +372,29 @@ On macOS the code compiles and the tests pass in the check workflow (first run 2
 - Whether Windows Task View can pin this window to all desktops.
 - Updating the unsigned apps, in particular whether Windows or macOS warns again.
 - Whether the default shortcut clashes with another app on either laptop.
+
+## 14. Security review
+
+Done 2026-12-10 by reading Andy's `webapp/auth.py`, `webapp/main.py` and `webapp/routers/sticky.py`, and by calling the live server without signing in.
+
+**In place**
+
+- **In transit:** HTTPS with a valid certificate. Plain `http` gets a redirect to `https`, and the server sends HSTS. The app accepts only `https` (section 4.2).
+- **Token:** ignored if shorter than 32 characters, compared in constant time, and accepted on `/api/sticky` only, so it opens nothing else in Andy. Wrong tries lock out the caller's address, not everyone (not tested behind Railway's proxy).
+- **Web page:** the sign-in cookie is `HttpOnly`, `Secure` and `SameSite=Strict`; saving needs a JSON body; the note is escaped.
+
+**Not protected**
+
+- **No end-to-end encryption.** Andy and Railway see the text. It is stored unencrypted on the server, in the weekly backups to Cloudflare R2 and on each laptop.
+- **Deleted text has no history.** The server keeps a backup only when a save's `base_version` is out of date. Clearing the note, by mistake, through a bug or with a stolen token, is saved with no backup; the weekly R2 copy is all that is left.
+- **The web page loads Tailwind from a public CDN** with no integrity check, so a tampered script could read the note there. The desktop app loads no remote code.
+- **A program running as you** can read the token from Windows Credential Manager, and the local copy from disk.
+- **The update signing key and the GitHub account** can put code into every installed app.
+
+**To do**
+
+| Where | Action |
+|---|---|
+| Andy repo | Keep a history of replaced text, not only on conflicts: [proposal](11-andy-note-history-proposal.md) |
+| Owner | Long, unique web password; two-factor sign-in on Railway and GitHub; BitLocker and FileVault on |
+| `release.yml` | Pin third-party actions to a commit, as that workflow holds secrets |

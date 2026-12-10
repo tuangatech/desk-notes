@@ -1,9 +1,9 @@
 :root {
   /* --paper is also the window's backgroundColor in tauri.conf.json. */
-  --paper: #fdf3b8;
-  --paper-edge: #e6d77e;
-  --ink: #3a3322;
-  --ink-soft: #7d7247;
+  --paper: #dcecfb;
+  --paper-edge: #b9d6f1;
+  --ink: #1f2d3d;
+  --ink-soft: #4d647c;
   font-family: system-ui, sans-serif;
   font-size: 14px;
   color: var(--ink);
@@ -75,11 +75,35 @@ svg {
 }
 
 main {
+  display: flex;
   flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+textarea {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
   padding: 4px 10px;
+  border: 0;
+  outline: none;
+  resize: none;
+  font: inherit;
+  line-height: 1.45;
+  color: var(--ink);
+  background: transparent;
+  user-select: text;
+}
+
+textarea::placeholder {
   color: var(--ink-soft);
 }
 
-main p {
+#status {
+  flex: none;
   margin: 0;
+  padding: 3px 10px 4px;
+  font-size: 11px;
+  color: var(--ink-soft);
 }

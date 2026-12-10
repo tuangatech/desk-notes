@@ -1,3 +1,4 @@
+mod state;
 mod tray;
 mod window;
 
@@ -14,6 +15,12 @@ pub fn run() {
                 .build(),
         )
         .on_window_event(window::handle_event)
+        .invoke_handler(tauri::generate_handler![
+            state::read_state,
+            state::write_state,
+            state::set_aside_state,
+            window::quit_app,
+        ])
         .setup(|app| {
             tray::create(app)?;
             window::show(app.handle());

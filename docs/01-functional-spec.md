@@ -1,6 +1,6 @@
 # Sticky Note: Functional Spec
 
-**Status:** draft for review, build started (window and tray only) · **Owner:** Tuan · **Last updated:** 2026-12-10
+**Status:** draft for review, build started (window, tray and local copy) · **Owner:** Tuan · **Last updated:** 2026-12-10
 
 Related: [technical design](02-technical-design.md) · [Andy sticky spec](10-sticky-note.md) (the server and its API)
 
@@ -85,8 +85,8 @@ The app looks for a new version when it starts and once a day. When there is one
 ### 6.1 Window
 | ID | Requirement |
 |---|---|
-| W1 | Small frameless window, about 320 × 360, resizable, minimum 240 × 200, pale-yellow paper look, system font at 14 px |
-| W2 | A header bar to drag the window, with **pin**, **settings** (gear) and **hide** buttons. The rest is the text |
+| W1 | Small frameless window, about 320 × 360, resizable, minimum 240 × 200, pale-blue paper look, system font at 14 px |
+| W2 | A header bar to drag the window: the title **Tuan's Note** on the left; **pin**, **settings** (gear) and **hide** buttons on the right, in that order. The rest is the text |
 | W3 | Stays on top of normal windows. The pin button turns this off and on; the choice is remembered |
 | W4 | Position and size are remembered across restarts |
 | W5 | Tray / menu-bar icon: click shows or hides (with pin off it only brings the note to the front); menu has Show, Pin on top, Open backups, Settings, Quit |
@@ -159,7 +159,9 @@ Opens in the same window, from the gear button or the tray menu.
 | No connection set up | Not connected |
 | Over the length limit | Too long to save (limit 100 000 characters) |
 | Server refused the save for another reason | Can't save: app problem |
-| Local copy could not be read at start | Local copy was damaged and set aside |
+| Local copy was damaged at start | Local copy was damaged and set aside |
+| Local copy cannot be opened (read only until restart) | Can't read the local copy |
+| Writing to the laptop fails | Not saved on this computer, retrying… |
 | A newer version exists | Update 1.1.0 available |
 | Downloading or installing failed | Update failed, try again later |
 
@@ -169,6 +171,7 @@ Opens in the same window, from the gear button or the tray menu.
 - The note's text is kept unencrypted in the app's data folder on each laptop (and, as already accepted, on the server and in its backups).
 - The note text appears in no log.
 - Updates are downloaded from a public repository that holds only installers. They contain no token and no note text; the server address is visible in them.
+- There is no end-to-end encryption: the text travels over HTTPS, but Andy and Railway can read it. Findings and actions are in the [security review](02-technical-design.md#14-security-review).
 
 ## 9. iPhone
 
@@ -187,6 +190,7 @@ Limits today:
 - **Windows virtual desktops:** the app cannot put itself on all of them. It may be possible by hand from Task View (not tested).
 - **Fullscreen:** the window does not appear over a fullscreen macOS app or an exclusive-fullscreen game.
 - **Unsigned app:** Windows and macOS warn the first time it is opened.
+- **Deleted text:** clearing or overwriting the note leaves no backup unless two devices clashed.
 
 ## 11. Acceptance checklist
 

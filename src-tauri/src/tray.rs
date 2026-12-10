@@ -19,12 +19,12 @@ pub fn create<R: Runtime>(app: &App<R>) -> tauri::Result<()> {
     )?;
 
     let mut tray = TrayIconBuilder::new()
-        .tooltip("Sticky Note")
+        .tooltip("Tuan's Note")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id().as_ref() {
             SHOW => window::show(app),
-            QUIT => app.exit(0),
+            QUIT => window::request_quit(app),
             _ => {}
         })
         .on_tray_icon_event(|tray, event| {

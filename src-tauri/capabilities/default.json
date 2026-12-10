@@ -3,5 +3,9 @@
   "identifier": "default",
   "description": "All the note window may ask Tauri to do",
   "windows": ["main"],
-  "permissions": ["core:window:allow-close", "core:window:allow-start-dragging"]
+  "permissions": [
+    "core:event:allow-listen",
+    "core:window:allow-close",
+    "core:window:allow-start-dragging"
+  ]
 }

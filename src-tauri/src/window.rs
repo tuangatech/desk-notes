@@ -1,9 +1,14 @@
-//! Showing and hiding the note window, and keeping its place.
+//! Showing and hiding the note window, keeping its place, and quitting.
 
-use tauri::{AppHandle, Manager, Runtime, Window, WindowEvent};
+use std::time::Duration;
+
+use tauri::{AppHandle, Emitter, Manager, Runtime, Window, WindowEvent};
 use tauri_plugin_window_state::{AppHandleExt, StateFlags};
 
 const LABEL: &str = "main";
+
+/// How long the UI may take to write the note before the app exits without its answer.
+const QUIT_WAIT: Duration = Duration::from_secs(3);
 
 /// What is remembered about the window.
 pub const REMEMBERED: StateFlags = StateFlags::POSITION.union(StateFlags::SIZE);
@@ -55,6 +60,24 @@ pub fn toggle_from_tray<R: Runtime>(app: &AppHandle<R>) {
         TrayClick::Show => show(app),
         TrayClick::Hide => hide(app),
     }
+}
+
+/// Asks the UI to finish writing the note; it then calls `quit_app`.
+pub fn request_quit<R: Runtime>(app: &AppHandle<R>) {
+    if app.emit_to(LABEL, "flush-and-quit", ()).is_err() {
+        app.exit(0);
+        return;
+    }
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(QUIT_WAIT);
+        app.exit(0);
+    });
+}
+
+#[tauri::command]
+pub fn quit_app(app: AppHandle) {
+    app.exit(0);
 }
 
 /// The plugin writes its file only on a clean exit, so a crash or a Windows shutdown would

@@ -3,13 +3,13 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Sticky Note</title>
+    <title>Tuan's Note</title>
     <link rel="stylesheet" href="/src/styles.css" />
   </head>
   <body>
     <!-- The drag attribute counts only on the element itself, so the title ignores the mouse. -->
     <header data-tauri-drag-region>
-      <span class="title">Sticky Note</span>
+      <span class="title">Tuan's Note</span>
       <button id="hide" type="button" title="Hide" aria-label="Hide">
         <svg viewBox="0 0 16 16" aria-hidden="true">
           <path d="M3.5 8h9" />
@@ -17,7 +17,16 @@
       </button>
     </header>
     <main>
-      <p>Your note will appear here.</p>
+      <textarea
+        id="note"
+        aria-label="Note"
+        spellcheck="false"
+        autocomplete="off"
+        autocorrect="off"
+        autocapitalize="off"
+        readonly
+      ></textarea>
+      <p id="status" role="status" hidden></p>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>

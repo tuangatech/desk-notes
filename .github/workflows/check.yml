@@ -40,6 +40,7 @@ jobs:
       - run: npm audit
       # Type-checks the UI and builds dist/, which the Rust build needs.
       - run: npm run build
+      - run: npm test
       - run: cargo fmt --check
         working-directory: src-tauri
       - run: cargo clippy --all-targets --locked -- -D warnings

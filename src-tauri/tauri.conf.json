@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Sticky Note",
+        "title": "Tuan's Note",
         "width": 320,
         "height": 360,
         "minWidth": 240,
@@ -25,7 +25,7 @@
         "visible": false,
         "visibleOnAllWorkspaces": true,
         "acceptFirstMouse": true,
-        "backgroundColor": "#fdf3b8"
+        "backgroundColor": "#dcecfb"
       }
     ],
     "security": {
