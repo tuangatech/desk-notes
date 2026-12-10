@@ -1,0 +1,120 @@
+# Sticky Note
+
+<img src="design/app-icon.png" alt="Sticky Note icon" width="96">
+
+One plain-text note that stays on top of your windows and stays the same on your Windows laptop, Mac and iPhone. The note is stored in [Andy](docs/10-sticky-note.md); this repo is the Windows and Mac app.
+
+> **Status: being built.** The window and tray icon exist; the note itself, syncing and installers do not yet. The features and install steps below describe how version 1 is designed to work.
+
+## What it does
+
+- A small sticky window, pinned on top, with a tray / menu-bar icon.
+- Saves by itself while you type and syncs within about 30 seconds.
+- Keeps working offline and sends your text later.
+- If two devices edit at once, the replaced text is kept as a backup you can restore.
+- Bullets and numbered lists continue on Enter.
+- A keyboard shortcut shows or hides it, and the text size is adjustable.
+- Updates itself when you click **Update and restart**.
+
+## Install on Windows (once released)
+
+You don't need Node or Rust to install or run the app.
+
+1. Download the `-setup.exe` file from the releases page of `sticky-note-releases`.
+2. Run it. If SmartScreen appears, choose **More info**, then **Run anyway**.
+3. It installs for your user only; no administrator rights are needed.
+
+## Install on Mac (once released)
+
+No Node or Rust needed here either.
+
+1. Download the `.dmg` file from the same page, open it and drag the app to **Applications**.
+2. Open the app once. macOS will refuse; choose **Done**.
+3. Open **System Settings → Privacy & Security**, scroll down and click **Open Anyway**, then **Open**.
+4. If the Keychain asks for permission, choose **Always Allow**.
+
+The warnings appear because the app is not signed with a paid certificate. Only install builds from your own releases repository.
+
+## Connect it to your note
+
+On first run the Settings page opens. Enter:
+
+- **Server:** `https://andy-service-production.up.railway.app` (filled in already)
+- **Token:** the value of `STICKY_API_TOKEN` from Railway
+
+The token is saved in Windows Credential Manager or the macOS Keychain. Never put it in a file in this repo, and never share it in a chat or an issue.
+
+If the token is rejected, check it before trying again: 5 wrong tries lock the API for 15 minutes.
+
+## Settings
+
+Open them with the gear button or from the tray menu: Andy address, token (connect or disconnect), start at login (off by default), always on top (on by default), the show/hide shortcut and updates.
+
+## Shortcuts
+
+| Keys (Windows / Mac) | Does |
+|---|---|
+| Ctrl+Alt+N / Cmd+Option+N | Show or hide the note from any app (changeable) |
+| Ctrl / Cmd with + or − | Bigger or smaller text |
+| Ctrl / Cmd with 0 | Default text size |
+
+**Open backups** in the tray menu opens the page where replaced text can be restored.
+
+## Updates
+
+The app checks at start and once a day. When a new version exists, press **Update and restart** in Settings. Your note, token and settings are kept.
+
+## Versions and releases
+
+Versions are `MAJOR.MINOR.PATCH`, set in `package.json` only. To release: update `CHANGELOG.md`, run `npm version patch` (or `minor`, `major`), push with `git push --follow-tags`, then publish the draft release that CI creates. Details are in the [technical design](docs/02-technical-design.md#10-versions-build-and-release).
+
+## iPhone
+
+No app to install. Open `https://andy-service-production.up.railway.app/sticky` in Safari, sign in, then use Share → **Add to Home Screen**. You will be asked to sign in again every 7 days, and the page cannot be opened without a signal.
+
+## Build from source
+
+Prerequisites:
+
+- Node 26 LTS (24 LTS also works)
+- Rust, current stable via `rustup` (at least 1.94)
+- Windows: Visual Studio C++ Build Tools (WebView2 comes with Windows 11)
+- Mac: Xcode command-line tools (`xcode-select --install`)
+
+```powershell
+npm install
+```
+
+```powershell
+npm run tauri dev
+```
+
+```powershell
+npm run tauri build
+```
+
+To run the Rust tests:
+
+```powershell
+cargo test --manifest-path src-tauri/Cargo.toml
+```
+
+Each system can only build its own installer. A GitHub Actions workflow is planned to build both.
+
+## Technical solution
+
+| Part | Choice |
+|---|---|
+| App framework | Tauri 2 |
+| UI | TypeScript with plain Vite |
+| Native side | Rust: HTTPS calls, keychain, local files, tray |
+| Server | Andy's `/api/sticky` (already running) |
+| Sync | Polls every 30 s; last save wins, with backups |
+
+The UI never talks to the network and never reads the saved token; the Rust side does both.
+
+## Documents
+
+- [Functional spec](docs/01-functional-spec.md): what the app does and how to check it
+- [Technical design](docs/02-technical-design.md): architecture, sync rules, security, build plan
+- [Andy sticky spec](docs/10-sticky-note.md): the server and API

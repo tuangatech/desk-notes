@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>Sticky Note icon sample F  Synced stack</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8fd3f4"/>
+      <stop offset="0.62" stop-color="#fcd9a8"/>
+      <stop offset="1" stop-color="#f7a98b"/>
+    </linearGradient>
+    <filter id="sh" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#7a3b2a" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+  <rect x="64" y="64" width="896" height="896" rx="200" fill="url(#bg)"/>
+  <g filter="url(#sh)">
+    <rect x="328" y="200" width="488" height="488" rx="64" fill="#fffaf0" opacity="0.55"/>
+    <path d="M272 332H664Q728 332 728 396V672L576 824H272Q208 824 208 760V396Q208 332 272 332Z" fill="#fffaf0"/>
+    <path d="M576 824V716Q576 672 620 672H728Z" fill="#f6dcb8"/>
+    <path d="M312 472H624" fill="none" stroke="#efa183" stroke-width="52" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M312 576H624" fill="none" stroke="#efa183" stroke-width="52" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M312 680H448" fill="none" stroke="#efa183" stroke-width="52" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

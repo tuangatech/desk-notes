@@ -1,0 +1,363 @@
+# Sticky Note: Technical Design
+
+**Status:** build step 1 done on Windows, not yet tried on macOS · **Last updated:** 2026-12-10
+
+Related: [functional spec](01-functional-spec.md) · [Andy sticky spec](10-sticky-note.md)
+
+**Which document wins:** for the server and its API, the Andy spec (sections 4 and 5). For the desktop app, this document, where it differs from section 12 of the Andy spec (the differences are listed in section 12 below).
+
+---
+
+## 1. Stack
+
+**Tauri 2** with a web UI in TypeScript (plain Vite, no framework) and a small Rust side.
+
+| Alternative | Why not |
+|---|---|
+| Electron | Much heavier for a window that stays open all day |
+| Flutter, or separate native apps | Rewrites the typing helpers, or means two codebases |
+| The web page in a browser window | No dependable always-on-top, 7-day sign-in, no offline start |
+
+Versions, latest stable on 2026-12-10:
+
+| Part | Version | Notes |
+|---|---|---|
+| Node (build only) | 26 LTS; 24 LTS also works | Node 20 reached end of life in April 2026 |
+| Rust (build only) | current stable, at least 1.94 | Tauri's updater requires 1.94 |
+| `tauri`, `tauri-build` | 2.13, 2.8 | Stay on 2: 3.0 is still alpha |
+| `tauri-plugin-window-state` | 2.5 | |
+| `tauri-plugin-autostart` | 2.7 | and `@tauri-apps/plugin-autostart` 2.7 |
+| `tauri-plugin-single-instance` | 2.5 | |
+| `tauri-plugin-opener` | 2.7 | used from Rust only, for `open_web` |
+| `tauri-plugin-updater` | 2.14 | used from Rust only |
+| `tauri-plugin-global-shortcut` | 2.4 | used from Rust only |
+| `keyring` | 4.2 | default features cover Windows and macOS |
+| `reqwest` | 0.13 | with `json`; TLS is on by default |
+| `serde`, `serde_json`, `url` | 1, 1, 2 | |
+| `@tauri-apps/cli`, `@tauri-apps/api` | 2.13 | |
+| `vite`, `vitest`, `typescript` | 8.4, 5.1, 7.0 | |
+
+These resolved together, and the Rust set passed `cargo check` on Windows with Rust 1.94.1. macOS and the keychain calls have not been tried.
+
+Memory, measured on Windows at step 1 (empty window): about 150 MB private memory over seven processes. The app's own process is 6 MB; the rest is the WebView2 system web view.
+
+Keeping them current:
+- Commit `Cargo.lock` and `package-lock.json`.
+- `package.json` declares `"engines": { "node": "^24 || >=26" }`, and `.nvmrc` says `26`.
+- CI runs `npm audit` and `cargo audit`.
+
+## 2. Architecture
+
+```mermaid
+flowchart LR
+  subgraph app["Desktop app (one process, one window)"]
+    ui["Web UI (TypeScript)<br/>editor, list helpers,<br/>sync engine"]
+    rust["Rust side<br/>HTTP, keychain, files,<br/>tray, window"]
+    ui <-->|invoke / events| rust
+  end
+  rust -->|"HTTPS, Bearer token"| andy["Andy /api/sticky"]
+  rust --- kc["OS keychain"]
+  rust --- files["buffer.json<br/>settings.json"]
+  phone["iPhone Safari /sticky"] -->|session cookie| andy
+```
+
+HTTP lives in Rust because Andy sends no CORS headers, and because one place then owns the token, the timeout and the address check.
+
+## 3. Repo layout
+
+```
+sticky-note/
+├── README.md · CHANGELOG.md
+├── docs/
+├── design/                app icon source (app-icon.svg), rendered PNGs, samples
+├── package.json · vite.config.ts · tsconfig.json · index.html
+├── src/
+│   ├── main.ts            wiring: editor events, timers, status line
+│   ├── sync.ts            sync engine; no DOM, no Tauri imports
+│   ├── api.ts             wraps the Rust commands
+│   ├── buffer.ts          local copy, one write at a time
+│   ├── settings.ts        Settings page
+│   ├── editor.ts          keydown handling for the list helpers
+│   ├── sticky-list.js     copied unchanged from Andy
+│   ├── sticky-list.d.ts   types for it
+│   └── styles.css
+├── src-tauri/
+│   ├── Cargo.toml · tauri.conf.json · capabilities/default.json
+│   ├── src/               main.rs, lib.rs, window.rs, tray.rs, api.rs, secrets.rs, state.rs, updates.rs
+│   └── icons/
+├── tests/                 sync.test.ts, buffer.test.ts, sticky-list.test.ts
+└── .github/workflows/build.yml
+```
+
+## 4. Rust side
+
+### 4.1 Commands
+
+| Command | Does |
+|---|---|
+| `connect(server_url, token)` | Checks the address, sends a test `GET`; only on `200` with a note in the reply saves both in the keychain. Returns the status |
+| `connection()` | The saved server address, or none. Never the token |
+| `disconnect()` | Deletes the keychain entry; the local copy stays |
+| `set_pinned(pinned)` | Sets always-on-top, updates the tray check mark and tells the UI |
+| `sticky_get(if_none_match?)` | `GET /api/sticky` |
+| `sticky_put(content, base_version)` | `PUT /api/sticky`; adds `device`: `mac` or `windows` |
+| `read_state(name)`, `write_state(name, text)` | Only `buffer.json` and `settings.json` in the app data folder |
+| `set_aside_state(name)` | Renames a damaged or outdated file with a timestamp |
+| `open_web(backup_id?)` | Opens `/sticky` or `/sticky/backups/<id>` on the saved server in the default browser |
+| `quit_app()` | Exits after the UI has flushed |
+| `set_shortcut(keys?)` | Registers the show/hide shortcut, or removes it; reports when the keys are taken |
+| `check_update()` | The newer version and its notes, or none |
+| `install_update()` | Downloads, verifies and installs it, then restarts |
+
+`sticky_get` and `sticky_put` return:
+
+```ts
+type ApiResult = { status: number; retryAfter: number | null; body: Record<string, unknown> | null };
+// status 0: network error or timeout. body is null when the reply is not JSON (Railway error pages are HTML).
+```
+
+### 4.2 Token and address rules
+
+- One keychain entry (service `sticky-note`, user `andy`) holding `{server_url, token}` together. The UI cannot change the address on its own, so the token only goes where it was saved for.
+- The address must be an origin only (no user name, path or query), with scheme `https`, or `http` when the host is exactly `127.0.0.1`.
+- Redirects are not followed. The API never redirects.
+- No command returns the token. The UI holds it only while it is being typed into the Settings page, and clears the field afterwards.
+- The `Authorization` header is never logged, and neither is the note.
+- Timeout 10 seconds; certificate checks always on.
+- The update address and public key are built into the app and cannot be changed from the UI.
+
+### 4.3 Files
+
+`write_state` writes a temporary file, flushes it to disk, then renames it over the old one. App data folder, with the identifier `com.andy.sticky`:
+
+- Windows: `%APPDATA%\com.andy.sticky\`
+- macOS: `~/Library/Application Support/com.andy.sticky/`
+
+### 4.4 Window, tray, plugins
+
+- Window: 320 × 360, minimum 240 × 200, `decorations: false`, `alwaysOnTop: true`, `maximizable: false`, `visibleOnAllWorkspaces: true` (macOS only; unsupported on Windows), `acceptFirstMouse: true` (macOS: the first click on an unfocused window already acts). On Windows it has a taskbar button while shown.
+- Created hidden, its position restored, then shown from Rust. The window background is the paper colour, so nothing flashes white.
+- Drag region in the header (`data-tauri-drag-region`). No transparency.
+- **One way to hide.** The header's hide button and `Alt+F4` / `Cmd+W` all close the window; Rust cancels the close, saves the position and hides.
+- **Position and size** are kept by `window-state` in `.window-state.json`. The plugin writes that file only on a clean exit, so the app also saves on hide and whenever the window loses focus. A crash, a kill or a Windows shutdown then keeps the last place. A place on a monitor that is gone is ignored and the window opens centred.
+- Tray icon: a left click hides the window when it is visible and pinned, and otherwise shows and focuses it (an unpinned window may be covered, so a click must bring it forward). A right click opens the menu. Same on both systems.
+- A second start shows the running window (`single-instance`); this also stops two copies writing the same files. On macOS a click on the Dock icon shows it too.
+- Plugins: `window-state` (position and size only) and `single-instance`; `autostart`, `global-shortcut` and `updater` arrive with their build steps.
+- Tray menu: Show, Pin on top, Open backups (disabled without a connection), Settings, Quit. An item is added when its feature is built.
+- The shortcut toggles the window from Rust. Default `Ctrl+Alt+N` (Windows), `Cmd+Option+N` (macOS).
+- Always on top has one owner: the header pin, the tray item and the Settings switch all go through `set_pinned`, and the UI saves the value in `settings.json`.
+- Start at login is read from and written to the `autostart` plugin, not stored in `settings.json`.
+- Icons in `src-tauri/icons/` come from `tauri icon`: `design/app-icon.png` for everything, except `icon.icns`, which comes from `design/app-icon-mac.png` (padded to the macOS grid). The tray uses the app icon.
+
+### 4.5 Locking down the UI
+
+- Bundled assets only. Content Security Policy: `default-src 'self'`, with `connect-src` limited to Tauri's internal channel.
+- Capabilities: only the commands above, plus window drag and close (which Rust turns into hide), and the autostart enable, disable and is-enabled calls.
+- The note is only ever placed in a `<textarea>` or `textContent`.
+
+### 4.6 Quit
+
+Tray **Quit** sends `flush-and-quit` to the UI. The UI finishes the local write, tries one push (2 seconds at most), then calls `quit_app()`. If the UI does not answer within 3 seconds, Rust exits anyway.
+
+## 5. Local data
+
+`buffer.json`
+
+```json
+{ "schema": 1, "server_url": "https://…", "text": "…", "base_version": 10, "synced_text": "…", "dirty": false }
+```
+
+`settings.json`
+
+```json
+{ "schema": 1, "pinned": true, "font_size": 14, "shortcut": "CommandOrControl+Alt+N" }
+```
+
+Rules:
+- `buffer.ts` allows **one write in flight**. While it runs, only the newest pending text is kept and written next. Overlapping writes could leave older text on disk.
+- A file that cannot be parsed is set aside, never overwritten.
+- If the saved `server_url` differs from a newly accepted one, the buffer is set aside and the new server's note is loaded. A failed `connect` changes nothing.
+- The editor is read only while `connection()` returns none (never connected, disconnected, or the keychain cannot be read). A rejected token, being offline or a server error leave it editable.
+
+## 6. Sync engine (`sync.ts`)
+
+Takes `api`, `buffer`, `editor` and `clock` as parameters, so every rule is testable with fakes.
+
+**State.** Saved: `text`, `base_version`, `synced_text`, `dirty`. In memory: `seen_version`, `inflight`, `again`, `save_seq`, `auth_lost`, `wait_until`, `locked_until`, `retry_index`, `refused_text`.
+
+Line endings are turned into LF before comparing or sending.
+
+```
+start:
+  load buffer; show text; seen_version = base_version
+  if dirty: push() else poll()
+
+on edit:
+  dirty = true; buffer.save()
+  restart the 1 s idle timer; start the 10 s max-wait timer if none runs
+
+push():                      # timers, blur, hide, quit, retry
+  if not connected or auth_lost: return
+  if now < wait_until or now < locked_until: return      # the retry timer comes back
+  if inflight: again = true; return
+  if text == synced_text:
+      dirty = false; buffer.save()
+      if seen_version != base_version:                    # a newer text was skipped earlier
+          seen_version = base_version; poll()
+      return
+  if text == refused_text or text is too long: show why; return
+  inflight = true; save_seq += 1; sent = text
+  r = api.put(sent, base_version)
+  handle r (table below)
+  inflight = false; buffer.save()
+  if again: again = false; push()
+
+poll():                      # every 30 s, on focus, on show
+  if not connected or auth_lost or inflight or now < locked_until: return
+  seq = save_seq
+  r = api.get(seen_version)
+  if inflight or save_seq != seq: return                  # a save overtook this reply
+  if r is 304: return
+  if r is 200 with a note:
+      if an input method is composing: return             # try again next poll
+      seen_version = r.version
+      if not dirty and text == synced_text:
+          show r.content, keeping the cursor
+          base_version = r.version; synced_text = r.content; buffer.save()
+  else handle r (table below)
+```
+
+Character count for the length limit is by code point (`[...text].length`), as the server counts it, not `text.length`.
+
+### Reply handling
+
+| Reply | Action |
+|---|---|
+| `200` with the expected fields (push) | `base_version = seen_version = r.version`, `synced_text = sent`, `dirty = (text != sent)`, reset backoff; if `conflict`, show the backup notice |
+| `304` (poll) | nothing |
+| `401` | `auth_lost = true`; stop until a successful `connect` |
+| `429` | `locked_until = now + retryAfter` (60 s if absent); schedule a push |
+| `0`, `5xx`, or `200` without the expected fields (such as a captive portal page) | `wait_until` = now + 5, 10, 30, then 60 s; schedule a push |
+| `413`, `415`, `422`, any other status (push) | `refused_text = sent`; do not retry until the text changes |
+| any other status (poll) | ignore; the next poll tries again |
+
+Focus, show and the `online` event clear `wait_until`, but never `locked_until`.
+
+## 7. Editor
+
+- `sticky-list.js` is imported unchanged and sets `window.StickyList`. Keeping it identical to Andy's copy keeps the two behaving alike.
+- `editor.ts` ports the `keydown` handler from Andy's page: `execCommand('insertText')` so undo works, `setRangeText` as the fallback, and no action during IME composition.
+- Text size: `Ctrl`/`Cmd` with `+`, `-` or `0` sets a CSS variable (10 to 28 px), saved in `settings.json`.
+
+## 8. API in brief
+
+| Call | Success |
+|---|---|
+| `GET /api/sticky`, optional `If-None-Match: "<version>"` | `200 {content, version, updated_at, device}`, or `304` |
+| `PUT /api/sticky` `{content, base_version, device}` | `200 {version, updated_at, conflict, backup_id}` |
+
+Full rules are in the [Andy spec, sections 4, 5 and 11](10-sticky-note.md). No server change is needed for the desktop app.
+
+## 9. Testing
+
+- **`sync.ts` (vitest, fake api and clock):** every row of the reply table; one request in flight; max-wait and idle timers; a late poll reply after a save is dropped; undoing local typing after a skipped poll still fetches the newer text; `429` blocks pushes from edits and focus.
+- **`buffer.ts`:** overlapping saves leave the newest text; a damaged file is set aside.
+- **`sticky-list`:** port the cases from `test_sticky_bullets` in Andy's `tests/test_features.py`. The script expects a browser, so the tests set `globalThis.window` before importing it.
+- **Rust:** address rules, atomic write, status mapping.
+- **Editing rule:** read only without a connection; editable when offline or after `401`.
+- **Updates:** before the first release, install 0.1.0 and let it update to 0.1.1 on both systems.
+- **By hand:** the [acceptance checklist](01-functional-spec.md#11-acceptance-checklist).
+
+### Local Andy for development
+
+Create the throwaway database as in [section 12.6 of the Andy spec](10-sticky-note.md), then in the Andy repo (PowerShell; these lines have not been run yet):
+
+```powershell
+$env:HERMES_DATA_DIR="devdata"; $env:WEB_APP_PASSWORD="pw"; $env:WEB_SESSION_SECRET="s"; $env:ENVIRONMENT="development"; $env:STICKY_API_TOKEN="dev-sticky-token-0123456789abcdefghij"; python -m uvicorn webapp.main:app --port 8099
+```
+
+Connect the app to `http://127.0.0.1:8099` with that token. Development never writes to the real note.
+
+## 10. Versions, build and release
+
+### 10.1 Version number
+
+`MAJOR.MINOR.PATCH` (semantic versioning), with no suffixes such as `-beta`.
+
+| Part | Raise it when |
+|---|---|
+| PATCH (0.1.**1**) | Fixes only |
+| MINOR (0.**2**.0) | New features |
+| MAJOR (**2**.0.0) | A change that needs action by hand, such as reconnecting or reinstalling |
+
+- Development starts at `0.1.0`. `1.0.0` is the first version that passes the acceptance checklist on Windows and Mac.
+- **One source:** `version` in `package.json`. `tauri.conf.json` has `"version": "../package.json"`, so the app, the installers and the update file all take it from there. The version in `Cargo.toml` stays `0.0.0` and is not used.
+- A git tag `vX.Y.Z` marks each release. CI fails if the tag and `package.json` differ.
+- The `schema` number inside `buffer.json` and `settings.json` is separate. It changes only when a file's layout does, and the new version must read the old layout.
+- An update only moves forward. To undo a bad release, publish a higher PATCH.
+
+### 10.2 Release steps
+
+1. Add the changes to `CHANGELOG.md` and commit.
+2. `npm version patch` (or `minor`, `major`): bumps the number, commits and tags.
+3. `git push --follow-tags`.
+4. CI builds both installers, signs the update files and creates a **draft** release in the releases repository.
+5. Try the installers, then publish the draft. Installed apps see only published releases.
+
+### 10.3 Build
+
+- Source in a private GitHub repo. One Actions workflow (`tauri-apps/tauri-action`), run on `v*` tags, with two runners:
+  - Windows: NSIS `-setup.exe`, installed per user (no administrator rights needed).
+  - macOS: a universal `.dmg` (Apple Silicon and Intel), ad-hoc signed (`bundle.macOS.signingIdentity: "-"`).
+- Releases go to a separate **public** repo, `sticky-note-releases` (`owner` and `repo` inputs of `tauri-action`), because the app cannot download from a private one without carrying a GitHub token.
+- Secrets in the source repo: the update signing key and its password, and a token that can write releases to the releases repo only.
+- Users install neither Node nor Rust: the app is a compiled program. It uses the system web view (WebView2 on Windows, which Windows 11 includes and the installer fetches if missing; WebKit on macOS).
+- No paid certificates. Each system warns on first open; the steps are in the [README](../README.md).
+
+### 10.4 Updates
+
+- `tauri-plugin-updater`, used from Rust only, with `bundle.createUpdaterArtifacts: true`.
+- Endpoint, fixed in `tauri.conf.json`: `https://github.com/<owner>/sticky-note-releases/releases/latest/download/latest.json` (written by `tauri-action`).
+- Updates are signed with a free key made by `tauri signer generate`. The public half is in `tauri.conf.json`. The private half goes in GitHub secrets, with a backup outside the repo. **If it is lost, installed apps cannot be updated.**
+- Check at start and once a day. Install only on **Update and restart**: the UI writes the buffer, tries one push (2 seconds at most), then calls `install_update()`.
+- Windows: `installMode: "passive"`; the installer closes the app. macOS: the app bundle is replaced and the app restarts.
+
+## 11. Build order
+
+| Step | Content | Done when |
+|---|---|---|
+| 1 | Project scaffold, window, tray, remembered position, app icon, single instance | Stays on top; survives restart on Windows |
+| 2 | Local buffer | Killing the app mid-typing loses nothing |
+| 3 | Rust commands, Settings page, keychain | Token only in the keychain; a wrong one is rejected |
+| 4 | Sync engine and its tests | Reply table and race tests pass; works against local Andy |
+| 5 | List helpers | Ported cases pass |
+| 6 | Pin, autostart, shortcut, text size, Open backups | Checklist items pass on Windows |
+| 7 | CI, releases repo, signing key, updater | Both installers run; 0.1.0 updates itself to 0.1.1 on both |
+
+## 12. Differences from section 12 of the Andy spec
+
+| Change | Reason |
+|---|---|
+| Server address saved with the token in the keychain, not in `settings.json` | A UI bug could otherwise redirect the token |
+| Sync engine written to the rules, not copied from the web page | The page has two timing bugs and retries errors that must not be retried |
+| One buffer write at a time | Overlapping writes could leave older text on disk |
+| `sticky-list.js` copied unchanged, not converted to TypeScript | Avoids the two copies drifting |
+| `connect` tests before saving; separate `sticky_get` / `sticky_put` | A bad token is never stored; simpler checks |
+| Updates, show/hide shortcut and text size in version 1 | Wanted by the owner; without an updater, version 1 copies would need updating by hand |
+| Windows virtual desktops not covered | Tauri does not support it there |
+| macOS first open uses **Open Anyway** in System Settings | Apple's current instructions; the older right-click method is not listed |
+
+## 13. Not yet verified
+
+Step 1 is checked on Windows. The tray click rule has unit tests, and the owner confirmed by hand on 2026-12-10: dragging and resizing, the hide button, show and hide from the tray, the same place and size after **Quit** and after ending the process, and no second window on a second start. Not tried:
+
+- The place after a Windows restart, and a saved place on a monitor that is gone.
+
+Nothing has been compiled or run on macOS. Also open:
+
+- Behaviour of frameless always-on-top windows on this owner's Mac.
+- Undo and Vietnamese Telex in the macOS web engine.
+- How often the unsigned Mac build asks for Keychain access again after an update.
+- Whether Windows Task View can pin this window to all desktops.
+- Updating the unsigned apps, in particular whether Windows or macOS warns again.
+- Whether the default shortcut clashes with another app on either laptop.

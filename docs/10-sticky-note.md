@@ -1,0 +1,522 @@
+# Sticky Note — Spec
+
+**Status:** v1.0 — built; the page's save, poll, conflict, offline-draft and signed-out paths were checked in a real browser  
+**Owner:** Tuan · **Last updated:** 2026-11-30
+
+---
+
+## 1. Purpose and decisions
+
+One plain-text note that lives in Andy and is shown in a sticky-note window on the owner's Windows and Mac laptops (a separate desktop app, in its own repo) and on a web page in the web viewer (including the iPhone). Andy is only the storage and the API.
+
+| Decision | Choice |
+|---|---|
+| Number of notes | **One.** No list, no titles |
+| Format | **Plain text.** Not markdown, never rendered as HTML |
+| Storage | One row in `personal.db` (so the weekly R2 backup covers it). Not a file |
+| Concurrent edits | **Last save wins.** The text it replaces is kept in a new row with `status = 'backup'` (section 5) |
+| Versioning | None, beyond those conflict backups |
+| Sync | Desktop app and web page **poll every 30 s**; no streaming connection |
+| Telegram, briefing, search, dashboard | **Not involved.** The agent never reads or writes this table |
+| Sensitivity | Accepted: the text sits on the server and in the R2 backups |
+
+Not building: several notes, markdown, real-time push, history browsing, line-level rows (revisit only if the note should become a checklist with checkboxes), a server-side merge (the server holds no base text to merge against).
+
+## 2. Architecture
+
+```
+Mac / Windows sticky app ──┐  Authorization: Bearer STICKY_API_TOKEN
+                           ├─▶ /api/sticky  (GET, PUT) ──▶ sticky_note table in /opt/data/personal.db
+iPhone / any browser  ─────┘  session cookie (same login as andy)
+   └─ /sticky page (textarea + backups) uses the same /api/sticky endpoint
+```
+
+- A router `webapp/routers/sticky.py`; no new service.
+- **Same database as the rest of Andy:** the existing `personal.db`, opened through the web viewer's one shared connection (WAL mode). The note is one new table, `sticky_note`; the agent never reads or writes it. No second database file, so the weekly R2 backup and the Online Backup API cover it with no changes.
+- The desktop app keeps its own local copy of the text. Andy restarts on every deploy, so a failed request must never lose text (section 6).
+
+## 3. Data model
+
+Migration `021_add_sticky_note.sql` (idempotent, like the others):
+
+```sql
+CREATE TABLE IF NOT EXISTS sticky_note (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    status     TEXT    NOT NULL CHECK (status IN ('current', 'backup')),
+    content    TEXT    NOT NULL DEFAULT '',
+    version    INTEGER NOT NULL DEFAULT 1,   -- current: +1 on every change; backup: the version the text had
+    device     TEXT,                         -- who wrote the text: 'mac', 'windows', 'web', ... (label only)
+    created_at TEXT    NOT NULL DEFAULT (datetime('now')),  -- backup: when it was replaced
+    updated_at TEXT    NOT NULL DEFAULT (datetime('now'))   -- when the text was saved
+);
+
+-- at most one current row
+CREATE UNIQUE INDEX IF NOT EXISTS idx_sticky_one_current ON sticky_note(status) WHERE status = 'current';
+
+INSERT INTO sticky_note (status)
+SELECT 'current' WHERE NOT EXISTS (SELECT 1 FROM sticky_note WHERE status = 'current');
+
+INSERT OR IGNORE INTO schema_migrations (version, name)
+VALUES (21, 'add_sticky_note');
+```
+
+- Exactly one `current` row (the partial unique index enforces it). Backups are never deleted or archived (there is no delete feature, so no `archived` column); the page lists the newest 20. Revisit pruning if the table passes about 500 rows.
+- On a backup row `updated_at` is when that text was saved and `created_at` is when it was replaced.
+- `version` is an integer counter, not a timestamp: it cannot collide and clients compare it with `!=`.
+- Times are UTC; the web page shows them in ET with `to_et_day`.
+
+## 4. API
+
+Both endpoints accept the bearer token **or** the session cookie. Both are JSON; responses carry `Cache-Control: no-store`.
+
+### `GET /api/sticky`
+
+`200 {"content": "...", "version": 7, "updated_at": "2026-11-30 14:02:11", "device": "mac"}` with `ETag: "7"`.
+With `If-None-Match: "7"` and an unchanged note: `304` with no body (what the 30 s poll normally gets).
+
+### `PUT /api/sticky`
+
+Request (`Content-Type: application/json` required, otherwise `415`; this also stops cross-site form posts):
+
+```json
+{"content": "text…", "base_version": 6, "device": "mac"}
+```
+
+- `content` must be a string of at most **100 000 characters** (`413` above that; a body over 1 MB is refused with `413` before parsing). `base_version` must be an integer (`0` for a client that never synced); otherwise `422`. Invalid JSON, a non-object body or text that cannot be stored (a lone surrogate) is `422`.
+- Line endings are stored as **LF** (`\r\n` and `\r` are converted), so a Windows and a Mac laptop never see each other's text as changed. Clients should compare texts after the same normalisation.
+- `device` is optional and reduced to letters, digits, space, dot, dash and underscore, at most 32 characters.
+- The save **always succeeds** (last save wins). Response: `200 {"version": 8, "updated_at": "...", "conflict": false, "backup_id": null}`.
+- `conflict: true` and `backup_id: N` only when `base_version` was stale, the text changed **and the replaced text was not blank** (a blank note has nothing worth keeping, so no backup and `conflict: false`).
+- The same text as the current one is a no-op: no version bump, no backup, `conflict: false`.
+- `401 {"error": "unauthorized"}` for a missing or wrong credential. The API never redirects to `/login`.
+- Read, compare and write run under one `asyncio.Lock` (the web viewer shares a single database connection), then one commit; an error rolls the save back.
+- Other methods on `/api/sticky` are `405`.
+
+## 5. Conflicts: last save wins, the overwritten text becomes a backup
+
+```
+laptop A and B both hold version 5
+A saves  (base 5, current 5)  → normal save, current = version 6, no backup
+B saves  (base 5, current 6)  → stale base: A's text (version 6) is copied into a new row with status 'backup',
+                                 B's text becomes current = version 7, response says conflict + backup_id
+```
+
+- **A backup is made only when the base is stale and the text differs.** A normal 10-second save never makes one, so the table grows only on real conflicts.
+- Nothing is lost, but the loser must notice. The client shows "Another device changed this note; its text is saved as a backup" with a link to the web page, where **Restore** puts a backup back. Restore first backs up the current text, so it can be undone.
+- Known weakness: "last" means last to **save**, not last to **type**. A laptop that was offline all day and then reconnects replaces the other laptop's newer text with its old text plus one edit. The backup makes that recoverable. The desktop app can avoid it with the optional merge below.
+
+### Optional client-side merge (desktop app, v2)
+
+The app keeps `base_text`, the text of the last exchange with the server. When a poll shows a newer server version while the local text is dirty:
+
+```
+merged = merge3(base = base_text, mine = local_text, theirs = server_text)
+```
+
+then push `merged` with `base_version` set to the server version, so it is not a conflict. A line-based three-way merge (git `diff3` style) or `diff-match-patch` (`patch_make(base, mine)` then `patch_apply(patches, theirs)`, which reports success per patch) both fit. It is about 20 lines plus tests. It works when the two edits touch different parts of the text. When both changed the same lines, or a patch fails to apply, skip the merge and push as-is; the server then keeps the other version as a backup. The merge is an improvement, not a requirement.
+
+## 6. Save cadence and offline behaviour (client contract)
+
+The text is never held only in memory and never sent per keystroke.
+
+| Event | Action |
+|---|---|
+| every keystroke | write the text to the **local buffer** (desktop: a local file written atomically; web: `localStorage`) and set `dirty`; no network |
+| 1 s after the last keystroke (a pause in typing) | push if dirty |
+| 10 s of continuous typing | push anyway (maximum wait) |
+| window loses focus, hides, closes, or the tab is hidden (`visibilitychange` and `pagehide` on the web) | push now |
+| every 30 s, and when the window regains focus | `GET /api/sticky` with `If-None-Match` |
+
+Rules:
+- At most **one request in flight**. If the text changed while it was in flight, send once more when it returns.
+- Nothing is sent when the text equals the last synced text.
+- A polled newer version replaces the text only when it is **not dirty** (and the caret is preserved when possible); otherwise the next push settles it (section 5).
+- On a network error or `5xx`: keep `dirty`, keep the local buffer, retry with backoff of 5 s, 10 s, 30 s, then every 60 s. A deploy takes Andy down for a minute or two, so this is normal.
+- On `401` (signed out, or the token was rejected): **stop syncing**, keep the buffer, show "Sign in / check token" and resume only after the user acts or the app restarts. Retrying a rejected token would trip the lockout. On `429` wait for `Retry-After`.
+- Polls use the newest server version seen (not the version the text is based on), so a dirty client does not re-download the same newer text every 30 s.
+- `keepalive` requests are limited to about 64 KiB; a larger body is sent without `keepalive`.
+- On a successful `PUT`: `base_version = response.version`; `dirty` stays set if the text changed meanwhile.
+- **Type a line, then lock the phone or close the app.** The idle timer is only the first line of defence; the hide event pushes immediately, and the text is already in the local buffer. If the push cannot complete (iOS suspends the page first, the app is swiped away without an event, or there is no signal) nothing is lost: the draft stays in `localStorage` and is pushed the next time the page opens or the phone is back online. The cost is that the other laptop sees the text late, not that it disappears.
+- No server-side buffer: Andy restarts on every deploy and the other laptop could not read it. One small `UPDATE` every few seconds is trivial for SQLite in WAL mode; the cadence is there to save network round trips and avoid out-of-order responses, not to spare the database. This matches the existing autosave (10 s, dirty flag) in section 7.10 of the web viewer spec.
+
+### iPhone Safari offline
+
+Safari does not queue anything for the page, and a page cannot send in the background (the Background Sync API is not supported in Safari). The page therefore works like the desktop app:
+
+1. Every `input` event stores `{text, base_version, dirty}` in `localStorage`.
+2. When the page is hidden (`visibilitychange` or `pagehide`, e.g. the phone is locked or the app is switched), it tries one `fetch(..., {keepalive: true})` push. This is best effort.
+3. When the page returns (`pageshow`, `visibilitychange` to visible, the `online` event, page load), it checks `localStorage` for a dirty draft and pushes it with its stored `base_version`. A stale base is handled by section 5, so a draft written offline never silently overwrites newer text.
+4. A `401` (session cookie expired, 7 days) keeps the draft and shows a "Sign in again" link; the draft is pushed after login.
+
+Limits to know: iOS may discard a suspended tab from memory, which is why the draft goes to `localStorage` on every keystroke and not only when the page is hidden. Safari can also clear a site's storage after about 7 days without a visit (home-screen web apps are reportedly exempt; unverified), so a draft is safe for hours or days, not weeks.
+
+## 7. Authentication and security
+
+| Concern | Measure |
+|---|---|
+| API token (desktop app) | The sticky app is not a browser, so it cannot use the cookie login. Instead it gets its own long random password, `STICKY_API_TOKEN` (at least 32 characters, e.g. `python -c "import secrets; print(secrets.token_urlsafe(32))"`), set once as a Railway variable and pasted once into the app, which keeps it in the Windows Credential Manager / macOS Keychain and sends `Authorization: Bearer <token>` with every request. Both laptops use the same token. It is separate from `WEB_APP_PASSWORD`; to revoke it, change the Railway variable. The iPhone page does not use it (it uses the login cookie) |
+| Scope | The token is accepted **only** on exactly `/api/sticky`. On any other path (or a look-alike such as `/api/sticky/x`) the middleware ignores it and the normal login redirect applies |
+| Unset or short token | Bearer auth is off when `STICKY_API_TOKEN` is missing, empty or **shorter than 32 characters** (nothing matches, not even an empty header); a short value logs a warning at startup. Cookie login still works. Andy still starts |
+| Comparison | `hmac.compare_digest` |
+| Brute force | 5 wrong tokens from one address lock the **API** for that address for 15 minutes (`429` with `Retry-After`). It is a **separate counter** from `/login`: a laptop with an old token must never lock the owner out of the website, and password failures never block the sticky app. Only a *wrong* `Authorization` header counts, not a signed-out request without one, and a valid login session is never blocked |
+| Web page | Same cookie session as the rest of the web viewer; `SameSite=Strict` plus the JSON content type on `PUT` |
+| Output | The text is only ever put in a `<textarea>` or escaped by Jinja, never rendered as HTML or markdown. Backup previews are escaped |
+| Exposure | The note is not in the dashboard feed, CSV export, search, briefing or any agent skill. It is in the weekly database backup to R2 |
+
+Middleware change in `webapp/main.py`: for the exact path `/api/sticky`, allow the request when the bearer token matches or the session is valid; otherwise return `401` JSON (not the `/login` redirect). Everything else is unchanged.
+
+## 8. Web viewer page
+
+- Nav item **Sticky** (after Net Worth, before Gallery) opening `/sticky`.
+- `/sticky`: one large textarea (plain text), a status label ("Saved · just now", same style as the other autosave forms), "Last saved by mac · Sun, Nov 29 07:24 PM", and a collapsed **Backups (N)** section listing the newest 20 (time, device, first 60 characters).
+- Uses the cadence and offline rules of section 6 through `/api/sticky` and polls every 30 s while the tab is visible.
+- `GET /sticky/backups/{id}`: the backup text, read-only, with a **Restore** button. `POST /sticky/backups/{id}/restore`: backs up the current text, then makes the backup current and redirects to `/sticky`.
+- Not a list screen, so the list-screen layout rules do not apply; the page reuses the form button styles.
+
+### Typing helpers (page and desktop app)
+
+The rules live in `webapp/static/sticky-list.js` as pure functions (no DOM), so they are tested under node and the desktop app can reuse or port them.
+
+- **Lists continue.** Pressing Enter on a line that starts with optional indentation (spaces or tabs), then a marker, then a space, starts the next line with the same indentation and the next marker. Markers: `-`, `*`, `•` (repeated) and a number of 1 to 3 digits followed by `.` or `)` (counted up). `- milk` becomes `- milk` + `- `; ` - milk` becomes ` - milk` + ` - `; `1. milk` becomes `1. milk` + `2. `; `9. x` continues as `10. `.
+- **Enter on an empty item ends the list** (the marker is removed), so you are never trapped in a list.
+- **Not lists:** `-5 degrees`, `---`, `1.5 liters`, `2024. Plan` (no space after the marker, or a year of 4 digits), plain text, and a caret inside or before the marker; those keep the normal newline. With the caret in the middle of an item, the rest of the text moves to the new item.
+- **Numbers are not renumbered.** Enter in the middle of `1. a` / `2. b` gives `1. a` / `2. ` / `2. b`; the owner fixes the duplicate. An indented sub-list continues the count instead of restarting at 1.
+- **Tab / Shift+Tab** (desktop keyboards; phones have no Tab key) indent or outdent by two spaces, only when the first selected line is a list line; the key then applies to every line the selection touches (blank lines are skipped, and a selection that ends right after a line break leaves the next line alone). Shift+Tab also removes one tab character. On any other line Tab keeps its normal job of moving focus, so keyboard users are never trapped in the textarea.
+- Shift+Enter, Ctrl/Alt/Cmd+Enter or Tab, a text selection on Enter, and an IME composition (Vietnamese Telex and similar) keep the plain key behaviour.
+- The edit goes through `document.execCommand('insertText')`, so the browser's undo (Ctrl+Z) still works step by step; `setRangeText` is the fallback.
+
+Ideas not built yet: `[ ]` checkboxes you can tick, renumbering after an insert, a Copy-all button.
+
+### Emoji and other characters
+
+Any Unicode text works: the textarea, JSON, SQLite (UTF-8 text) and the backups all keep it, emoji and Vietnamese accents included (checked end to end: typed in the page, saved, reloaded, and in the API tests). The 100 000-character limit counts characters, not bytes. Only a lone surrogate half (invalid text that no keyboard produces) is refused with `422`.
+
+## 9. Tests
+
+Add to the existing suites (no new CI wiring):
+
+`tests/test_security.py`
+- `/api/sticky` is exempt from "every route redirects to `/login`" and instead returns `401` JSON, with no data, for anonymous `GET` and `PUT`.
+- Wrong token, empty token, a token with the wrong scheme, and `Bearer ` with an empty value are all `401`; the right token is `200`.
+- The token does not open `/notes`, `/api/sticky/x`, `/api/sticky/` look-alikes or `/sticky/backups/1`.
+- With `STICKY_API_TOKEN` unset, no bearer value is accepted.
+- 5 wrong tokens lock only the API for that address (`429` + `Retry-After`), not `/login`, and 5 wrong login passwords do not lock the API; requests with no credential never count; a logged-in session passes while the token lockout is active.
+- A token shorter than 32 characters is never accepted.
+
+`tests/test_features.py`
+- Fresh database: `GET` returns empty content and version 1.
+- `PUT` with the current base bumps the version, creates no backup, `conflict` is false; `GET` returns the new text; `If-None-Match` returns `304`.
+- `PUT` with a stale base and different text: `conflict` true, exactly one backup holding the previous text, current holds the new text.
+- Stale base with identical text: no change, no backup.
+- Over 100 000 characters is `413`; a non-JSON content type is `415`; a non-string `content` is `422`.
+- Two quick `PUT`s in a row keep exactly one `current` row.
+- `/sticky` renders, escapes hostile text, lists backups; **Restore** swaps and backs up the current text.
+- The note appears in no search, dashboard, CSV export or briefing output.
+- Migration 021 runs twice without error.
+
+## 10. Rollout
+
+1. Migration 021, `webapp/routers/sticky.py`, middleware change, nav item, tests, docs: done.
+2. Before the desktop app can connect: generate a token and set `STICKY_API_TOKEN` on Railway (the web page works without it).
+3. Build the desktop app in its own repo: section 12 is the recommended tech stack and build plan, section 11 the client guide (sections 4 to 6 are the reference).
+
+## 11. Guide: connecting a desktop app
+
+For whoever builds the Windows / Mac sticky-note app (separate repo). Sections 4 to 6 are the reference; this is the practical path through them.
+
+### 11.1 Set up once
+
+1. **Token.** The owner generates one (`python -c "import secrets; print(secrets.token_urlsafe(32))"`), sets it as `STICKY_API_TOKEN` in Railway (service `andy-service`, Variables) and redeploys. The app asks for the server URL and the token on first run.
+2. **Keep the token in the OS secret store**: Windows Credential Manager or the macOS Keychain (Rust `keyring` crate for Tauri, Python `keyring`, Electron `safeStorage`, .NET `CredentialManager`, Swift `SecItem`). Never in a config file, the repo, logs, crash reports or a URL.
+3. **HTTPS only**, certificate checks on, a **10 s timeout** per request. Send `Authorization: Bearer <token>` on every call and `device: "mac"` or `"windows"` on every save (it only labels who saved).
+4. **Rotating the token** = change the Railway variable, redeploy, paste the new value in the app. The old one answers `401` from then on.
+
+### 11.2 Try it with curl
+
+```bash
+B=https://andy-service-production.up.railway.app/api/sticky
+T=<your token>
+curl -s -H "Authorization: Bearer $T" $B                                  # {"content": "...", "version": 2, ...}
+curl -s -X PUT -H "Authorization: Bearer $T" -H "Content-Type: application/json" \
+     -d '{"content": "hello", "base_version": 2, "device": "mac"}' $B     # {"version": 3, "conflict": false, ...}
+curl -si -H "Authorization: Bearer $T" -H 'If-None-Match: "3"' $B         # HTTP 304: nothing changed
+```
+
+### 11.3 Calls at a glance
+
+| Call | Send | Success |
+|---|---|---|
+| `GET /api/sticky` | optional `If-None-Match: "<version>"` | `200 {content, version, updated_at, device}` with `ETag`, or `304` and no body when still at that version |
+| `PUT /api/sticky` | `Content-Type: application/json`, `{content, base_version, device}` | `200 {version, updated_at, conflict, backup_id}` |
+
+`base_version` is the server `version` your text was based on (`0` if the app never synced). The save always succeeds: if the base was stale, the text it replaced is kept as backup `backup_id` and `conflict` is `true` (section 5). Times are UTC (`YYYY-MM-DD HH:MM:SS`). Backups are read and restored on the web page (`/sticky`), not through the API.
+
+### 11.4 Errors and what to do
+
+| Status | Meaning | The app should |
+|---|---|---|
+| `200`, `304` | success, unchanged | carry on |
+| `401` | wrong or missing token (or signed-out cookie) | **stop syncing**, keep the local text, ask for the token. Do not retry in a loop: 5 wrong tokens lock the API for 15 minutes |
+| `429` | locked out after repeated wrong tokens | wait `Retry-After` seconds, then try again; keep the local text |
+| `502`, `503`, other `5xx`, timeout, DNS or connection error | Andy is restarting (every deploy takes a minute or two) or you are offline | keep the local text and **retry with backoff** 5 s, 10 s, 30 s, then every 60 s. Do not parse the body: Railway's error pages are HTML |
+| `413` | text over 100 000 characters (or a body over 1 MB) | tell the user to shorten it; do not retry |
+| `415`, `422` | a client bug: missing `Content-Type: application/json`, bad `base_version`, invalid text | log it (without the note) and do not retry |
+| `404`, `405` | wrong URL or method | a client bug |
+
+A failed request must never lose text: the local copy is written before any request is made (11.5).
+
+### 11.5 What the app keeps
+
+| State | Purpose |
+|---|---|
+| **local buffer** | the current text on disk (app data folder), written atomically (temp file, then rename) **on every change**, together with `base_version` and `dirty`. It is the source of truth if the app crashes or is offline |
+| `base_version` | server version the text is based on; sent with every save |
+| `seen_version` | newest server version seen; used for the poll's `If-None-Match` |
+| `synced_text` | last text known to be on the server (nothing is sent when the editor equals it) |
+| `dirty`, `inflight`, `auth_lost` | flags; at most one request in flight |
+
+### 11.6 Syncing while typing
+
+Do not send per keystroke and do not hold text only in memory (the reasons are in section 6).
+
+```
+on every edit:
+    normalize the text (LF), write the local buffer, dirty = true
+    restart a 1 s idle timer; start a 10 s max-wait timer if none is running
+
+push(), called by either timer, when the window loses focus / hides, on quit, on startup if dirty, after a retry delay:
+    if auth_lost: return
+    if inflight: again = true; return
+    if text == synced_text: dirty = false; return
+    inflight = true
+    PUT {content: text, base_version, device}
+      200: base_version = seen_version = reply.version; synced_text = text
+           dirty = (editor text != text)          # typed while the request was in flight
+           if reply.conflict: show "another device's text was saved as backup #N" (link: <server>/sticky/backups/N)
+      401: auth_lost = true; ask for the token
+      429 / network error / 5xx: schedule push() again (Retry-After, or the backoff list)
+    inflight = false; if again: again = false; push()
+
+poll(), every 30 s and when the window gains focus; skip while inflight or auth_lost:
+    GET with If-None-Match: "<seen_version>"
+      304: nothing
+      200: seen_version = reply.version
+           if not dirty and editor text == synced_text:
+               show reply.content (keep the caret), base_version = reply.version, synced_text = reply.content, write the local buffer
+           else: leave the editor alone; the next push settles it (the replaced text becomes a backup)
+```
+
+Never replace what the user is typing with polled text. A poll never needs to be faster than 30 s.
+
+### 11.7 Startup, quit, offline
+
+- **Startup:** load the local buffer. If it is `dirty`, push it with its stored `base_version` (a stale base is handled as a conflict, so an offline edit never silently overwrites newer text); otherwise `GET` and show the server text. With no network, show the local buffer and keep retrying.
+- **Quit:** try one push with a short timeout (about 2 s). If it fails, nothing is lost: the dirty buffer is on disk and goes out on the next start.
+- **Offline for days:** the buffer simply stays dirty; the first push after reconnecting is a normal save (and a conflict if the other laptop changed the note meanwhile).
+
+### 11.8 Conflicts and merging
+
+Two laptops saving over each other is handled on the server (last save wins, the other text is kept as a backup), so the app has only two jobs: show a non-blocking notice when `conflict` is `true`, and never lose the local text. To avoid conflicts altogether, do the optional three-way merge from section 5 when a poll shows a newer server version while the local text is dirty; keep `base_text` (the text at the last sync) for it.
+
+### 11.9 Text details
+
+- The server stores **LF**. Windows editor widgets often produce CRLF: convert to LF **before comparing and before sending**, and convert back only for display if the widget needs it.
+- Plain text only, any Unicode (emoji, Vietnamese). The limit is 100 000 characters.
+- The editor's list helpers (bullets, `1.` numbering, Tab / Shift+Tab) are small pure functions in `webapp/static/sticky-list.js` (rules in section 8); port them so the desktop note behaves like the web page.
+
+### 11.10 Reference client (Python)
+
+The two calls with the error mapping above (`httpx`; tested against a local copy of the app). The sync loop of 11.6 sits on top of it.
+
+```python
+import httpx
+
+BASE = "https://andy-service-production.up.railway.app"
+TOKEN = "<read this from the OS keychain>"  # never hard-code it
+
+
+class AuthLost(Exception):
+    """401: the token is wrong; stop syncing and ask the user."""
+
+
+class RetryLater(Exception):
+    """Offline, restarting (5xx) or locked out (429): keep the text and try again after `after` seconds (None: use the backoff list)."""
+
+    def __init__(self, after=None):
+        self.after = after
+
+
+def call(method, **kwargs):
+    """One request to /api/sticky with the status mapping of section 11.4."""
+    headers = {"Authorization": f"Bearer {TOKEN}", **kwargs.pop("headers", {})}
+    try:
+        r = httpx.request(method, f"{BASE}/api/sticky", headers=headers, timeout=10, **kwargs)
+    except httpx.HTTPError:
+        raise RetryLater()  # no network, DNS failure, timeout
+    if r.status_code == 401:
+        raise AuthLost()
+    if r.status_code == 429:
+        raise RetryLater(int(r.headers.get("retry-after", 60)))
+    if r.status_code >= 500:
+        raise RetryLater()  # a deploy is in progress; the body is an HTML error page
+    if r.status_code >= 400:
+        r.raise_for_status()  # 413 / 415 / 422 / 404 / 405: not retryable (a 304 is not an error)
+    return r
+
+
+def get_note(seen_version):
+    """The note as {content, version, updated_at, device}, or None when it is still at seen_version."""
+    r = call("GET", headers={"If-None-Match": f'"{seen_version}"'})
+    return None if r.status_code == 304 else r.json()
+
+
+def put_note(text, base_version, device="mac"):
+    """Save the note; returns {version, updated_at, conflict, backup_id}."""
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    return call("PUT", json={"content": text, "base_version": base_version, "device": device}).json()
+```
+
+### 11.11 Before shipping
+
+- The token is in the OS secret store and appears in no log, URL or config file.
+- The local buffer is written on every change, atomically; a kill at any moment loses nothing.
+- At most one request in flight; nothing is sent when the text is unchanged; saves wait for 1 s of idle or 10 s of typing, and go out immediately on blur, hide and quit.
+- `401` stops the sync and asks for the token; `429` waits `Retry-After`; network errors and `5xx` back off and retry.
+- Polled text never replaces unsaved typing.
+- Line endings are normalized to LF before comparing and sending.
+- Tested by hand with the server stopped (offline typing, then reconnect), with two laptops editing at once, and across a deploy.
+
+## 12. Desktop app: recommended tech stack and build plan
+
+For the new repo (working name `sticky-desktop`). Decided with the owner: Windows and Mac laptops, the note stays on top of normal windows, **no macOS fullscreen apps are used**, and installing Rust is fine. This section is self-contained next to sections 4 to 6, 8 (typing helpers) and 11 (client guide); copy those into the new repo's docs.
+
+### 12.1 Decision
+
+**Tauri 2**: a small native window (Rust) that shows a web UI (TypeScript, plain Vite, no framework). Research summary: Tauri apps are far smaller and lighter than Electron ones (reported installers of a few MB to about 60 MB against roughly 80 to 320 MB, and idle memory of roughly 30 to 170 MB against 100 to 410 MB; the figures vary by source and are not benchmarks of this app), which matters for a window that stays open all day.
+
+| Option | Verdict |
+|---|---|
+| **Tauri 2** | **Chosen.** Light, one window config line for always on top, native keychain access from Rust, and the web page's JavaScript (sync logic, `sticky-list.js`) carries over |
+| Electron | Fallback. Simpler (JS only, no Rust) but about 3 to 5 times the memory for an always-open note, and `safeStorage` wants a code-signed Mac app |
+| Python + PySide6 | Works (the 11.10 client is Python) but a less polished window, a heavy bundle, and the typing helpers would be rewritten |
+
+Known limits, accepted: an always-on-top window does not appear over another app's **fullscreen** Space on macOS (any framework; the owner does not use fullscreen apps), and Windows exclusive-fullscreen games cover it. The Tauri plugin ecosystem is young: check each plugin's current docs when adding it.
+
+### 12.2 Architecture
+
+```
+┌───────────── Tauri app (one process, one window) ─────────────┐
+│  Web UI (TypeScript + Vite, bundled locally, no remote code)  │
+│    editor + typing helpers · sync state machine (11.6)        │
+│            │  invoke()                                        │
+│  Rust side ▼                                                  │
+│    sticky_request   HTTPS to /api/sticky, 10 s timeout        │
+│    token commands   OS keychain (macOS Keychain / Windows     │
+│                     Credential Manager) via the keyring crate │
+│    buffer commands  atomic read/write of buffer.json,         │
+│                     settings.json in the app data folder      │
+│    tray icon · autostart · window state · single instance     │
+└───────────────────────────────────────────────────────────────┘
+                 │ Authorization: Bearer <token>
+                 ▼
+        Andy  /api/sticky   (sections 4 to 6)
+```
+
+**Why the HTTP calls live in Rust:** Andy sends no CORS headers, so a `fetch()` from the webview would be blocked; the Rust side has no such rule. It also keeps the token out of JavaScript entirely (the UI never sees it), and one place owns the timeout and the status mapping of 11.4. The UI keeps the parts that need the editor: typing helpers, timers, the state machine.
+
+The web page `webapp/templates/sticky/index.html` is a **working JavaScript implementation of the whole of 11.6** (push, poll, conflict notice, offline draft, backoff, one request in flight). Port its script nearly as is; only `fetch('/api/sticky')` becomes `api.request(...)` and `localStorage` becomes the buffer commands.
+
+### 12.3 Rust commands (the whole native surface)
+
+| Command | Does |
+|---|---|
+| `sticky_request(method, if_none_match?, content?, base_version?)` | Builds the URL and `Authorization` header from settings and the keychain token, sends the request with a 10 s timeout, and returns `{status, retry_after, body}`. `status` is `0` for a network error or timeout; `body` is the parsed JSON, or `null` when the reply is not JSON (Railway's 502/503 pages are HTML). The `device` label comes from the OS (`mac` or `windows`) |
+| `save_token(token)`, `has_token()`, `clear_token()` | Keychain entry (service `sticky-desktop`, user `andy`). No command ever returns the token |
+| `read_state(name)`, `write_state(name, text)` | Only the fixed names `buffer.json` and `settings.json`, in the app data folder; `write_state` writes a temp file then renames it (atomic) |
+
+Crates and plugins (check the current versions when scaffolding): `tauri` 2, `serde`/`serde_json`, `reqwest` with `rustls-tls` and `json`, `keyring` (enable its per-platform native-store features), and the Tauri plugins `window-state`, `autostart`, `single-instance` (later: `global-shortcut`). A community plugin `tauri-plugin-keyring-store` also exists (version 0.1.x); a few lines with the `keyring` crate avoid depending on it. The tray icon is built into Tauri 2.
+
+TypeScript side of the contract:
+
+```ts
+type ApiResult = { status: number; retryAfter: number | null; body: Record<string, unknown> | null };
+// status 200/304 = success; 401 -> stop syncing; 429 -> wait retryAfter; 0 or >=500 -> back off; 413/415/422 -> do not retry (see 11.4)
+api.request({ method: 'GET', ifNoneMatch: '7' }): Promise<ApiResult>
+api.request({ method: 'PUT', content, baseVersion }): Promise<ApiResult>
+```
+
+### 12.4 Window and UX
+
+- **Window** (`tauri.conf.json`, `app.windows[0]`): about 320 x 360, resizable with a minimum size, `decorations: false` (frameless), `alwaysOnTop: true`, `visibleOnAllWorkspaces: true` so it follows you across macOS Spaces and Windows virtual desktops where the platform allows, created hidden and shown after the saved position is restored. Verify these keys against the current Tauri configuration reference.
+- **No transparency** in v1 (on macOS it needs the private-API flag); use a solid pale-yellow background with rounded inner content instead.
+- **Header bar** (`data-tauri-drag-region`): a pin button that toggles always on top, a settings (gear) button, and a hide button. The window itself is the textarea; nothing else.
+- **Tray / menu-bar icon**: click toggles show / hide; menu: Show, Pin on top, Settings, Quit. Closing the window hides it; Quit really exits (flush the push first, 11.7).
+- **Behaviours:** remember position and size (window-state plugin), launch at login (autostart plugin, a setting), one instance only (single-instance plugin), no Dock icon on macOS is optional.
+- **Editor:** a plain `<textarea>` with the typing helpers of section 8 (`sticky-list.js` converted to a TypeScript module; its node test cases in `tests/test_features.py` become the unit tests). Status label ("Saved · just now", "Not saved, retrying…", "Signed out") and the conflict notice as in the web page.
+- **First run / settings panel:** server URL (default `https://andy-service-production.up.railway.app`) and token (password field). **Save** calls `save_token`, then a first `GET` to prove it works (`200` = connected, `401` = "token rejected"). Show "Token saved in the system keychain".
+- **Theme:** one pale-yellow paper look, system font, 14 px text; font size and opacity settings come later.
+
+### 12.5 Repo layout
+
+```
+sticky-desktop/
+├── package.json · vite.config.ts · tsconfig.json · index.html
+├── src/
+│   ├── main.ts           editor wiring, timers, status line
+│   ├── sync.ts           push / poll state machine (11.6), no DOM, unit-tested with a fake api
+│   ├── api.ts            invoke('sticky_request') wrapper
+│   ├── buffer.ts         read_state / write_state for buffer.json {text, base_version, dirty}
+│   ├── sticky-list.ts    typing helpers (from webapp/static/sticky-list.js)
+│   ├── settings.ts       first-run and settings panel
+│   └── styles.css
+├── src-tauri/
+│   ├── Cargo.toml · tauri.conf.json · capabilities/default.json
+│   ├── src/main.rs · src/lib.rs      the commands of 12.3, tray, plugins
+│   └── icons/
+├── docs/                 sections 4 to 6, 8, 11 and 12 of this spec
+└── tests/                sync.test.ts, sticky-list.test.ts (vitest)
+```
+
+Keep `sync.ts` free of Tauri and DOM calls (it takes `api`, `buffer`, `editor` and a clock as parameters) so every rule in 11.4 and 11.6 can be tested with fakes and fake timers.
+
+### 12.6 Set-up and build
+
+- **Prerequisites:** Node 20 or newer; Rust via `rustup`; Windows: Visual Studio C++ Build Tools (WebView2 is preinstalled on Windows 11); macOS: Xcode command-line tools (`xcode-select --install`).
+- **Scaffold:** `npm create tauri-app@latest` and pick the **vanilla TypeScript** template. Develop with `npm run tauri dev`; package with `npm run tauri build` (a `.dmg` / `.app` on macOS, an installer on Windows). A build runs only on its own OS, so use one GitHub Actions workflow with a macOS and a Windows runner (`tauri-apps/tauri-action`) to build both from one push.
+- **Signing:** not needed for personal use. Expect a Gatekeeper warning on the Mac (right-click, Open) and a SmartScreen warning on Windows the first time. An unsigned Mac build can make the Keychain ask for permission again after each rebuild: choose **Always Allow**.
+- **A local Andy to develop against** (from the `andy` repo, Python 3.12 venv with `pip install -r webapp/requirements.txt`):
+
+```bash
+# once: a throwaway database with the schema and migrations
+python - <<'EOF'
+import os, sqlite3
+os.makedirs("devdata", exist_ok=True)
+con = sqlite3.connect("devdata/personal.db")
+con.executescript(open("scripts/init-schema.sql", encoding="utf-8").read())
+for n in sorted(os.listdir("scripts/migrations")):
+    try: con.executescript(open("scripts/migrations/" + n, encoding="utf-8").read())
+    except sqlite3.Error: pass
+con.commit()
+EOF
+# run it (the token must be at least 32 characters)
+HERMES_DATA_DIR=devdata WEB_APP_PASSWORD=pw WEB_SESSION_SECRET=s ENVIRONMENT=development \
+STICKY_API_TOKEN=dev-sticky-token-0123456789abcdefghij python -m uvicorn webapp.main:app --port 8099
+```
+
+  Then set the app's server URL to `http://127.0.0.1:8099` (plain http is allowed only for this local address; production is https only) and use that token. Open `http://127.0.0.1:8099/sticky` (login `pw`) to watch the other side.
+
+### 12.7 Build order and acceptance
+
+1. **Shell:** window, always on top, textarea, hide / show from the tray, remembered position. *Accept:* stays above a normal window on both OSes; survives a restart in the same place.
+2. **Local buffer:** write on every change, restore on start. *Accept:* kill the process mid-typing; nothing typed is lost.
+3. **Sync** (`sync.ts` plus `sticky_request`): 11.6 and 11.7 in full. *Accept:* the checklist of 11.11, and these by hand: stop the server and type, then start it; edit on the web page and see it arrive within 30 s; edit on both at once and get the conflict notice and a backup.
+4. **Token and settings:** keychain, first-run panel, `401` flow. *Accept:* the token is in the keychain, in no file or log; a wrong token shows "token rejected" and stops retrying.
+5. **Typing helpers:** bullets, numbering, Tab / Shift+Tab, all cases of the web tests. *Accept:* behaves like the web page.
+6. **Polish:** pin toggle, autostart, single instance, tray menu, icon, installers from CI.
+7. **Later, only if wanted:** global show / hide shortcut, opacity and font size, the three-way merge of section 5, tick-able `[ ]` checkboxes.
+
+### 12.8 Copy into the new repo
+
+- This spec's sections 4 to 6, 8, 11 and 12 (as `docs/`), and `webapp/static/sticky-list.js` with its test cases from `tests/test_features.py` (`test_sticky_bullets`).
+- `webapp/templates/sticky/index.html` as the reference for the sync script.
+- A `CLAUDE.md` in the new repo stating: Tauri 2 + vanilla TypeScript, all network calls in Rust, token only in the OS keychain, `sync.ts` has no DOM or Tauri imports, every rule in 11.4 has a test.

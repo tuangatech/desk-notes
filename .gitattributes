@@ -1,0 +1,5 @@
+# LF on every system: the same files are built on Windows and macOS.
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.icns binary

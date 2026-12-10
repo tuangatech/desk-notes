@@ -1,0 +1,63 @@
+# CLAUDE.md
+
+## Overview
+
+Sticky Note: one plain-text note in a small always-on-top window on Windows and Mac. The note is stored in Andy (separate repo, `../andy`, on Railway); this repo is only the desktop client. The iPhone uses Andy's `/sticky` page, so nothing is built for it here.
+
+**Status:** building, step 1 of the technical design's section 11 (window and tray) is done on Windows, untried on macOS. What is below and not yet built is the plan.
+
+| Document | Content |
+|---|---|
+| `docs/01-functional-spec.md` | What the app does, acceptance checklist, owner decisions |
+| `docs/02-technical-design.md` | Architecture, Rust commands, sync rules, build order |
+| `docs/10-sticky-note.md` | Copy of Andy's spec: the API contract (sections 4, 5, 11) |
+
+For the desktop app, 02 wins over section 12 of 10.
+
+## Architecture
+
+- **Tauri 2**.
+- `src/`: TypeScript + plain Vite, no framework. Editor, list helpers, sync engine, Settings page.
+- `src-tauri/`: Rust. All HTTP, the keychain, local files, tray, window.
+- Andy API: `GET` / `PUT /api/sticky` with a Bearer token. Poll every 30 s; last save wins and the replaced text becomes a backup.
+
+## Key design decisions
+
+- All network calls are in Rust. The UI never reads the saved token.
+- Token and server address are stored together in the OS keychain. `https` only (plus `http://127.0.0.1` for testing), no redirects.
+- Every change goes to `buffer.json` first, atomically, one write at a time. Typed text is never lost.
+- `sync.ts` has no DOM or Tauri imports. Drop a poll reply that a save has overtaken; polled text never replaces unsent typing.
+- The editor is read only only when no connection is set up. Offline or a rejected token stays editable.
+- `sticky-list.js` is copied unchanged from Andy. Fix list behaviour there, then copy again.
+- The note is plain text: only `textarea` / `textContent`, never HTML. No remote code.
+- App icon: `design/app-icon.svg` (Windows), `design/app-icon-mac.png` (macOS padding).
+- Updates: `tauri-plugin-updater` from Rust, installed only on a click; installers go to a public releases repo.
+- Not building: several notes, markdown, real-time push, a native iOS app.
+
+## Coding standard
+
+- TypeScript strict mode, no `any`. Small modules with one job.
+- Rust: `rustfmt` and `clippy` clean; commands return errors, never panic on bad input.
+- Compare and send text with LF line endings.
+- Never log the token, the `Authorization` header or the note, and never put them in files in this repo.
+- Add a dependency only when a few lines of code would not do.
+- Use latest stable releases, no alphas or deprecated packages (Tauri stays on 2). Node 26 LTS (24 works), Rust stable. Commit lockfiles; versions are listed in the technical design, section 1.
+- Develop against a local Andy on `127.0.0.1:8099` (technical design, section 9). Do not write to the real note without asking.
+
+## Versioning and releases
+
+- `MAJOR.MINOR.PATCH`; the only source is `version` in `package.json` (`tauri.conf.json` points to it).
+- Every user-visible change gets a line in `CHANGELOG.md`.
+- Release with `npm version`, tag `vX.Y.Z`; see the technical design, section 10. Bump or tag only when asked.
+- The update signing key never goes in this repo.
+
+## Workflow
+
+- Read existing files before writing code. Prefer editing over rewriting.
+- For non-trivial tasks: discuss impact → plan affected code → update specs → implement.
+- Push back with evidence when appropriate.
+- Never mark a task complete without proving it works. Say what was not tested, such as anything on macOS from a Windows machine.
+- After touching token handling, a Rust command, the sync engine, the local buffer or the list helpers, run the matching tests (`tests/` with vitest, `cargo test` in `src-tauri/`) and add a check for the new case. A CI workflow is planned to build both platforms; have it run the tests too.
+- `docs/10-sticky-note.md` describes the server. A change to the API belongs in the Andy repo first.
+- Do not add AI contribution text to commits, PRs, code or docs.
+- User instructions always override this file.

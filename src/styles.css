@@ -1,0 +1,85 @@
+:root {
+  /* --paper is also the window's backgroundColor in tauri.conf.json. */
+  --paper: #fdf3b8;
+  --paper-edge: #e6d77e;
+  --ink: #3a3322;
+  --ink-soft: #7d7247;
+  font-family: system-ui, sans-serif;
+  font-size: 14px;
+  color: var(--ink);
+  background: var(--paper);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--paper-edge);
+  overflow: hidden;
+  user-select: none;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 28px;
+  padding: 0 2px 0 10px;
+  flex: none;
+}
+
+.title {
+  pointer-events: none;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink-soft);
+}
+
+button:hover {
+  background: var(--paper-edge);
+  color: var(--ink);
+}
+
+button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+main {
+  flex: 1;
+  padding: 4px 10px;
+  color: var(--ink-soft);
+}
+
+main p {
+  margin: 0;
+}
