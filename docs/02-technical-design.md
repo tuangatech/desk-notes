@@ -1,6 +1,6 @@
 # Sticky Note: Technical Design
 
-**Status:** build steps 1 and 2 done on Windows, not yet tried on macOS · **Last updated:** 2026-12-10
+**Status:** build steps 1 to 3 done on Windows, not yet tried on macOS · **Last updated:** 2026-12-10
 
 Related: [functional spec](01-functional-spec.md) · [Andy sticky spec](10-sticky-note.md)
 
@@ -76,7 +76,9 @@ sticky-note/
 │   ├── sync.ts            sync engine; no DOM, no Tauri imports
 │   ├── api.ts             wraps the Rust commands
 │   ├── buffer.ts          local copy, one write at a time
+│   ├── session.ts         which copy is on screen and whether it can be edited
 │   ├── settings.ts        Settings page
+│   ├── dom.ts             finds the page's elements
 │   ├── editor.ts          keydown handling for the list helpers
 │   ├── sticky-list.js     copied unchanged from Andy
 │   ├── sticky-list.d.ts   types for it
@@ -95,7 +97,7 @@ sticky-note/
 
 | Command | Does |
 |---|---|
-| `connect(server_url, token)` | Checks the address, sends a test `GET`; only on `200` with a note in the reply saves both in the keychain. Returns the status |
+| `connect(server_url, token)` | Checks the address, sends a test `GET`; only on `200` with a note in the reply saves both in the keychain. Returns that reply, which the UI makes its local copy from |
 | `connection()` | The saved server address, or none. Never the token |
 | `disconnect()` | Deletes the keychain entry; the local copy stays |
 | `set_pinned(pinned)` | Sets always-on-top, updates the tray check mark and tells the UI |
@@ -123,7 +125,9 @@ type ApiResult = { status: number; retryAfter: number | null; body: Record<strin
 - Redirects are not followed. The API never redirects.
 - No command returns the token. The UI holds it only while it is being typed into the Settings page, and clears the field afterwards.
 - The `Authorization` header is never logged, and neither is the note.
-- Timeout 10 seconds; certificate checks always on.
+- Timeout 10 seconds; certificate checks always on. A request to `127.0.0.1` never goes through a system proxy, which would see the token in clear.
+- The token is trimmed and must be printable ASCII without spaces.
+- Rust keeps the connection in memory after reading it once, so the keychain is not opened at every poll (on macOS that can prompt).
 - The update address and public key are built into the app and cannot be changed from the UI.
 
 ### 4.3 Files
@@ -182,7 +186,8 @@ Rules:
 - A failed write is retried every second, with the newest text, and the status line says so.
 - A file that cannot be parsed is set aside, never overwritten. If it cannot be read or set aside, the editor stays read only, so typing cannot replace it.
 - If the saved `server_url` differs from a newly accepted one (`null` counts as different), the buffer is set aside and the new server's note is loaded. Text typed before the first connection is therefore never sent. A failed `connect` changes nothing.
-- The editor is read only while `connection()` returns none (never connected, disconnected, or the keychain cannot be read). A rejected token, being offline or a server error leave it editable.
+- The editor can be edited only when `connection()` returns an address **and** the local copy has that same `server_url`. So it is read only before the first connection, after a disconnect, when the keychain cannot be read, and until the note of a new server has arrived. A rejected token, being offline or a server error leave it editable.
+- With no connection yet, the app opens the Settings page. When the copy belongs to another server (the app stopped between saving the connection and writing the copy), the same set-aside rule applies at the next start.
 
 ## 6. Sync engine (`sync.ts`)
 
@@ -266,22 +271,25 @@ Full rules are in the [Andy spec, sections 4, 5 and 11](10-sticky-note.md). No s
 ## 9. Testing
 
 - **`sync.ts` (vitest, fake api and clock):** every row of the reply table; one request in flight; max-wait and idle timers; a late poll reply after a save is dropped; undoing local typing after a skipped poll still fetches the newer text; `429` blocks pushes from edits and focus.
+- **`session.ts` (fake server and files):** when the editor can be edited; what connecting, disconnecting and a restart do to the local copy.
 - **`buffer.ts`:** overlapping saves leave the newest text; a failed write is retried; a damaged file is set aside; a file that cannot be read is left alone.
 - **`sticky-list`:** port the cases from `test_sticky_bullets` in Andy's `tests/test_features.py`. The script expects a browser, so the tests set `globalThis.window` before importing it.
-- **Rust:** address rules, atomic write, status mapping.
+- **Rust:** address rules, atomic write, and requests against a stand-in server on `127.0.0.1` (status mapping, no redirects, nothing saved after a refusal). Two tests are skipped by default: one against a local Andy and one that writes to the real keychain under a test name (`cargo test -- --ignored`).
 - **Editing rule:** read only without a connection; editable when offline or after `401`.
 - **Updates:** before the first release, install 0.1.0 and let it update to 0.1.1 on both systems.
 - **By hand:** the [acceptance checklist](01-functional-spec.md#11-acceptance-checklist).
 
 ### Local Andy for development
 
-Create the throwaway database as in [section 12.6 of the Andy spec](10-sticky-note.md), then in the Andy repo (PowerShell; these lines have not been run yet):
+Create the throwaway database as in [section 12.6 of the Andy spec](10-sticky-note.md), then in the Andy repo (PowerShell; these lines have not been run as written):
 
 ```powershell
 $env:HERMES_DATA_DIR="devdata"; $env:WEB_APP_PASSWORD="pw"; $env:WEB_SESSION_SECRET="s"; $env:ENVIRONMENT="development"; $env:STICKY_API_TOKEN="dev-sticky-token-0123456789abcdefghij"; python -m uvicorn webapp.main:app --port 8099
 ```
 
 Connect the app to `http://127.0.0.1:8099` with that token. Development never writes to the real note.
+
+The Rust test against that server (it saves, so it refuses any other host): set `STICKY_TEST_URL` and `STICKY_TEST_TOKEN`, then `cargo test against_a_local_andy -- --ignored` in `src-tauri/`.
 
 ## 10. Versions, build and release
 
@@ -335,7 +343,7 @@ Connect the app to `http://127.0.0.1:8099` with that token. Development never wr
 |---|---|---|
 | 1 | Project scaffold, window, tray, remembered position, app icon, single instance | Stays on top; survives restart on Windows |
 | 2 | Editor, local buffer, flush on quit. Editable without a connection until step 3 | Killing the app mid-typing loses nothing |
-| 3 | Rust commands, Settings page, keychain | Token only in the keychain; a wrong one is rejected |
+| 3 | Rust commands, Settings page (address and token), keychain. The note is read at connect and at start; nothing is sent until step 4 | Token only in the keychain; a wrong one is rejected |
 | 4 | Sync engine and its tests | Reply table and race tests pass; works against local Andy |
 | 5 | List helpers | Ported cases pass |
 | 6 | Pin, autostart, shortcut, text size, Open backups | Checklist items pass on Windows |
@@ -357,6 +365,8 @@ The check workflow was added early, after step 1, so macOS compile errors show u
 | macOS first open uses **Open Anyway** in System Settings | Apple's current instructions; the older right-click method is not listed |
 
 ## 13. Not yet verified
+
+Step 3 has unit tests (`tests/session.test.ts`, `api.rs`). On 2026-12-10 the Rust client passed against a local Andy with a throwaway database, a keychain entry was saved, read and deleted in Windows Credential Manager under a test name, and the Settings page was run in a browser with a stand-in for the Rust side. The owner confirmed on 2026-12-10 that connecting from the real app shows the note. Not yet tried in the real app: a wrong token, **Disconnect**, and the connection after a restart.
 
 Step 2 has unit tests (the local copy in `tests/buffer.test.ts`, the files in `state.rs`), and the page's wiring was run in a browser with a stand-in for the Rust side. The owner confirmed in the real app on 2026-12-10 that the text is kept after **Quit** right after typing and after ending the process while typing. Vietnamese Telex has not been reported on.
 
@@ -395,6 +405,6 @@ Done 2026-12-10 by reading Andy's `webapp/auth.py`, `webapp/main.py` and `webapp
 
 | Where | Action |
 |---|---|
-| Andy repo | Keep a history of replaced text, not only on conflicts: [proposal](11-andy-note-history-proposal.md) |
+| Andy repo | Keep a history of replaced text, not only on conflicts: [proposal](11-andy-note-history-proposal.md). Andy's spec has it as v1.1, specified but not built (seen 2026-12-10) |
 | Owner | Long, unique web password; two-factor sign-in on Railway and GitHub; BitLocker and FileVault on |
 | `release.yml` | Pin third-party actions to a commit, as that workflow holds secrets |

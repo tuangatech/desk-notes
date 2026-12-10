@@ -10,13 +10,24 @@
     <!-- The drag attribute counts only on the element itself, so the title ignores the mouse. -->
     <header data-tauri-drag-region>
       <span class="title">Tuan's Note</span>
-      <button id="hide" type="button" title="Hide" aria-label="Hide">
-        <svg viewBox="0 0 16 16" aria-hidden="true">
-          <path d="M3.5 8h9" />
-        </svg>
-      </button>
+      <div class="buttons">
+        <button id="open-settings" type="button" title="Settings" aria-label="Settings">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <circle cx="8" cy="8" r="3.9" />
+            <circle cx="8" cy="8" r="1.4" />
+            <path
+              d="M8 4.1V1.9M8 11.9v2.2M4.1 8H1.9M11.9 8h2.2M5.24 5.24 3.69 3.69M10.76 10.76l1.55 1.55M5.24 10.76l-1.55 1.55M10.76 5.24l1.55-1.55"
+            />
+          </svg>
+        </button>
+        <button id="hide" type="button" title="Hide" aria-label="Hide">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M3.5 8h9" />
+          </svg>
+        </button>
+      </div>
     </header>
-    <main>
+    <main id="note-page">
       <textarea
         id="note"
         aria-label="Note"
@@ -28,6 +39,19 @@
       ></textarea>
       <p id="status" role="status" hidden></p>
     </main>
+    <section id="settings" aria-label="Settings" hidden>
+      <form id="connect-form">
+        <label for="server-url">Andy address</label>
+        <input id="server-url" type="text" inputmode="url" spellcheck="false" required />
+        <label for="token">Token</label>
+        <input id="token" type="password" autocomplete="off" required />
+        <p id="settings-message" role="status"></p>
+        <div class="actions">
+          <button id="connect" type="submit">Connect</button>
+          <button id="disconnect" type="button" hidden>Disconnect</button>
+        </div>
+      </form>
+    </section>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

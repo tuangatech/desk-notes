@@ -1,6 +1,6 @@
 # Sticky Note: Functional Spec
 
-**Status:** draft for review, build started (window, tray and local copy) · **Owner:** Tuan · **Last updated:** 2026-12-10
+**Status:** draft for review, build started (window, tray, local copy and connection) · **Owner:** Tuan · **Last updated:** 2026-12-10
 
 Related: [technical design](02-technical-design.md) · [Andy sticky spec](10-sticky-note.md) (the server and its API)
 
@@ -42,6 +42,8 @@ One plain-text note, always at hand on the owner's Windows laptop, Mac and iPhon
    - Accepted: the token is saved in the system keychain, Settings closes and the note appears.
    - Rejected: "Token rejected". Nothing is saved.
    - No answer: "Can't reach the server". Nothing is saved.
+   - Locked out after wrong tokens: "Locked after wrong tries", with the minutes to wait.
+   - Any other answer: "No note at that address". Nothing is saved.
 
 The note cannot be edited until the first connection has succeeded, so an empty app can never replace the existing note (see 5.7).
 

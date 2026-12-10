@@ -1,3 +1,5 @@
+mod api;
+mod secrets;
 mod state;
 mod tray;
 mod window;
@@ -14,12 +16,18 @@ pub fn run() {
                 .with_state_flags(window::REMEMBERED)
                 .build(),
         )
+        .manage(api::Api::default())
         .on_window_event(window::handle_event)
         .invoke_handler(tauri::generate_handler![
             state::read_state,
             state::write_state,
             state::set_aside_state,
             window::quit_app,
+            api::connect,
+            api::connection,
+            api::disconnect,
+            api::sticky_get,
+            api::sticky_put,
         ])
         .setup(|app| {
             tray::create(app)?;

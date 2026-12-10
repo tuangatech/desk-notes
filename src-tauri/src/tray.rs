@@ -7,6 +7,7 @@ use tauri::{App, Runtime};
 use crate::window;
 
 const SHOW: &str = "show";
+const SETTINGS: &str = "settings";
 const QUIT: &str = "quit";
 
 pub fn create<R: Runtime>(app: &App<R>) -> tauri::Result<()> {
@@ -14,6 +15,7 @@ pub fn create<R: Runtime>(app: &App<R>) -> tauri::Result<()> {
         app,
         &[
             &MenuItem::with_id(app, SHOW, "Show", true, None::<&str>)?,
+            &MenuItem::with_id(app, SETTINGS, "Settings", true, None::<&str>)?,
             &MenuItem::with_id(app, QUIT, "Quit", true, None::<&str>)?,
         ],
     )?;
@@ -24,6 +26,7 @@ pub fn create<R: Runtime>(app: &App<R>) -> tauri::Result<()> {
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id().as_ref() {
             SHOW => window::show(app),
+            SETTINGS => window::open_settings(app),
             QUIT => window::request_quit(app),
             _ => {}
         })

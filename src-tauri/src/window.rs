@@ -62,6 +62,14 @@ pub fn toggle_from_tray<R: Runtime>(app: &AppHandle<R>) {
     }
 }
 
+/// Shows the window on the Settings page.
+pub fn open_settings<R: Runtime>(app: &AppHandle<R>) {
+    show(app);
+    if let Err(error) = app.emit_to(LABEL, "open-settings", ()) {
+        eprintln!("could not open the settings: {error}");
+    }
+}
+
 /// Asks the UI to finish writing the note; it then calls `quit_app`.
 pub fn request_quit<R: Runtime>(app: &AppHandle<R>) {
     if app.emit_to(LABEL, "flush-and-quit", ()).is_err() {
