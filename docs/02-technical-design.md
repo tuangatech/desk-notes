@@ -37,7 +37,7 @@ Versions, latest stable on 2026-12-10:
 | `@tauri-apps/cli`, `@tauri-apps/api` | 2.13 | |
 | `vite`, `vitest`, `typescript` | 8.4, 5.1, 7.0 | |
 
-These resolved together, and the Rust set passed `cargo check` on Windows with Rust 1.94.1. macOS and the keychain calls have not been tried.
+These resolved together, and the Rust set passed `cargo check` on Windows with Rust 1.94.1. The step 1 code also builds on macOS in CI; the keychain calls have not been tried on either system.
 
 Memory, measured on Windows at step 1 (empty window): about 150 MB private memory over seven processes. The app's own process is 6 MB; the rest is the WebView2 system web view.
 
@@ -357,7 +357,7 @@ Step 1 is checked on Windows. The tray click rule has unit tests, and the owner 
 
 - The place after a Windows restart, and a saved place on a monitor that is gone.
 
-Nothing has been compiled or run on macOS. Also open:
+On macOS the code compiles and the tests pass in the check workflow (first run 2026-12-10), but the app has never been run there. Also open:
 
 - Behaviour of frameless always-on-top windows on this owner's Mac.
 - Undo and Vietnamese Telex in the macOS web engine.
