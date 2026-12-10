@@ -1,0 +1,48 @@
+# Builds and tests on both systems the app ships for. Releases are a separate workflow.
+name: Check
+
+on:
+  push:
+    branches: [main]
+    # Mac minutes are costly on a private repo, so changes to text alone are skipped.
+    paths-ignore: ["**.md", "docs/**", "design/**"]
+  pull_request:
+    paths-ignore: ["**.md", "docs/**", "design/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Rust stable with rustfmt and clippy
+        run: rustup toolchain install stable --profile minimal --component rustfmt,clippy && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - run: npm audit
+      # Type-checks the UI and builds dist/, which the Rust build needs.
+      - run: npm run build
+      - run: cargo fmt --check
+        working-directory: src-tauri
+      - run: cargo clippy --all-targets --locked -- -D warnings
+        working-directory: src-tauri
+      - run: cargo test --locked
+        working-directory: src-tauri

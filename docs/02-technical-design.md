@@ -44,7 +44,7 @@ Memory, measured on Windows at step 1 (empty window): about 150 MB private memor
 Keeping them current:
 - Commit `Cargo.lock` and `package-lock.json`.
 - `package.json` declares `"engines": { "node": "^24 || >=26" }`, and `.nvmrc` says `26`.
-- CI runs `npm audit` and `cargo audit`.
+- CI runs `npm audit` on every check; `cargo audit` is added with the release workflow.
 
 ## 2. Architecture
 
@@ -86,7 +86,7 @@ sticky-note/
 │   ├── src/               main.rs, lib.rs, window.rs, tray.rs, api.rs, secrets.rs, state.rs, updates.rs
 │   └── icons/
 ├── tests/                 sync.test.ts, buffer.test.ts, sticky-list.test.ts
-└── .github/workflows/build.yml
+└── .github/workflows/     check.yml (every push), release.yml (tags)
 ```
 
 ## 4. Rust side
@@ -306,7 +306,9 @@ Connect the app to `http://127.0.0.1:8099` with that token. Development never wr
 
 ### 10.3 Build
 
-- Source in a private GitHub repo. One Actions workflow (`tauri-apps/tauri-action`), run on `v*` tags, with two runners:
+- Source in the private repo `tuangatech/sticky-note`.
+- `check.yml` runs on each push to `main` and on pull requests, on a Windows and a macOS runner: UI type check and build, `rustfmt`, `clippy` and the tests. It makes no installers and uses no secrets. Changes to text and design files alone are skipped, as macOS minutes are costly on a private repo.
+- `release.yml` (`tauri-apps/tauri-action`) runs on `v*` tags, with two runners:
   - Windows: NSIS `-setup.exe`, installed per user (no administrator rights needed).
   - macOS: a universal `.dmg` (Apple Silicon and Intel), ad-hoc signed (`bundle.macOS.signingIdentity: "-"`).
 - Releases go to a separate **public** repo, `sticky-note-releases` (`owner` and `repo` inputs of `tauri-action`), because the app cannot download from a private one without carrying a GitHub token.
@@ -332,7 +334,9 @@ Connect the app to `http://127.0.0.1:8099` with that token. Development never wr
 | 4 | Sync engine and its tests | Reply table and race tests pass; works against local Andy |
 | 5 | List helpers | Ported cases pass |
 | 6 | Pin, autostart, shortcut, text size, Open backups | Checklist items pass on Windows |
-| 7 | CI, releases repo, signing key, updater | Both installers run; 0.1.0 updates itself to 0.1.1 on both |
+| 7 | Release workflow, releases repo, signing key, updater | Both installers run; 0.1.0 updates itself to 0.1.1 on both |
+
+The check workflow was added early, after step 1, so macOS compile errors show up as they are written.
 
 ## 12. Differences from section 12 of the Andy spec
 

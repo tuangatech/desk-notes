@@ -99,7 +99,7 @@ To run the Rust tests:
 cargo test --manifest-path src-tauri/Cargo.toml
 ```
 
-Each system can only build its own installer. A GitHub Actions workflow is planned to build both.
+Each system can only build its own installer. A GitHub Actions check builds and tests on both at each push to `main`; a release workflow for the installers is planned.
 
 ## Technical solution
 
