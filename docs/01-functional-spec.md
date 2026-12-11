@@ -1,6 +1,6 @@
 # Sticky Note: Functional Spec
 
-**Status:** draft for review, build started (window, tray, connection and sync) · **Owner:** Tuan · **Last updated:** 2026-12-10
+**Status:** draft for review, build steps 1 to 6 done, release workflow written, no release made yet; multiple notes designed (section 13), not built · **Owner:** Tuan · **Last updated:** 2026-12-10
 
 Related: [technical design](02-technical-design.md) · [Andy sticky spec](10-sticky-note.md) (the server and its API)
 
@@ -27,11 +27,13 @@ One plain-text note, always at hand on the owner's Windows laptop, Mac and iPhon
 
 ## 4. Scope
 
-**Version 1:** the sticky window, plain-text editing with list helpers, autosave, sync, offline use, conflict notice, Settings page, updates from inside the app, text size, note colour, tray / menu-bar icon, pin on top, start at login, one running instance.
+**Version 1:** the sticky window, plain-text editing with list helpers, autosave, sync, offline use, conflict notice, Settings page, upgrades by running a newer installer, text size, note colour, tray / menu-bar icon, pin on top, start at login, one running instance.
 
 **Later, only if wanted:** dark mode, opacity, automatic three-way merge, tickable `[ ]` checkboxes.
 
-**Not planned:** several notes, titles, markdown or rich text, real-time push, history browsing in the app, a native iOS app.
+**Next, designed and not built:** several notes, each in its own window ([section 13](#13-multiple-notes-designed-not-built)).
+
+**Not planned:** a title field, markdown or rich text, real-time push, history browsing in the app, a native iOS app.
 
 ## 5. User flows
 
@@ -77,9 +79,9 @@ The app keeps a copy of the note on each laptop and shows it whenever it exists.
 
 In Settings, change the address, enter the token for it and press **Connect**. If the new address does not accept it, the old connection stays. If it does, the old local copy is set aside (a file in the app data folder) and the new server's note is shown. Settings warns first when there is unsent text. This is only needed if Andy's address changes, or for testing against a local copy.
 
-### 5.9 Updating
+### 5.9 Upgrading
 
-The app looks for a new version when it starts and once a day. When there is one, the status line and Settings show "Update 1.1.0 available". Pressing **Update and restart** saves the note, downloads the new version, installs it and starts it again. Nothing is installed without that click. The first install is done by hand ([README](../README.md)).
+Settings shows the version and a **Releases** link, which opens the repository's releases page in the browser (the owner must be signed in to GitHub). To upgrade, download the installer there, **Quit** the app and run it. The app does not look for new versions. The first install is done the same way ([README](../README.md)).
 
 ## 6. Requirements
 
@@ -128,7 +130,7 @@ Opens in the same window, from the gear button or the tray menu. From the top: *
 | Always on top | on |
 | Andy address (the app adds `/api/sticky`) | `https://andy-service-production.up.railway.app` |
 | Token (`STICKY_API_TOKEN`), with **Connect** | empty |
-| Version, with **Check for updates** and **Update and restart** | |
+| Version, with a **Releases** link | |
 
 | ID | Requirement |
 |---|---|
@@ -138,13 +140,13 @@ Opens in the same window, from the gear button or the tray menu. From the top: *
 | C4 | Start at login |
 | C5 | Always on top is one setting, shared with the header pin and the tray menu |
 
-### 6.5 Updates and versions
+### 6.5 Versions and upgrades
+
 | ID | Requirement |
 |---|---|
 | U1 | Versions are `MAJOR.MINOR.PATCH` and shown in Settings (rules in the [technical design](02-technical-design.md#10-versions-build-and-release)) |
-| U2 | Only a newer version, signed with the owner's update key, is installed |
-| U3 | The note is saved on the laptop before an update is installed; settings, token and note are kept |
-| U4 | A failed or offline check changes nothing and does not interrupt typing |
+| U2 | **Releases** in Settings opens the repository's releases page |
+| U3 | Installing a newer version keeps the note, the token and the settings |
 
 ## 7. Status messages
 
@@ -164,15 +166,13 @@ Opens in the same window, from the gear button or the tray menu. From the top: *
 | Local copy was damaged at start | Local copy was damaged and set aside |
 | Local copy cannot be opened (read only until restart) | Can't read the local copy |
 | Writing to the laptop fails | Not saved on this computer, retrying… |
-| A newer version exists | Update 1.1.0 available |
-| Downloading or installing failed | Update failed, try again later |
 
 ## 8. Privacy and safety
 
 - The token is held in Windows Credential Manager or the macOS Keychain, and sent only to the server address it was saved with.
 - The note's text is kept unencrypted in the app's data folder on each laptop (and, as already accepted, on the server and in its backups).
 - The note text appears in no log.
-- Updates are downloaded from a public repository that holds only installers. They contain no token and no note text; the server address is visible in them.
+- The app downloads no new versions by itself. Installers are in the releases of its private GitHub repository.
 - There is no end-to-end encryption: the text travels over HTTPS, but Andy and Railway can read it. Findings and actions are in the [security review](02-technical-design.md#14-security-review).
 
 ## 9. iPhone
@@ -192,7 +192,7 @@ Limits today:
 - **Windows virtual desktops:** the app cannot put itself on all of them. It may be possible by hand from Task View (not tested).
 - **Fullscreen:** the window does not appear over a fullscreen macOS app or an exclusive-fullscreen game.
 - **Unsigned app:** Windows and macOS warn the first time it is opened.
-- **Deleted text:** clearing or overwriting the note leaves no backup unless two devices clashed.
+- **Deleted text:** Andy keeps replaced text as backups after a large removal and about hourly while text changes ([Andy spec, section 5](10-sticky-note.md)). A small change soon after a backup is not kept. Whether the live server already does this was not checked.
 
 ## 11. Acceptance checklist
 
@@ -208,7 +208,7 @@ To be run on both Windows and Mac.
 - [ ] The pin button, tray menu and Settings always agree on Always on top.
 - [ ] Text size changes with the keys and is the same after a restart.
 - [ ] **Open backups** opens the page in the browser.
-- [ ] An installed older version updates itself, keeping the note, the token and the settings.
+- [ ] A newer version installed over an older one keeps the note, the token and the settings.
 - [ ] The token is found in the keychain and in no file or log.
 - [ ] Bullets, numbering and Tab behave like the web page; Vietnamese Telex types correctly.
 
@@ -222,7 +222,106 @@ Confirmed with the owner on 2026-12-10.
 | Settings | A Settings page with address, token, start at login and always on top (6.4, 5.8) |
 | Icon | Sample A, the folded note; Dock icon shown on macOS |
 | Start at login | Off until turned on |
-| Updates | From inside the app, on a click; installers in a separate public repository |
+| Upgrades | By hand: download the installer from this repository's releases and run it. No updater in the app and no second repository, as there is one user and releases are rare |
 | Extra features in version 1 | Text size, Open backups |
 | Show/hide shortcut | None (removed by the owner after trying step 6) |
 | Disconnect button | None |
+| Several notes | One window for each note (section 13) |
+| Colour and pin with several notes | Each note has its own, remembered on each computer |
+| Settings with several notes | In one **All notes** window, not on each note |
+
+## 13. Multiple notes (designed, not built)
+
+Sections 1 to 12 describe the app with one note. This section says what changes. It needs [section 13 of the Andy spec](10-sticky-note.md#13-multiple-notes-designed-not-built), which is not built either. How it will be built: [technical design, section 15](02-technical-design.md#15-multiple-notes-designed-not-built).
+
+### 13.1 Notes
+
+- At most 20, each in its own window. There is no title field: a note is named by its first non-blank line.
+- The note that exists today is the **main** note. It cannot be deleted.
+- A note is **open** (on the desktop) or **closed** (put away, still listed in **All notes**).
+
+### 13.2 Note window
+
+The header has **+** on the left and **⋯**, **pin** and **−** on the right. It has no title and no gear. The buttons show only on the window in use (focused, or under the pointer). The window's name in the taskbar and Alt+Tab is the note's first line, or "New note" while it is empty.
+
+| Control | Does |
+|---|---|
+| **+** | Opens a new note beside this one, blue and pinned |
+| **⋯** | The seven colours, **All notes**, and **Delete** (not on the main note) |
+| **Pin** | Keeps this note on top |
+| **−** | Closes this note |
+
+- Place, size, colour, pin and open or closed are remembered for each note, on that computer only. Text size is one setting for all notes.
+- Ctrl (Cmd on Mac) + N opens a new note. Ctrl/Cmd + W and Alt+F4 close the note.
+- Each note has its own status line, with the messages of section 7.
+- Nothing is sent for a new note until something is typed. Closing one that is still empty discards it.
+- With 20 notes, **+** says so and opens nothing.
+
+### 13.3 All notes window
+
+Opened from **⋯** or the tray. Its header has the title **All notes**, **+**, the gear and **hide**. It stays above the notes while open.
+
+- One row for each note, newest change first: its colour, its first line, and **Not saved** when it has unsent text.
+- Clicking a row opens the note, or brings it forward. A row also has **Delete**, except the main note's.
+- The gear shows the Settings page in this window, with a back arrow. It is the page of 6.4 without **Always on top**.
+- At first run this window opens on Settings, and the main note opens once connected.
+
+### 13.4 Tray, start and quit
+
+- **Left click:** if every open note is visible and pinned, hides them all; otherwise brings them all forward. This does not close them. With no note open, it opens the one closed last.
+- **Menu:** Show all, New note, All notes, Pin on top, Open backups, Settings, Quit. **Pin on top** is checked when every note is pinned; clicking it pins all, or unpins all when all are pinned.
+- **Start:** the open notes come back. Starting the app a second time brings them all forward.
+- **Quit:** every note is saved on the laptop and tries to send, waiting about 2 seconds at most in total.
+
+### 13.5 Notes across devices
+
+- A note made on another device appears in **All notes**. No window opens by itself.
+- A note deleted on another device closes here and leaves the list. If it has unsent text here, the text is sent and the note comes back.
+- The conflict notice belongs to the note it happened in.
+- "Signed out" and "Locked" apply to every note at once.
+- A note never opened on this computer cannot be opened while offline.
+- If a 21st note is made (offline, say), it stays on the laptop with "Not saved: 20 notes already" and is sent after one is deleted.
+- **Open backups** opens the web page's list of notes.
+
+### 13.6 Delete
+
+- Asks first. A deleted note can be restored on the web page (**Show deleted**). **Delete forever** is on the web page only.
+- Unsent text is sent before the note is deleted, so a restored note has it.
+- Needs a connection ("Can't delete while offline"), except for a note that was never sent.
+
+### 13.7 Changing the server
+
+Connecting to another address closes the note windows, sets aside every local copy and opens the new server's main note. Settings warns first when any note has unsent text. A new token for the same address leaves the notes as they are.
+
+### 13.8 Moving from one note
+
+At the first start of the new version the existing note is the main note, with its place, size, colour, pin and any unsent text. Nothing has to be done by hand.
+
+### 13.9 What this replaces
+
+W2 (header), W3 and W11 (pin and colour become per note), W5 (tray), 5.6 (closing), 6.4 (Settings moves to **All notes**) and C5 (the Always on top switch goes).
+
+### 13.10 Privacy
+
+- A note's first line is its window's name, so it can be seen in the taskbar, in Alt+Tab, when sharing the screen, and by other programs.
+- A note deleted elsewhere is kept on this computer as a set-aside file, even after **Delete forever**.
+
+### 13.11 Acceptance checklist
+
+- [ ] Three open notes come back after **Quit** with their place, size, colour and pin.
+- [ ] Typing in one note never changes another.
+- [ ] A note closed right after typing still sends its text.
+- [ ] With the server stopped: type in two notes, quit, start the server and the app; both arrive.
+- [ ] A rejected token with several notes open is tried once, with no lockout.
+- [ ] A note made on the web appears in **All notes** within 30 seconds, and no window opens.
+- [ ] A note deleted on the web closes here; one with unsent text comes back.
+- [ ] A note deleted here can be restored on the web.
+- [ ] The existing note survives the update with its text, place and colour.
+
+### 13.12 Chosen while writing, to confirm
+
+- Text size stays one setting for all notes.
+- The tray menu has no list of notes; **All notes** is the list.
+- A note never opened on this computer cannot be opened offline (13.5).
+- A note's first line names its window (13.10).
+- Local copies of notes deleted elsewhere are kept, not erased (13.10).

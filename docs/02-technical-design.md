@@ -1,6 +1,6 @@
 # Sticky Note: Technical Design
 
-**Status:** build steps 1 to 6 done on Windows, not yet tried on macOS · **Last updated:** 2026-12-10
+**Status:** build steps 1 to 6 done on Windows; step 7 written, no release made yet; not yet tried on macOS; multiple notes designed (section 15), not built · **Last updated:** 2026-12-10
 
 Related: [functional spec](01-functional-spec.md) · [Andy sticky spec](10-sticky-note.md)
 
@@ -23,13 +23,12 @@ Versions, latest stable on 2026-12-10:
 | Part | Version | Notes |
 |---|---|---|
 | Node (build only) | 26 LTS; 24 LTS also works | Node 20 reached end of life in April 2026 |
-| Rust (build only) | current stable, at least 1.94 | Tauri's updater requires 1.94 |
+| Rust (build only) | current stable, at least 1.94 | the minimum set in `Cargo.toml` |
 | `tauri`, `tauri-build` | 2.13, 2.8 | Stay on 2: 3.0 is still alpha |
 | `tauri-plugin-window-state` | 2.5 | |
 | `tauri-plugin-autostart` | 2.7 | and `@tauri-apps/plugin-autostart` 2.7 |
 | `tauri-plugin-single-instance` | 2.5 | |
-| `tauri-plugin-opener` | 2.7 | used from Rust only, for `open_web` |
-| `tauri-plugin-updater` | 2.14 | used from Rust only |
+| `tauri-plugin-opener` | 2.7 | used from Rust only, for `open_web` and `open_releases` |
 | `keyring` | 4.2 | default features cover Windows and macOS |
 | `reqwest` | 0.13 | with `json`; TLS is on by default |
 | `serde`, `serde_json`, `url` | 1, 1, 2 | |
@@ -43,7 +42,7 @@ Memory, measured on Windows at step 1 (empty window): about 150 MB private memor
 Keeping them current:
 - Commit `Cargo.lock` and `package-lock.json`.
 - `package.json` declares `"engines": { "node": "^24 || >=26" }`, and `.nvmrc` says `26`.
-- CI runs `npm audit` on every check; `cargo audit` is added with the release workflow.
+- CI runs `npm audit` on every check; `cargo audit` is not run yet.
 
 ## 2. Architecture
 
@@ -91,9 +90,9 @@ sticky-note/
 ├── scripts/               stand-in-server.mjs, a server that fails on request
 ├── src-tauri/
 │   ├── Cargo.toml · tauri.conf.json · capabilities/default.json
-│   ├── src/               main.rs, lib.rs, window.rs, tray.rs, api.rs, secrets.rs, state.rs, web.rs, color.rs, updates.rs
+│   ├── src/               main.rs, lib.rs, window.rs, tray.rs, api.rs, secrets.rs, state.rs, web.rs, color.rs
 │   └── icons/
-├── tests/                 sync, session, buffer and andy tests; sticky-list.test.ts
+├── tests/                 sync, session, buffer, preferences and andy tests; sticky-list.test.ts
 └── .github/workflows/     check.yml (every push), release.yml (tags)
 ```
 
@@ -113,8 +112,7 @@ sticky-note/
 | `set_aside_state(name)` | Renames a damaged or outdated file, adding the time in milliseconds (`buffer-<time>.json`) |
 | `open_web(backup_id?)` | Opens `/sticky` or `/sticky/backups/<id>` on the saved server in the default browser |
 | `quit_app()` | Exits after the UI has flushed |
-| `check_update()` | The newer version and its notes, or none |
-| `install_update()` | Downloads, verifies and installs it, then restarts |
+| `open_releases()` | Opens this repository's releases page in the default browser; the address is fixed in Rust |
 
 `sticky_get` and `sticky_put` return:
 
@@ -133,7 +131,6 @@ type ApiResult = { status: number; retryAfter: number | null; body: Record<strin
 - Timeout 10 seconds; certificate checks always on. A request to `127.0.0.1` never goes through a system proxy, which would see the token in clear.
 - The token is trimmed and must be printable ASCII without spaces.
 - Rust keeps the connection in memory after reading it once, so the keychain is not opened at every poll (on macOS that can prompt).
-- The update address and public key are built into the app and cannot be changed from the UI.
 
 ### 4.3 Files
 
@@ -151,7 +148,7 @@ type ApiResult = { status: number; retryAfter: number | null; body: Record<strin
 - **Position and size** are kept by `window-state` in `.window-state.json`. The plugin writes that file only on a clean exit, so the app also saves on hide and whenever the window loses focus. A crash, a kill or a Windows shutdown then keeps the last place. A place on a monitor that is gone is ignored and the window opens centred.
 - Tray icon: a left click hides the window when it is visible and pinned, and otherwise shows and focuses it (an unpinned window may be covered, so a click must bring it forward). A right click opens the menu. Same on both systems.
 - A second start shows the running window (`single-instance`); this also stops two copies writing the same files. On macOS a click on the Dock icon shows it too.
-- Plugins: `window-state` (position and size only), `single-instance`, `autostart` and `opener`; `updater` arrives with its build step.
+- Plugins: `window-state` (position and size only), `single-instance`, `autostart` and `opener`.
 - Tray menu: Show, Pin on top, Open backups (disabled without a connection), Settings, Quit. An item is added when its feature is built.
 - At start the UI reads `settings.json` and applies the pin, the text size and the colour; until then the window is pinned, as in `tauri.conf.json`.
 - The colours are CSS variables in `styles.css`, chosen by `data-color` on the root element. `public/color.js` applies the last one before the first paint, from a copy in `localStorage`; `settings.json` is the record. `color.rs` repeats the seven note colours for the window background, and a test keeps the two the same.
@@ -289,7 +286,7 @@ Full rules are in the [Andy spec, sections 4, 5 and 11](10-sticky-note.md). No s
 - **Rust:** address rules, atomic write, and requests against a stand-in server on `127.0.0.1` (status mapping, no redirects, nothing saved after a refusal). Two tests are skipped by default: one against a local Andy and one that writes to the real keychain under a test name (`cargo test -- --ignored`).
 - **Failing server, by hand:** `node scripts/stand-in-server.mjs` is a pretend Andy on `127.0.0.1:8098` that answers with any error code typed into it. Connecting the app to it replaces the saved connection, so connect to Andy again afterwards.
 - **Editing rule:** read only without a connection; editable when offline or after `401`.
-- **Updates:** before the first release, install 0.1.0 and let it update to 0.1.1 on both systems.
+- **Upgrades:** once on each system, install a newer version over an older one and check that the note, the token and the settings are still there.
 - **By hand:** the [acceptance checklist](01-functional-spec.md#11-acceptance-checklist).
 
 ### Local Andy for development
@@ -317,38 +314,34 @@ The Rust test against that server (it saves, so it refuses any other host): set 
 | MAJOR (**2**.0.0) | A change that needs action by hand, such as reconnecting or reinstalling |
 
 - Development starts at `0.1.0`. `1.0.0` is the first version that passes the acceptance checklist on Windows and Mac.
-- **One source:** `version` in `package.json`. `tauri.conf.json` has `"version": "../package.json"`, so the app, the installers and the update file all take it from there. The version in `Cargo.toml` stays `0.0.0` and is not used.
+- **One source:** `version` in `package.json`. `tauri.conf.json` has `"version": "../package.json"`, so the app and the installers take it from there. The version in `Cargo.toml` stays `0.0.0` and is not used.
 - A git tag `vX.Y.Z` marks each release. CI fails if the tag and `package.json` differ.
 - The `schema` number inside `buffer.json` and `settings.json` is separate. It changes only when a file's layout does, and the new version must read the old layout.
-- An update only moves forward. To undo a bad release, publish a higher PATCH.
+- To undo a bad release, publish a higher PATCH.
 
 ### 10.2 Release steps
 
 1. Add the changes to `CHANGELOG.md` and commit.
 2. `npm version patch` (or `minor`, `major`): bumps the number, commits and tags.
 3. `git push --follow-tags`.
-4. CI builds both installers, signs the update files and creates a **draft** release in the releases repository.
-5. Try the installers, then publish the draft. Installed apps see only published releases.
+4. CI builds both installers and publishes them as a release in this repository. It stops at once if the tag differs from `package.json`.
+
+The first release has nothing to bump: `git tag v0.1.0`, then `git push origin v0.1.0`. Nothing has to be set up beforehand: the workflow writes the release with GitHub's own token for the run.
 
 ### 10.3 Build
 
 - Source in the private repo `tuangatech/sticky-note`.
 - `check.yml` runs on each push to `main` and on pull requests, on a Windows and a macOS runner: UI type check and build, `rustfmt`, `clippy` and the tests. It makes no installers and uses no secrets. Changes to text and design files alone are skipped, as macOS minutes are costly on a private repo.
-- `release.yml` (`tauri-apps/tauri-action`) runs on `v*` tags, with two runners:
+- `release.yml` (`tauri-apps/tauri-action`) runs on `v*` tags, with two runners, one after the other so that both add to the same release:
   - Windows: NSIS `-setup.exe`, installed per user (no administrator rights needed).
   - macOS: a universal `.dmg` (Apple Silicon and Intel), ad-hoc signed (`bundle.macOS.signingIdentity: "-"`).
-- Releases go to a separate **public** repo, `sticky-note-releases` (`owner` and `repo` inputs of `tauri-action`), because the app cannot download from a private one without carrying a GitHub token.
-- Secrets in the source repo: the update signing key and its password, and a token that can write releases to the releases repo only.
+- The releases are in the source repository, which is private. The workflow needs no secrets of its own, and its third-party actions are pinned to a commit, as it can write to the repository.
 - Users install neither Node nor Rust: the app is a compiled program. It uses the system web view (WebView2 on Windows, which Windows 11 includes and the installer fetches if missing; WebKit on macOS).
 - No paid certificates. Each system warns on first open; the steps are in the [README](../README.md).
 
-### 10.4 Updates
+### 10.4 Upgrading
 
-- `tauri-plugin-updater`, used from Rust only, with `bundle.createUpdaterArtifacts: true`.
-- Endpoint, fixed in `tauri.conf.json`: `https://github.com/<owner>/sticky-note-releases/releases/latest/download/latest.json` (written by `tauri-action`).
-- Updates are signed with a free key made by `tauri signer generate`. The public half is in `tauri.conf.json`. The private half goes in GitHub secrets, with a backup outside the repo. **If it is lost, installed apps cannot be updated.**
-- Check at start and once a day. Install only on **Update and restart**: the UI writes the buffer, tries one push (2 seconds at most), then calls `install_update()`.
-- Windows: `installMode: "passive"`; the installer closes the app. macOS: the app bundle is replaced and the app restarts.
+The app does not update itself. **Releases** in Settings opens the releases page; the owner downloads the installer, quits the app and runs it. The data folder and the keychain entry are found by the app's identifier, so they carry over. As the installers are not signed with a paid certificate, each downloaded one is warned about like the first.
 
 ## 11. Build order
 
@@ -360,9 +353,11 @@ The Rust test against that server (it saves, so it refuses any other host): set 
 | 4 | Sync engine and its tests. The conflict notice has no link until step 6 | Reply table and race tests pass; works against local Andy |
 | 5 | List helpers | Ported cases pass |
 | 6 | Pin, autostart, text size, Open backups | Checklist items pass on Windows |
-| 7 | Release workflow, releases repo, signing key, updater | Both installers run; 0.1.0 updates itself to 0.1.1 on both |
+| 7 | Release workflow and the **Releases** link | Both installers run; installing a newer version keeps the note, token and settings |
 
 The check workflow was added early, after step 1, so macOS compile errors show up as they are written.
+
+The steps for multiple notes, which come after step 7, are in section 15.9.
 
 ## 12. Differences from section 12 of the Andy spec
 
@@ -373,11 +368,14 @@ The check workflow was added early, after step 1, so macOS compile errors show u
 | One buffer write at a time | Overlapping writes could leave older text on disk |
 | `sticky-list.js` copied unchanged, not converted to TypeScript | Avoids the two copies drifting |
 | `connect` tests before saving; separate `sticky_get` / `sticky_put` | A bad token is never stored; simpler checks |
-| Updates and text size in version 1 | Wanted by the owner; without an updater, version 1 copies would need updating by hand |
+| Text size in version 1 | Wanted by the owner |
+| No updater in the app | One user and rare releases. The app could not read a private repository without carrying a token, and the owner wants no second repository |
 | Windows virtual desktops not covered | Tauri does not support it there |
 | macOS first open uses **Open Anyway** in System Settings | Apple's current instructions; the older right-click method is not listed |
 
 ## 13. Not yet verified
+
+Step 7 is not yet tried: the release workflow has not run, so neither installer it makes has been run, and no version has been installed over an older one.
 
 Step 6 has unit tests (`tests/preferences.test.ts`, `web.rs`, `window.rs`), and the controls were run in a browser with a stand-in for the Rust side. The owner confirmed on 2026-12-10 that the pin, start at login, text size and **Open backups** work in the real app, then had the show/hide shortcut removed and the Settings page rearranged; and confirmed the new layout. The page was then redesigned again (titled header, switches, connection state, version), run in a browser with a stand-in for the Rust side, and then approved by the owner.
 
@@ -414,15 +412,119 @@ Done 2026-12-10 by reading Andy's `webapp/auth.py`, `webapp/main.py` and `webapp
 **Not protected**
 
 - **No end-to-end encryption.** Andy and Railway see the text. It is stored unencrypted on the server, in the weekly backups to Cloudflare R2 and on each laptop.
-- **Deleted text has no history.** The server keeps a backup only when a save's `base_version` is out of date. Clearing the note, by mistake, through a bug or with a stolen token, is saved with no backup; the weekly R2 copy is all that is left.
+- **History is partial.** Andy's spec v1.1 keeps replaced text after a large removal and about hourly while text changes; a small change soon after a backup is not kept. This review was done before v1.1, and whether the live server runs it was not checked.
 - **The web page loads Tailwind from a public CDN** with no integrity check, so a tampered script could read the note there. The desktop app loads no remote code.
 - **A program running as you** can read the token from Windows Credential Manager, and the local copy from disk.
-- **The update signing key and the GitHub account** can put code into every installed app.
+- **The GitHub account** can replace the installers that get downloaded.
 
 **To do**
 
 | Where | Action |
 |---|---|
-| Andy repo | Keep a history of replaced text, not only on conflicts: [proposal](11-andy-note-history-proposal.md). Andy's spec has it as v1.1, specified but not built (seen 2026-12-10) |
+| Andy repo | History of replaced text ([proposal](11-andy-note-history-proposal.md)): built there as v1.1 (seen 2026-12-10). Check that it is deployed |
 | Owner | Long, unique web password; two-factor sign-in on Railway and GitHub; BitLocker and FileVault on |
-| `release.yml` | Pin third-party actions to a commit, as that workflow holds secrets |
+
+## 15. Multiple notes (designed, not built)
+
+What it does: [functional spec, section 13](01-functional-spec.md#13-multiple-notes-designed-not-built). Server: [Andy spec, section 13](10-sticky-note.md#13-multiple-notes-designed-not-built), also not built; open points are in [12](12-andy-multiple-notes-questions.md). Sections 1 to 14 describe the app with one note.
+
+### 15.1 Windows
+
+All created from Rust.
+
+| Label | Page | Exists |
+|---|---|---|
+| `main` | `index.html` | The main note, while open or with unsent text |
+| `note-<uid>` | `index.html` | Any other note, the same |
+| `notes` | `notes.html` | **All notes** and Settings, created when asked for |
+
+- Keeping the label `main` keeps that window's saved place.
+- Closing a note hides its window and destroys it once nothing is unsent. Hiding from the tray only hides.
+- At start: a window for each open note, and a hidden one for each local copy with unsent text.
+- Rust gives a window its colour before the first paint. `color.js` can no longer use `localStorage`, which all windows share.
+
+### 15.2 Local data
+
+One writer for each file.
+
+| Data | File | Written by |
+|---|---|---|
+| Main note | `buffer.json`, unchanged | its window |
+| Another note | `note-<uid>.json` | its window |
+| Colour, pin, open or closed for each note; text size | `settings.json` | Rust only |
+| Last list of notes and its `ETag` | `notes.json` | Rust only |
+
+- `settings.json` becomes `schema: 2`: `{ schema, font_size, notes: { <uid>: { color, pinned, open } } }`. The colour and pin of schema 1 become those of `main`.
+- Set-aside files get a name starting with `old-`, so they are never read as notes.
+- A note's copy gains `created_here` (absent means false; `schema` stays 1). It is true from **+** until the server first accepts the note. The note is editable when connected, `server_url` matches, and `base_version > 0` **or** `created_here`. Without this, a new note (`base_version` 0) would be read only and never sent. A `created_here` note is not fetched.
+
+### 15.3 Rust commands
+
+**A note window never names its note.** Rust takes the uid from the calling window's label for every read, write and request, so a window cannot save into another note.
+
+| Command | Does |
+|---|---|
+| `sticky_get`, `sticky_put` | As today, on `/api/sticky/notes/{uid}` |
+| `read_note`, `write_note`, `set_aside_note` | The window's own file (replace `read_state` and `write_state` for the note) |
+| `list_notes()` | The last list, plus local notes with unsent text that are not on it |
+| `new_note()`, `open_note(uid)` | Creates or focuses a window |
+| `delete_note(uid?)` | A note window deletes its own; only `notes` may name one |
+| `set_pinned`, `set_color`, `set_font_size` | Rust writes `settings.json` and tells the windows |
+| `open_web(backup_id?)` | `/sticky`, or one backup |
+| `quit_ready()` | Replaces `quit_app` |
+
+- A uid is letters, digits and dashes, at most 36 characters. It is checked before it is used in a file name or an address.
+- `connect` tests `GET /api/sticky/notes` and saves only on a `200` with a list, so an Andy without section 13 is refused. The list is a JSON array; `ApiResult` reads only objects today.
+- Capabilities cover `main`, `note-*` and `notes`. Only `notes` gets the autostart calls.
+
+### 15.4 Rules shared by all notes
+
+Each window has its own sync engine, but the token is one, and wrong tries lock the API. `api.rs` therefore:
+
+- after a `401`, answers `401` without sending, until a successful `connect`;
+- after a `429`, answers `429` with the time left, without sending;
+- until one request has succeeded since the start, sends one at a time, so a revoked token is tried once.
+
+The backoff for an unreachable server stays in each engine.
+
+### 15.5 The list and sync
+
+Rust polls `GET /api/sticky/notes` every 30 s and when a window gets the focus, sends the `ETag` back as it came, and tells every window the outcome. Rust's timer is not slowed in a hidden window.
+
+Changes to `sync.ts`:
+
+- No 30 s poll of its own. A listed version that differs from `seen_version` starts today's `poll()`, with its rules unchanged.
+- A list that arrives after the server was unreachable sends unsent text, as a good poll does today.
+- A `409` on a new note shows "Not saved: 20 notes already" and is retried once the list has fewer than 20.
+- **A note missing from the list is not closed on that alone.** Its window asks for its own note, and only a "deleted" answer closes it, and only with nothing unsent. A stale or wrong list, or a note created a moment ago, therefore closes nothing. The main note is never closed this way. The local file is set aside.
+
+### 15.6 Delete, quit, another server
+
+- **Delete:** a note with a window sends its unsent text first; if that fails, nothing is deleted. After the server accepts the delete, the file is set aside and the window destroyed. A never-sent note is removed locally.
+- **Quit:** `flush-and-quit` goes to every note window. Rust exits when all have answered `quit_ready`, or after 3 s.
+- **Another address:** Rust has the note windows write and close, sets aside every note file and opens `main`. If the app stops partway, today's rule covers it: a copy with another `server_url` is set aside when next loaded.
+- **Same address, new token:** each window restarts its engine.
+
+### 15.7 To try first
+
+Whether a hidden web view keeps its timers and receives events on time, above all on macOS. It matters for a closed note that is still retrying. If it does not hold, the engines move into one hidden window and the note windows only show text; that is a different build, so it is settled before any other step. Memory for each extra window is not measured either.
+
+### 15.8 Security
+
+- The token can now create and soft delete notes. It cannot delete forever.
+- A window's name holds the note's first line, which other programs can read.
+
+### 15.9 Build order
+
+After step 7.
+
+| Step | Content | Done when |
+|---|---|---|
+| N1 | Try a second and a hidden window (15.7) | Timers and events measured on Windows; macOS when a Mac is at hand |
+| N2 | Rust: files for each note, new calls, list poll, shared rules | `cargo test`, with cases for the shared rules, uid check and file per window |
+| N3 | Sync engine changes | vitest: listed versions, deleted notes, `409`, `created_here` |
+| N4 | Note windows, header, tray, start and quit, move from one note | The existing note keeps its text, place and colour |
+| N5 | **All notes**, Settings moved, delete | Works against the stand-in server |
+| N6 | Against a local Andy with section 13 | [Checklist 13.11](01-functional-spec.md#1311-acceptance-checklist) passes |
+
+The stand-in server needs the new routes for N5. N6 needs Andy's section 13 built.
