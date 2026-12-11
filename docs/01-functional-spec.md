@@ -1,6 +1,6 @@
 # DeskNotes: Functional Spec
 
-**Status:** build steps 1 to 7 done, v0.2.0 released on 2026-12-11, not yet tried on macOS; several notes and snapping built (section 13), snapping not yet on macOS · **Owner:** Tuan · **Last updated:** 2026-12-11
+**Status:** build steps 1 to 7 done, v0.2.0 released on 2026-12-11, not yet tried on macOS; several notes and snapping built (section 13), snapping on macOS not yet tried on a Mac · **Owner:** Tuan · **Last updated:** 2026-12-11
 
 Related: [technical design](02-technical-design.md) · [Andy sticky spec](03-andy-spec.md) (the server and its API)
 
@@ -34,11 +34,11 @@ One plain-text note, always at hand on the owner's Windows laptop, Mac and iPhon
 - Autosave, sync with Andy about every 30 seconds, offline use, and a conflict notice with backups.
 - Several notes, each in its own window, up to 20, with an **All notes** window to list, open and delete them ([section 13](#13-multiple-notes)).
 - Note colours, including a dark one (charcoal), shared between computers through Andy.
-- Snapping: a note let go near another note or a screen edge moves into place ([13.2](#132-note-window)). Windows only so far.
+- Snapping: a note let go near another note or a screen edge moves into place ([13.2](#132-note-window)). Checked on Windows; built for macOS but not yet tried on a Mac.
 - A Settings page: Andy address and token, start at login, version and a link to releases.
 - Start at login, one running instance, and upgrades by running a newer installer.
 
-**Next, designed and not built:** snapping on macOS.
+**Next:** try the app, and snapping, on a Mac.
 
 **Later, only if wanted:** opacity, automatic three-way merge, tickable `[ ]` checkboxes.
 

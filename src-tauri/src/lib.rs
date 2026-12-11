@@ -1,5 +1,8 @@
 mod api;
 mod color;
+// Used on macOS only; built everywhere so its tests run everywhere.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+mod drag;
 mod notes;
 mod notes_list;
 mod secrets;
