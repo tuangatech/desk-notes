@@ -1,0 +1,50 @@
+// What the Rust commands answer with, and how to read it. No DOM or Tauri imports.
+
+export type ApiResult = {
+  /** 0 for a network error or a timeout. */
+  status: number;
+  retryAfter: number | null;
+  /** Null when the reply is not JSON. */
+  body: Record<string, unknown> | null;
+};
+
+export type ServerNote = { content: string; version: number };
+
+/** The note in a reply, or null when the reply is anything else. */
+export function serverNote(result: ApiResult): ServerNote | null {
+  const { content, version } = result.body ?? {};
+  if (result.status !== 200 || typeof content !== "string" || typeof version !== "number") {
+    return null;
+  }
+  return { content: content.replace(/\r\n?/g, "\n"), version };
+}
+
+/** What to tell the owner when connecting does not give the note. */
+export function problem(result: ApiResult): string {
+  if (result.status === 0) return "Can't reach the server";
+  if (result.status === 401) return "Token rejected";
+  if (result.status === 429) {
+    const minutes = Math.ceil((result.retryAfter ?? 60) / 60);
+    return `Locked after wrong tries. Try again in ${minutes} min`;
+  }
+  if (result.status >= 500) return "The server is not available, try again";
+  return "No note at that address";
+}
+
+/**
+ * Where the cursor belongs after the text changed under it: it stays with the text around it,
+ * moving along when something was added or removed before it.
+ */
+export function movedCursor(before: string, after: string, position: number): number {
+  const limit = Math.min(before.length, after.length);
+  let start = 0;
+  while (start < limit && before[start] === after[start]) start += 1;
+  if (position <= start) return position;
+  let end = 0;
+  while (end < limit - start && before[before.length - 1 - end] === after[after.length - 1 - end]) {
+    end += 1;
+  }
+  if (position >= before.length - end) return position + after.length - before.length;
+  // Inside the changed part: the end of the new part is as near as there is.
+  return after.length - end;
+}

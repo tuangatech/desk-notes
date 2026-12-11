@@ -1,6 +1,6 @@
 # Sticky Note: Technical Design
 
-**Status:** build steps 1 to 3 done on Windows, not yet tried on macOS · **Last updated:** 2026-12-10
+**Status:** build steps 1 to 4 done on Windows, not yet tried on macOS · **Last updated:** 2026-12-10
 
 Related: [functional spec](01-functional-spec.md) · [Andy sticky spec](10-sticky-note.md)
 
@@ -74,6 +74,7 @@ sticky-note/
 ├── src/
 │   ├── main.ts            wiring: editor events, timers, status line
 │   ├── sync.ts            sync engine; no DOM, no Tauri imports
+│   ├── reply.ts           reads the commands' replies; where the cursor goes
 │   ├── api.ts             wraps the Rust commands
 │   ├── buffer.ts          local copy, one write at a time
 │   ├── session.ts         which copy is on screen and whether it can be edited
@@ -87,7 +88,7 @@ sticky-note/
 │   ├── Cargo.toml · tauri.conf.json · capabilities/default.json
 │   ├── src/               main.rs, lib.rs, window.rs, tray.rs, api.rs, secrets.rs, state.rs, updates.rs
 │   └── icons/
-├── tests/                 sync.test.ts, buffer.test.ts, sticky-list.test.ts
+├── tests/                 sync, session, buffer and andy tests; sticky-list.test.ts
 └── .github/workflows/     check.yml (every push), release.yml (tags)
 ```
 
@@ -161,7 +162,7 @@ type ApiResult = { status: number; retryAfter: number | null; body: Record<strin
 
 ### 4.6 Quit
 
-Tray **Quit** sends `flush-and-quit` to the UI. The UI finishes the local write, tries one push (2 seconds at most; from step 4), then calls `quit_app()`. If the UI does not answer within 3 seconds, Rust exits anyway.
+Tray **Quit** sends `flush-and-quit` to the UI. The UI finishes the local write, tries one push (2 seconds at most), then calls `quit_app()`. If the UI does not answer within 3 seconds, Rust exits anyway.
 
 Other ways of ending the app (`Cmd+Q`, signing out, shutting down) skip this step. Each change is already on disk by then, so only a write still running can be lost.
 
@@ -173,7 +174,7 @@ Other ways of ending the app (`Cmd+Q`, signing out, shutting down) skip this ste
 { "schema": 1, "server_url": "https://…", "text": "…", "base_version": 10, "synced_text": "…", "dirty": false }
 ```
 
-`server_url` is `null` and `base_version` is `0` until a connection exists.
+`server_url` is `null` until a connection exists. `base_version` is `0` until the server's note has arrived; its versions start at 1.
 
 `settings.json`
 
@@ -186,16 +187,16 @@ Rules:
 - A failed write is retried every second, with the newest text, and the status line says so.
 - A file that cannot be parsed is set aside, never overwritten. If it cannot be read or set aside, the editor stays read only, so typing cannot replace it.
 - If the saved `server_url` differs from a newly accepted one (`null` counts as different), the buffer is set aside and the new server's note is loaded. Text typed before the first connection is therefore never sent. A failed `connect` changes nothing.
-- The editor can be edited only when `connection()` returns an address **and** the local copy has that same `server_url`. So it is read only before the first connection, after a disconnect, when the keychain cannot be read, and until the note of a new server has arrived. A rejected token, being offline or a server error leave it editable.
+- The editor can be edited only when `connection()` returns an address, the local copy has that same `server_url` **and** its `base_version` is above 0. So it is read only before the first connection, after a disconnect, when the keychain cannot be read, and until the note of a new server has arrived. A rejected token, being offline or a server error leave it editable.
 - With no connection yet, the app opens the Settings page. When the copy belongs to another server (the app stopped between saving the connection and writing the copy), the same set-aside rule applies at the next start.
 
 ## 6. Sync engine (`sync.ts`)
 
-Takes `api`, `buffer`, `editor` and `clock` as parameters, so every rule is testable with fakes.
+Takes the note, `api`, a save function and the editor as parameters, so every rule is testable with fakes (timers and the clock are the platform's, faked in tests). `session.ts` makes one engine for each connection and stops it on disconnect or reconnect: a reply that arrives afterwards is ignored, and the in-memory state starts fresh. All requests after `connect` go through the engine.
 
 **State.** Saved: `text`, `base_version`, `synced_text`, `dirty`. In memory: `seen_version`, `inflight`, `again`, `save_seq`, `auth_lost`, `wait_until`, `locked_until`, `retry_index`, `refused_text`.
 
-Line endings are turned into LF before comparing or sending.
+Line endings are turned into LF before comparing or sending. A copy with `base_version` 0 starts with `seen_version` 0, so its first poll brings the note.
 
 ```
 start:
@@ -251,7 +252,13 @@ Character count for the length limit is by code point (`[...text].length`), as t
 | `413`, `415`, `422`, any other status (push) | `refused_text = sent`; do not retry until the text changes |
 | any other status (poll) | ignore; the next poll tries again |
 
-Focus, show and the `online` event clear `wait_until`, but never `locked_until`.
+Focus, show and the `online` event clear `wait_until`, but never `locked_until`. They then push, and poll if there is nothing to push. Leaving the window or hiding it pushes at once.
+
+A poll that fails only marks the server unreachable; waits and retries belong to saves. A poll that finds the server again sends unsent text at once.
+
+**Newer text on screen.** The cursor stays with the text around it: it moves along when text was added or removed before it.
+
+**Status line,** first match wins: not saved on this computer; signed out; locked; too long or refused; server unreachable ("Not saved, retrying…", or "Can't reach the server" with nothing to send); conflict notice; unsaved changes; updated from another device; saved, with how long ago. The conflict notice stays until clicked (from step 6 the click also opens the backup).
 
 ## 7. Editor
 
@@ -289,7 +296,7 @@ $env:HERMES_DATA_DIR="devdata"; $env:WEB_APP_PASSWORD="pw"; $env:WEB_SESSION_SEC
 
 Connect the app to `http://127.0.0.1:8099` with that token. Development never writes to the real note.
 
-The Rust test against that server (it saves, so it refuses any other host): set `STICKY_TEST_URL` and `STICKY_TEST_TOKEN`, then `cargo test against_a_local_andy -- --ignored` in `src-tauri/`.
+The Rust test against that server (it saves, so it refuses any other host): set `STICKY_TEST_URL` and `STICKY_TEST_TOKEN`, then `cargo test against_a_local_andy -- --ignored` in `src-tauri/`. With the same two variables, `npm test` also runs `tests/andy.test.ts`: two copies of the sync engine sharing one note, with a clash.
 
 ## 10. Versions, build and release
 
@@ -344,7 +351,7 @@ The Rust test against that server (it saves, so it refuses any other host): set 
 | 1 | Project scaffold, window, tray, remembered position, app icon, single instance | Stays on top; survives restart on Windows |
 | 2 | Editor, local buffer, flush on quit. Editable without a connection until step 3 | Killing the app mid-typing loses nothing |
 | 3 | Rust commands, Settings page (address and token), keychain. The note is read at connect and at start; nothing is sent until step 4 | Token only in the keychain; a wrong one is rejected |
-| 4 | Sync engine and its tests | Reply table and race tests pass; works against local Andy |
+| 4 | Sync engine and its tests. The conflict notice has no link until step 6 | Reply table and race tests pass; works against local Andy |
 | 5 | List helpers | Ported cases pass |
 | 6 | Pin, autostart, shortcut, text size, Open backups | Checklist items pass on Windows |
 | 7 | Release workflow, releases repo, signing key, updater | Both installers run; 0.1.0 updates itself to 0.1.1 on both |
@@ -365,6 +372,8 @@ The check workflow was added early, after step 1, so macOS compile errors show u
 | macOS first open uses **Open Anyway** in System Settings | Apple's current instructions; the older right-click method is not listed |
 
 ## 13. Not yet verified
+
+Step 4 has unit tests (`tests/sync.test.ts`, `tests/session.test.ts`). On 2026-12-10 the two-laptop test passed against a local Andy, and the page's wiring was run in a browser with a stand-in for the Rust side. The owner confirmed on 2026-12-10 that changes sync both ways between the real app and the phone. Not yet reported from the real app: going offline, and a clash between two devices.
 
 Step 3 has unit tests (`tests/session.test.ts`, `api.rs`). On 2026-12-10 the Rust client passed against a local Andy with a throwaway database, a keychain entry was saved, read and deleted in Windows Credential Manager under a test name, and the Settings page was run in a browser with a stand-in for the Rust side. The owner confirmed on 2026-12-10 that connecting from the real app shows the note. Not yet tried in the real app: a wrong token, **Disconnect**, and the connection after a restart.
 

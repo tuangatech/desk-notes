@@ -1,66 +1,40 @@
-// Which copy of the note is on screen, and whether it can be edited. No DOM or Tauri imports.
+// The connection and the local copy: which note is on screen, whether it can be edited, and
+// the sync engine that goes with it. No DOM or Tauri imports.
 
 import { type Files, loadNote, type Note, NoteWriter } from "./buffer";
+import { type ApiResult, problem, type ServerNote, serverNote } from "./reply";
+import { Sync, type SyncServer } from "./sync";
 
-export type ApiResult = {
-  status: number;
-  retryAfter: number | null;
-  /** Null when the reply is not JSON. */
-  body: Record<string, unknown> | null;
-};
-
-export type Server = {
+export type Server = SyncServer & {
   /** The saved address, or null. Rejects when the keychain cannot be read. */
   connection(): Promise<string | null>;
   /** Saves the connection only when the reply is the note. Rejects on a bad address or token. */
   connect(address: string, token: string): Promise<ApiResult>;
   disconnect(): Promise<void>;
-  get(): Promise<ApiResult>;
 };
 
 export type Screen = {
   text(): string;
+  /** Puts text in the editor, keeping the cursor where it was in the text. */
   show(text: string): void;
+  composing(): boolean;
   setEditable(editable: boolean): void;
   status(message: string): void;
 };
 
-type ServerNote = { content: string; version: number };
-
-/** The note in a reply, or null when the reply is anything else. */
-export function serverNote(result: ApiResult): ServerNote | null {
-  const { content, version } = result.body ?? {};
-  if (result.status !== 200 || typeof content !== "string" || typeof version !== "number") {
-    return null;
-  }
-  return { content: content.replace(/\r\n?/g, "\n"), version };
-}
-
-/** What to tell the owner when a reply is not the note. */
-export function problem(result: ApiResult): string {
-  if (result.status === 0) return "Can't reach the server";
-  if (result.status === 401) return "Token rejected";
-  if (result.status === 429) {
-    const minutes = Math.ceil((result.retryAfter ?? 60) / 60);
-    return `Locked after wrong tries. Try again in ${minutes} min`;
-  }
-  if (result.status >= 500) return "The server is not available, try again";
-  return "No note at that address";
-}
-
 const origin = (address: string) => address.trim().replace(/\/+$/, "").toLowerCase();
+
+/** How long Quit waits for the last push. */
+const QUIT_PUSH_MS = 2_000;
 
 export class Session {
   private note: Note | null = null;
   /** The saved connection's address. */
   private url: string | null = null;
+  private sync: Sync | null = null;
+  /** Said when there is no engine to ask: not connected, or the copy could not be used. */
   private message = "";
   private writeFailed = false;
-  private refreshing = false;
-  /** The token was rejected: trying it again would lock the API. Cleared by a new connection. */
-  private rejected = false;
-  /** No requests before this time, in milliseconds, after a lockout. */
-  private lockedUntil = 0;
   private readonly writer: NoteWriter;
 
   constructor(
@@ -83,9 +57,11 @@ export class Session {
     return this.url !== null;
   }
 
-  /** The editor holds this server's copy. Until then nothing typed may replace it. */
+  /** The editor holds this server's note. Until then nothing typed may replace it. */
   private get editable(): boolean {
-    return this.url !== null && this.note?.server_url === this.url;
+    return (
+      this.url !== null && this.note?.server_url === this.url && this.note.base_version > 0
+    );
   }
 
   /** Resolves to true when no connection was ever set up. */
@@ -106,49 +82,60 @@ export class Session {
     } catch {
       this.url = null;
     }
-    if (this.url === null) this.message = "Not connected";
-    this.render();
-    await this.refresh();
-    if (damaged) {
-      this.message = "Local copy was damaged and set aside";
+    const firstRun = this.url === null && this.note.server_url === null;
+    if (this.url === null) {
+      this.message = damaged ? "Local copy was damaged and set aside" : "Not connected";
+      this.render();
+      return firstRun;
+    }
+    try {
+      // The app can stop between saving a connection and writing its copy.
+      if (this.note.server_url !== this.url) await this.replaceNote(this.url, null);
+      // Shown until something is typed.
+      if (damaged) this.message = "Local copy was damaged and set aside";
+      this.render();
+      // Not awaited: the app is ready while the first request is on its way.
+      void this.startSync();
+    } catch (error) {
+      this.message = error instanceof Error ? error.message : String(error);
       this.render();
     }
-    return this.url === null && this.note.server_url === null;
+    return false;
   }
 
   /** Called on every change in the editor. */
   edit(): void {
-    if (!this.note || !this.editable) return;
-    this.note.text = this.screen.text();
-    this.note.dirty = this.note.text !== this.note.synced_text;
+    if (!this.note || !this.sync || !this.editable) return;
     this.message = "";
-    void this.writer.save(this.note);
+    this.note.text = this.screen.text();
+    this.sync.edit();
+  }
+
+  /** Send now: the window is being left or hidden. */
+  push(): void {
+    void this.sync?.push();
+  }
+
+  /** The window has focus again, or the network is back. */
+  wake(): void {
+    this.sync?.wake();
+    // The "Saved · 5 min ago" line is worked out when it is drawn.
     this.render();
   }
 
-  flush(): Promise<boolean> {
-    return this.writer.flush();
+  dismissNotice(): void {
+    this.sync?.dismissNotice();
   }
 
-  /** Reads the note again, unless there is unsent text, which stays as it is. */
-  async refresh(): Promise<void> {
-    const url = this.url;
-    if (!this.note || url === null || this.refreshing || this.keepsLocalText(url)) return;
-    if (this.rejected || Date.now() < this.lockedUntil) return;
-    this.refreshing = true;
-    try {
-      const result = await this.server.get();
-      // Disconnected, reconnected or typed in while the reply was on its way.
-      if (this.url !== url || this.keepsLocalText(url)) return;
-      const found = serverNote(result);
-      if (found) await this.adopt(url, found);
-      else this.refused(result);
-    } catch {
-      this.message = "Not connected";
-    } finally {
-      this.refreshing = false;
-      this.render();
+  /** Writes the note, tries to send it, and writes how that went. */
+  async quit(): Promise<void> {
+    await this.writer.flush();
+    if (this.sync) {
+      this.sync.wake();
+      const giveUp = new Promise<void>((resolve) => setTimeout(resolve, QUIT_PUSH_MS));
+      await Promise.race([this.sync.push(), giveUp]);
     }
+    await this.writer.flush();
   }
 
   /** True when connecting to this address would set aside text that was never sent. */
@@ -167,12 +154,13 @@ export class Session {
       if (!found) return problem(result);
       const url = await this.server.connection();
       if (url === null) return "The connection was not saved";
+      this.stopSync();
       this.url = url;
-      this.rejected = false;
-      this.lockedUntil = 0;
-      if (!this.keepsLocalText(url)) await this.adopt(url, found);
-      else this.message = "";
+      this.message = "";
+      // Unsent text for this server stays, and the engine sends it.
+      if (!(this.note.server_url === url && this.note.dirty)) await this.replaceNote(url, found);
       this.render();
+      void this.startSync();
       return null;
     } catch (error) {
       this.render();
@@ -182,54 +170,54 @@ export class Session {
 
   async disconnect(): Promise<void> {
     await this.server.disconnect();
+    this.stopSync();
     this.url = null;
     this.message = "Not connected";
     this.render();
   }
 
-  /** A reply to a refresh that was not the note. */
-  private refused(result: ApiResult): void {
-    if (result.status === 401) {
-      this.rejected = true;
-      this.message = "Signed out, check token";
-    } else if (result.status === 429) {
-      this.lockedUntil = Date.now() + (result.retryAfter ?? 60) * 1000;
-      this.message = "Locked, trying again later";
-    } else {
-      this.message = problem(result);
-    }
-  }
-
-  private keepsLocalText(url: string): boolean {
-    return this.note?.server_url === url && this.note.dirty;
-  }
-
-  /** Makes the server's note the local copy. */
-  private async adopt(url: string, found: ServerNote): Promise<void> {
+  /**
+   * Makes a clean copy for this server: its note, or an empty one still waiting for it.
+   * Another server's text, or text typed before there was one, is kept under another name.
+   */
+  private async replaceNote(url: string, found: ServerNote | null): Promise<void> {
     if (this.note?.server_url !== url) {
-      // Another server's text, or text typed before there was one: kept under another name.
       if (!(await this.writer.flush())) throw new Error("Not saved on this computer");
       await this.files.setAside("buffer.json");
     }
+    const text = found?.content ?? "";
     this.note = {
       schema: 1,
       server_url: url,
-      text: found.content,
-      base_version: found.version,
-      synced_text: found.content,
+      text,
+      base_version: found?.version ?? 0,
+      synced_text: text,
       dirty: false,
     };
-    if (this.screen.text() !== found.content) this.screen.show(found.content);
-    this.message = "";
+    if (this.screen.text() !== text) this.screen.show(text);
     await this.writer.save(this.note);
+  }
+
+  private startSync(): Promise<void> {
+    if (!this.note) return Promise.resolve();
+    this.sync = new Sync(this.note, {
+      server: this.server,
+      editor: this.screen,
+      save: (note) => void this.writer.save(note),
+      changed: () => this.render(),
+    });
+    return this.sync.start();
+  }
+
+  private stopSync(): void {
+    this.sync?.stop();
+    this.sync = null;
   }
 
   private render(): void {
     this.screen.setEditable(this.editable);
-    let status = this.message;
+    let status = this.message || this.sync?.status() || "";
     if (this.writeFailed) status = "Not saved on this computer, retrying…";
-    // Until the sync engine exists, say that typing stays on this computer.
-    else if (!status && this.editable && this.note?.dirty) status = "Changes are not sent yet";
     this.screen.status(status);
   }
 }

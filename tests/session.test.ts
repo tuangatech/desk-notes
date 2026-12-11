@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Files, Note } from "../src/buffer";
-import { type ApiResult, problem, type Server, serverNote, Session } from "../src/session";
+import { type ApiResult, problem, serverNote } from "../src/reply";
+import { type Server, Session } from "../src/session";
 
 const URL_A = "https://a.example";
 const URL_B = "https://b.example";
@@ -50,6 +51,9 @@ function setup(options: { disk?: Note; url?: string | null } = {}) {
       url = null;
     }),
     get: vi.fn<Server["get"]>(async () => noteReply("from the server")),
+    put: vi.fn<Server["put"]>(async (_content, base) =>
+      reply(200, { version: base + 1, conflict: false, backup_id: null }),
+    ),
   };
   const screen = { value: "", editable: false, message: "" };
   const session = new Session(files, server, {
@@ -57,6 +61,7 @@ function setup(options: { disk?: Note; url?: string | null } = {}) {
     show: (text) => {
       screen.value = text;
     },
+    composing: () => false,
     setEditable: (editable) => {
       screen.editable = editable;
     },
@@ -68,13 +73,29 @@ function setup(options: { disk?: Note; url?: string | null } = {}) {
     screen.value = text;
     session.edit();
   };
+  /** Starts and lets the first request finish. */
+  const start = async () => {
+    const firstRun = await session.start();
+    await settle();
+    return firstRun;
+  };
+  const connect = async (address: string, token: string) => {
+    const result = await session.connect(address, token);
+    await settle();
+    return result;
+  };
   const onDisk = async () => {
-    await session.flush();
+    await settle();
     const json = disk.get("buffer.json");
     return json === undefined ? null : (JSON.parse(json) as Note);
   };
-  return { session, server, screen, aside, type, onDisk };
+  return { session, server, screen, aside, type, start, connect, onDisk };
 }
+
+/** Lets replies that are already there arrive, without moving the clock to the next poll. */
+const settle = async () => {
+  for (let i = 0; i < 20; i += 1) await Promise.resolve();
+};
 
 afterEach(() => {
   vi.useRealTimers();
@@ -83,7 +104,7 @@ afterEach(() => {
 describe("before a connection", () => {
   it("is a first run, read only, and typing changes nothing", async () => {
     const t = setup();
-    await expect(t.session.start()).resolves.toBe(true);
+    await expect(t.start()).resolves.toBe(true);
     expect(t.screen.editable).toBe(false);
     expect(t.screen.message).toBe("Not connected");
     t.type("typed anyway");
@@ -94,7 +115,7 @@ describe("before a connection", () => {
   it("shows text typed in an earlier version, read only", async () => {
     const t = setup({ disk: saved({ server_url: null, text: "step two", dirty: true }) });
     // Still never connected, so the Settings page opens.
-    await expect(t.session.start()).resolves.toBe(true);
+    await expect(t.start()).resolves.toBe(true);
     expect(t.screen.value).toBe("step two");
     expect(t.screen.editable).toBe(false);
   });
@@ -103,8 +124,8 @@ describe("before a connection", () => {
 describe("connecting", () => {
   it("shows the server's note and makes it editable", async () => {
     const t = setup();
-    await t.session.start();
-    await expect(t.session.connect(URL_A, "token")).resolves.toBeNull();
+    await t.start();
+    await expect(t.connect(URL_A, "token")).resolves.toBeNull();
     expect(t.screen).toEqual({ value: "from the server", editable: true, message: "" });
     await expect(t.onDisk()).resolves.toMatchObject({
       server_url: URL_A,
@@ -117,9 +138,9 @@ describe("connecting", () => {
 
   it("sets aside text that has no server, and warns about it first", async () => {
     const t = setup({ disk: saved({ server_url: null, text: "step two", dirty: true }) });
-    await t.session.start();
+    await t.start();
     expect(t.session.wouldSetAside(URL_A)).toBe(true);
-    await t.session.connect(URL_A, "token");
+    await t.connect(URL_A, "token");
     expect(t.aside.map((note) => note.text)).toEqual(["step two"]);
     expect(t.screen.value).toBe("from the server");
   });
@@ -127,8 +148,8 @@ describe("connecting", () => {
   it("changes nothing when the token is rejected", async () => {
     const t = setup({ disk: saved({ server_url: null, text: "mine", dirty: true }) });
     t.server.connect.mockResolvedValueOnce(reply(401));
-    await t.session.start();
-    await expect(t.session.connect(URL_A, "wrong")).resolves.toBe("Token rejected");
+    await t.start();
+    await expect(t.connect(URL_A, "wrong")).resolves.toBe("Token rejected");
     expect(t.screen).toMatchObject({ value: "mine", editable: false });
     expect(t.aside).toEqual([]);
     await expect(t.onDisk()).resolves.toMatchObject({ text: "mine", server_url: null });
@@ -137,27 +158,28 @@ describe("connecting", () => {
   it("passes on why the address or the keychain was refused", async () => {
     const t = setup();
     t.server.connect.mockRejectedValueOnce("Enter an https:// address");
-    await t.session.start();
-    await expect(t.session.connect("x", "token")).resolves.toBe("Enter an https:// address");
+    await t.start();
+    await expect(t.connect("x", "token")).resolves.toBe("Enter an https:// address");
     expect(t.screen.editable).toBe(false);
   });
 
   it("keeps unsent text when connecting to the same server again", async () => {
     const t = setup({ disk: saved({ text: "not sent", dirty: true }) });
-    await t.session.start();
+    await t.start();
     expect(t.session.wouldSetAside(`${URL_A}/`)).toBe(false);
-    await t.session.connect(URL_A, "token");
+    await t.connect(URL_A, "token");
     expect(t.screen).toMatchObject({ value: "not sent", editable: true });
-    expect(t.screen.message).toBe("Changes are not sent yet");
+    expect(t.server.put).toHaveBeenCalledWith("not sent", 3);
+    expect(t.screen.message).toBe("Saved · just now");
     expect(t.aside).toEqual([]);
   });
 
   it("keeps another server's copy under another name", async () => {
     const t = setup({ disk: saved({ text: "note of A", synced_text: "note of A" }), url: URL_A });
     t.server.get.mockResolvedValue(noteReply("note of A"));
-    await t.session.start();
+    await t.start();
     expect(t.session.wouldSetAside(URL_B)).toBe(false);
-    await t.session.connect(URL_B, "token");
+    await t.connect(URL_B, "token");
     expect(t.aside.map((note) => note.text)).toEqual(["note of A"]);
     await expect(t.onDisk()).resolves.toMatchObject({ server_url: URL_B });
   });
@@ -166,21 +188,26 @@ describe("connecting", () => {
 describe("starting with a connection", () => {
   it("reads the newer note", async () => {
     const t = setup({ disk: saved({}), url: URL_A });
-    await expect(t.session.start()).resolves.toBe(false);
-    expect(t.screen).toEqual({ value: "from the server", editable: true, message: "" });
+    await expect(t.start()).resolves.toBe(false);
+    expect(t.screen).toEqual({
+      value: "from the server",
+      editable: true,
+      message: "Updated from another device",
+    });
   });
 
-  it("keeps unsent text and asks for nothing", async () => {
+  it("sends unsent text", async () => {
     const t = setup({ disk: saved({ text: "not sent", dirty: true }), url: URL_A });
-    await t.session.start();
+    await t.start();
+    expect(t.server.put).toHaveBeenCalledWith("not sent", 3);
     expect(t.screen).toMatchObject({ value: "not sent", editable: true });
-    expect(t.server.get).not.toHaveBeenCalled();
+    await expect(t.onDisk()).resolves.toMatchObject({ dirty: false, base_version: 4 });
   });
 
   it("stays editable when the server cannot be reached", async () => {
     const t = setup({ disk: saved({}), url: URL_A });
     t.server.get.mockResolvedValue(reply(0));
-    await t.session.start();
+    await t.start();
     expect(t.screen).toEqual({
       value: "local copy",
       editable: true,
@@ -192,17 +219,34 @@ describe("starting with a connection", () => {
     // The app stopped after saving the connection and before writing the copy.
     const t = setup({ disk: saved({ server_url: URL_B }), url: URL_A });
     t.server.get.mockResolvedValueOnce(reply(0));
-    await t.session.start();
-    expect(t.screen.editable).toBe(false);
-    await t.session.refresh();
+    await t.start();
+    expect(t.screen).toMatchObject({ value: "", editable: false });
+    t.type("typed too early");
+    t.session.wake();
+    await settle();
     expect(t.screen).toMatchObject({ value: "from the server", editable: true });
-    expect(t.aside).toHaveLength(1);
+    expect(t.aside.map((note) => note.server_url)).toEqual([URL_B]);
+    expect(t.server.put).not.toHaveBeenCalled();
+  });
+
+  it("says so when the local copy was damaged, until something is typed", async () => {
+    const t = setup({ url: URL_A });
+    const broken = { ...saved({}), schema: 9 } as unknown as Note;
+    const damaged = setup({ disk: broken, url: URL_A });
+    await damaged.start();
+    expect(damaged.screen).toMatchObject({
+      value: "from the server",
+      message: "Local copy was damaged and set aside",
+    });
+    damaged.type("from the server!");
+    expect(damaged.screen.message).toBe("Unsaved changes");
+    expect(t.aside).toEqual([]);
   });
 
   it("is read only when the keychain cannot be read", async () => {
     const t = setup({ disk: saved({}) });
     t.server.connection.mockRejectedValueOnce("keychain: locked");
-    await t.session.start();
+    await t.start();
     expect(t.screen).toEqual({ value: "local copy", editable: false, message: "Not connected" });
   });
 
@@ -213,6 +257,7 @@ describe("starting with a connection", () => {
     const session = new Session({ ...files, write, setAside: write }, t.server, {
       text: () => "",
       show: () => {},
+      composing: () => false,
       setEditable: () => {},
       status: () => {},
     });
@@ -226,48 +271,64 @@ describe("starting with a connection", () => {
     const t = setup({ disk: saved({}), url: URL_A });
     let arrive: (result: ApiResult) => void = () => {};
     t.server.get.mockImplementationOnce(() => new Promise((resolve) => (arrive = resolve)));
-    const started = t.session.start();
-    await vi.waitFor(() => expect(t.server.get).toHaveBeenCalled());
+    await t.start();
     t.type("typed meanwhile");
     arrive(noteReply("from the server"));
-    await started;
+    await settle();
     expect(t.screen.value).toBe("typed meanwhile");
     await expect(t.onDisk()).resolves.toMatchObject({ text: "typed meanwhile", base_version: 3 });
   });
 });
 
-describe("a refused token or a lockout", () => {
-  it("is not tried again after a rejection, until a new connection", async () => {
-    const t = setup({ disk: saved({}), url: URL_A });
-    t.server.get.mockResolvedValue(reply(401));
-    await t.session.start();
-    await t.session.refresh();
-    expect(t.server.get).toHaveBeenCalledTimes(1);
-    expect(t.screen).toMatchObject({ editable: true, message: "Signed out, check token" });
-    await t.session.connect(URL_A, "token");
-    await t.session.refresh();
-    expect(t.server.get).toHaveBeenCalledTimes(2);
-  });
-
-  it("waits as long as the server says", async () => {
+describe("quitting", () => {
+  it("sends what was just typed and writes that it was sent", async () => {
     vi.useFakeTimers();
     const t = setup({ disk: saved({}), url: URL_A });
-    t.server.get.mockResolvedValueOnce({ status: 429, retryAfter: 900, body: null });
-    await t.session.start();
-    expect(t.screen.message).toBe("Locked, trying again later");
-    vi.advanceTimersByTime(899_000);
-    await t.session.refresh();
+    await t.start();
+    t.type("last words");
+    await t.session.quit();
+    expect(t.server.put).toHaveBeenCalledWith("last words", 5);
+    await expect(t.onDisk()).resolves.toMatchObject({ text: "last words", dirty: false });
+  });
+
+  it("gives up on a slow server after two seconds, with the text on disk", async () => {
+    vi.useFakeTimers();
+    const t = setup({ disk: saved({}), url: URL_A });
+    await t.start();
+    t.server.put.mockImplementation(() => new Promise(() => {}));
+    t.type("last words");
+    let quit = false;
+    void t.session.quit().then(() => {
+      quit = true;
+    });
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(quit).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(quit).toBe(true);
+    await expect(t.onDisk()).resolves.toMatchObject({ text: "last words", dirty: true });
+  });
+});
+
+describe("a refused token", () => {
+  it("is not tried again until a new connection", async () => {
+    const t = setup({ disk: saved({}), url: URL_A });
+    t.server.get.mockResolvedValue(reply(401));
+    await t.start();
+    t.session.wake();
+    await settle();
     expect(t.server.get).toHaveBeenCalledTimes(1);
-    vi.advanceTimersByTime(1000);
-    await t.session.refresh();
-    expect(t.server.get).toHaveBeenCalledTimes(2);
+    expect(t.screen).toMatchObject({ editable: true, message: "Signed out, check token" });
+    t.type("typed while signed out");
+    await t.connect(URL_A, "token");
+    expect(t.server.put).toHaveBeenCalledWith("typed while signed out", 3);
   });
 });
 
 describe("disconnecting", () => {
-  it("keeps the copy and makes it read only", async () => {
+  it("keeps the copy, makes it read only and stops asking", async () => {
+    vi.useFakeTimers();
     const t = setup({ disk: saved({}), url: URL_A });
-    await t.session.start();
+    await t.start();
     await t.session.disconnect();
     expect(t.screen).toEqual({
       value: "from the server",
@@ -275,6 +336,8 @@ describe("disconnecting", () => {
       message: "Not connected",
     });
     expect(t.session.address).toBe(URL_A);
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(t.server.get).toHaveBeenCalledTimes(1);
     await expect(t.onDisk()).resolves.toMatchObject({ text: "from the server" });
   });
 });

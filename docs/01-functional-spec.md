@@ -1,6 +1,6 @@
 # Sticky Note: Functional Spec
 
-**Status:** draft for review, build started (window, tray, local copy and connection) · **Owner:** Tuan · **Last updated:** 2026-12-10
+**Status:** draft for review, build started (window, tray, connection and sync) · **Owner:** Tuan · **Last updated:** 2026-12-10
 
 Related: [technical design](02-technical-design.md) · [Andy sticky spec](10-sticky-note.md) (the server and its API)
 
@@ -96,7 +96,7 @@ The app looks for a new version when it starts and once a day. When there is one
 | W7 | "Start at login" setting, off by default |
 | W9 | A keyboard shortcut shows or hides the note from any app: Ctrl+Alt+N on Windows, Cmd+Option+N on Mac. It can be changed or turned off. If another app holds it, Settings says so |
 | W10 | **Open backups** opens Andy's `/sticky` page in the browser, where replaced text can be restored. Unavailable without a connection |
-| W8 | App icon: a folded cream note on a blue-to-peach tile ([design/app-icon.svg](../design/app-icon.svg)). Shown in the Dock on macOS |
+| W8 | App icon: a folded blue note on a pale-blue tile ([design/app-icon.svg](../design/app-icon.svg)). Shown in the Dock on macOS |
 
 ### 6.2 Editing
 | ID | Requirement |
@@ -153,9 +153,11 @@ Opens in the same window, from the gear button or the tray menu.
 | Situation | Message |
 |---|---|
 | Typing, not yet sent | Unsaved changes |
-| Sent | Saved · just now |
+| Sent | Saved · just now, then Saved · 5 min ago |
 | Newer text shown | Updated from another device |
-| Offline, deploy, server error | Not saved, retrying… |
+| Offline, deploy, server error, with unsent text | Not saved, retrying… |
+| The same with nothing to send | Can't reach the server |
+| Another device's text was replaced | Another device changed this note. Its text was kept as backup #N |
 | Locked out after wrong tokens | Locked, trying again later |
 | Token rejected | Signed out, check token |
 | No connection set up | Not connected |
