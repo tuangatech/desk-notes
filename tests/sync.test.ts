@@ -208,6 +208,13 @@ describe("reading", () => {
     expect(t.server.put).not.toHaveBeenCalled();
   });
 
+  it.each([404, 408, 502])("says the server cannot be reached when a read gets %i", async (status) => {
+    const t = setup();
+    t.server.get.mockResolvedValue(reply(status));
+    await t.sync.start();
+    expect(t.sync.status()).toBe("Can't reach the server");
+  });
+
   it("waits while a character is being composed", async () => {
     const t = setup();
     await t.sync.start();
@@ -274,6 +281,8 @@ describe("replies to a save", () => {
     ["no answer", reply(0)],
     ["a server error", reply(502)],
     ["a sign-in page", reply(200, null)],
+    ["a 404, as when nothing is deployed", reply(404)],
+    ["a request timeout", reply(408)],
   ])("retries after %s, waiting longer each time", async (_case, failure) => {
     const t = setup();
     await t.sync.start();
@@ -313,7 +322,7 @@ describe("replies to a save", () => {
     expect(t.sync.status()).toBe("Saved · just now");
   });
 
-  it.each([413, 415, 422, 404])("does not retry a %i until the text changes", async (status) => {
+  it.each([403, 405, 413, 415, 422])("does not retry a %i until the text changes", async (status) => {
     const t = setup();
     await t.sync.start();
     t.server.put.mockResolvedValueOnce(reply(status));

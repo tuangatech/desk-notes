@@ -21,7 +21,7 @@ export function serverNote(result: ApiResult): ServerNote | null {
 
 /** What to tell the owner when connecting does not give the note. */
 export function problem(result: ApiResult): string {
-  if (result.status === 0) return "Can't reach the server";
+  if (result.status === 0 || result.status === 408) return "Can't reach the server";
   if (result.status === 401) return "Token rejected";
   if (result.status === 429) {
     const minutes = Math.ceil((result.retryAfter ?? 60) / 60);

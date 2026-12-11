@@ -247,7 +247,7 @@ Character count for the length limit is by code point (`[...text].length`), as t
 | `304` (poll) | nothing |
 | `401` | `auth_lost = true`; stop until a successful `connect` |
 | `429` | `locked_until = now + retryAfter` (60 s if absent); schedule a push |
-| `0`, `5xx`, or `200` without the expected fields (such as a captive portal page) | `wait_until` = now + 5, 10, 30, then 60 s; schedule a push |
+| `0`, `404` (nothing deployed at the host), `408`, `5xx`, or `200` without the expected fields (such as a captive portal page) | `wait_until` = now + 5, 10, 30, then 60 s; schedule a push |
 | `413`, `415`, `422`, any other status (push) | `refused_text = sent`; do not retry until the text changes |
 | any other status (poll) | ignore; the next poll tries again |
 
@@ -281,6 +281,7 @@ Full rules are in the [Andy spec, sections 4, 5 and 11](10-sticky-note.md). No s
 - **`buffer.ts`:** overlapping saves leave the newest text; a failed write is retried; a damaged file is set aside; a file that cannot be read is left alone.
 - **`sticky-list`:** port the cases from `test_sticky_bullets` in Andy's `tests/test_features.py`. The script expects a browser, so the tests set `globalThis.window` before importing it.
 - **Rust:** address rules, atomic write, and requests against a stand-in server on `127.0.0.1` (status mapping, no redirects, nothing saved after a refusal). Two tests are skipped by default: one against a local Andy and one that writes to the real keychain under a test name (`cargo test -- --ignored`).
+- **Failing server, by hand:** `node scripts/stand-in-server.mjs` is a pretend Andy on `127.0.0.1:8098` that answers with any error code typed into it. Connecting the app to it replaces the saved connection, so connect to Andy again afterwards.
 - **Editing rule:** read only without a connection; editable when offline or after `401`.
 - **Updates:** before the first release, install 0.1.0 and let it update to 0.1.1 on both systems.
 - **By hand:** the [acceptance checklist](01-functional-spec.md#11-acceptance-checklist).

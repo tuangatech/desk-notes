@@ -154,7 +154,7 @@ Opens in the same window, from the gear button or the tray menu.
 | Typing, not yet sent | Unsaved changes |
 | Sent | Saved · just now; after a minute, Saved |
 | Newer text shown | Updated |
-| Offline, deploy, server error, with unsent text | Not saved, retrying… |
+| Offline, deploy, timeout, server error or "not found" (404), with unsent text | Not saved, retrying… |
 | The same with nothing to send | Can't reach the server |
 | Another device's text was replaced | Another device changed this note. Its text was kept as backup #N |
 | Locked out after wrong tokens | Locked, trying again later |

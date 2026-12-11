@@ -13,3 +13,4 @@
 - Syncing: typing is sent after a second's pause, and changes made elsewhere appear within 30 seconds or when the window is clicked. Offline typing is sent later; if it replaces another device's text, that text is kept as a backup and the app says so.
 - New app icon: a blue note on pale blue.
 - The header and the status line are a shade darker than the note, with thin lines between.
+- A save answered with "not found" or a timeout is tried again until it gets through.

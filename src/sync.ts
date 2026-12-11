@@ -37,6 +37,14 @@ function tooLong(text: string): boolean {
   return text.length > MAX_CHARS && [...text].length > MAX_CHARS;
 }
 
+/**
+ * True for a reply that means "not now" and not "not this text": no answer, a timeout, a server
+ * error, a host with nothing deployed behind it (404), or a `200` that is not Andy's reply.
+ */
+function notNow(status: number): boolean {
+  return status === 0 || status === 200 || status === 404 || status === 408 || status >= 500;
+}
+
 export class Sync {
   /** The newest server version seen, used by the poll. */
   private seenVersion: number;
@@ -195,7 +203,7 @@ export class Sync {
       }
     } else if (result.status === 401 || result.status === 429) {
       this.refused(result);
-    } else if (result.status === 0 || result.status >= 500 || result.status === 200) {
+    } else if (notNow(result.status)) {
       this.unreachable();
     } else {
       this.reached();
@@ -239,7 +247,7 @@ export class Sync {
       this.reached();
     } else if (result.status === 401 || result.status === 429) {
       this.refused(result);
-    } else if (result.status === 0 || result.status >= 500 || result.status === 200) {
+    } else if (notNow(result.status)) {
       // Only noted: the wait and the retry belong to saves, and a poll comes round anyway.
       this.offline = true;
     }

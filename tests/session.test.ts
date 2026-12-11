@@ -343,6 +343,7 @@ describe("replies", () => {
 
   it.each([
     [reply(0), "Can't reach the server"],
+    [reply(408), "Can't reach the server"],
     [reply(401), "Token rejected"],
     [{ status: 429, retryAfter: 61, body: null }, "Locked after wrong tries. Try again in 2 min"],
     [reply(502), "The server is not available, try again"],
