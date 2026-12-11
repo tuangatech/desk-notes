@@ -1,5 +1,5 @@
 [package]
-name = "sticky-note"
+name = "desk-notes"
 # Not used: the app version comes from package.json (see tauri.conf.json).
 version = "0.0.0"
 edition = "2024"
@@ -7,7 +7,7 @@ rust-version = "1.94"
 publish = false
 
 [lib]
-name = "sticky_note_lib"
+name = "desk_notes_lib"
 
 [build-dependencies]
 tauri-build = { version = "2.7", features = [] }

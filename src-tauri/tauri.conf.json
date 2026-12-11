@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Sticky Note",
+  "productName": "DeskNotes",
   "version": "../package.json",
-  "identifier": "com.andy.sticky",
+  "identifier": "com.andy.desknotes",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",

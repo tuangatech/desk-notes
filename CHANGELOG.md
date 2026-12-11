@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Renamed from Sticky Note to **DeskNotes**. It installs as a new app: uninstall Sticky Note, then connect to Andy again.
+
 ## 0.1.0 (2026-12-11)
 
 - A small note window that stays on top, with a tray icon (click to show or hide, right-click for the menu).

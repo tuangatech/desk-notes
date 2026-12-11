@@ -2,5 +2,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    sticky_note_lib::run()
+    desk_notes_lib::run()
 }

@@ -1,4 +1,4 @@
-# Sticky Note: Technical Design
+# DeskNotes: Technical Design
 
 **Status:** build steps 1 to 7 done, v0.1.0 released on 2026-12-11 and working on Windows; not yet tried on macOS; multiple notes designed (section 15), not built · **Last updated:** 2026-12-11
 
@@ -64,7 +64,7 @@ HTTP lives in Rust because Andy sends no CORS headers, and because one place the
 ## 3. Repo layout
 
 ```
-sticky-note/
+desk-notes/
 ├── README.md · CHANGELOG.md
 ├── docs/
 ├── design/                app icon source (app-icon.svg), rendered PNGs, samples
@@ -123,7 +123,7 @@ type ApiResult = { status: number; retryAfter: number | null; body: Record<strin
 
 ### 4.2 Token and address rules
 
-- One keychain entry (service `sticky-note`, user `andy`) holding `{server_url, token}` together. The UI cannot change the address on its own, so the token only goes where it was saved for.
+- One keychain entry (service `desk-notes`, user `andy`) holding `{server_url, token}` together. The UI cannot change the address on its own, so the token only goes where it was saved for.
 - The address must be an origin only (no user name, path or query), with scheme `https`, or `http` when the host is exactly `127.0.0.1`.
 - Redirects are not followed. The API never redirects.
 - No command returns the token. The UI holds it only while it is being typed into the Settings page, and clears the field afterwards.
@@ -134,10 +134,10 @@ type ApiResult = { status: number; retryAfter: number | null; body: Record<strin
 
 ### 4.3 Files
 
-`write_state` writes a temporary file (`buffer.json.tmp`), flushes it to disk, then renames it over the old one. App data folder, with the identifier `com.andy.sticky`:
+`write_state` writes a temporary file (`buffer.json.tmp`), flushes it to disk, then renames it over the old one. App data folder, with the identifier `com.andy.desknotes`:
 
-- Windows: `%APPDATA%\com.andy.sticky\`
-- macOS: `~/Library/Application Support/com.andy.sticky/`
+- Windows: `%APPDATA%\com.andy.desknotes\`
+- macOS: `~/Library/Application Support/com.andy.desknotes/`
 
 ### 4.4 Window, tray, plugins
 
@@ -330,7 +330,7 @@ The first release, v0.1.0, had nothing to bump and was tagged by hand. Nothing h
 
 ### 10.3 Build
 
-- Source in the private repo `tuangatech/sticky-note`.
+- Source in the private repo `tuangatech/desk-notes`.
 - `check.yml` runs on each push to `main` and on pull requests, on a Windows and a macOS runner: UI type check and build, `rustfmt`, `clippy` and the tests. It makes no installers and uses no secrets. Changes to text and design files alone are skipped, as macOS minutes are costly on a private repo.
 - `release.yml` (`tauri-apps/tauri-action`) runs on `v*` tags, with two runners, one after the other so that both add to the same release:
   - Windows: NSIS `-setup.exe`, installed per user (no administrator rights needed).

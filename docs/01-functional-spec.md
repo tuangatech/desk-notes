@@ -1,4 +1,4 @@
-# Sticky Note: Functional Spec
+# DeskNotes: Functional Spec
 
 **Status:** draft for review, build steps 1 to 7 done, v0.1.0 released on 2026-12-11, not yet tried on macOS; multiple notes designed (section 13), not built · **Owner:** Tuan · **Last updated:** 2026-12-11
 
@@ -227,6 +227,7 @@ Confirmed with the owner on 2026-12-10.
 | Show/hide shortcut | None (removed by the owner after trying step 6) |
 | Disconnect button | None |
 | Several notes | One window for each note (section 13) |
+| Name | **DeskNotes** (repository and package `desk-notes`), renamed from Sticky Note on 2026-12-11 because Windows listed it beside Microsoft's Sticky Notes. Andy's own names (`/api/sticky`, `/sticky`, `STICKY_API_TOKEN`) are unchanged |
 | Colour and pin with several notes | Each note has its own, remembered on each computer |
 | Settings with several notes | In one **All notes** window, not on each note |
 | Snapping | When a note is let go, not while dragging; snapped notes move on their own (13.2) |

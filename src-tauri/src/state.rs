@@ -92,7 +92,7 @@ mod tests {
     impl Folder {
         fn new(test: &str) -> Self {
             let path =
-                std::env::temp_dir().join(format!("sticky-note-{}-{test}", std::process::id()));
+                std::env::temp_dir().join(format!("desk-notes-{}-{test}", std::process::id()));
             let _ = fs::remove_dir_all(&path);
             Folder(path)
         }

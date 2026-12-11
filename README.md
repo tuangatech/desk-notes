@@ -1,6 +1,6 @@
-# Sticky Note
+# DeskNotes
 
-<img src="design/app-icon.png" alt="Sticky Note icon" width="96">
+<img src="design/app-icon.png" alt="DeskNotes icon" width="96">
 
 One plain-text note that stays on top of your windows and stays the same on your Windows laptop, Mac and iPhone. The note is stored in [Andy](docs/10-sticky-note.md); this repo is the Windows and Mac app.
 
@@ -8,7 +8,7 @@ One plain-text note that stays on top of your windows and stays the same on your
 
 ## What it does
 
-- A small sticky window, pinned on top, with a tray / menu-bar icon.
+- A small note window, pinned on top, with a tray / menu-bar icon.
 - Saves by itself while you type and syncs within about 30 seconds.
 - Keeps working offline and sends your text later.
 - If two devices edit at once, the replaced text is kept as a backup you can restore.
@@ -45,7 +45,7 @@ The token is saved in Windows Credential Manager or the macOS Keychain. Never pu
 
 If the token is rejected, check it before trying again: 5 wrong tries lock your connection out for 15 minutes.
 
-The app has no disconnect button. To take the token off a computer, delete the `andy.sticky-note` entry in Windows Credential Manager (under Generic Credentials), or the `sticky-note` item in Keychain Access on a Mac, then quit and start the app. Changing `STICKY_API_TOKEN` in Railway shuts out every copy at once.
+The app has no disconnect button. To take the token off a computer, delete the `andy.desk-notes` entry in Windows Credential Manager (under Generic Credentials), or the `desk-notes` item in Keychain Access on a Mac, then quit and start the app. Changing `STICKY_API_TOKEN` in Railway shuts out every copy at once.
 
 ## Settings
 

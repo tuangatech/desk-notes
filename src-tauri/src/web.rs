@@ -7,7 +7,7 @@ use tauri_plugin_opener::OpenerExt;
 use crate::api::Api;
 
 /// This app's installers. The repository is private, so the browser asks for a sign-in.
-const RELEASES: &str = "https://github.com/tuangatech/sticky-note/releases";
+const RELEASES: &str = "https://github.com/tuangatech/desk-notes/releases";
 
 fn page(server_url: &str, backup_id: Option<u64>) -> String {
     match backup_id {

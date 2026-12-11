@@ -4,7 +4,7 @@ use keyring::{Entry, Error};
 use serde::{Deserialize, Serialize};
 
 /// The keychain entry the app uses.
-pub const SERVICE: &str = "sticky-note";
+pub const SERVICE: &str = "desk-notes";
 const USER: &str = "andy";
 
 /// Address and token are one value, so the token only goes where it was saved for.
@@ -53,7 +53,7 @@ mod tests {
     #[test]
     #[ignore = "writes to the real keychain, under a test name"]
     fn a_connection_can_be_saved_read_and_deleted() {
-        let service = "sticky-note-test";
+        let service = "desk-notes-test";
         let saved = Connection {
             server_url: "http://127.0.0.1:8099".into(),
             token: "throwaway-test-value".into(),

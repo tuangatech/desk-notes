@@ -53,7 +53,7 @@ pub fn run() {
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("failed to start Sticky Note");
+        .expect("failed to start DeskNotes");
 
     app.run(|_app, _event| {
         // macOS: a click on the Dock icon brings the hidden window back.
