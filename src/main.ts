@@ -2,6 +2,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 
 import { files, onOpenSettings, onQuitRequested, quitApp, server } from "./api";
 import { element } from "./dom";
+import { listKeys } from "./editor";
 import { movedCursor } from "./reply";
 import { Session } from "./session";
 import { settingsPage } from "./settings";
@@ -36,6 +37,7 @@ const session = new Session(files, server, {
 const settings = settingsPage(session, () => editor.focus());
 
 editor.addEventListener("input", () => session.edit());
+listKeys(editor);
 editor.addEventListener("compositionstart", () => {
   composing = true;
 });

@@ -4,7 +4,7 @@
 
 Sticky Note: one plain-text note in a small always-on-top window on Windows and Mac. The note is stored in Andy (separate repo, `../andy`, on Railway); this repo is only the desktop client. The iPhone uses Andy's `/sticky` page, so nothing is built for it here.
 
-**Status:** building, steps 1 to 4 of the technical design's section 11 (window and tray, local buffer, connection and Settings, sync) are built on Windows, untried on macOS. What is below and not yet built is the plan.
+**Status:** building, steps 1 to 5 of the technical design's section 11 (window and tray, local buffer, connection and Settings, sync, list helpers) are built on Windows, untried on macOS. What is below and not yet built is the plan.
 
 | Document | Content |
 |---|---|
@@ -28,7 +28,7 @@ For the desktop app, 02 wins over section 12 of 10.
 - Every change goes to `buffer.json` first, atomically, one write at a time. Typed text is never lost.
 - `sync.ts` has no DOM or Tauri imports. Drop a poll reply that a save has overtaken; polled text never replaces unsent typing.
 - The editor is read only until a connection is set up and its note has arrived. Offline or a rejected token stays editable.
-- `sticky-list.js` is copied unchanged from Andy. Fix list behaviour there, then copy again.
+- `public/sticky-list.js` is copied unchanged from Andy. Fix list behaviour there, then copy again. It is loaded by a script tag: do not import it.
 - The note is plain text: only `textarea` / `textContent`, never HTML. No remote code.
 - App icon: `design/app-icon.svg` (Windows), `design/app-icon-mac.png` (macOS padding).
 - Updates: `tauri-plugin-updater` from Rust, installed only on a click; installers go to a public releases repo.

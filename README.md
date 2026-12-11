@@ -4,7 +4,7 @@
 
 One plain-text note that stays on top of your windows and stays the same on your Windows laptop, Mac and iPhone. The note is stored in [Andy](docs/10-sticky-note.md); this repo is the Windows and Mac app.
 
-> **Status: being built.** The window, the tray icon, connecting to Andy and syncing the note work; list helpers, the other settings and installers do not exist yet. The features and install steps below describe how version 1 is designed to work.
+> **Status: being built.** The window, the tray icon, connecting to Andy, syncing the note and the list keys work; the other settings and installers do not exist yet. The features and install steps below describe how version 1 is designed to work.
 
 ## What it does
 

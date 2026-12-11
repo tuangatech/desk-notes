@@ -14,3 +14,4 @@
 - New app icon: a blue note on pale blue.
 - The header and the status line are a shade darker than the note, with thin lines between.
 - A save answered with "not found" or a timeout is tried again until it gets through.
+- Lists: Enter starts the next bullet or number and ends the list on an empty one; Tab and Shift+Tab indent and outdent.

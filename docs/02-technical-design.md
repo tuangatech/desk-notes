@@ -1,6 +1,6 @@
 # Sticky Note: Technical Design
 
-**Status:** build steps 1 to 4 done on Windows, not yet tried on macOS · **Last updated:** 2026-12-10
+**Status:** build steps 1 to 5 done on Windows, not yet tried on macOS · **Last updated:** 2026-12-10
 
 Related: [functional spec](01-functional-spec.md) · [Andy sticky spec](10-sticky-note.md)
 
@@ -81,9 +81,11 @@ sticky-note/
 │   ├── settings.ts        Settings page
 │   ├── dom.ts             finds the page's elements
 │   ├── editor.ts          keydown handling for the list helpers
-│   ├── sticky-list.js     copied unchanged from Andy
-│   ├── sticky-list.d.ts   types for it
+│   ├── sticky-list.d.ts   types for public/sticky-list.js
 │   └── styles.css
+├── public/
+│   └── sticky-list.js     copied unchanged from Andy
+├── scripts/               stand-in-server.mjs, a server that fails on request
 ├── src-tauri/
 │   ├── Cargo.toml · tauri.conf.json · capabilities/default.json
 │   ├── src/               main.rs, lib.rs, window.rs, tray.rs, api.rs, secrets.rs, state.rs, updates.rs
@@ -261,8 +263,8 @@ A poll that fails only marks the server unreachable; waits and retries belong to
 
 ## 7. Editor
 
-- `sticky-list.js` is imported unchanged and sets `window.StickyList`. Keeping it identical to Andy's copy keeps the two behaving alike.
-- `editor.ts` ports the `keydown` handler from Andy's page: `execCommand('insertText')` so undo works, `setRangeText` as the fallback, and no action during IME composition.
+- `public/sticky-list.js` is loaded by a script tag in `index.html`, as on Andy's page, and sets `window.StickyList`. Keeping it identical to Andy's copy keeps the two behaving alike. It must not be imported: the production build would treat it as a Node module and never set `window.StickyList`, while the dev server would still work.
+- `editor.ts` ports the `keydown` handler from Andy's page: `execCommand('insertText')` so undo works, `setRangeText` as the fallback, and no action during IME composition or while the note is read only (`setRangeText` would change it). As on the web page, undoing a Tab leaves the line selected.
 - Text size: `Ctrl`/`Cmd` with `+`, `-` or `0` sets a CSS variable (10 to 28 px), saved in `settings.json`.
 
 ## 8. API in brief
@@ -279,7 +281,7 @@ Full rules are in the [Andy spec, sections 4, 5 and 11](10-sticky-note.md). No s
 - **`sync.ts` (vitest, fake api and clock):** every row of the reply table; one request in flight; max-wait and idle timers; a late poll reply after a save is dropped; undoing local typing after a skipped poll still fetches the newer text; `429` blocks pushes from edits and focus.
 - **`session.ts` (fake server and files):** when the editor can be edited; what connecting and a restart do to the local copy.
 - **`buffer.ts`:** overlapping saves leave the newest text; a failed write is retried; a damaged file is set aside; a file that cannot be read is left alone.
-- **`sticky-list`:** port the cases from `test_sticky_bullets` in Andy's `tests/test_features.py`. The script expects a browser, so the tests set `globalThis.window` before importing it.
+- **`sticky-list`:** port the cases from `test_sticky_bullets` in Andy's `tests/test_features.py`. The tests read the script as text and run it with a stand-in `window`, and drive the `keydown` handler with a stand-in textarea.
 - **Rust:** address rules, atomic write, and requests against a stand-in server on `127.0.0.1` (status mapping, no redirects, nothing saved after a refusal). Two tests are skipped by default: one against a local Andy and one that writes to the real keychain under a test name (`cargo test -- --ignored`).
 - **Failing server, by hand:** `node scripts/stand-in-server.mjs` is a pretend Andy on `127.0.0.1:8098` that answers with any error code typed into it. Connecting the app to it replaces the saved connection, so connect to Andy again afterwards.
 - **Editing rule:** read only without a connection; editable when offline or after `401`.
@@ -373,11 +375,13 @@ The check workflow was added early, after step 1, so macOS compile errors show u
 
 ## 13. Not yet verified
 
+Step 5 has unit tests (`tests/sticky-list.test.ts`). On 2026-12-10 the built page was run in a browser: Enter, Enter on an empty item, Tab, undo, and Tab on a plain line behaved as described. The owner confirmed on 2026-12-10 that the list keys, undo and Vietnamese Telex on a list line work in the real app.
+
 Step 4 has unit tests (`tests/sync.test.ts`, `tests/session.test.ts`). On 2026-12-10 the two-laptop test passed against a local Andy, and the page's wiring was run in a browser with a stand-in for the Rust side. The owner confirmed on 2026-12-10 that changes sync both ways between the real app and the phone. Not yet reported from the real app: going offline, and a clash between two devices.
 
 Step 3 has unit tests (`tests/session.test.ts`, `api.rs`). On 2026-12-10 the Rust client passed against a local Andy with a throwaway database, a keychain entry was saved, read and deleted in Windows Credential Manager under a test name, and the Settings page was run in a browser with a stand-in for the Rust side. The owner confirmed on 2026-12-10 that connecting from the real app shows the note. Not yet tried in the real app: a wrong token.
 
-Step 2 has unit tests (the local copy in `tests/buffer.test.ts`, the files in `state.rs`), and the page's wiring was run in a browser with a stand-in for the Rust side. The owner confirmed in the real app on 2026-12-10 that the text is kept after **Quit** right after typing and after ending the process while typing. Vietnamese Telex has not been reported on.
+Step 2 has unit tests (the local copy in `tests/buffer.test.ts`, the files in `state.rs`), and the page's wiring was run in a browser with a stand-in for the Rust side. The owner confirmed in the real app on 2026-12-10 that the text is kept after **Quit** right after typing and after ending the process while typing. Vietnamese Telex was confirmed with step 5.
 
 Step 1 is checked on Windows. The tray click rule has unit tests, and the owner confirmed by hand on 2026-12-10: dragging and resizing, the hide button, show and hide from the tray, the same place and size after **Quit** and after ending the process, and no second window on a second start. Not tried:
 
