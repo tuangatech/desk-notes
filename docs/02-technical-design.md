@@ -2,7 +2,7 @@
 
 **Status:** build steps 1 to 7 done, v0.1.0 released on 2026-12-11 and working on Windows; not yet tried on macOS; multiple notes designed (section 15), not built · **Last updated:** 2026-12-11
 
-Related: [functional spec](01-functional-spec.md) · [Andy sticky spec](10-sticky-note.md)
+Related: [functional spec](01-functional-spec.md) · [Andy sticky spec](03-andy-spec.md)
 
 **Which document wins:** for the server and its API, the Andy spec (sections 4 and 5, and 13 for multiple notes). For the desktop app, this document, where it differs from section 12 of the Andy spec (the differences are listed in section 12 below).
 
@@ -35,7 +35,7 @@ Versions, latest stable on 2026-12-10:
 | `@tauri-apps/cli`, `@tauri-apps/api` | 2.13 | |
 | `vite`, `vitest`, `typescript` | 8.4, 5.1, 7.0 | |
 
-These resolved together, and the Rust set passed `cargo check` on Windows with Rust 1.94.1. The step 1 code also builds on macOS in CI; the keychain calls have not been tried on either system.
+These resolved together, and the Rust set passed `cargo check` on Windows with Rust 1.94.1. The code also builds on macOS in CI. The keychain works on Windows and has not been tried on macOS.
 
 Memory, measured on Windows at step 1 (empty window): about 150 MB private memory over seven processes. The app's own process is 6 MB; the rest is the WebView2 system web view.
 
@@ -149,7 +149,7 @@ type ApiResult = { status: number; retryAfter: number | null; body: Record<strin
 - Tray icon: a left click hides the window when it is visible and pinned, and otherwise shows and focuses it (an unpinned window may be covered, so a click must bring it forward). A right click opens the menu. Same on both systems.
 - A second start shows the running window (`single-instance`); this also stops two copies writing the same files. On macOS a click on the Dock icon shows it too.
 - Plugins: `window-state` (position and size only), `single-instance`, `autostart` and `opener`.
-- Tray menu: Show, Pin on top, Open backups (disabled without a connection), Settings, Quit. An item is added when its feature is built.
+- Tray menu: Show, Pin on top, Open backups (disabled without a connection), Settings, Quit.
 - At start the UI reads `settings.json` and applies the pin, the text size and the colour; until then the window is pinned, as in `tauri.conf.json`.
 - The colours are CSS variables in `styles.css`, chosen by `data-color` on the root element. `public/color.js` applies the last one before the first paint, from a copy in `localStorage`; `settings.json` is the record. `color.rs` repeats the seven note colours for the window background, and a test keeps the two the same.
 - Always on top has one owner: the header pin, the tray item and the Settings switch all go through `set_pinned`, and the UI saves the value in `settings.json`.
@@ -275,7 +275,7 @@ A poll that fails only marks the server unreachable; waits and retries belong to
 | `GET /api/sticky`, optional `If-None-Match: "<version>"` | `200 {content, version, updated_at, device}`, or `304` |
 | `PUT /api/sticky` `{content, base_version, device}` | `200 {version, updated_at, conflict, backup_id}` |
 
-Full rules are in the [Andy spec, sections 4, 5 and 11](10-sticky-note.md). No server change is needed for one note. Several notes use the calls of section 13 of the Andy spec (section 15 below).
+Full rules are in the [Andy spec, sections 4, 5 and 11](03-andy-spec.md). No server change is needed for one note. Several notes use the calls of section 13 of the Andy spec (section 15 below).
 
 ## 9. Testing
 
@@ -291,7 +291,7 @@ Full rules are in the [Andy spec, sections 4, 5 and 11](10-sticky-note.md). No s
 
 ### Local Andy for development
 
-Create the throwaway database as in [section 12.6 of the Andy spec](10-sticky-note.md), then in the Andy repo (PowerShell; these lines have not been run as written):
+Create the throwaway database as in [section 12.6 of the Andy spec](03-andy-spec.md), then in the Andy repo (PowerShell; these lines have not been run as written):
 
 ```powershell
 $env:HERMES_DATA_DIR="devdata"; $env:WEB_APP_PASSWORD="pw"; $env:WEB_SESSION_SECRET="s"; $env:ENVIRONMENT="development"; $env:STICKY_API_TOKEN="dev-sticky-token-0123456789abcdefghij"; python -m uvicorn webapp.main:app --port 8099
@@ -375,29 +375,13 @@ The steps for multiple notes, which come after step 7, are in section 15.9.
 
 ## 13. Not yet verified
 
-Step 7: on 2026-12-11 the release workflow built v0.1.0 on Windows and macOS and published both installers, and the owner confirmed that the app works after installing on Windows. Not yet tried: the Mac installer, and installing a newer version over an older one.
+On Windows the owner has confirmed in the real app (2026-12-10 and 11): the window and tray, the local copy, connecting, syncing both ways with the phone, the list keys with undo and Vietnamese Telex, pin, text size, start at login, **Open backups**, and the installed v0.1.0. Still open:
 
-Step 6 has unit tests (`tests/preferences.test.ts`, `web.rs`, `window.rs`), and the controls were run in a browser with a stand-in for the Rust side. The owner confirmed on 2026-12-10 that the pin, start at login, text size and **Open backups** work in the real app, then had the show/hide shortcut removed and the Settings page rearranged; and confirmed the new layout. The page was then redesigned again (titled header, switches, connection state, version), run in a browser with a stand-in for the Rust side, and then approved by the owner.
-
-Step 5 has unit tests (`tests/sticky-list.test.ts`). On 2026-12-10 the built page was run in a browser: Enter, Enter on an empty item, Tab, undo, and Tab on a plain line behaved as described. The owner confirmed on 2026-12-10 that the list keys, undo and Vietnamese Telex on a list line work in the real app.
-
-Step 4 has unit tests (`tests/sync.test.ts`, `tests/session.test.ts`). On 2026-12-10 the two-laptop test passed against a local Andy, and the page's wiring was run in a browser with a stand-in for the Rust side. The owner confirmed on 2026-12-10 that changes sync both ways between the real app and the phone. Not yet reported from the real app: going offline, and a clash between two devices.
-
-Step 3 has unit tests (`tests/session.test.ts`, `api.rs`). On 2026-12-10 the Rust client passed against a local Andy with a throwaway database, a keychain entry was saved, read and deleted in Windows Credential Manager under a test name, and the Settings page was run in a browser with a stand-in for the Rust side. The owner confirmed on 2026-12-10 that connecting from the real app shows the note. Not yet tried in the real app: a wrong token.
-
-Step 2 has unit tests (the local copy in `tests/buffer.test.ts`, the files in `state.rs`), and the page's wiring was run in a browser with a stand-in for the Rust side. The owner confirmed in the real app on 2026-12-10 that the text is kept after **Quit** right after typing and after ending the process while typing. Vietnamese Telex was confirmed with step 5.
-
-Step 1 is checked on Windows. The tray click rule has unit tests, and the owner confirmed by hand on 2026-12-10: dragging and resizing, the hide button, show and hide from the tray, the same place and size after **Quit** and after ending the process, and no second window on a second start. Not tried:
-
-- The place after a Windows restart, and a saved place on a monitor that is gone.
-
-On macOS the code compiles and the tests pass in the check workflow (first run 2026-12-10), but the app has never been run there. Also open:
-
-- Behaviour of frameless always-on-top windows on this owner's Mac.
-- Undo and Vietnamese Telex in the macOS web engine.
-- How often the unsigned Mac build asks for Keychain access again after an update.
-- Whether Windows Task View can pin this window to all desktops.
-- Updating the unsigned apps, in particular whether Windows or macOS warns again.
+- **macOS, all of it.** The code compiles, the tests pass in the check workflow and the installer is built, but the app has never been run there. This includes the installer, the keychain (and how often the unsigned build asks for access again after an update), frameless always-on-top windows, and undo and Vietnamese Telex in the macOS web engine.
+- **In the real app on Windows:** going offline, a clash between two devices, and a wrong token. Each has tests.
+- **Upgrading:** installing a newer version over an older one, and whether Windows or macOS warns again.
+- **Window place:** after a Windows restart, and on a monitor that is gone.
+- **Virtual desktops:** whether Windows Task View can pin the window to all of them.
 
 ## 14. Security review
 
@@ -425,7 +409,7 @@ Done 2026-12-10 by reading Andy's `webapp/auth.py`, `webapp/main.py` and `webapp
 
 ## 15. Multiple notes (designed, not built)
 
-What it does: [functional spec, section 13](01-functional-spec.md#13-multiple-notes-designed-not-built). Server: [Andy spec, section 13](10-sticky-note.md#13-multiple-notes-v12), built in Andy (v1.2). Sections 1 to 14 describe the app with one note.
+What it does: [functional spec, section 13](01-functional-spec.md#13-multiple-notes-designed-not-built). Server: [Andy spec, section 13](03-andy-spec.md#13-multiple-notes-v12), built in Andy (v1.2). Sections 1 to 14 describe the app with one note.
 
 **Deploy Andy first.** Andy with section 13 must be running on Railway before a desktop build that makes these calls is installed. It is: on 2026-12-11 the live server answered an unsigned `GET /api/sticky/notes` with a JSON `401`, as only v1.2 does (the calls were not tried with the token). An older Andy does not accept the token on `/api/sticky/notes…` and redirects to `/login`. `connect` then refuses it, but an app already connected does not run `connect` again after an upgrade: it would neither save nor receive anything.
 
@@ -493,7 +477,7 @@ One writer for each file.
 - The list's `ETag` is an opaque hex string, not a version number. `api.rs` takes `if_none_match: Option<u64>` and keeps no response header but `Retry-After`: the list call has to read the `ETag` header, keep it as a string and send it back as it came.
 - Capabilities cover `main`, `note-*` and `notes`. Only `notes` gets the autostart calls.
 
-Replies for several notes that differ from the one-note table in section 6 ([Andy spec 13.3](10-sticky-note.md#133-api)):
+Replies for several notes that differ from the one-note table in section 6 ([Andy spec 13.3](03-andy-spec.md#133-api)):
 
 | Call and reply | Meaning for the app |
 |---|---|
@@ -546,7 +530,7 @@ Whether a hidden web view keeps its timers and receives events on time, above al
 
 ### 15.9 Build order
 
-After step 7. Deploy Andy with section 13 before installing a build that uses its calls (top of this section).
+After step 7.
 
 | Step | Content | Done when |
 |---|---|---|

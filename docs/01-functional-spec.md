@@ -1,8 +1,8 @@
 # DeskNotes: Functional Spec
 
-**Status:** draft for review, build steps 1 to 7 done, v0.1.0 released on 2026-12-11, not yet tried on macOS; multiple notes designed (section 13), not built · **Owner:** Tuan · **Last updated:** 2026-12-11
+**Status:** build steps 1 to 7 done, v0.1.0 released on 2026-12-11, not yet tried on macOS; multiple notes designed (section 13), not built · **Owner:** Tuan · **Last updated:** 2026-12-11
 
-Related: [technical design](02-technical-design.md) · [Andy sticky spec](10-sticky-note.md) (the server and its API)
+Related: [technical design](02-technical-design.md) · [Andy sticky spec](03-andy-spec.md) (the server and its API)
 
 ---
 
@@ -103,7 +103,7 @@ Settings shows the version and a **Releases** link, which opens the repository's
 | ID | Requirement |
 |---|---|
 | E1 | Plain text only. Any Unicode, including emoji and Vietnamese |
-| E2 | Lists continue on Enter, end on an empty item, and indent with Tab / Shift+Tab, with the same rules as the web page ([section 8](10-sticky-note.md)) |
+| E2 | Lists continue on Enter, end on an empty item, and indent with Tab / Shift+Tab, with the same rules as the web page ([section 8](03-andy-spec.md)) |
 | E3 | Vietnamese Telex and other input methods are not disturbed |
 | E4 | Undo works step by step, including after a list helper |
 | E5 | Limit of 100 000 characters. Over it, the app says so and keeps the text on the laptop |
@@ -192,7 +192,7 @@ Limits today:
 - **Windows virtual desktops:** the app cannot put itself on all of them. It may be possible by hand from Task View (not tested).
 - **Fullscreen:** the window does not appear over a fullscreen macOS app or an exclusive-fullscreen game.
 - **Unsigned app:** Windows and macOS warn the first time it is opened.
-- **Deleted text:** Andy keeps replaced text as backups after a large removal and about hourly while text changes ([Andy spec, section 5](10-sticky-note.md)). A small change soon after a backup is not kept. Whether the live server already does this was not checked.
+- **Deleted text:** Andy keeps replaced text as backups after a large removal and about hourly while text changes ([Andy spec, section 5](03-andy-spec.md)). A small change soon after a backup is not kept.
 
 ## 11. Acceptance checklist
 
@@ -234,7 +234,7 @@ Confirmed with the owner on 2026-12-10.
 
 ## 13. Multiple notes (designed, not built)
 
-Sections 1 to 12 describe the app with one note. This section says what changes. It needs [section 13 of the Andy spec](10-sticky-note.md#13-multiple-notes-v12), which Andy has built (v1.2). That Andy must be deployed before a desktop version with several notes is installed; an older one is refused at **Connect**, and an app already connected to it would not sync. How the app will be built: [technical design, section 15](02-technical-design.md#15-multiple-notes-designed-not-built).
+Sections 1 to 12 describe the app with one note. This section says what changes. It needs [section 13 of the Andy spec](03-andy-spec.md#13-multiple-notes-v12), which Andy has built (v1.2) and the live server runs. How the app will be built: [technical design, section 15](02-technical-design.md#15-multiple-notes-designed-not-built).
 
 ### 13.1 Notes
 
@@ -334,7 +334,7 @@ W2 (header), W3 and W11 (pin and colour become per note), W5 (tray), 5.6 (closin
 - [ ] Two notes let go close together snap side by side and stacked, with no visible gap, and stay there after **Quit**.
 - [ ] Snapping works at 100 % and a larger scaling, and on a second screen.
 
-### 13.12 Chosen while writing, to confirm
+### 13.12 Chosen while writing, confirmed on 2026-12-11
 
 - Text size stays one setting for all notes.
 - The tray menu has no list of notes; **All notes** is the list.

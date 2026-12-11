@@ -10,9 +10,9 @@ DeskNotes: one plain-text note in a small always-on-top window on Windows and Ma
 |---|---|
 | `docs/01-functional-spec.md` | What the app does, acceptance checklist, owner decisions |
 | `docs/02-technical-design.md` | Architecture, Rust commands, sync rules, build order |
-| `docs/10-sticky-note.md` | Copy of Andy's spec: the API contract (sections 4, 5, 11; 13 for several notes) |
+| `docs/03-andy-spec.md` | Copy of Andy's spec: the API contract (sections 4, 5, 11; 13 for several notes) |
 
-For the desktop app, 02 wins over section 12 of 10.
+For the desktop app, 02 wins over section 12 of 03.
 
 ## Architecture
 
@@ -58,6 +58,6 @@ For the desktop app, 02 wins over section 12 of 10.
 - Push back with evidence when appropriate.
 - Never mark a task complete without proving it works. Say what was not tested, such as anything on macOS from a Windows machine.
 - After touching token handling, a Rust command, the sync engine, the local buffer or the list helpers, run the matching tests (`tests/` with vitest, `cargo test` in `src-tauri/`) and add a check for the new case. `.github/workflows/check.yml` builds and tests on Windows and macOS on each push to `main`; add new test commands there too.
-- `docs/10-sticky-note.md` describes the server. A change to the API belongs in the Andy repo first.
+- `docs/03-andy-spec.md` describes the server. A change to the API belongs in the Andy repo first.
 - Do not add AI contribution text to commits, PRs, code or docs.
 - User instructions always override this file.

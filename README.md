@@ -2,7 +2,7 @@
 
 <img src="design/app-icon.png" alt="DeskNotes icon" width="96">
 
-One plain-text note that stays on top of your windows and stays the same on your Windows laptop, Mac and iPhone. The note is stored in [Andy](docs/10-sticky-note.md); this repo is the Windows and Mac app.
+One plain-text note that stays on top of your windows and stays the same on your Windows laptop, Mac and iPhone. The note is stored in [Andy](docs/03-andy-spec.md); this repo is the Windows and Mac app.
 
 > **Status: version 0.1.0 is released.** It installs and works on Windows. The Mac installer is built, but the app has never been run on a Mac, so the Mac steps below are untried.
 
@@ -66,9 +66,11 @@ Open them with the gear button or from the tray menu: start at login (off by def
 
 The app does not update itself. Open **Releases** from the foot of Settings, download the newest installer, **Quit** the app from the tray and run the installer. Your note, token and settings are kept. The same warnings appear as at the first install.
 
+Up to version 0.1.0 the app was called Sticky Note. DeskNotes installs beside it instead of replacing it: uninstall Sticky Note, install DeskNotes and connect again.
+
 ## Versions and releases
 
-Versions are `MAJOR.MINOR.PATCH`, set in `package.json` only. To release: update `CHANGELOG.md`, run `npm version patch` (or `minor`, `major`) and push with `git push --follow-tags`. CI builds both installers and publishes them as a release in this repository. Details are in the [technical design](docs/02-technical-design.md#10-versions-build-and-release).
+Versions are `MAJOR.MINOR.PATCH`, set in `package.json` only. A version tag makes CI publish both installers; the rules and steps are in the [technical design](docs/02-technical-design.md#10-versions-build-and-release).
 
 ## iPhone
 
@@ -95,7 +97,7 @@ npm run tauri dev
 npm run tauri build
 ```
 
-To run the Rust tests:
+To run the tests:
 
 ```powershell
 npm test
@@ -120,4 +122,4 @@ The UI never talks to the network and never reads the saved token; the Rust side
 
 - [Functional spec](docs/01-functional-spec.md): what the app does and how to check it
 - [Technical design](docs/02-technical-design.md): architecture, sync rules, security, build plan
-- [Andy sticky spec](docs/10-sticky-note.md): the server and API
+- [Andy sticky spec](docs/03-andy-spec.md): the server and API
