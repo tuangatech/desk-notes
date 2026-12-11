@@ -459,7 +459,7 @@ input:focus-visible {
   background: var(--paper-bar);
 }
 
-#version {
+#version-row {
   margin: auto 0 0;
   padding-top: 8px;
   text-align: center;
@@ -467,8 +467,18 @@ input:focus-visible {
   color: var(--ink-soft);
 }
 
+#releases {
+  display: inline;
+  width: auto;
+  height: auto;
+  margin-left: 6px;
+  padding: 0 2px;
+  font: inherit;
+  text-decoration: underline;
+}
+
 /* A connection message needs the room, so that it does not push the page into scrolling. */
-#settings:has(#settings-message:not(:empty)) #version {
+#settings:has(#settings-message:not(:empty)) #version-row {
   display: none;
 }
 

@@ -38,6 +38,8 @@ export const appVersion = (): Promise<string> => getVersion();
 
 export const paintWindow = (color: string): Promise<void> => invoke("paint_window", { color });
 
+export const openReleases = (): Promise<void> => invoke("open_releases");
+
 export function quitApp(): Promise<void> {
   return invoke<void>("quit_app");
 }

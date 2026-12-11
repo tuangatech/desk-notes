@@ -7,6 +7,7 @@ import {
   onOpenSettings,
   onPinned,
   onQuitRequested,
+  openReleases,
   openWeb,
   paintWindow,
   quitApp,
@@ -50,6 +51,7 @@ const session = new Session(files, server, {
     settings.changed();
   },
 });
+
 const preferences = new PreferenceStore(files);
 const extras = options(preferences, desktop);
 const colors = colorPicker(preferences, paintWindow, () => editor.focus());
@@ -74,6 +76,7 @@ status.addEventListener("click", () => {
   const backup = session.dismissNotice();
   if (backup !== null) void openWeb(backup).catch(() => {});
 });
+element("#releases").addEventListener("click", () => void openReleases().catch(() => {}));
 element("#open-settings").addEventListener("click", () => settings.open());
 
 // Closing is how the window is hidden: the Rust side cancels the close and hides it.

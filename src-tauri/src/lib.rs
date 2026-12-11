@@ -39,6 +39,7 @@ pub fn run() {
             window::quit_app,
             window::set_pinned,
             color::paint_window,
+            web::open_releases,
             web::open_web,
             api::connect,
             api::connection,

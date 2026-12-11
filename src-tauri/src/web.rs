@@ -6,6 +6,9 @@ use tauri_plugin_opener::OpenerExt;
 
 use crate::api::Api;
 
+/// This app's installers. The repository is private, so the browser asks for a sign-in.
+const RELEASES: &str = "https://github.com/tuangatech/sticky-note/releases";
+
 fn page(server_url: &str, backup_id: Option<u64>) -> String {
     match backup_id {
         Some(id) => format!("{server_url}/sticky/backups/{id}"),
@@ -24,6 +27,13 @@ pub fn open<R: Runtime>(app: &AppHandle<R>, backup_id: Option<u64>) -> Result<()
 #[tauri::command]
 pub async fn open_web(app: AppHandle, backup_id: Option<u64>) -> Result<(), String> {
     open(&app, backup_id)
+}
+
+#[tauri::command]
+pub async fn open_releases(app: AppHandle) -> Result<(), String> {
+    app.opener()
+        .open_url(RELEASES, None::<&str>)
+        .map_err(|error| error.to_string())
 }
 
 #[cfg(test)]

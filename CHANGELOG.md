@@ -22,3 +22,4 @@
 - Settings page with General and Andy connection groups, switches, the connection's state, the version and a back arrow.
 - Note colour: seven to choose from with the ⋯ button, including a charcoal one with light text.
 - New pin and gear icons.
+- Installers for Windows and Mac in the repository's releases, with a **Releases** link in Settings.
