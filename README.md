@@ -4,7 +4,7 @@
 
 One plain-text note that stays on top of your windows and stays the same on your Windows laptop, Mac and iPhone. The note is stored in [Andy](docs/10-sticky-note.md); this repo is the Windows and Mac app.
 
-> **Status: being built.** The window, the tray icon, connecting to Andy, syncing the note and the list keys work; the other settings and installers do not exist yet. The features and install steps below describe how version 1 is designed to work.
+> **Status: being built.** The window, the tray icon, connecting to Andy, syncing the note, the list keys, pinning, text size, start at login and Open backups work on Windows; installers and updates do not exist yet. The features and install steps below describe how version 1 is designed to work.
 
 ## What it does
 
@@ -13,7 +13,7 @@ One plain-text note that stays on top of your windows and stays the same on your
 - Keeps working offline and sends your text later.
 - If two devices edit at once, the replaced text is kept as a backup you can restore.
 - Bullets and numbered lists continue on Enter.
-- A keyboard shortcut shows or hides it, and the text size is adjustable.
+- The text size is adjustable.
 - Updates itself when you click **Update and restart**.
 
 ## Install on Windows (once released)
@@ -50,13 +50,12 @@ The app has no disconnect button. To take the token off a computer, delete the `
 
 ## Settings
 
-Open them with the gear button or from the tray menu: Andy address, token (**Connect** once you have typed one, **Cancel** to leave), start at login (off by default), always on top (on by default), the show/hide shortcut and updates.
+Open them with the gear button or from the tray menu: start at login (off by default), always on top (on by default), Andy address and token (**Connect** once you have typed one), the version and updates. The back arrow or Esc returns to the note.
 
 ## Shortcuts
 
 | Keys (Windows / Mac) | Does |
 |---|---|
-| Ctrl+Alt+N / Cmd+Option+N | Show or hide the note from any app (changeable) |
 | Ctrl / Cmd with + or − | Bigger or smaller text |
 | Ctrl / Cmd with 0 | Default text size |
 

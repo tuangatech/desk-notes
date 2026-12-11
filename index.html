@@ -11,8 +11,20 @@
   <body>
     <!-- The drag attribute counts only on the element itself, so the title ignores the mouse. -->
     <header data-tauri-drag-region>
-      <span class="title">Tuan's Note</span>
+      <!-- Shown on the Settings page, in place of the pin and the gear. -->
+      <button id="back" type="button" title="Back to the note" aria-label="Back to the note" hidden>
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M13 8H3.5M7.5 4l-4 4 4 4" />
+        </svg>
+      </button>
+      <span id="title" class="title">Tuan's Note</span>
       <div class="buttons">
+        <button id="pin" type="button" aria-label="Always on top" aria-pressed="true">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path class="head" d="M5.5 2.5h5l-.8 1v3.2L11.5 9h-7l1.8-2.3V3.5z" />
+            <path d="M8 9v4.5" />
+          </svg>
+        </button>
         <button id="open-settings" type="button" title="Settings" aria-label="Settings">
           <svg viewBox="0 0 16 16" aria-hidden="true">
             <circle cx="8" cy="8" r="3.9" />
@@ -42,17 +54,35 @@
       <p id="status" role="status"></p>
     </main>
     <section id="settings" aria-label="Settings" hidden>
+      <!-- Unlike the connection below, these take effect as they are changed. -->
+      <h2>General</h2>
+      <div class="card">
+        <label class="switch-row">Start at login <input id="autostart" type="checkbox" role="switch" /></label>
+        <label class="switch-row">Always on top <input id="on-top" type="checkbox" role="switch" /></label>
+      </div>
+      <p id="options-message" class="message" role="status"></p>
+      <div class="heading-row">
+        <h2>Andy connection</h2>
+        <span id="connection-state" role="status"></span>
+      </div>
       <form id="connect-form">
-        <label for="server-url">Andy address</label>
+        <label for="server-url">Address</label>
         <input id="server-url" type="text" inputmode="url" spellcheck="false" required />
         <label for="token">Token</label>
         <input id="token" type="password" autocomplete="off" />
-        <p id="settings-message" role="status"></p>
-        <div class="actions">
+        <p id="settings-message" class="message" role="status"></p>
+        <div class="submit-row">
+          <span id="token-saved" hidden>
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <rect x="3.5" y="7" width="9" height="6.5" rx="1.5" />
+              <path d="M5.5 7V5.5a2.5 2.5 0 0 1 5 0V7" />
+            </svg>
+            Token saved in your keychain
+          </span>
           <button id="connect" type="submit" disabled>Connect</button>
-          <button id="cancel" type="button">Cancel</button>
         </div>
       </form>
+      <p id="version"></p>
     </section>
     <script type="module" src="/src/main.ts"></script>
   </body>

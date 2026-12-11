@@ -15,3 +15,8 @@
 - The header and the status line are a shade darker than the note, with thin lines between.
 - A save answered with "not found" or a timeout is tried again until it gets through.
 - Lists: Enter starts the next bullet or number and ends the list on an empty one; Tab and Shift+Tab indent and outdent.
+- Pin button, tray item and Settings switch for always on top.
+- Text size with Ctrl or Cmd and +, - or 0.
+- Start at login, off unless turned on.
+- **Open backups** in the tray menu, and a click on the conflict notice opens its backup.
+- Settings page with General and Andy connection groups, switches, the connection's state, the version and a back arrow.

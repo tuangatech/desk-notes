@@ -61,7 +61,8 @@ export class Sync {
   private retries = 0;
   private offline = false;
   private refusedText: string | null = null;
-  private notice: string | null = null;
+  /** Another device's text was replaced: what to say, and the backup that holds it. */
+  private notice: { text: string; backup: number | null } | null = null;
   private savedAt: number | null = null;
   private updated = false;
   private idleTimer: ReturnType<typeof setTimeout> | undefined;
@@ -119,9 +120,28 @@ export class Sync {
     return this.pushing;
   }
 
-  dismissNotice(): void {
+  /** How the connection is doing, as far as the replies have told. */
+  get health(): "ok" | "offline" | "signed-out" | "locked" {
+    if (this.rejected) return "signed-out";
+    if (Date.now() < this.lockedUntil) return "locked";
+    return this.offline ? "offline" : "ok";
+  }
+
+  /** True while the status line is the conflict notice. */
+  get noticeShown(): boolean {
+    return this.notice !== null && this.status() === this.notice.text;
+  }
+
+  /**
+   * Removes the notice and returns its backup. Does nothing while something more urgent is
+   * shown in its place, as the owner has then not seen it.
+   */
+  dismissNotice(): number | null {
+    if (!this.notice || !this.noticeShown) return null;
+    const { backup } = this.notice;
     this.notice = null;
     this.deps.changed();
+    return backup;
   }
 
   /** What the status line should say; empty for nothing. */
@@ -135,7 +155,7 @@ export class Sync {
     if (this.offline) {
       return this.note.dirty ? "Not saved, retrying…" : "Can't reach the server";
     }
-    if (this.notice) return this.notice;
+    if (this.notice) return this.notice.text;
     if (this.note.dirty) return "Unsaved changes";
     if (this.updated) return "Updated";
     if (this.savedAt === null) return "";
@@ -199,7 +219,10 @@ export class Sync {
       note.dirty = note.text !== sent;
       this.savedAt = Date.now();
       if (conflict === true) {
-        this.notice = `Another device changed this note. Its text was kept as backup #${String(backup_id)}`;
+        this.notice = {
+          text: `Another device changed this note. Its text was kept as backup #${String(backup_id)}`,
+          backup: typeof backup_id === "number" ? backup_id : null,
+        };
       }
     } else if (result.status === 401 || result.status === 429) {
       this.refused(result);

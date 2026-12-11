@@ -1,9 +1,12 @@
 // The Rust commands, and the events Rust sends.
 
+import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
 
 import type { Files } from "./buffer";
+import type { Desktop } from "./options";
 import type { ApiResult } from "./reply";
 import type { Server } from "./session";
 
@@ -20,6 +23,19 @@ export const server: Server = {
   put: (content, baseVersion) => invoke<ApiResult>("sticky_put", { content, baseVersion }),
 };
 
+export const desktop: Desktop = {
+  setPinned: (pinned) => invoke<void>("set_pinned", { pinned }),
+  autostart: { isEnabled, enable, disable },
+};
+
+/** Opens Andy's sticky page, or one backup on it, in the browser. */
+export function openWeb(backupId: number | null = null): Promise<void> {
+  return invoke<void>("open_web", { backupId });
+}
+
+/** The version in package.json. */
+export const appVersion = (): Promise<string> => getVersion();
+
 export function quitApp(): Promise<void> {
   return invoke<void>("quit_app");
 }
@@ -32,4 +48,9 @@ export async function onQuitRequested(handler: () => void): Promise<void> {
 /** Called when the tray's Settings is chosen. */
 export async function onOpenSettings(handler: () => void): Promise<void> {
   await listen("open-settings", handler);
+}
+
+/** Called when always on top has changed, from here or from the tray menu. */
+export async function onPinned(handler: (pinned: boolean) => void): Promise<void> {
+  await listen<boolean>("pinned", (event) => handler(event.payload));
 }

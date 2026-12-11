@@ -240,8 +240,40 @@ describe("replies to a save", () => {
     t.type("mine, more");
     await t.sync.push();
     expect(t.sync.status()).toBe(notice);
-    t.sync.dismissNotice();
+    expect(t.sync.noticeShown).toBe(true);
+    expect(t.sync.dismissNotice()).toBe(12);
     expect(t.sync.status()).toBe("Saved · just now");
+    expect(t.sync.dismissNotice()).toBeNull();
+  });
+
+  it("keeps the notice while something more urgent hides it", async () => {
+    const t = setup();
+    await t.sync.start();
+    t.server.put.mockResolvedValueOnce(saved(9, true, 12));
+    t.type("mine");
+    await t.sync.push();
+    t.server.put.mockResolvedValueOnce(reply(502));
+    t.type("mine, more");
+    await t.sync.push();
+    expect(t.sync.noticeShown).toBe(false);
+    expect(t.sync.dismissNotice()).toBeNull();
+    await pass(6_000);
+    expect(t.sync.dismissNotice()).toBe(12);
+  });
+
+  it.each([
+    [401, "signed-out"],
+    [429, "locked"],
+    [502, "offline"],
+    [413, "ok"],
+  ])("reports the connection after a %i as %s", async (status, health) => {
+    const t = setup();
+    await t.sync.start();
+    expect(t.sync.health).toBe("ok");
+    t.server.put.mockResolvedValueOnce(reply(status));
+    t.type("mine");
+    await t.sync.push();
+    expect(t.sync.health).toBe(health);
   });
 
   it("stops after a rejected token", async () => {

@@ -2,7 +2,10 @@ mod api;
 mod secrets;
 mod state;
 mod tray;
+mod web;
 mod window;
+
+use tauri_plugin_autostart::MacosLauncher;
 
 pub fn run() {
     let app = tauri::Builder::default()
@@ -16,6 +19,16 @@ pub fn run() {
                 .with_state_flags(window::REMEMBERED)
                 .build(),
         )
+        .plugin(tauri_plugin_autostart::init(
+            MacosLauncher::LaunchAgent,
+            None,
+        ))
+        // Used from Rust only, so it need not watch the page for links.
+        .plugin(
+            tauri_plugin_opener::Builder::new()
+                .open_js_links_on_click(false)
+                .build(),
+        )
         .manage(api::Api::default())
         .on_window_event(window::handle_event)
         .invoke_handler(tauri::generate_handler![
@@ -23,6 +36,8 @@ pub fn run() {
             state::write_state,
             state::set_aside_state,
             window::quit_app,
+            window::set_pinned,
+            web::open_web,
             api::connect,
             api::connection,
             api::sticky_get,

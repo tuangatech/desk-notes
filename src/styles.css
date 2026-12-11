@@ -6,6 +6,8 @@
   --paper-bar: #c6e6ff;
   --ink: #1f2d3d;
   --ink-soft: #4d647c;
+  /* The main action and a switch that is on. */
+  --accent: #1f6fbd;
   font-family: system-ui, sans-serif;
   font-size: 14px;
   color: var(--ink);
@@ -33,7 +35,6 @@ body {
 header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   height: 28px;
   padding: 0 2px 0 10px;
   flex: none;
@@ -47,12 +48,26 @@ header {
   color: var(--ink-soft);
 }
 
+/* On the Settings page the back button leads, and the title names the page. */
+#back {
+  margin-left: -8px;
+  margin-right: 4px;
+  color: var(--ink);
+}
+
+#back:not([hidden]) + .title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
 [hidden] {
   display: none !important;
 }
 
 .buttons {
   display: flex;
+  margin-left: auto;
 }
 
 button {
@@ -77,6 +92,16 @@ button:focus-visible {
   outline-offset: -2px;
 }
 
+/* Pinned: the button is pressed in and the pin's head is solid. */
+#pin[aria-pressed="true"] {
+  background: var(--paper-edge);
+  color: var(--ink);
+}
+
+#pin[aria-pressed="true"] .head {
+  fill: currentColor;
+}
+
 svg {
   width: 16px;
   height: 16px;
@@ -84,6 +109,7 @@ svg {
   stroke: currentColor;
   stroke-width: 1.5;
   stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 main {
@@ -94,16 +120,131 @@ main {
 }
 
 #settings {
+  display: flex;
   flex: 1;
+  flex-direction: column;
   min-height: 0;
   overflow-y: auto;
-  padding: 4px 10px 10px;
+  padding: 12px 12px 8px;
+}
+
+/* A short window scrolls the page; nothing in it is squeezed. */
+#settings > * {
+  flex: none;
+}
+
+h2 {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.card {
+  border: 1px solid var(--paper-edge);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 34px;
+  padding: 0 10px;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.switch-row + .switch-row {
+  border-top: 1px solid var(--paper);
+}
+
+input[role="switch"] {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 32px;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: #8ea6be;
+}
+
+input[role="switch"]::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  transition: translate 0.15s;
+}
+
+input[role="switch"]:checked {
+  background: var(--accent);
+}
+
+input[role="switch"]:checked::after {
+  translate: 14px 0;
+}
+
+input[role="switch"]:focus-visible {
+  outline-offset: 2px;
+}
+
+/* A message takes room only when there is one. */
+.message {
+  margin: 0;
+  font-size: 12px;
+}
+
+.message:not(:empty) {
+  margin-top: 8px;
+}
+
+.heading-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-top: 16px;
+}
+
+#connection-state {
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+
+#connection-state::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 4px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+#connection-state[data-state="ok"] {
+  color: #1d6b3a;
+}
+
+#connection-state[data-state="offline"],
+#connection-state[data-state="locked"] {
+  color: #8a5300;
+}
+
+#connection-state[data-state="signed-out"] {
+  color: #a32d2d;
 }
 
 form {
   display: flex;
   flex-direction: column;
-  gap: 4px;
 }
 
 label {
@@ -111,13 +252,23 @@ label {
   color: var(--ink-soft);
 }
 
+label[for] {
+  margin-bottom: 4px;
+}
+
+input + label {
+  margin-top: 8px;
+}
+
 input {
   width: 100%;
-  margin-bottom: 6px;
-  padding: 4px 6px;
+  height: 30px;
+  margin: 0;
+  padding: 4px 8px;
   border: 1px solid var(--paper-edge);
-  border-radius: 4px;
+  border-radius: 6px;
   font: inherit;
+  font-size: 13px;
   color: var(--ink);
   background: #fff;
   user-select: text;
@@ -128,33 +279,62 @@ input:focus-visible {
   outline-offset: -1px;
 }
 
-#settings-message {
-  min-height: 1em;
-  margin: 0;
-  font-size: 12px;
-}
-
-.actions {
+.submit-row {
   display: flex;
-  gap: 6px;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
 }
 
-.actions button {
+#token-saved {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+
+#token-saved svg {
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
+
+#connect {
   width: auto;
-  height: 28px;
-  padding: 0 12px;
-  border: 1px solid var(--paper-edge);
+  height: 30px;
+  flex: none;
+  margin-left: auto;
+  padding: 0 16px;
+  border-radius: 6px;
   font: inherit;
-  color: var(--ink);
-  background: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+  background: var(--accent);
 }
 
-.actions button:hover:enabled {
-  background: var(--paper-edge);
+#connect:hover:enabled {
+  color: #fff;
+  background: #195a99;
 }
 
-.actions button:disabled {
-  opacity: 0.45;
+#connect:disabled {
+  color: #6b8199;
+  background: var(--paper-bar);
+}
+
+#version {
+  margin: auto 0 0;
+  padding-top: 8px;
+  text-align: center;
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+
+/* A connection message needs the room, so that it does not push the page into scrolling. */
+#settings:has(#settings-message:not(:empty)) #version {
+  display: none;
 }
 
 textarea {
@@ -166,6 +346,7 @@ textarea {
   outline: none;
   resize: none;
   font: inherit;
+  font-size: var(--note-size, 14px);
   line-height: 1.45;
   color: var(--ink);
   background: transparent;
@@ -187,4 +368,10 @@ textarea::placeholder {
   font-size: 11px;
   line-height: 16px;
   color: var(--ink-soft);
+}
+
+/* The conflict notice opens the backup. */
+#status.link {
+  cursor: pointer;
+  text-decoration: underline;
 }

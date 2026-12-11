@@ -56,6 +56,12 @@ export class Session {
     return this.url !== null;
   }
 
+  /** "none" without a saved connection, otherwise how it is doing. */
+  get health(): "none" | Sync["health"] {
+    if (this.url === null) return "none";
+    return this.sync?.health ?? "ok";
+  }
+
   /** The editor holds this server's note. Until then nothing typed may replace it. */
   private get editable(): boolean {
     return (
@@ -122,8 +128,14 @@ export class Session {
     this.render();
   }
 
-  dismissNotice(): void {
-    this.sync?.dismissNotice();
+  /** True while the status line offers a backup. */
+  get noticeShown(): boolean {
+    return this.sync?.noticeShown ?? false;
+  }
+
+  /** The backup the dismissed notice was about, if there was one to dismiss. */
+  dismissNotice(): number | null {
+    return this.sync?.dismissNotice() ?? null;
   }
 
   /** Writes the note, tries to send it, and writes how that went. */

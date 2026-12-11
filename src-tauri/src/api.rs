@@ -9,10 +9,11 @@ use reqwest::redirect::Policy;
 use reqwest::{Client, RequestBuilder};
 use serde::Serialize;
 use serde_json::{Map, Value, json};
-use tauri::State;
+use tauri::{AppHandle, State};
 use url::Url;
 
 use crate::secrets::{self, Connection};
+use crate::tray;
 
 const TIMEOUT: Duration = Duration::from_secs(10);
 const PATH: &str = "/api/sticky";
@@ -173,10 +174,16 @@ impl Api {
     fn connected(&self) -> Result<Arc<Server>, String> {
         self.server()?.ok_or_else(|| "not connected".to_string())
     }
+
+    /// The saved address, never the token.
+    pub fn server_url(&self) -> Result<String, String> {
+        Ok(self.connected()?.connection.server_url.clone())
+    }
 }
 
 #[tauri::command]
 pub async fn connect(
+    app: AppHandle,
     api: State<'_, Api>,
     server_url: String,
     token: String,
@@ -187,16 +194,19 @@ pub async fn connect(
     .await?;
     if let Some(server) = server {
         *api.lock() = Some(Arc::new(server));
+        tray::set_connected(&app, true);
     }
     Ok(result)
 }
 
 /// The saved address, never the token.
 #[tauri::command]
-pub async fn connection(api: State<'_, Api>) -> Result<Option<String>, String> {
-    Ok(api
+pub async fn connection(app: AppHandle, api: State<'_, Api>) -> Result<Option<String>, String> {
+    let saved = api
         .server()?
-        .map(|server| server.connection.server_url.clone()))
+        .map(|server| server.connection.server_url.clone());
+    tray::set_connected(&app, saved.is_some());
+    Ok(saved)
 }
 
 #[tauri::command]

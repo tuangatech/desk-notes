@@ -1,8 +1,20 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
-import { files, onOpenSettings, onQuitRequested, quitApp, server } from "./api";
+import {
+  appVersion,
+  desktop,
+  files,
+  onOpenSettings,
+  onPinned,
+  onQuitRequested,
+  openWeb,
+  quitApp,
+  server,
+} from "./api";
 import { element } from "./dom";
 import { listKeys } from "./editor";
+import { options } from "./options";
+import { PreferenceStore } from "./preferences";
 import { movedCursor } from "./reply";
 import { Session } from "./session";
 import { settingsPage } from "./settings";
@@ -32,9 +44,16 @@ const session = new Session(files, server, {
   },
   status: (message) => {
     status.textContent = message;
+    status.classList.toggle("link", session.noticeShown);
+    settings.changed();
   },
 });
-const settings = settingsPage(session, () => editor.focus());
+const extras = options(new PreferenceStore(files), desktop);
+const settings = settingsPage(
+  session,
+  () => extras.opened(),
+  () => editor.focus(),
+);
 
 editor.addEventListener("input", () => session.edit());
 listKeys(editor);
@@ -44,8 +63,11 @@ editor.addEventListener("compositionstart", () => {
 editor.addEventListener("compositionend", () => {
   composing = false;
 });
-status.addEventListener("click", () => session.dismissNotice());
-element("#open-settings").addEventListener("click", () => settings.toggle());
+status.addEventListener("click", () => {
+  const backup = session.dismissNotice();
+  if (backup !== null) void openWeb(backup).catch(() => {});
+});
+element("#open-settings").addEventListener("click", () => settings.open());
 
 // Closing is how the window is hidden: the Rust side cancels the close and hides it.
 element("#hide").addEventListener("click", () => {
@@ -61,12 +83,22 @@ window.addEventListener("focus", () => {
 window.addEventListener("blur", () => session.push());
 window.addEventListener("online", () => session.wake());
 
+// Left empty if it cannot be read: nothing depends on it.
+void appVersion()
+  .then((version) => {
+    element("#version").textContent = `Version ${version}`;
+  })
+  .catch(() => {});
+
 async function start(): Promise<void> {
   // First, so that Quit does not have to wait for the timeout even if loading fails.
   await onQuitRequested(() => {
     void session.quit().finally(quitApp);
   });
   await onOpenSettings(() => settings.open());
+  await onPinned((pinned) => extras.pinned(pinned));
+  // Before the note is shown, so that its size does not jump.
+  await extras.start();
   const firstRun = await session.start();
   if (firstRun) settings.open();
   else editor.focus();

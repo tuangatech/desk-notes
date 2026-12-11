@@ -321,6 +321,22 @@ describe("a refused token", () => {
   });
 });
 
+describe("the connection's state", () => {
+  it("is none without a saved connection", async () => {
+    const t = setup();
+    await t.start();
+    expect(t.session.health).toBe("none");
+  });
+
+  it("follows what the server answers", async () => {
+    const t = setup({ disk: saved({}), url: URL_A });
+    t.server.get.mockResolvedValue(reply(401));
+    await t.start();
+    await settle();
+    expect(t.session.health).toBe("signed-out");
+  });
+});
+
 describe("connecting again", () => {
   it("leaves only the new engine asking", async () => {
     vi.useFakeTimers();

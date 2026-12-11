@@ -4,7 +4,7 @@
 
 Sticky Note: one plain-text note in a small always-on-top window on Windows and Mac. The note is stored in Andy (separate repo, `../andy`, on Railway); this repo is only the desktop client. The iPhone uses Andy's `/sticky` page, so nothing is built for it here.
 
-**Status:** building, steps 1 to 5 of the technical design's section 11 (window and tray, local buffer, connection and Settings, sync, list helpers) are built on Windows, untried on macOS. What is below and not yet built is the plan.
+**Status:** building, steps 1 to 6 of the technical design's section 11 (window and tray, local buffer, connection and Settings, sync, list helpers, pin, text size, start at login, Open backups) are built on Windows, untried on macOS. What is below and not yet built is the plan.
 
 | Document | Content |
 |---|---|

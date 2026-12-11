@@ -5,6 +5,8 @@ use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager, Runtime, Window, WindowEvent};
 use tauri_plugin_window_state::{AppHandleExt, StateFlags};
 
+use crate::tray;
+
 const LABEL: &str = "main";
 
 /// How long the UI may take to write the note before the app exits without its answer.
@@ -47,6 +49,12 @@ pub fn hide<R: Runtime>(app: &AppHandle<R>) {
     let _ = window.hide();
 }
 
+pub fn is_pinned<R: Runtime>(app: &AppHandle<R>) -> bool {
+    app.get_webview_window(LABEL)
+        .and_then(|window| window.is_always_on_top().ok())
+        .unwrap_or(true)
+}
+
 pub fn toggle_from_tray<R: Runtime>(app: &AppHandle<R>) {
     let Some(window) = app.get_webview_window(LABEL) else {
         return;
@@ -54,12 +62,29 @@ pub fn toggle_from_tray<R: Runtime>(app: &AppHandle<R>) {
     let action = tray_click_action(
         window.is_visible().unwrap_or(false),
         window.is_minimized().unwrap_or(false),
-        window.is_always_on_top().unwrap_or(true),
+        is_pinned(app),
     );
     match action {
         TrayClick::Show => show(app),
         TrayClick::Hide => hide(app),
     }
+}
+
+/// Always on top has one owner: the header pin, the tray item and the Settings switch all
+/// come here, and the tray and the UI then show what was done.
+pub fn pin<R: Runtime>(app: &AppHandle<R>, pinned: bool) -> Result<(), String> {
+    let window = app.get_webview_window(LABEL).ok_or("no window")?;
+    window
+        .set_always_on_top(pinned)
+        .map_err(|error| error.to_string())?;
+    tray::show_pinned(app, pinned);
+    app.emit_to(LABEL, "pinned", pinned)
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+pub fn set_pinned(app: AppHandle, pinned: bool) -> Result<(), String> {
+    pin(&app, pinned)
 }
 
 /// Shows the window on the Settings page.

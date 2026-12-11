@@ -1,6 +1,6 @@
 # Sticky Note: Technical Design
 
-**Status:** build steps 1 to 5 done on Windows, not yet tried on macOS · **Last updated:** 2026-12-10
+**Status:** build steps 1 to 6 done on Windows, not yet tried on macOS · **Last updated:** 2026-12-10
 
 Related: [functional spec](01-functional-spec.md) · [Andy sticky spec](10-sticky-note.md)
 
@@ -30,7 +30,6 @@ Versions, latest stable on 2026-12-10:
 | `tauri-plugin-single-instance` | 2.5 | |
 | `tauri-plugin-opener` | 2.7 | used from Rust only, for `open_web` |
 | `tauri-plugin-updater` | 2.14 | used from Rust only |
-| `tauri-plugin-global-shortcut` | 2.4 | used from Rust only |
 | `keyring` | 4.2 | default features cover Windows and macOS |
 | `reqwest` | 0.13 | with `json`; TLS is on by default |
 | `serde`, `serde_json`, `url` | 1, 1, 2 | |
@@ -78,7 +77,9 @@ sticky-note/
 │   ├── api.ts             wraps the Rust commands
 │   ├── buffer.ts          local copy, one write at a time
 │   ├── session.ts         which copy is on screen and whether it can be edited
-│   ├── settings.ts        Settings page
+│   ├── settings.ts        Settings page: the connection
+│   ├── options.ts         pin, text size, start at login
+│   ├── preferences.ts     settings.json
 │   ├── dom.ts             finds the page's elements
 │   ├── editor.ts          keydown handling for the list helpers
 │   ├── sticky-list.d.ts   types for public/sticky-list.js
@@ -88,7 +89,7 @@ sticky-note/
 ├── scripts/               stand-in-server.mjs, a server that fails on request
 ├── src-tauri/
 │   ├── Cargo.toml · tauri.conf.json · capabilities/default.json
-│   ├── src/               main.rs, lib.rs, window.rs, tray.rs, api.rs, secrets.rs, state.rs, updates.rs
+│   ├── src/               main.rs, lib.rs, window.rs, tray.rs, api.rs, secrets.rs, state.rs, web.rs, updates.rs
 │   └── icons/
 ├── tests/                 sync, session, buffer and andy tests; sticky-list.test.ts
 └── .github/workflows/     check.yml (every push), release.yml (tags)
@@ -109,7 +110,6 @@ sticky-note/
 | `set_aside_state(name)` | Renames a damaged or outdated file, adding the time in milliseconds (`buffer-<time>.json`) |
 | `open_web(backup_id?)` | Opens `/sticky` or `/sticky/backups/<id>` on the saved server in the default browser |
 | `quit_app()` | Exits after the UI has flushed |
-| `set_shortcut(keys?)` | Registers the show/hide shortcut, or removes it; reports when the keys are taken |
 | `check_update()` | The newer version and its notes, or none |
 | `install_update()` | Downloads, verifies and installs it, then restarts |
 
@@ -148,9 +148,9 @@ type ApiResult = { status: number; retryAfter: number | null; body: Record<strin
 - **Position and size** are kept by `window-state` in `.window-state.json`. The plugin writes that file only on a clean exit, so the app also saves on hide and whenever the window loses focus. A crash, a kill or a Windows shutdown then keeps the last place. A place on a monitor that is gone is ignored and the window opens centred.
 - Tray icon: a left click hides the window when it is visible and pinned, and otherwise shows and focuses it (an unpinned window may be covered, so a click must bring it forward). A right click opens the menu. Same on both systems.
 - A second start shows the running window (`single-instance`); this also stops two copies writing the same files. On macOS a click on the Dock icon shows it too.
-- Plugins: `window-state` (position and size only) and `single-instance`; `autostart`, `global-shortcut` and `updater` arrive with their build steps.
+- Plugins: `window-state` (position and size only), `single-instance`, `autostart` and `opener`; `updater` arrives with its build step.
 - Tray menu: Show, Pin on top, Open backups (disabled without a connection), Settings, Quit. An item is added when its feature is built.
-- The shortcut toggles the window from Rust. Default `Ctrl+Alt+N` (Windows), `Cmd+Option+N` (macOS).
+- At start the UI reads `settings.json` and applies the pin and the text size; until then the window is pinned, as in `tauri.conf.json`.
 - Always on top has one owner: the header pin, the tray item and the Settings switch all go through `set_pinned`, and the UI saves the value in `settings.json`.
 - Start at login is read from and written to the `autostart` plugin, not stored in `settings.json`.
 - Icons in `src-tauri/icons/` come from `tauri icon`: `design/app-icon.png` for everything, except `icon.icns`, which comes from `design/app-icon-mac.png` (padded to the macOS grid). The tray uses the app icon.
@@ -158,7 +158,7 @@ type ApiResult = { status: number; retryAfter: number | null; body: Record<strin
 ### 4.5 Locking down the UI
 
 - Bundled assets only. Content Security Policy: `default-src 'self'`, with `connect-src` limited to Tauri's internal channel.
-- Capabilities: only the commands above, plus window drag and close (which Rust turns into hide), listening for events (`flush-and-quit`), and the autostart enable, disable and is-enabled calls.
+- Capabilities: only the commands above, plus window drag and close (which Rust turns into hide), listening for events (`flush-and-quit`, `open-settings`, `pinned`), reading the app's version, and the autostart enable, disable and is-enabled calls.
 - The note is only ever placed in a `<textarea>` or `textContent`.
 
 ### 4.6 Quit
@@ -180,7 +180,7 @@ Other ways of ending the app (`Cmd+Q`, signing out, shutting down) skip this ste
 `settings.json`
 
 ```json
-{ "schema": 1, "pinned": true, "font_size": 14, "shortcut": "CommandOrControl+Alt+N" }
+{ "schema": 1, "pinned": true, "font_size": 14 }
 ```
 
 Rules:
@@ -259,7 +259,7 @@ A poll that fails only marks the server unreachable; waits and retries belong to
 
 **Newer text on screen.** The cursor stays with the text around it: it moves along when text was added or removed before it.
 
-**Status line,** first match wins: not saved on this computer; signed out; locked; too long or refused; server unreachable ("Not saved, retrying…", or "Can't reach the server" with nothing to send); conflict notice; unsaved changes; updated (a newer text arrived); saved ("just now" for the first minute). The conflict notice stays until clicked (from step 6 the click also opens the backup).
+**Status line,** first match wins: not saved on this computer; signed out; locked; too long or refused; server unreachable ("Not saved, retrying…", or "Can't reach the server" with nothing to send); conflict notice; unsaved changes; updated (a newer text arrived); saved ("just now" for the first minute). The conflict notice stays until clicked, and the click opens its backup. A click while something more urgent is shown does nothing.
 
 ## 7. Editor
 
@@ -355,7 +355,7 @@ The Rust test against that server (it saves, so it refuses any other host): set 
 | 3 | Rust commands, Settings page (address and token), keychain. The note is read at connect and at start; nothing is sent until step 4 | Token only in the keychain; a wrong one is rejected |
 | 4 | Sync engine and its tests. The conflict notice has no link until step 6 | Reply table and race tests pass; works against local Andy |
 | 5 | List helpers | Ported cases pass |
-| 6 | Pin, autostart, shortcut, text size, Open backups | Checklist items pass on Windows |
+| 6 | Pin, autostart, text size, Open backups | Checklist items pass on Windows |
 | 7 | Release workflow, releases repo, signing key, updater | Both installers run; 0.1.0 updates itself to 0.1.1 on both |
 
 The check workflow was added early, after step 1, so macOS compile errors show up as they are written.
@@ -369,11 +369,13 @@ The check workflow was added early, after step 1, so macOS compile errors show u
 | One buffer write at a time | Overlapping writes could leave older text on disk |
 | `sticky-list.js` copied unchanged, not converted to TypeScript | Avoids the two copies drifting |
 | `connect` tests before saving; separate `sticky_get` / `sticky_put` | A bad token is never stored; simpler checks |
-| Updates, show/hide shortcut and text size in version 1 | Wanted by the owner; without an updater, version 1 copies would need updating by hand |
+| Updates and text size in version 1 | Wanted by the owner; without an updater, version 1 copies would need updating by hand |
 | Windows virtual desktops not covered | Tauri does not support it there |
 | macOS first open uses **Open Anyway** in System Settings | Apple's current instructions; the older right-click method is not listed |
 
 ## 13. Not yet verified
+
+Step 6 has unit tests (`tests/preferences.test.ts`, `web.rs`, `window.rs`), and the controls were run in a browser with a stand-in for the Rust side. The owner confirmed on 2026-12-10 that the pin, start at login, text size and **Open backups** work in the real app, then had the show/hide shortcut removed and the Settings page rearranged; and confirmed the new layout. The page was then redesigned again (titled header, switches, connection state, version), run in a browser with a stand-in for the Rust side, and then approved by the owner.
 
 Step 5 has unit tests (`tests/sticky-list.test.ts`). On 2026-12-10 the built page was run in a browser: Enter, Enter on an empty item, Tab, undo, and Tab on a plain line behaved as described. The owner confirmed on 2026-12-10 that the list keys, undo and Vietnamese Telex on a list line work in the real app.
 
@@ -394,7 +396,6 @@ On macOS the code compiles and the tests pass in the check workflow (first run 2
 - How often the unsigned Mac build asks for Keychain access again after an update.
 - Whether Windows Task View can pin this window to all desktops.
 - Updating the unsigned apps, in particular whether Windows or macOS warns again.
-- Whether the default shortcut clashes with another app on either laptop.
 
 ## 14. Security review
 

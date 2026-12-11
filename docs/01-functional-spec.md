@@ -27,7 +27,7 @@ One plain-text note, always at hand on the owner's Windows laptop, Mac and iPhon
 
 ## 4. Scope
 
-**Version 1:** the sticky window, plain-text editing with list helpers, autosave, sync, offline use, conflict notice, Settings page, updates from inside the app, show/hide shortcut, text size, tray / menu-bar icon, pin on top, start at login, one running instance.
+**Version 1:** the sticky window, plain-text editing with list helpers, autosave, sync, offline use, conflict notice, Settings page, updates from inside the app, text size, tray / menu-bar icon, pin on top, start at login, one running instance.
 
 **Later, only if wanted:** dark mode, opacity, automatic three-way merge, tickable `[ ]` checkboxes.
 
@@ -87,13 +87,12 @@ The app looks for a new version when it starts and once a day. When there is one
 | ID | Requirement |
 |---|---|
 | W1 | Small frameless window, about 320 × 360, resizable, minimum 240 × 200, pale-blue paper look, system font at 14 px |
-| W2 | A header bar to drag the window: the title **Tuan's Note** on the left; **pin**, **settings** (gear) and **hide** buttons on the right, in that order. The text is in the middle, and a status line at the bottom, which is always there. Both are a shade darker than the note, with a thin line between them and the text |
+| W2 | A header bar to drag the window: the title **Tuan's Note** on the left; **pin**, **settings** (gear) and **hide** buttons on the right, in that order. The text is in the middle, and a status line at the bottom, which is always there. Both are a shade darker than the note, with a thin line between them and the text. On the Settings page the header shows a back arrow and the title **Settings**, with only **hide** on the right |
 | W3 | Stays on top of normal windows. The pin button turns this off and on; the choice is remembered |
 | W4 | Position and size are remembered across restarts |
 | W5 | Tray / menu-bar icon: click shows or hides (with pin off it only brings the note to the front); menu has Show, Pin on top, Open backups, Settings, Quit |
 | W6 | Starting the app a second time shows the running window |
 | W7 | "Start at login" setting, off by default |
-| W9 | A keyboard shortcut shows or hides the note from any app: Ctrl+Alt+N on Windows, Cmd+Option+N on Mac. It can be changed or turned off. If another app holds it, Settings says so |
 | W10 | **Open backups** opens Andy's `/sticky` page in the browser, where replaced text can be restored. Unavailable without a connection |
 | W8 | App icon: a folded blue note on a pale-blue tile ([design/app-icon.svg](../design/app-icon.svg)). Shown in the Dock on macOS |
 
@@ -120,22 +119,21 @@ The app looks for a new version when it starts and once a day. When there is one
 
 ### 6.4 Settings page
 
-Opens in the same window, from the gear button or the tray menu.
+Opens in the same window, from the gear button or the tray menu. From the top: **General**, with switches that take effect as they are changed; **Andy connection**, with the state of the connection (Connected, Can't reach the server, Signed out, Locked for now or Not connected) and the address and token, which take effect with **Connect**; and the version.
 
 | Setting | Default |
 |---|---|
-| Andy address (the app adds `/api/sticky`) | `https://andy-service-production.up.railway.app` |
-| Token (`STICKY_API_TOKEN`), with **Connect** and **Cancel** | empty |
 | Start at login | off |
 | Always on top | on |
-| Show/hide shortcut | Ctrl+Alt+N / Cmd+Option+N |
+| Andy address (the app adds `/api/sticky`) | `https://andy-service-production.up.railway.app` |
+| Token (`STICKY_API_TOKEN`), with **Connect** | empty |
 | Version, with **Check for updates** and **Update and restart** | |
 
 | ID | Requirement |
 |---|---|
 | C1 | Address and token are entered together. Only `https` addresses are accepted (plus `http://127.0.0.1` for local testing) |
-| C2 | The saved token is never shown again. The page shows "Token saved in the system keychain" |
-| C3 | **Connect** is available once a token is typed. **Cancel** (or Esc) closes the page and discards what was typed. No field has the focus when the page opens. There is no disconnect button: connecting again replaces the saved token, and removing it is done in the system keychain ([README](../README.md)) |
+| C2 | The saved token is never shown again. The page shows "Token saved in your keychain" |
+| C3 | **Connect** is available once a token is typed. The back arrow (or Esc) returns to the note and discards a typed token. No field has the focus when the page opens. There is no disconnect button: connecting again replaces the saved token, and removing it is done in the system keychain ([README](../README.md)) |
 | C4 | Start at login |
 | C5 | Always on top is one setting, shared with the header pin and the tray menu |
 
@@ -207,7 +205,6 @@ To be run on both Windows and Mac.
 - [ ] A wrong token shows "Token rejected" and does not retry.
 - [ ] Offline, the local copy can be edited.
 - [ ] The pin button, tray menu and Settings always agree on Always on top.
-- [ ] The shortcut shows and hides the note while another app is in front.
 - [ ] Text size changes with the keys and is the same after a restart.
 - [ ] **Open backups** opens the page in the browser.
 - [ ] An installed older version updates itself, keeping the note, the token and the settings.
@@ -225,6 +222,6 @@ Confirmed with the owner on 2026-12-10.
 | Icon | Sample A, the folded note; Dock icon shown on macOS |
 | Start at login | Off until turned on |
 | Updates | From inside the app, on a click; installers in a separate public repository |
-| Extra features in version 1 | Show/hide shortcut, text size, Open backups |
-| Shortcut keys | Ctrl+Alt+N / Cmd+Option+N (proposed default, changeable) |
+| Extra features in version 1 | Text size, Open backups |
+| Show/hide shortcut | None (removed by the owner after trying step 6) |
 | Disconnect button | None |
