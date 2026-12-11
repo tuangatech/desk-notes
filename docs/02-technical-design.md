@@ -133,7 +133,7 @@ type ApiResult = { status: number; retryAfter: number | null; body: Record<strin
 - The `Authorization` header is never logged, and neither is the note.
 - Timeout 10 seconds; certificate checks always on. A request to `127.0.0.1` never goes through a system proxy, which would see the token in clear.
 - The token is trimmed and must be printable ASCII without spaces.
-- Rust keeps the connection in memory after reading it once, so the keychain is not opened at every poll (on macOS that can prompt).
+- Rust keeps the connection in memory after reading it once, so the keychain is not opened at every poll (on macOS that can prompt). A refused or unreadable keychain, and an empty one, are remembered too (`Saved` in `api.rs`): the editor stays read only with "Not connected" until a successful `connect` or the next start, instead of asking again at every poll of every window. Windows asking together wait for the one read.
 
 ### 4.3 Files
 

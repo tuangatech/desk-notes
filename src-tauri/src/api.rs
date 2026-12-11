@@ -262,17 +262,32 @@ impl Rules {
     }
 }
 
+/// What is known about the saved connection. The keychain is read once and the outcome is
+/// kept, a refusal included: on macOS each read can raise a prompt, and a refused one would
+/// otherwise come back at every poll of every window.
+#[derive(Default)]
+enum Saved {
+    #[default]
+    Unread,
+    /// The keychain holds no connection.
+    Nothing,
+    Server(Arc<Server>),
+    /// The keychain could not be read, or what it holds is not usable. Kept until a
+    /// successful `connect` or the next start.
+    Unusable(String),
+}
+
 /// The connection in use, read from the keychain once.
 #[derive(Default)]
 pub struct Api {
-    current: Mutex<Option<Arc<Server>>>,
+    current: Mutex<Saved>,
     rules: Mutex<Rules>,
     /// Held while the token is still unproven, so that a revoked one is tried once.
     one_at_a_time: AsyncMutex<()>,
 }
 
 impl Api {
-    fn lock(&self) -> MutexGuard<'_, Option<Arc<Server>>> {
+    fn lock(&self) -> MutexGuard<'_, Saved> {
         self.current.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
@@ -281,13 +296,32 @@ impl Api {
     }
 
     fn server(&self) -> Result<Option<Arc<Server>>, String> {
+        self.server_from(|| secrets::load(&secrets::service()))
+    }
+
+    /// `load` runs at most once, however many windows ask at the same time: the lock is held
+    /// while it runs, so the others wait for its outcome instead of asking the keychain too.
+    fn server_from(
+        &self,
+        load: impl FnOnce() -> Result<Option<Connection>, String>,
+    ) -> Result<Option<Arc<Server>>, String> {
         let mut current = self.lock();
-        if current.is_none()
-            && let Some(saved) = secrets::load(&secrets::service())?
-        {
-            *current = Some(Arc::new(Server::new(&saved.server_url, &saved.token)?));
+        if matches!(*current, Saved::Unread) {
+            *current = match load().and_then(|saved| {
+                saved
+                    .map(|saved| Server::new(&saved.server_url, &saved.token).map(Arc::new))
+                    .transpose()
+            }) {
+                Ok(Some(server)) => Saved::Server(server),
+                Ok(None) => Saved::Nothing,
+                Err(error) => Saved::Unusable(error),
+            };
         }
-        Ok(current.clone())
+        match &*current {
+            Saved::Server(server) => Ok(Some(server.clone())),
+            Saved::Unusable(error) => Err(error.clone()),
+            Saved::Unread | Saved::Nothing => Ok(None),
+        }
     }
 
     fn connected(&self) -> Result<Arc<Server>, String> {
@@ -373,7 +407,7 @@ pub async fn connect(
     .await?;
     if let Some(server) = server {
         let after = server.connection.server_url.clone();
-        *api.lock() = Some(Arc::new(server));
+        *api.lock() = Saved::Server(Arc::new(server));
         api.rules().connected();
         tray::set_connected(&app, true);
         crate::notes_list::connection_changed(&app, before.as_deref(), &after);
@@ -765,5 +799,83 @@ mod tests {
         }
         rules.learn(&ApiResult::without_sending(304, None), now);
         assert!(rules.proven);
+    }
+
+    fn saved() -> Connection {
+        Connection {
+            server_url: "http://127.0.0.1:8099".into(),
+            token: TOKEN.into(),
+        }
+    }
+
+    #[test]
+    fn the_keychain_is_read_once() {
+        let api = Api::default();
+        let reads = std::cell::Cell::new(0);
+        let load = || {
+            reads.set(reads.get() + 1);
+            Ok(Some(saved()))
+        };
+        for _ in 0..3 {
+            let server = api.server_from(load).unwrap().expect("a connection");
+            assert_eq!(server.connection.server_url, "http://127.0.0.1:8099");
+        }
+        assert_eq!(reads.get(), 1);
+    }
+
+    #[test]
+    fn a_refused_keychain_is_not_asked_again() {
+        let api = Api::default();
+        let reads = std::cell::Cell::new(0);
+        for _ in 0..3 {
+            let outcome = api.server_from(|| {
+                reads.set(reads.get() + 1);
+                Err("keychain: access denied".to_string())
+            });
+            assert_eq!(outcome.err().as_deref(), Some("keychain: access denied"));
+        }
+        assert_eq!(reads.get(), 1);
+    }
+
+    #[test]
+    fn no_saved_connection_is_remembered_too() {
+        let api = Api::default();
+        let reads = std::cell::Cell::new(0);
+        for _ in 0..3 {
+            let outcome = api.server_from(|| {
+                reads.set(reads.get() + 1);
+                Ok(None)
+            });
+            assert!(outcome.unwrap().is_none());
+        }
+        assert_eq!(reads.get(), 1);
+    }
+
+    #[test]
+    fn a_saved_address_that_fails_the_rules_is_unusable_not_retried() {
+        let api = Api::default();
+        let reads = std::cell::Cell::new(0);
+        for _ in 0..2 {
+            let outcome = api.server_from(|| {
+                reads.set(reads.get() + 1);
+                Ok(Some(Connection {
+                    server_url: "http://example.com".into(),
+                    token: TOKEN.into(),
+                }))
+            });
+            assert!(outcome.is_err());
+        }
+        assert_eq!(reads.get(), 1);
+    }
+
+    #[test]
+    fn a_connection_made_after_a_refusal_replaces_it() {
+        let api = Api::default();
+        assert!(api.server_from(|| Err("keychain: denied".into())).is_err());
+        // What `connect` does once the new address and token are accepted.
+        let server = Server::new("http://127.0.0.1:8099", TOKEN).unwrap();
+        *api.lock() = Saved::Server(Arc::new(server));
+        let found = api.server_from(|| panic!("must not read")).unwrap();
+        assert!(found.is_some());
     }
 }
