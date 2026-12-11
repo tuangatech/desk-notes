@@ -15,7 +15,7 @@ use crate::api::Api;
 use crate::notes::{self, MAX_NOTES};
 use crate::notes_list::{self, List};
 use crate::settings::{self, View};
-use crate::{color, state, tray};
+use crate::{color, snapping, state, tray};
 
 /// The window with the list of notes and the Settings.
 pub const NOTES: &str = "notes";
@@ -125,6 +125,7 @@ fn create_note(
         window = window.position(at.x, at.y);
     }
     let window = window.build().map_err(|error| error.to_string())?;
+    snapping::attach(&window);
     if !hidden {
         let _ = window.show();
         let _ = window.set_focus();

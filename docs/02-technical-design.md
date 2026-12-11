@@ -1,6 +1,6 @@
 # DeskNotes: Technical Design
 
-**Status:** build steps 1 to 7 done, v0.2.0 released on 2026-12-11 (v0.1.0 working on Windows); not yet tried on macOS; several notes built (section 15), snapping not yet built · **Last updated:** 2026-12-11
+**Status:** build steps 1 to 7 done, v0.2.0 released on 2026-12-11 (v0.1.0 working on Windows); not yet tried on macOS; several notes and snapping built (section 15), snapping not yet on macOS · **Last updated:** 2026-12-11
 
 Related: [functional spec](01-functional-spec.md) · [Andy sticky spec](03-andy-spec.md)
 
@@ -415,9 +415,9 @@ Done 2026-12-10 by reading Andy's `webapp/auth.py`, `webapp/main.py` and `webapp
 |---|---|
 | Owner | Long, unique web password; two-factor sign-in on Railway and GitHub; BitLocker and FileVault on |
 
-## 15. Multiple notes (built, except snapping)
+## 15. Multiple notes
 
-What it does: [functional spec, section 13](01-functional-spec.md#13-multiple-notes-snapping-not-built). Server: [Andy spec, section 13](03-andy-spec.md#13-multiple-notes-v12), built in Andy (v1.2). Sections 1 to 14 describe the app with one note.
+What it does: [functional spec, section 13](01-functional-spec.md#13-multiple-notes). Server: [Andy spec, section 13](03-andy-spec.md#13-multiple-notes-v12), built in Andy (v1.2). Sections 1 to 14 describe the app with one note.
 
 **Deploy Andy first.** Andy with section 13 must be running on Railway before a desktop build that makes these calls is installed. It is: on 2026-12-11 the live server answered an unsigned `GET /api/sticky/notes` with a JSON `401`, as only v1.2 does (the calls were not tried with the token). The colour change (v1.3, `color` in the list and `PATCH`) was deployed the same day; Andy's Railway deployment of its commit succeeded, and the calls were tried against a local copy only. An older Andy does not accept the token on `/api/sticky/notes…` and redirects to `/login`. `connect` then refuses it, but an app already connected does not run `connect` again after an upgrade: it would neither save nor receive anything.
 
@@ -440,7 +440,7 @@ All created from Rust.
 
 All in Rust, applied when a drag ends (spec 13.2).
 
-- **Where to:** a function with no window calls, `snap(moved, others, screen, threshold)`, returns the new position, taking the nearest match across and the nearest down. It has unit tests.
+- **Where to:** a function with no window calls, `snap(moved, others, screen, threshold)`, returns how far to move, taking the nearest match across and the nearest down. It has unit tests.
 - **Visible edges:** on Windows the frameless window has an invisible border (left, right and bottom, about 8 px at 100 %, from Tauri's window library), so the window's outer rectangle would leave a gap. Use the visible bounds and shift the position to match; measure whether the client area or `DWMWA_EXTENDED_FRAME_BOUNDS` gives them.
 - **End of a drag, Windows:** `WM_EXITSIZEMOVE`, through a window subclass. It also follows a resize, so act only when the size is unchanged and the position is not.
 - **End of a drag, macOS:** the system runs the drag. A move the app did not make itself starts a wait until the left button is up (`NSEvent.pressedMouseButtons`).
@@ -561,10 +561,12 @@ After step 7.
 | N4 (done) | Note windows, header, tray, start and quit, move from one note | The existing note keeps its text, place and colour |
 | N5 (done) | **All notes**, Settings moved, delete | Works against the stand-in server |
 | N6 (partly) | Against a local Andy with section 13 | [Checklist 13.11](01-functional-spec.md#1311-acceptance-checklist) passes |
-| N7 (not built) | Snapping (15.1) | Unit tests pass; checked by hand on Windows at two scalings, and on a Mac when one is at hand |
+| N7 (Windows done) | Snapping (15.1) | Unit tests pass; checked by hand on Windows at 150 %; at 100 %, a second screen and on a Mac when at hand |
 
 The stand-in server needs the new routes for N5. N6 needs a local Andy at v1.3 (colour change). N7 needs only N4, so it need not wait for N6; its checklist items are then run on their own.
 
-**Status (2026-12-11).** N1 to N5 are built; vitest, `cargo test`, clippy and `npm run build` pass. N6 was run by hand against a local Andy, in a debug build with its own keychain entry and data folder (`DESKNOTES_PROFILE=<name>` and `tauri dev --config '{"identifier":"com.andy.desknotes.<name>"}'`): connect, a second note made, saved and coloured, delete from All notes, a note deleted on the server closing its window within a poll, a colour set elsewhere arriving, restart with the notes restored. Not yet checked: the rest of checklist 13.11 (pin and place per note, text size across windows, Quit with unsent text, offline start), anything on a Mac, two real computers, and the live Andy. N7 (snapping) is not built.
+**Status (2026-12-11).** N1 to N5 and N7 (Windows) are built; vitest, `cargo test`, clippy and `npm run build` pass. N6 was run by hand against a local Andy, in a debug build with its own keychain entry and data folder (`DESKNOTES_PROFILE=<name>` and `tauri dev --config '{"identifier":"com.andy.desknotes.<name>"}'`): connect, a second note made, saved and coloured, delete from All notes, a note deleted on the server closing its window within a poll, a colour set elsewhere arriving, restart with the notes restored. Not yet checked: the rest of checklist 13.11 (pin and place per note, text size across windows, Quit with unsent text, offline start), anything on a Mac, two real computers, and the live Andy. Snapping on macOS is not built.
 
 **Lesson from the run.** A Tauri command that makes a window must be `async`: a synchronous one waits on the thread that has to make the window, and the new window never loads on Windows.
+
+**Snapping as built (Windows).** `src-tauri/src/snap.rs` is the pure function (10 unit tests); `snapping.rs` subclasses each note window (`SetWindowSubclass`, the `windows` crate as a Windows-only dependency) and notes the window's place at `WM_ENTERSIZEMOVE`. At `WM_EXITSIZEMOVE`, if the size is the same and the place is not, it spawns a task that reads the visible bounds (`DWMWA_EXTENDED_FRAME_BOUNDS`), the visible, unminimised notes and the monitor's work area, and calls `set_position`. Measured at 150 %: the invisible border is 9 px physical on the left, right and bottom and 0 on top, so the visible bounds are what is compared. The threshold is 12 px times the window's scale factor. Checked with real mouse drags: side by side with tops lined up, stacked, and the screen edge. Not done: macOS (`snapping::attach` does nothing there), 100 % scaling, a second screen with another scaling, and snapping after a resize is left out on purpose.

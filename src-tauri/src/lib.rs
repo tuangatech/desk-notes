@@ -4,6 +4,8 @@ mod notes;
 mod notes_list;
 mod secrets;
 mod settings;
+mod snap;
+mod snapping;
 mod state;
 mod tray;
 mod web;
