@@ -13,33 +13,41 @@ export function settingsPage(session: Session, onClose: () => void) {
   const token = element<HTMLInputElement>("#token");
   const message = element("#settings-message");
   const connect = element<HTMLButtonElement>("#connect");
-  const disconnect = element<HTMLButtonElement>("#disconnect");
+  const cancel = element<HTMLButtonElement>("#cancel");
   /** The address the owner was warned about; a second Connect goes ahead. */
   let warned: string | null = null;
+  let connecting = false;
 
+  /** The saved token is never shown, so a typed one is what makes a change to connect. */
   const render = () => {
-    disconnect.hidden = !session.connected;
-    token.placeholder = session.connected ? "Saved in the system keychain" : "";
+    connect.disabled = connecting || token.value.trim() === "";
+    // A connection under way cannot be taken back.
+    cancel.disabled = connecting;
   };
 
   const open = () => {
     if (page.hidden) {
       address.value = session.address ?? DEFAULT_ADDRESS;
+      token.placeholder = session.connected ? "Saved in the system keychain" : "";
       message.textContent = "";
     }
     note.hidden = true;
     page.hidden = false;
     render();
-    token.focus();
+    // Nothing is focused, so stray typing goes nowhere.
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   };
 
   const close = () => {
+    if (connecting) return;
     token.value = "";
     warned = null;
     page.hidden = true;
     note.hidden = false;
     onClose();
   };
+
+  token.addEventListener("input", render);
 
   form.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -50,29 +58,22 @@ export function settingsPage(session: Session, onClose: () => void) {
         "The unsent text on this computer will be set aside in a file. Press Connect again to go on.";
       return;
     }
-    connect.disabled = true;
+    connecting = true;
+    render();
     message.textContent = "Connecting…";
     void session.connect(address.value, token.value).then((problem) => {
-      connect.disabled = false;
+      connecting = false;
+      render();
       message.textContent = problem ?? "";
       if (problem === null) close();
     });
   });
 
-  disconnect.addEventListener("click", () => {
-    void session.disconnect().then(
-      () => {
-        message.textContent = "Disconnected. The token was removed from the keychain.";
-        render();
-      },
-      (error: unknown) => {
-        message.textContent = String(error);
-      },
-    );
-  });
+  cancel.addEventListener("click", close);
 
-  page.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") close();
+  // On the window, as nothing on the page has the focus when it opens.
+  window.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !event.isComposing && !page.hidden) close();
   });
 
   return { open, toggle: () => (page.hidden ? open() : close()) };

@@ -146,7 +146,7 @@ describe("reading", () => {
       synced_text: "from the phone",
       base_version: 9,
     });
-    expect(t.sync.status()).toBe("Updated from another device");
+    expect(t.sync.status()).toBe("Updated");
   });
 
   it("brings the note to a copy that is still waiting for it", async () => {
@@ -360,16 +360,16 @@ describe("stopping", () => {
   });
 });
 
-describe("how long ago", () => {
-  it("counts up from the last save", async () => {
+describe("after a save", () => {
+  it("says just now for a minute, then only that it is saved", async () => {
     const t = setup();
     await t.sync.start();
     t.type("mine");
     await pass(1000);
-    await pass(5 * 60_000);
-    expect(t.sync.status()).toBe("Saved · 5 min ago");
-    await pass(3 * 60 * 60_000);
-    expect(t.sync.status()).toBe("Saved · 3 h ago");
+    await pass(59_999);
+    expect(t.sync.status()).toBe("Saved · just now");
+    await pass(1);
+    expect(t.sync.status()).toBe("Saved");
   });
 });
 

@@ -200,13 +200,6 @@ pub async fn connection(api: State<'_, Api>) -> Result<Option<String>, String> {
 }
 
 #[tauri::command]
-pub async fn disconnect(api: State<'_, Api>) -> Result<(), String> {
-    secrets::delete(secrets::SERVICE)?;
-    *api.lock() = None;
-    Ok(())
-}
-
-#[tauri::command]
 pub async fn sticky_get(
     api: State<'_, Api>,
     if_none_match: Option<u64>,

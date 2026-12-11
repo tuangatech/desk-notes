@@ -46,9 +46,11 @@ The token is saved in Windows Credential Manager or the macOS Keychain. Never pu
 
 If the token is rejected, check it before trying again: 5 wrong tries lock your connection out for 15 minutes.
 
+The app has no disconnect button. To take the token off a computer, delete the `andy.sticky-note` entry in Windows Credential Manager (under Generic Credentials), or the `sticky-note` item in Keychain Access on a Mac, then quit and start the app. Changing `STICKY_API_TOKEN` in Railway shuts out every copy at once.
+
 ## Settings
 
-Open them with the gear button or from the tray menu: Andy address, token (connect or disconnect), start at login (off by default), always on top (on by default), the show/hide shortcut and updates.
+Open them with the gear button or from the tray menu: Andy address, token (**Connect** once you have typed one, **Cancel** to leave), start at login (off by default), always on top (on by default), the show/hide shortcut and updates.
 
 ## Shortcuts
 

@@ -47,9 +47,6 @@ function setup(options: { disk?: Note; url?: string | null } = {}) {
       url = address;
       return noteReply("from the server");
     }),
-    disconnect: vi.fn<Server["disconnect"]>(async () => {
-      url = null;
-    }),
     get: vi.fn<Server["get"]>(async () => noteReply("from the server")),
     put: vi.fn<Server["put"]>(async (_content, base) =>
       reply(200, { version: base + 1, conflict: false, backup_id: null }),
@@ -192,7 +189,7 @@ describe("starting with a connection", () => {
     expect(t.screen).toEqual({
       value: "from the server",
       editable: true,
-      message: "Updated from another device",
+      message: "Updated",
     });
   });
 
@@ -324,21 +321,15 @@ describe("a refused token", () => {
   });
 });
 
-describe("disconnecting", () => {
-  it("keeps the copy, makes it read only and stops asking", async () => {
+describe("connecting again", () => {
+  it("leaves only the new engine asking", async () => {
     vi.useFakeTimers();
     const t = setup({ disk: saved({}), url: URL_A });
     await t.start();
-    await t.session.disconnect();
-    expect(t.screen).toEqual({
-      value: "from the server",
-      editable: false,
-      message: "Not connected",
-    });
-    expect(t.session.address).toBe(URL_A);
-    await vi.advanceTimersByTimeAsync(120_000);
+    await t.connect(URL_B, "token");
+    t.server.get.mockClear();
+    await vi.advanceTimersByTimeAsync(30_000);
     expect(t.server.get).toHaveBeenCalledTimes(1);
-    await expect(t.onDisk()).resolves.toMatchObject({ text: "from the server" });
   });
 });
 

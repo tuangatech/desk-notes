@@ -27,19 +27,14 @@ export type SyncDeps = {
 const IDLE_MS = 1_000;
 const MAX_WAIT_MS = 10_000;
 const POLL_MS = 30_000;
+/** How long a save is reported as "just now". */
+const JUST_NOW_MS = 60_000;
 const BACKOFF_MS = [5_000, 10_000, 30_000, 60_000];
 /** The server counts characters by code point, and so must this. */
 const MAX_CHARS = 100_000;
 
 function tooLong(text: string): boolean {
   return text.length > MAX_CHARS && [...text].length > MAX_CHARS;
-}
-
-function ago(ms: number): string {
-  const minutes = Math.floor(ms / 60_000);
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes} min ago`;
-  return `${Math.floor(minutes / 60)} h ago`;
 }
 
 export class Sync {
@@ -134,9 +129,9 @@ export class Sync {
     }
     if (this.notice) return this.notice;
     if (this.note.dirty) return "Unsaved changes";
-    if (this.updated) return "Updated from another device";
-    if (this.savedAt !== null) return `Saved · ${ago(Date.now() - this.savedAt)}`;
-    return "";
+    if (this.updated) return "Updated";
+    if (this.savedAt === null) return "";
+    return Date.now() - this.savedAt < JUST_NOW_MS ? "Saved · just now" : "Saved";
   }
 
   private async runPush(): Promise<void> {

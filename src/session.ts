@@ -10,7 +10,6 @@ export type Server = SyncServer & {
   connection(): Promise<string | null>;
   /** Saves the connection only when the reply is the note. Rejects on a bad address or token. */
   connect(address: string, token: string): Promise<ApiResult>;
-  disconnect(): Promise<void>;
 };
 
 export type Screen = {
@@ -119,7 +118,7 @@ export class Session {
   /** The window has focus again, or the network is back. */
   wake(): void {
     this.sync?.wake();
-    // The "Saved · 5 min ago" line is worked out when it is drawn.
+    // "Saved · just now" becomes "Saved" when the line is next drawn.
     this.render();
   }
 
@@ -166,14 +165,6 @@ export class Session {
       this.render();
       return error instanceof Error ? error.message : String(error);
     }
-  }
-
-  async disconnect(): Promise<void> {
-    await this.server.disconnect();
-    this.stopSync();
-    this.url = null;
-    this.message = "Not connected";
-    this.render();
   }
 
   /**

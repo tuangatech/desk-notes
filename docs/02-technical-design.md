@@ -100,7 +100,6 @@ sticky-note/
 |---|---|
 | `connect(server_url, token)` | Checks the address, sends a test `GET`; only on `200` with a note in the reply saves both in the keychain. Returns that reply, which the UI makes its local copy from |
 | `connection()` | The saved server address, or none. Never the token |
-| `disconnect()` | Deletes the keychain entry; the local copy stays |
 | `set_pinned(pinned)` | Sets always-on-top, updates the tray check mark and tells the UI |
 | `sticky_get(if_none_match?)` | `GET /api/sticky` |
 | `sticky_put(content, base_version)` | `PUT /api/sticky`; adds `device`: `mac` or `windows` |
@@ -187,12 +186,12 @@ Rules:
 - A failed write is retried every second, with the newest text, and the status line says so.
 - A file that cannot be parsed is set aside, never overwritten. If it cannot be read or set aside, the editor stays read only, so typing cannot replace it.
 - If the saved `server_url` differs from a newly accepted one (`null` counts as different), the buffer is set aside and the new server's note is loaded. Text typed before the first connection is therefore never sent. A failed `connect` changes nothing.
-- The editor can be edited only when `connection()` returns an address, the local copy has that same `server_url` **and** its `base_version` is above 0. So it is read only before the first connection, after a disconnect, when the keychain cannot be read, and until the note of a new server has arrived. A rejected token, being offline or a server error leave it editable.
+- The editor can be edited only when `connection()` returns an address, the local copy has that same `server_url` **and** its `base_version` is above 0. So it is read only before the first connection, when the keychain cannot be read, and until the note of a new server has arrived. A rejected token, being offline or a server error leave it editable.
 - With no connection yet, the app opens the Settings page. When the copy belongs to another server (the app stopped between saving the connection and writing the copy), the same set-aside rule applies at the next start.
 
 ## 6. Sync engine (`sync.ts`)
 
-Takes the note, `api`, a save function and the editor as parameters, so every rule is testable with fakes (timers and the clock are the platform's, faked in tests). `session.ts` makes one engine for each connection and stops it on disconnect or reconnect: a reply that arrives afterwards is ignored, and the in-memory state starts fresh. All requests after `connect` go through the engine.
+Takes the note, `api`, a save function and the editor as parameters, so every rule is testable with fakes (timers and the clock are the platform's, faked in tests). `session.ts` makes one engine for each connection and stops it on reconnect: a reply that arrives afterwards is ignored, and the in-memory state starts fresh. All requests after `connect` go through the engine.
 
 **State.** Saved: `text`, `base_version`, `synced_text`, `dirty`. In memory: `seen_version`, `inflight`, `again`, `save_seq`, `auth_lost`, `wait_until`, `locked_until`, `retry_index`, `refused_text`.
 
@@ -258,7 +257,7 @@ A poll that fails only marks the server unreachable; waits and retries belong to
 
 **Newer text on screen.** The cursor stays with the text around it: it moves along when text was added or removed before it.
 
-**Status line,** first match wins: not saved on this computer; signed out; locked; too long or refused; server unreachable ("Not saved, retrying…", or "Can't reach the server" with nothing to send); conflict notice; unsaved changes; updated from another device; saved, with how long ago. The conflict notice stays until clicked (from step 6 the click also opens the backup).
+**Status line,** first match wins: not saved on this computer; signed out; locked; too long or refused; server unreachable ("Not saved, retrying…", or "Can't reach the server" with nothing to send); conflict notice; unsaved changes; updated (a newer text arrived); saved ("just now" for the first minute). The conflict notice stays until clicked (from step 6 the click also opens the backup).
 
 ## 7. Editor
 
@@ -278,7 +277,7 @@ Full rules are in the [Andy spec, sections 4, 5 and 11](10-sticky-note.md). No s
 ## 9. Testing
 
 - **`sync.ts` (vitest, fake api and clock):** every row of the reply table; one request in flight; max-wait and idle timers; a late poll reply after a save is dropped; undoing local typing after a skipped poll still fetches the newer text; `429` blocks pushes from edits and focus.
-- **`session.ts` (fake server and files):** when the editor can be edited; what connecting, disconnecting and a restart do to the local copy.
+- **`session.ts` (fake server and files):** when the editor can be edited; what connecting and a restart do to the local copy.
 - **`buffer.ts`:** overlapping saves leave the newest text; a failed write is retried; a damaged file is set aside; a file that cannot be read is left alone.
 - **`sticky-list`:** port the cases from `test_sticky_bullets` in Andy's `tests/test_features.py`. The script expects a browser, so the tests set `globalThis.window` before importing it.
 - **Rust:** address rules, atomic write, and requests against a stand-in server on `127.0.0.1` (status mapping, no redirects, nothing saved after a refusal). Two tests are skipped by default: one against a local Andy and one that writes to the real keychain under a test name (`cargo test -- --ignored`).
@@ -375,7 +374,7 @@ The check workflow was added early, after step 1, so macOS compile errors show u
 
 Step 4 has unit tests (`tests/sync.test.ts`, `tests/session.test.ts`). On 2026-12-10 the two-laptop test passed against a local Andy, and the page's wiring was run in a browser with a stand-in for the Rust side. The owner confirmed on 2026-12-10 that changes sync both ways between the real app and the phone. Not yet reported from the real app: going offline, and a clash between two devices.
 
-Step 3 has unit tests (`tests/session.test.ts`, `api.rs`). On 2026-12-10 the Rust client passed against a local Andy with a throwaway database, a keychain entry was saved, read and deleted in Windows Credential Manager under a test name, and the Settings page was run in a browser with a stand-in for the Rust side. The owner confirmed on 2026-12-10 that connecting from the real app shows the note. Not yet tried in the real app: a wrong token, **Disconnect**, and the connection after a restart.
+Step 3 has unit tests (`tests/session.test.ts`, `api.rs`). On 2026-12-10 the Rust client passed against a local Andy with a throwaway database, a keychain entry was saved, read and deleted in Windows Credential Manager under a test name, and the Settings page was run in a browser with a stand-in for the Rust side. The owner confirmed on 2026-12-10 that connecting from the real app shows the note. Not yet tried in the real app: a wrong token.
 
 Step 2 has unit tests (the local copy in `tests/buffer.test.ts`, the files in `state.rs`), and the page's wiring was run in a browser with a stand-in for the Rust side. The owner confirmed in the real app on 2026-12-10 that the text is kept after **Quit** right after typing and after ending the process while typing. Vietnamese Telex has not been reported on.
 

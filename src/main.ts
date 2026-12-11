@@ -31,7 +31,6 @@ const session = new Session(files, server, {
   },
   status: (message) => {
     status.textContent = message;
-    status.hidden = message === "";
   },
 });
 const settings = settingsPage(session, () => editor.focus());
@@ -73,5 +72,4 @@ async function start(): Promise<void> {
 
 start().catch(() => {
   status.textContent = "The app did not start properly. Quit it and start it again.";
-  status.hidden = false;
 });

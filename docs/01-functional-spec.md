@@ -71,7 +71,6 @@ The app keeps a copy of the note on each laptop and shows it whenever it exists.
 | Never connected (no copy yet) | Settings page | No |
 | Connected, but offline or Andy is restarting | Local copy | Yes |
 | Token rejected later | Local copy and "Signed out, check token" | Yes; sent once the token is fixed |
-| After **Disconnect** | Local copy and "Not connected" | No |
 | The saved token cannot be read from the keychain | Local copy and "Not connected" | No |
 
 ### 5.8 Changing the server
@@ -88,7 +87,7 @@ The app looks for a new version when it starts and once a day. When there is one
 | ID | Requirement |
 |---|---|
 | W1 | Small frameless window, about 320 × 360, resizable, minimum 240 × 200, pale-blue paper look, system font at 14 px |
-| W2 | A header bar to drag the window: the title **Tuan's Note** on the left; **pin**, **settings** (gear) and **hide** buttons on the right, in that order. The rest is the text |
+| W2 | A header bar to drag the window: the title **Tuan's Note** on the left; **pin**, **settings** (gear) and **hide** buttons on the right, in that order. The text is in the middle, and a status line at the bottom, which is always there. Both are a shade darker than the note, with a thin line between them and the text |
 | W3 | Stays on top of normal windows. The pin button turns this off and on; the choice is remembered |
 | W4 | Position and size are remembered across restarts |
 | W5 | Tray / menu-bar icon: click shows or hides (with pin off it only brings the note to the front); menu has Show, Pin on top, Open backups, Settings, Quit |
@@ -126,7 +125,7 @@ Opens in the same window, from the gear button or the tray menu.
 | Setting | Default |
 |---|---|
 | Andy address (the app adds `/api/sticky`) | `https://andy-service-production.up.railway.app` |
-| Token (`STICKY_API_TOKEN`), with **Connect** / **Disconnect** | empty |
+| Token (`STICKY_API_TOKEN`), with **Connect** and **Cancel** | empty |
 | Start at login | off |
 | Always on top | on |
 | Show/hide shortcut | Ctrl+Alt+N / Cmd+Option+N |
@@ -136,7 +135,7 @@ Opens in the same window, from the gear button or the tray menu.
 |---|---|
 | C1 | Address and token are entered together. Only `https` addresses are accepted (plus `http://127.0.0.1` for local testing) |
 | C2 | The saved token is never shown again. The page shows "Token saved in the system keychain" |
-| C3 | **Disconnect** removes the token from the keychain and keeps the local copy, read only |
+| C3 | **Connect** is available once a token is typed. **Cancel** (or Esc) closes the page and discards what was typed. No field has the focus when the page opens. There is no disconnect button: connecting again replaces the saved token, and removing it is done in the system keychain ([README](../README.md)) |
 | C4 | Start at login |
 | C5 | Always on top is one setting, shared with the header pin and the tray menu |
 
@@ -153,8 +152,8 @@ Opens in the same window, from the gear button or the tray menu.
 | Situation | Message |
 |---|---|
 | Typing, not yet sent | Unsaved changes |
-| Sent | Saved · just now, then Saved · 5 min ago |
-| Newer text shown | Updated from another device |
+| Sent | Saved · just now; after a minute, Saved |
+| Newer text shown | Updated |
 | Offline, deploy, server error, with unsent text | Not saved, retrying… |
 | The same with nothing to send | Can't reach the server |
 | Another device's text was replaced | Another device changed this note. Its text was kept as backup #N |
@@ -206,7 +205,7 @@ To be run on both Windows and Mac.
 - [ ] A change made on the web page appears within 30 seconds.
 - [ ] Editing on two devices at once gives the notice and a backup.
 - [ ] A wrong token shows "Token rejected" and does not retry.
-- [ ] Offline, the local copy can be edited; after Disconnect it is shown but cannot be edited.
+- [ ] Offline, the local copy can be edited.
 - [ ] The pin button, tray menu and Settings always agree on Always on top.
 - [ ] The shortcut shows and hides the note while another app is in front.
 - [ ] Text size changes with the keys and is the same after a restart.
@@ -228,3 +227,4 @@ Confirmed with the owner on 2026-12-10.
 | Updates | From inside the app, on a click; installers in a separate public repository |
 | Extra features in version 1 | Show/hide shortcut, text size, Open backups |
 | Shortcut keys | Ctrl+Alt+N / Cmd+Option+N (proposed default, changeable) |
+| Disconnect button | None |

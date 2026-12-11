@@ -37,6 +37,8 @@ pub fn save(service: &str, connection: &Connection) -> Result<(), String> {
         .map_err(|error| format!("keychain: {error}"))
 }
 
+/// Only the keychain test removes an entry: the app replaces it on a new connection.
+#[cfg(test)]
 pub fn delete(service: &str) -> Result<(), String> {
     match entry(service)?.delete_credential() {
         Ok(()) | Err(Error::NoEntry) => Ok(()),

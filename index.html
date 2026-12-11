@@ -37,18 +37,18 @@
         autocapitalize="off"
         readonly
       ></textarea>
-      <p id="status" role="status" hidden></p>
+      <p id="status" role="status"></p>
     </main>
     <section id="settings" aria-label="Settings" hidden>
       <form id="connect-form">
         <label for="server-url">Andy address</label>
         <input id="server-url" type="text" inputmode="url" spellcheck="false" required />
         <label for="token">Token</label>
-        <input id="token" type="password" autocomplete="off" required />
+        <input id="token" type="password" autocomplete="off" />
         <p id="settings-message" role="status"></p>
         <div class="actions">
-          <button id="connect" type="submit">Connect</button>
-          <button id="disconnect" type="button" hidden>Disconnect</button>
+          <button id="connect" type="submit" disabled>Connect</button>
+          <button id="cancel" type="button">Cancel</button>
         </div>
       </form>
     </section>

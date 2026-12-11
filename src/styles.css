@@ -2,6 +2,8 @@
   /* --paper is also the window's backgroundColor in tauri.conf.json. */
   --paper: #d8efff;
   --paper-edge: #b0dcff;
+  /* The header and the status line, a shade darker than the note. */
+  --paper-bar: #c6e6ff;
   --ink: #1f2d3d;
   --ink-soft: #4d647c;
   font-family: system-ui, sans-serif;
@@ -35,6 +37,8 @@ header {
   height: 28px;
   padding: 0 2px 0 10px;
   flex: none;
+  border-bottom: 1px solid var(--paper-edge);
+  background: var(--paper-bar);
 }
 
 .title {
@@ -145,12 +149,12 @@ input:focus-visible {
   background: #fff;
 }
 
-.actions button:hover {
+.actions button:hover:enabled {
   background: var(--paper-edge);
 }
 
 .actions button:disabled {
-  color: var(--ink-soft);
+  opacity: 0.45;
 }
 
 textarea {
@@ -172,10 +176,15 @@ textarea::placeholder {
   color: var(--ink-soft);
 }
 
+/* Always there, so the text above does not move when a message comes or goes. */
 #status {
   flex: none;
+  min-height: 23px;
   margin: 0;
-  padding: 3px 10px 4px;
+  padding: 3px 10px;
+  border-top: 1px solid var(--paper-edge);
+  background: var(--paper-bar);
   font-size: 11px;
+  line-height: 16px;
   color: var(--ink-soft);
 }

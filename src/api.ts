@@ -16,7 +16,6 @@ export const files: Files = {
 export const server: Server = {
   connection: () => invoke<string | null>("connection"),
   connect: (address, token) => invoke<ApiResult>("connect", { serverUrl: address, token }),
-  disconnect: () => invoke<void>("disconnect"),
   get: (ifNoneMatch) => invoke<ApiResult>("sticky_get", { ifNoneMatch }),
   put: (content, baseVersion) => invoke<ApiResult>("sticky_put", { content, baseVersion }),
 };

@@ -25,7 +25,6 @@ pub fn run() {
             window::quit_app,
             api::connect,
             api::connection,
-            api::disconnect,
             api::sticky_get,
             api::sticky_put,
         ])

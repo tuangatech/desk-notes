@@ -27,9 +27,6 @@ function laptop() {
       if (result.status === 200) connected = address;
       return result;
     },
-    disconnect: async () => {
-      connected = null;
-    },
     get: (version) => call({ headers: { "If-None-Match": `"${version}"` } }),
     put: (content, baseVersion) =>
       call({
@@ -84,7 +81,7 @@ describe.skipIf(!url || !token)("against a local Andy", () => {
     await vi.waitFor(() => expect(a.screen.message).toBe("Saved · just now"), 5_000);
     b.session.wake();
     await vi.waitFor(() => expect(b.screen.value).toBe("from A\n- Tiếng Việt 📝"));
-    expect(b.screen.message).toBe("Updated from another device");
+    expect(b.screen.message).toBe("Updated");
 
     b.link.down = true;
     b.type("B, written offline");
@@ -98,8 +95,5 @@ describe.skipIf(!url || !token)("against a local Andy", () => {
     await vi.waitFor(() => expect(b.screen.message).toMatch(/kept as backup #\d+$/));
     a.session.wake();
     await vi.waitFor(() => expect(a.screen.value).toBe("B, written offline"));
-
-    await a.session.disconnect();
-    await b.session.disconnect();
   }, 20_000);
 });
