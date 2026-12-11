@@ -3,7 +3,7 @@
 
 import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
+import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
 
@@ -77,8 +77,11 @@ export function start(): { color: string; isNew: boolean } {
 }
 
 type Unlisten = () => void;
+// Listens through this window, not through the app. A plain `listen` has the target "any", and
+// Tauri gives that target every event, including those Rust sent to one window with `emit_to`:
+// a colour, a delete request or a close meant for one note would reach all of them.
 const on = <T>(name: string, handler: (payload: T) => void): Promise<Unlisten> =>
-  listen<T>(name, (event) => handler(event.payload));
+  getCurrentWebviewWindow().listen<T>(name, (event) => handler(event.payload));
 
 export const onNoteState = (handler: (view: NoteView) => void) => on("note-state", handler);
 export const onFontSize = (handler: (size: number) => void) => on("font-size", handler);
