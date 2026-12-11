@@ -2,9 +2,13 @@
 
 **For:** the Andy repo, section 13 of `_docs/10.sticky-note.md`, before it is built · **From:** the desktop client ([technical design, section 15](02-technical-design.md#15-multiple-notes-designed-not-built)) · **Written:** 2026-12-10
 
+**Status: all three answered** (2026-12-11), in [Andy spec, section 13.3](10-sticky-note.md#133-api), which is the contract. The questions and proposals below are kept as written.
+
 Section 13 works for the desktop app as designed. These three answers are not in it. Each has a proposal.
 
 ## 1. Reading a deleted or unknown note
+
+**Answered** ([13.3](10-sticky-note.md#133-api)): as proposed, `410 note deleted` and `404 no such note`.
 
 What does `GET /api/sticky/notes/{uid}` answer for a soft-deleted note, and for a uid with no note?
 
@@ -19,6 +23,8 @@ What does `GET /api/sticky/notes/{uid}` answer for a soft-deleted note, and for 
 
 ## 2. Creating a note
 
+**Answered** ([13.3](10-sticky-note.md#133-api)): as proposed, with `updated_at: null` for the blank save. Two additions: blank text with `base_version` above 0 answers `404 no such note`, and a 21st note answers `409`.
+
 What does the first `PUT` to an unknown uid answer, and what does a blank one do?
 
 **Proposal:**
@@ -27,6 +33,8 @@ What does the first `PUT` to an unknown uid answer, and what does a blank one do
 - Blank text to an unknown uid stores nothing and answers `200` with `version: 0`. This happens when an old client clears a note that was deleted forever. A `4xx` would leave it showing an error.
 
 ## 3. Repeating a delete
+
+**Answered** ([13.3](10-sticky-note.md#133-api)): as proposed. The reply is `200 {"deleted": true}`; `main` answers `403`.
 
 A reply can be lost after the server has acted.
 

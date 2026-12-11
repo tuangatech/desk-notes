@@ -4,13 +4,13 @@
 
 Sticky Note: one plain-text note in a small always-on-top window on Windows and Mac. The note is stored in Andy (separate repo, `../andy`, on Railway); this repo is only the desktop client. The iPhone uses Andy's `/sticky` page, so nothing is built for it here.
 
-**Status:** building, steps 1 to 6 of the technical design's section 11 (window and tray, local buffer, connection and Settings, sync, list helpers, pin, text size, start at login, Open backups) are built on Windows, untried on macOS. Step 7 (release workflow) is written; no release has been made. What is below and not yet built is the plan.
+**Status:** v0.1.0 released on 2026-12-11. Steps 1 to 7 of the technical design's section 11 (window and tray, local buffer, connection and Settings, sync, list helpers, pin, text size, start at login, Open backups, release workflow) are done; the installed app works on Windows and has never been run on macOS. What is below and not yet built is the plan.
 
 | Document | Content |
 |---|---|
 | `docs/01-functional-spec.md` | What the app does, acceptance checklist, owner decisions |
 | `docs/02-technical-design.md` | Architecture, Rust commands, sync rules, build order |
-| `docs/10-sticky-note.md` | Copy of Andy's spec: the API contract (sections 4, 5, 11) |
+| `docs/10-sticky-note.md` | Copy of Andy's spec: the API contract (sections 4, 5, 11; 13 for several notes) |
 
 For the desktop app, 02 wins over section 12 of 10.
 
@@ -32,7 +32,7 @@ For the desktop app, 02 wins over section 12 of 10.
 - The note is plain text: only `textarea` / `textContent`, never HTML. No remote code.
 - App icon: `design/app-icon.svg` (Windows), `design/app-icon-mac.png` (macOS padding).
 - No updater in the app: a version tag publishes installers in this private repo, and the owner runs them by hand.
-- Next, designed and not built: several notes, one window each (functional spec section 13, technical design section 15). It needs Andy's section 13 built first.
+- Next, designed and not built here: several notes, one window each (functional spec section 13, technical design section 15). Andy's side is built and live (spec v1.2, section 13).
 - Not building: markdown, real-time push, a native iOS app.
 
 ## Coding standard

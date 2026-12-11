@@ -1,10 +1,10 @@
 # Sticky Note: Technical Design
 
-**Status:** build steps 1 to 6 done on Windows; step 7 written, no release made yet; not yet tried on macOS; multiple notes designed (section 15), not built · **Last updated:** 2026-12-10
+**Status:** build steps 1 to 7 done, v0.1.0 released on 2026-12-11 and working on Windows; not yet tried on macOS; multiple notes designed (section 15), not built · **Last updated:** 2026-12-11
 
 Related: [functional spec](01-functional-spec.md) · [Andy sticky spec](10-sticky-note.md)
 
-**Which document wins:** for the server and its API, the Andy spec (sections 4 and 5). For the desktop app, this document, where it differs from section 12 of the Andy spec (the differences are listed in section 12 below).
+**Which document wins:** for the server and its API, the Andy spec (sections 4 and 5, and 13 for multiple notes). For the desktop app, this document, where it differs from section 12 of the Andy spec (the differences are listed in section 12 below).
 
 ---
 
@@ -275,7 +275,7 @@ A poll that fails only marks the server unreachable; waits and retries belong to
 | `GET /api/sticky`, optional `If-None-Match: "<version>"` | `200 {content, version, updated_at, device}`, or `304` |
 | `PUT /api/sticky` `{content, base_version, device}` | `200 {version, updated_at, conflict, backup_id}` |
 
-Full rules are in the [Andy spec, sections 4, 5 and 11](10-sticky-note.md). No server change is needed for the desktop app.
+Full rules are in the [Andy spec, sections 4, 5 and 11](10-sticky-note.md). No server change is needed for one note. Several notes use the calls of section 13 of the Andy spec (section 15 below).
 
 ## 9. Testing
 
@@ -326,7 +326,7 @@ The Rust test against that server (it saves, so it refuses any other host): set 
 3. `git push --follow-tags`.
 4. CI builds both installers and publishes them as a release in this repository. It stops at once if the tag differs from `package.json`.
 
-The first release has nothing to bump: `git tag v0.1.0`, then `git push origin v0.1.0`. Nothing has to be set up beforehand: the workflow writes the release with GitHub's own token for the run.
+The first release, v0.1.0, had nothing to bump and was tagged by hand. Nothing has to be set up for a release: the workflow writes it with GitHub's own token for the run.
 
 ### 10.3 Build
 
@@ -375,7 +375,7 @@ The steps for multiple notes, which come after step 7, are in section 15.9.
 
 ## 13. Not yet verified
 
-Step 7 is not yet tried: the release workflow has not run, so neither installer it makes has been run, and no version has been installed over an older one.
+Step 7: on 2026-12-11 the release workflow built v0.1.0 on Windows and macOS and published both installers, and the owner confirmed that the app works after installing on Windows. Not yet tried: the Mac installer, and installing a newer version over an older one.
 
 Step 6 has unit tests (`tests/preferences.test.ts`, `web.rs`, `window.rs`), and the controls were run in a browser with a stand-in for the Rust side. The owner confirmed on 2026-12-10 that the pin, start at login, text size and **Open backups** work in the real app, then had the show/hide shortcut removed and the Settings page rearranged; and confirmed the new layout. The page was then redesigned again (titled header, switches, connection state, version), run in a browser with a stand-in for the Rust side, and then approved by the owner.
 
@@ -406,13 +406,13 @@ Done 2026-12-10 by reading Andy's `webapp/auth.py`, `webapp/main.py` and `webapp
 **In place**
 
 - **In transit:** HTTPS with a valid certificate. Plain `http` gets a redirect to `https`, and the server sends HSTS. The app accepts only `https` (section 4.2).
-- **Token:** ignored if shorter than 32 characters, compared in constant time, and accepted on `/api/sticky` only, so it opens nothing else in Andy. Wrong tries lock out the caller's address, not everyone (not tested behind Railway's proxy).
+- **Token:** ignored if shorter than 32 characters, compared in constant time, and accepted on `/api/sticky` only, so it opens nothing else in Andy (Andy v1.2 adds `/api/sticky/notes` and `/api/sticky/notes/{uid}`, section 15.8). Wrong tries lock out the caller's address, not everyone (not tested behind Railway's proxy).
 - **Web page:** the sign-in cookie is `HttpOnly`, `Secure` and `SameSite=Strict`; saving needs a JSON body; the note is escaped.
 
 **Not protected**
 
 - **No end-to-end encryption.** Andy and Railway see the text. It is stored unencrypted on the server, in the weekly backups to Cloudflare R2 and on each laptop.
-- **History is partial.** Andy's spec v1.1 keeps replaced text after a large removal and about hourly while text changes; a small change soon after a backup is not kept. This review was done before v1.1, and whether the live server runs it was not checked.
+- **History is partial.** Andy's spec v1.1 keeps replaced text after a large removal and about hourly while text changes; a small change soon after a backup is not kept. This review was done before v1.1; the live server now runs v1.2, which includes it (seen 2026-12-11).
 - **The web page loads Tailwind from a public CDN** with no integrity check, so a tampered script could read the note there. The desktop app loads no remote code.
 - **A program running as you** can read the token from Windows Credential Manager, and the local copy from disk.
 - **The GitHub account** can replace the installers that get downloaded.
@@ -421,12 +421,13 @@ Done 2026-12-10 by reading Andy's `webapp/auth.py`, `webapp/main.py` and `webapp
 
 | Where | Action |
 |---|---|
-| Andy repo | History of replaced text ([proposal](11-andy-note-history-proposal.md)): built there as v1.1 (seen 2026-12-10). Check that it is deployed |
 | Owner | Long, unique web password; two-factor sign-in on Railway and GitHub; BitLocker and FileVault on |
 
 ## 15. Multiple notes (designed, not built)
 
-What it does: [functional spec, section 13](01-functional-spec.md#13-multiple-notes-designed-not-built). Server: [Andy spec, section 13](10-sticky-note.md#13-multiple-notes-designed-not-built), also not built; open points are in [12](12-andy-multiple-notes-questions.md). Sections 1 to 14 describe the app with one note.
+What it does: [functional spec, section 13](01-functional-spec.md#13-multiple-notes-designed-not-built). Server: [Andy spec, section 13](10-sticky-note.md#13-multiple-notes-v12), built in Andy (v1.2). Sections 1 to 14 describe the app with one note.
+
+**Deploy Andy first.** Andy with section 13 must be running on Railway before a desktop build that makes these calls is installed. It is: on 2026-12-11 the live server answered an unsigned `GET /api/sticky/notes` with a JSON `401`, as only v1.2 does (the calls were not tried with the token). An older Andy does not accept the token on `/api/sticky/notes…` and redirects to `/login`. `connect` then refuses it, but an app already connected does not run `connect` again after an upgrade: it would neither save nor receive anything.
 
 ### 15.1 Windows
 
@@ -465,11 +466,12 @@ One writer for each file.
 | Main note | `buffer.json`, unchanged | its window |
 | Another note | `note-<uid>.json` | its window |
 | Colour, pin, open or closed for each note; text size | `settings.json` | Rust only |
-| Last list of notes and its `ETag` | `notes.json` | Rust only |
+| Last list of notes and its `ETag` (an opaque string) | `notes.json` | Rust only |
 
 - `settings.json` becomes `schema: 2`: `{ schema, font_size, notes: { <uid>: { color, pinned, open } } }`. The colour and pin of schema 1 become those of `main`.
 - Set-aside files get a name starting with `old-`, so they are never read as notes.
-- A note's copy gains `created_here` (absent means false; `schema` stays 1). It is true from **+** until the server first accepts the note. The note is editable when connected, `server_url` matches, and `base_version > 0` **or** `created_here`. Without this, a new note (`base_version` 0) would be read only and never sent. A `created_here` note is not fetched.
+- A note's copy gains `created_here` (absent means false; `schema` stays 1). It is true from **+** until the server first stores the note, that is, answers a save with a `version` above 0. The note is editable when connected, `server_url` matches, and `base_version > 0` **or** `created_here`. Without this, a new note (`base_version` 0) would be read only and never sent. A `created_here` note is not fetched.
+- A save of blank text (only spaces or line breaks) for a note the server does not have yet answers `200` with `version: 0` and `updated_at: null`, and stores nothing. The text counts as sent, but `base_version` stays 0 and **`created_here` stays true**; otherwise the note would turn read only.
 
 ### 15.3 Rust commands
 
@@ -486,9 +488,22 @@ One writer for each file.
 | `open_web(backup_id?)` | `/sticky`, or one backup |
 | `quit_ready()` | Replaces `quit_app` |
 
-- A uid is letters, digits and dashes, at most 36 characters. It is checked before it is used in a file name or an address.
-- `connect` tests `GET /api/sticky/notes` and saves only on a `200` with a list, so an Andy without section 13 is refused. The list is a JSON array; `ApiResult` reads only objects today.
+- A uid is `[a-z0-9-]{1,36}`, **lowercase only**: Windows and macOS do not tell `Main` from `main` in file names, and Andy answers `422` to anything else. A new note gets a lowercase hyphenated UUID (36 characters). The uid is checked before it is used in a file name or an address.
+- `connect` tests `GET /api/sticky/notes` and saves only on a `200` whose body has a `notes` array, so an Andy without section 13 is refused. The reply is an object, `{"notes": [...]}`, so `ApiResult` can keep reading objects only.
+- The list's `ETag` is an opaque hex string, not a version number. `api.rs` takes `if_none_match: Option<u64>` and keeps no response header but `Retry-After`: the list call has to read the `ETag` header, keep it as a string and send it back as it came.
 - Capabilities cover `main`, `note-*` and `notes`. Only `notes` gets the autostart calls.
+
+Replies for several notes that differ from the one-note table in section 6 ([Andy spec 13.3](10-sticky-note.md#133-api)):
+
+| Call and reply | Meaning for the app |
+|---|---|
+| `GET /api/sticky/notes`: `200 {"notes": [{uid, title, version, updated_at, device}]}` or `304` | The notes not deleted, newest change first |
+| `GET` one note: `410 {"error": "note deleted"}` | Gone |
+| `GET` one note, or a blank save with `base_version` above 0: `404 {"error": "no such note"}` | Gone too (never saved, or deleted forever). A `404` without that body is still "not now" |
+| `PUT` blank text, `base_version` 0, no such note: `200`, `version: 0`, `updated_at: null` | Nothing stored (15.2) |
+| `PUT`: `409 {"error": "20 notes already"}` | Keep the text and say why |
+| `DELETE`: `200 {"deleted": true}`, also when repeated or for an unknown uid | Deleted |
+| `DELETE` of `main`: `403` | Never sent: no delete is offered for the main note |
 
 ### 15.4 Rules shared by all notes
 
@@ -502,14 +517,16 @@ The backoff for an unreachable server stays in each engine.
 
 ### 15.5 The list and sync
 
-Rust polls `GET /api/sticky/notes` every 30 s and when a window gets the focus, sends the `ETag` back as it came, and tells every window the outcome. Rust's timer is not slowed in a hidden window.
+Rust polls `GET /api/sticky/notes` every 30 s and when a window gets the focus, sends the `ETag` back as it came (a string), and tells every window the outcome. Rust's timer is not slowed in a hidden window.
 
 Changes to `sync.ts`:
 
 - No 30 s poll of its own. A listed version that differs from `seen_version` starts today's `poll()`, with its rules unchanged.
 - A list that arrives after the server was unreachable sends unsent text, as a good poll does today.
 - A `409` on a new note shows "Not saved: 20 notes already" and is retried once the list has fewer than 20.
-- **A note missing from the list is not closed on that alone.** Its window asks for its own note, and only a "deleted" answer closes it, and only with nothing unsent. A stale or wrong list, or a note created a moment ago, therefore closes nothing. The main note is never closed this way. The local file is set aside.
+- **A note missing from the list is not closed on that alone.** Its window asks for its own note, and only `410`, or `404` with `{"error": "no such note"}`, closes it, and only with nothing unsent. A stale or wrong list, or a note created a moment ago, therefore closes nothing. The main note is never closed this way. The local file is set aside.
+- With unsent text, the next push brings the note back: a soft-deleted note is revived by changed text (even above 20), and a note deleted forever is created again by text that is not blank. Two cases end with the window closing instead. Text equal to what Andy already holds changes nothing, so the next check finds the note still deleted, now with nothing unsent. A blank save for a note deleted forever answers `404 no such note`, and there is no text to keep.
+- A `created_here` note is the exception to "gone": it was never on the server, so it is not asked for.
 
 ### 15.6 Delete, quit, another server
 
@@ -524,21 +541,21 @@ Whether a hidden web view keeps its timers and receives events on time, above al
 
 ### 15.8 Security
 
-- The token can now create and soft delete notes. It cannot delete forever.
+- The token can now create and soft delete notes. It cannot delete forever. Andy accepts it on `/api/sticky`, `/api/sticky/notes` and `/api/sticky/notes/{uid}` only.
 - A window's name holds the note's first line, which other programs can read.
 
 ### 15.9 Build order
 
-After step 7.
+After step 7. Deploy Andy with section 13 before installing a build that uses its calls (top of this section).
 
 | Step | Content | Done when |
 |---|---|---|
 | N1 | Try a second and a hidden window (15.7) | Timers and events measured on Windows; macOS when a Mac is at hand |
-| N2 | Rust: files for each note, new calls, list poll, shared rules | `cargo test`, with cases for the shared rules, uid check and file per window |
-| N3 | Sync engine changes | vitest: listed versions, deleted notes, `409`, `created_here` |
+| N2 | Rust: files for each note, new calls, list poll, shared rules. The list's `if_none_match` is a string (today `Option<u64>` in `api.rs`) and its `ETag` header is read | `cargo test`, with cases for the shared rules, uid check, file per window and a hex `ETag` sent back unchanged |
+| N3 | Sync engine changes. `notNow` in `sync.ts` treats every `404` as retry: `404 no such note` must count as gone, like `410`, in polls and pushes. A `created_here` note has to be sent although its `base_version` is 0 (`pushOnce` returns early on that today) | vitest: listed versions, `410`, both kinds of `404`, `409`, `created_here` including a `version: 0` reply |
 | N4 | Note windows, header, tray, start and quit, move from one note | The existing note keeps its text, place and colour |
 | N5 | **All notes**, Settings moved, delete | Works against the stand-in server |
 | N6 | Against a local Andy with section 13 | [Checklist 13.11](01-functional-spec.md#1311-acceptance-checklist) passes |
 | N7 | Snapping (15.1) | Unit tests pass; checked by hand on Windows at two scalings, and on a Mac when one is at hand |
 
-The stand-in server needs the new routes for N5. N6 needs Andy's section 13 built. N7 needs only N4, so it need not wait for N6; its checklist items are then run on their own.
+The stand-in server needs the new routes for N5. N6 needs a local Andy at v1.2. N7 needs only N4, so it need not wait for N6; its checklist items are then run on their own.

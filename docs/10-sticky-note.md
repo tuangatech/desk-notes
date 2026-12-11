@@ -1,19 +1,19 @@
 # Sticky Note — Spec
 
-**Status:** v1.1 — built, including note history (marked v1.1 below); the page's save, poll, conflict, offline-draft and signed-out paths were checked in a real browser  
-**Owner:** Tuan · **Last updated:** 2026-12-10
+**Status:** v1.2 — built, including note history (marked v1.1 below) and multiple notes (section 13); the page's save, poll, conflict, offline-draft and signed-out paths were checked in a real browser  
+**Owner:** Tuan · **Last updated:** 2026-12-11
 
 ---
 
 ## 1. Purpose and decisions
 
-One plain-text note that lives in Andy and is shown in a sticky-note window on the owner's Windows and Mac laptops (a separate desktop app, in its own repo) and on a web page in the web viewer (including the iPhone). Andy is only the storage and the API.
+Plain-text notes (up to 20, v1.2) that live in Andy and are shown in sticky-note windows on the owner's Windows and Mac laptops (a separate desktop app, in its own repo) and on a web page in the web viewer (including the iPhone). Andy is only the storage and the API.
 
 | Decision | Choice |
 |---|---|
-| Number of notes | **One.** No list, no titles |
+| Number of notes | Up to **20** (v1.2, section 13); the first line is the title. Sections 2 to 12 describe one note; each note behaves that way |
 | Format | **Plain text.** Not markdown, never rendered as HTML |
-| Storage | One row in `personal.db` (so the weekly R2 backup covers it). Not a file |
+| Storage | One row per note in `personal.db` (so the weekly R2 backup covers it). Not a file |
 | Concurrent edits | **Last save wins.** The text it replaces is kept in a new row with `status = 'backup'` (section 5) |
 | History (v1.1) | Replaced text is also kept after a large removal, and about once an hour while text is being changed (section 5), so a wiped note can be restored. Nothing is pruned automatically |
 | Versioning | No full history: not every save is kept, and there are no diffs |
@@ -21,7 +21,7 @@ One plain-text note that lives in Andy and is shown in a sticky-note window on t
 | Telegram, briefing, search, dashboard | **Not involved.** The agent never reads or writes this table |
 | Sensitivity | Accepted: the text sits on the server and in the R2 backups. With history, erased text stays too until its copies are deleted (section 8) |
 
-Not building (several notes are designed in section 13, not built): several notes, markdown, real-time push, history diffs or search, automatic pruning, line-level rows (revisit only if the note should become a checklist with checkboxes), a server-side merge (the server holds no base text to merge against).
+Not building: markdown, real-time push, history diffs or search, automatic pruning, line-level rows (revisit only if the note should become a checklist with checkboxes), a server-side merge (the server holds no base text to merge against).
 
 ## 2. Architecture
 
@@ -51,9 +51,6 @@ CREATE TABLE IF NOT EXISTS sticky_note (
     updated_at TEXT    NOT NULL DEFAULT (datetime('now'))   -- when the text was saved
 );
 
--- at most one current row
-CREATE UNIQUE INDEX IF NOT EXISTS idx_sticky_one_current ON sticky_note(status) WHERE status = 'current';
-
 INSERT INTO sticky_note (status)
 SELECT 'current' WHERE NOT EXISTS (SELECT 1 FROM sticky_note WHERE status = 'current');
 
@@ -61,8 +58,8 @@ INSERT OR IGNORE INTO schema_migrations (version, name)
 VALUES (21, 'add_sticky_note');
 ```
 
-- Exactly one `current` row (the partial unique index enforces it).
-- A backup row is never changed. It is removed only when the owner deletes it on the web page (v1.1). That is a hard delete, because `archived=1` would keep the text the owner wants gone, so there is no `archived` column.
+- One `current` row per note; migration 022 (section 13.2) adds `uid`, `note_id`, `archived` and the indexes.
+- A backup row is never changed. It is removed only when the owner deletes it on the web page (v1.1). That is a hard delete, because `archived=1` would keep the text the owner wants gone, so `archived` is never used on a backup row.
 - **No automatic pruning.** A rule such as "keep the newest 500" would let a token holder erase old copies by saving over and over. Automatic copies are at most about one an hour of editing, plus clashes and removals; expected size is a few MB a year (an estimate, not measured).
 - v1.1 needs no migration.
 - On a backup row `updated_at` is when that text was saved and `created_at` is when it was replaced.
@@ -225,32 +222,32 @@ Limits to know: iOS may discard a suspended tab from memory, which is why the dr
 | Concern | Measure |
 |---|---|
 | API token (desktop app) | The sticky app is not a browser, so it cannot use the cookie login. Instead it gets its own long random password, `STICKY_API_TOKEN` (at least 32 characters, e.g. `python -c "import secrets; print(secrets.token_urlsafe(32))"`), set once as a Railway variable and pasted once into the app, which keeps it in the Windows Credential Manager / macOS Keychain and sends `Authorization: Bearer <token>` with every request. Both laptops use the same token. It is separate from `WEB_APP_PASSWORD`; to revoke it, change the Railway variable. The iPhone page does not use it (it uses the login cookie) |
-| Scope | The token is accepted **only** on exactly `/api/sticky`. On any other path (or a look-alike such as `/api/sticky/x`) the middleware ignores it and the normal login redirect applies |
+| Scope | The token is accepted **only** on exactly `/api/sticky`, `/api/sticky/notes` and `/api/sticky/notes/{uid}` (section 13.3). On any other path (or a look-alike such as `/api/sticky/x`) the middleware ignores it and the normal login redirect applies |
 | Unset or short token | Bearer auth is off when `STICKY_API_TOKEN` is missing, empty or **shorter than 32 characters** (nothing matches, not even an empty header); a short value logs a warning at startup. Cookie login still works. Andy still starts |
 | Comparison | `hmac.compare_digest` |
 | Brute force | 5 wrong tokens from one address lock the **API** for that address for 15 minutes (`429` with `Retry-After`). It is a **separate counter** from `/login`: a laptop with an old token must never lock the owner out of the website, and password failures never block the sticky app. Only a *wrong* `Authorization` header counts, not a signed-out request without one, and a valid login session is never blocked |
-| History (v1.1) | Reading, restoring and deleting copies need the web login. The token reaches only `/api/sticky`, which serves the current text, so a token holder cannot read or destroy history |
+| History (v1.1) | Reading, restoring and deleting copies need the web login. The token reaches only the `/api/sticky` calls, which serve current text, so a token holder cannot read or destroy history |
 | Web page | Same cookie session as the rest of the web viewer; `SameSite=Strict` plus the JSON content type on `PUT` |
 | Output | The text is only ever put in a `<textarea>` or escaped by Jinja, never rendered as HTML or markdown. Backup previews are escaped |
 | Exposure | The note is not in the dashboard feed, CSV export, search, briefing or any agent skill. It is in the weekly database backup to R2 |
 
-Middleware change in `webapp/main.py`: for the exact path `/api/sticky`, allow the request when the bearer token matches or the session is valid; otherwise return `401` JSON (not the `/login` redirect). Everything else is unchanged.
+Middleware change in `webapp/main.py`: for the exact API paths above, allow the request when the bearer token matches or the session is valid; otherwise return `401` JSON (not the `/login` redirect). Everything else is unchanged.
 
 ## 8. Web viewer page
 
-- Nav item **Sticky** (after Net Worth, before Gallery) opening `/sticky`.
-- `/sticky`: one large textarea (plain text), a status label ("Saved · just now", same style as the other autosave forms), "Last saved by mac · Sun, Nov 29 07:24 PM", and a collapsed **Backups (N)** section (time, device, size, first 60 characters; see below).
-- Uses the cadence and offline rules of section 6 through `/api/sticky` and polls every 30 s while the tab is visible.
-- `GET /sticky/backups/{id}`: the backup text, read-only, with a **Restore** button. `POST /sticky/backups/{id}/restore`: backs up the current text, then makes the backup current and redirects to `/sticky`.
+- Nav item **Sticky** (after Net Worth, before Gallery) opening `/sticky`, the list of notes (section 13.6). The editor below is the page of one note, `/sticky/notes/{uid}`.
+- The note page: one large textarea (plain text), a status label ("Saved · just now", same style as the other autosave forms), "Last saved by mac · Sun, Nov 29 07:24 PM", and a collapsed **Backups (N)** section (time, device, size, first 60 characters; see below).
+- Uses the cadence and offline rules of section 6 through `/api/sticky/notes/{uid}` and polls every 30 s while the tab is visible.
+- `GET /sticky/backups/{id}`: the backup text, read-only, with a **Restore** button. `POST /sticky/backups/{id}/restore`: backs up the note's current text, then makes the backup current and redirects to the note page.
 - Not a list screen, so the list-screen layout rules do not apply; the page reuses the form button styles.
 
 ### History on the page (v1.1)
 
 - The list shows the newest **100** copies (`BACKUPS_SHOWN`), each with its character count: several copies can share a first line, and the size shows which one was taken before a deletion.
-- An **Older** link (`/sticky?before=<id>`) shows the next 100 with the section open.
+- An **Older** link (`/sticky/notes/{uid}?before=<id>`) shows the next 100 with the section open.
 - The list query returns `length(content)` and a short `substr` of the text with leading blank space trimmed, not 100 whole notes.
 - Text under **Backups**: "Earlier versions of the note, kept when two devices clash, when a lot of text is removed, and about once an hour while you change it."
-- **Delete** on a backup page (`POST /sticky/backups/{id}/delete`) and **Delete all backups** under the list (`POST /sticky/backups/delete-all`). Both ask for confirmation, redirect to `/sticky` and need the web login. The current note cannot be deleted this way (`404`, as for a missing id).
+- **Delete** on a backup page (`POST /sticky/backups/{id}/delete`) and **Delete all backups** under the list (`POST /sticky/notes/{uid}/backups/delete-all`). Both ask for confirmation, redirect to the note page and need the web login. The current note cannot be deleted this way (`404`, as for a missing id).
 - **Erased text must not linger on disk.** The web viewer's connection has `PRAGMA secure_delete = ON` from the moment it opens (`webapp/db.py`), so freed pages are zeroed. Turning it on only for the delete is not enough: the earlier save that removed the text from the note would leave it in free pages, which the backup copies. After a delete, `wal_checkpoint(TRUNCATE)` clears the write-ahead log; if another process is busy it is skipped and a later checkpoint overwrites it.
 - **To purge a secret:** remove it from the note first (that save may itself make a copy), then delete the copies that hold it. Weekly R2 backups made earlier still contain it, and so may free space left by saves made before v1.1 until it is reused.
 
@@ -318,12 +315,20 @@ Also: after a large secret is removed from the note and the copies are deleted, 
 
 **v1.1, `tests/test_security.py`:** the bearer token does not open either delete route.
 
+**v1.2 multiple notes**
+
+| Suite | Cases |
+|---|---|
+| `tests/test_features.py` | create (and a repeated create), list order and `ETag`/`304`, titles, the 20-note cap and revival above it, `410` and `404`, blank saves to unknown uids, repeated delete, `main` refused, history kept per note, restore into the right note, web list and note pages, restore and delete forever, migration 022 on a v1.1 database run three times |
+| `tests/test_security.py` | the new paths answer anonymous calls with JSON `401`; the token opens exactly those and no look-alike, web page or web action |
+
 ## 10. Rollout
 
 1. Migration 021, `webapp/routers/sticky.py`, middleware change, nav item, tests, docs: done.
 2. Before the desktop app can connect: generate a token and set `STICKY_API_TOKEN` on Railway (the web page works without it).
 3. Build the desktop app in its own repo: section 12 is the recommended tech stack and build plan, section 11 the client guide (sections 4 to 6 are the reference).
 4. v1.1 note history: the rule (section 5), the page and delete routes (section 8), the tests (section 9), and the hard-delete exception for sticky backups in `CLAUDE.md`: done. No migration, API change or new variable; the desktop app needs no change.
+5. v1.2 multiple notes (section 13): migration 022, API, middleware, web pages, tests: done. Deploy Andy **before** a desktop app that uses it (that app refuses an older Andy).
 
 ## 11. Guide: connecting a desktop app
 
@@ -626,24 +631,24 @@ STICKY_API_TOKEN=dev-sticky-token-0123456789abcdefghij python -m uvicorn webapp.
 - `webapp/templates/sticky/index.html` as the reference for the sync script.
 - A `CLAUDE.md` in the new repo stating: Tauri 2 + vanilla TypeScript, all network calls in Rust, token only in the OS keychain, `sync.ts` has no DOM or Tauri imports, every rule in 11.4 has a test.
 
-## 13. Multiple notes (designed, not built)
+## 13. Multiple notes (v1.2)
 
-**Status:** an option for later. Sections 1 to 12 describe what runs today (one note).
+**Status:** built (server and web page). Sections 4 to 6 describe how one note behaves; this section applies them to up to 20.
 
 ### 13.1 Decisions
 
 | Topic | Choice |
 |---|---|
 | How many | At most **20** notes that are not deleted |
-| Title | The note's first non-blank line (as `preview()` does for backups). No title field |
-| Identity | A `uid` chosen by the client (a UUID). The existing note gets the fixed uid `main` |
+| Title | The note's first non-blank line, cut to 60 characters (as `preview()` does for backups); `""` for a blank note. No title field |
+| Identity | A `uid` chosen by the client (a UUID): lowercase letters, digits and dashes, at most 36 characters. The existing note has the fixed uid `main`. Lowercase only, because the desktop app uses the uid in file names and Windows and macOS do not tell `Main` from `main` |
 | Conflicts, history | Sections 4 and 5, applied to **each note on its own** |
 | Delete | Soft (`archived = 1`). **Delete forever** is a web-only button that removes the note and its backups |
 | `/api/sticky` | Stays, permanently, as the `main` note, so an app that knows one note keeps working. `main` cannot be deleted |
 
 ### 13.2 Database
 
-Keep the one table: each note is one `current` row, and a backup points to its note. Migration `022_sticky_multiple_notes.sql`:
+One table still: each note is one `current` row, and a backup points to its note. Migration `022_sticky_multiple_notes.sql`:
 
 ```sql
 ALTER TABLE sticky_note ADD COLUMN uid TEXT;                              -- current rows: the note's public id
@@ -661,27 +666,40 @@ INSERT OR IGNORE INTO schema_migrations (version, name)
 VALUES (22, 'sticky_multiple_notes');
 ```
 
-- `entrypoint.sh` runs **every** migration on every start. The three `ALTER`s then fail with "duplicate column" and the `sqlite3` shell carries on, so every later statement must be safe to repeat. Python's `executescript` stops at the first error, so a test of re-running this file cannot use it.
-- In the same change, delete the `idx_sticky_one_current` line from migration 021. Left in, each start tries to build it again (it fails once there are two notes).
+- `entrypoint.sh` runs **every** migration on every start. The three `ALTER`s then fail with "duplicate column" and the `sqlite3` shell carries on, so every later statement must be safe to repeat. Python's `executescript` stops at the first error, so the test of re-running this file runs it one statement at a time.
+- Migration 021 no longer builds `idx_sticky_one_current`. Left in, each start would try to build it again (and fail once there are two notes).
+- **Rolling back to a one-note version** is safe only if that version reads the oldest `current` row (`ORDER BY id LIMIT 1`), which is `main`. Commit `7786c04` and earlier do not: with two notes they serve, and save over, the newest one. So deploy that one-line change on the one-note code first, then this section. The other notes are untouched and come back on the next roll forward. While rolled back, the backup list mixes the copies of all notes, so do not use Restore or Delete all there.
 
 ### 13.3 API
 
+Same credentials, headers and body rules as section 4. All errors are JSON `{"error": "..."}`.
+
 | Call | Does |
 |---|---|
-| `GET /api/sticky/notes` | `[{uid, title, version, updated_at, device}]` of the notes not deleted, with one `ETag` for the whole list (`304` when nothing changed) |
-| `GET /api/sticky/notes/{uid}` | One note, as `GET /api/sticky` today |
-| `PUT /api/sticky/notes/{uid}` | Save, as `PUT /api/sticky` today. The first non-blank save to an unknown uid creates the note, so creating works offline and a retry cannot make a duplicate |
-| `DELETE /api/sticky/notes/{uid}` | Soft delete. `main` is refused |
+| `GET /api/sticky/notes` | `200 {"notes": [{uid, title, version, updated_at, device}]}`: the notes not deleted, newest change first, with one `ETag` for the whole list (`304` when nothing changed). The `ETag` is an opaque string: send it back as it came |
+| `GET /api/sticky/notes/{uid}` | One note, as `GET /api/sticky` |
+| `PUT /api/sticky/notes/{uid}` | Save, as `PUT /api/sticky`. The first non-blank save to an unknown uid creates the note, so creating works offline and a retry cannot make a duplicate |
+| `DELETE /api/sticky/notes/{uid}` | Soft delete |
 
-- **Cap:** creating a 21st note answers `409`; the client keeps the text and says why.
-- **Deleted here, edited there:** a save with changed text to a deleted note brings it back, even above the cap. Typed text is never lost.
-- **uid:** letters, digits and dashes, at most 36 characters.
-- **Token:** the middleware accepts it only on `/api/sticky`, `/api/sticky/notes` and `/api/sticky/notes/{uid}`, matched exactly; look-alikes still get the login redirect. A token holder can create and soft delete, never delete forever.
+| Case | Answer |
+|---|---|
+| `GET` of a deleted note | `410 {"error": "note deleted"}`, also when `If-None-Match` names its version |
+| `GET` of a uid with no note (never saved, or deleted forever) | `404 {"error": "no such note"}`. A client treats this as gone, like `410`; a bare `404` from a host with nothing deployed has no such body |
+| `PUT` creating a note | `200 {"version": 1, "updated_at": "...", "conflict": false, "backup_id": null}` |
+| `PUT` of blank text to a uid with no note, `base_version: 0` | `200` with `"version": 0, "updated_at": null`; nothing is stored. The client keeps treating the note as new |
+| `PUT` of blank text to a uid with no note, `base_version` above 0 | `404 {"error": "no such note"}` |
+| `PUT` of other text to a uid with no note, any `base_version` | creates it (so text typed on a device that has not heard of a delete is never lost) |
+| `PUT` that would create a 21st note | `409 {"error": "20 notes already"}`; the client keeps the text and says why |
+| `PUT` with changed text to a deleted note | brings it back, even above the cap |
+| `DELETE` of a deleted or unknown uid | `200 {"deleted": true}`, so a lost reply can be retried |
+| `DELETE` of `main` | `403 {"error": "the main note cannot be deleted"}` |
+
+- **uid:** `[a-z0-9-]{1,36}`. A signed-in call with another value is `422`.
+- **Token:** the middleware accepts it only on `/api/sticky`, `/api/sticky/notes` and `/api/sticky/notes/{uid}`, matched exactly (a uid that breaks the rule above does not match); look-alikes get the login redirect. A token holder can create and soft delete, never delete forever, and cannot read or delete backups.
 - **Database connection:** unchanged (one shared connection, WAL, one lock).
 
 ### 13.4 History per note
 
-The mistakes to avoid when building:
 - The "newest copy" query in `worth_keeping` filters by `note_id`. Without it, a copy of one note stops another note from being copied.
 - **Restore** writes to the note the backup came from, not to `main`.
 - The backup list, its count, **Older** and **Delete all** are per note.
@@ -690,22 +708,23 @@ The mistakes to avoid when building:
 
 - Poll the list every 30 s; fetch only the notes whose `version` changed.
 - Each note has its own `base_version`, `seen_version`, `synced_text`, `dirty` flag, local buffer and single request in flight (section 6).
-- A note that leaves the list is closed only if it has no unsent text; otherwise the next push brings it back.
+- A note missing from the list is not closed on that alone: ask for the note. `410` or `404 no such note` means gone, and it is closed only if it has no unsent text; otherwise the next push brings it back.
 - Desktop: one window per note, each with its own saved position.
 
 ### 13.6 Web page: a list, then one note per page
 
 | Page | Shows |
 |---|---|
-| `/sticky` | The notes, newest change first: title, time, device. `+ New` (blue) in the header, "Show deleted". Tapping a row opens it |
-| `/sticky/notes/{uid}` | Today's editor and backups for that note, a back link, and **Delete** |
+| `/sticky` | The notes, newest change first: title, time, device. `+ New` (blue) in the header, hidden at 20 notes; **Show deleted**. Tapping a row opens it |
+| `/sticky/notes/{uid}` | The editor and backups of that note, a back link, and **Delete** (not on `main`) |
+| `/sticky/new` | Redirects to a note page with a fresh uid. Nothing is stored until something is typed |
 
-**Why not tabs:** 20 tabs do not fit on an iPhone, and switching notes inside one page means moving timers, drafts and a request in flight from one note to another, an easy way to save text into the wrong note. A page per note reuses today's script almost unchanged. The cost is one extra tap, and no switching while offline.
+**Why not tabs:** 20 tabs do not fit on an iPhone, and switching notes inside one page means moving timers, drafts and a request in flight from one note to another, an easy way to save text into the wrong note. A page per note reuses one script. The cost is one extra tap, and no switching while offline.
 
 - No search, filter or per-row **Edit** button, unlike other list screens: there are at most 20 rows and the row already opens the editor.
-- `+ New` opens an empty editor with a fresh uid. Nothing is stored until something is typed.
-- Drafts are kept per note (`andy_sticky_draft:{uid}`); today's draft moves to `main`.
-- An unsent draft must not wait until its note is opened again: the list page marks it **Unsaved** and pushes it.
-- Deleted notes can be restored (refused while 20 notes exist) or deleted forever.
-- Backup pages keep `/sticky/backups/{id}`; **Delete all** becomes `/sticky/notes/{uid}/backups/delete-all`.
-
+- Drafts are kept per note (`andy_sticky_draft:{uid}`); a draft saved by the one-note page moves to `main` (`webapp/static/sticky-drafts.js`).
+- An unsent draft does not wait until its note is opened again: the list page marks it **Unsaved** and pushes it.
+- A **deleted** note's page is read-only, with **Restore** (refused while 20 notes exist) and **Delete forever**.
+- **Delete** sends unsent text first and does nothing if that fails. **Delete** and **Delete forever** remove this browser's draft, so the list cannot send it back.
+- Backup pages keep `/sticky/backups/{id}`; **Delete all** is `POST /sticky/notes/{uid}/backups/delete-all`.
+- Other web actions: `POST /sticky/notes/{uid}/delete`, `/restore`, `/purge` (only for a deleted note).

@@ -4,7 +4,7 @@
 
 One plain-text note that stays on top of your windows and stays the same on your Windows laptop, Mac and iPhone. The note is stored in [Andy](docs/10-sticky-note.md); this repo is the Windows and Mac app.
 
-> **Status: being built.** The window, the tray icon, connecting to Andy, syncing the note, the list keys, pinning, text size, start at login, note colour and Open backups work on Windows. The release workflow is written but no release has been made yet. The features and install steps below describe how version 1 is designed to work.
+> **Status: version 0.1.0 is released.** It installs and works on Windows. The Mac installer is built, but the app has never been run on a Mac, so the Mac steps below are untried.
 
 ## What it does
 
@@ -15,7 +15,7 @@ One plain-text note that stays on top of your windows and stays the same on your
 - Bullets and numbered lists continue on Enter.
 - The text size is adjustable.
 
-## Install on Windows (once released)
+## Install on Windows
 
 You don't need Node or Rust to install or run the app.
 
@@ -23,7 +23,7 @@ You don't need Node or Rust to install or run the app.
 2. Run it. If SmartScreen appears, choose **More info**, then **Run anyway**.
 3. It installs for your user only; no administrator rights are needed.
 
-## Install on Mac (once released)
+## Install on Mac
 
 No Node or Rust needed here either.
 

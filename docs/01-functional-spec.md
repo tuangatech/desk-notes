@@ -1,6 +1,6 @@
 # Sticky Note: Functional Spec
 
-**Status:** draft for review, build steps 1 to 6 done, release workflow written, no release made yet; multiple notes designed (section 13), not built · **Owner:** Tuan · **Last updated:** 2026-12-10
+**Status:** draft for review, build steps 1 to 7 done, v0.1.0 released on 2026-12-11, not yet tried on macOS; multiple notes designed (section 13), not built · **Owner:** Tuan · **Last updated:** 2026-12-11
 
 Related: [technical design](02-technical-design.md) · [Andy sticky spec](10-sticky-note.md) (the server and its API)
 
@@ -233,7 +233,7 @@ Confirmed with the owner on 2026-12-10.
 
 ## 13. Multiple notes (designed, not built)
 
-Sections 1 to 12 describe the app with one note. This section says what changes. It needs [section 13 of the Andy spec](10-sticky-note.md#13-multiple-notes-designed-not-built), which is not built either. How it will be built: [technical design, section 15](02-technical-design.md#15-multiple-notes-designed-not-built).
+Sections 1 to 12 describe the app with one note. This section says what changes. It needs [section 13 of the Andy spec](10-sticky-note.md#13-multiple-notes-v12), which Andy has built (v1.2). That Andy must be deployed before a desktop version with several notes is installed; an older one is refused at **Connect**, and an app already connected to it would not sync. How the app will be built: [technical design, section 15](02-technical-design.md#15-multiple-notes-designed-not-built).
 
 ### 13.1 Notes
 
@@ -289,7 +289,7 @@ Opened from **⋯** or the tray. Its header has the title **All notes**, **+**, 
 ### 13.5 Notes across devices
 
 - A note made on another device appears in **All notes**. No window opens by itself.
-- A note deleted on another device closes here and leaves the list. If it has unsent text here, the text is sent and the note comes back.
+- A note deleted on another device closes here and leaves the list. If it has unsent text here, the text is sent and the note comes back. It stays deleted if that text is what the server already had, or if the note was deleted forever and all that is unsent is clearing it.
 - The conflict notice belongs to the note it happened in.
 - "Signed out" and "Locked" apply to every note at once.
 - A note never opened on this computer cannot be opened while offline.
@@ -298,7 +298,7 @@ Opened from **⋯** or the tray. Its header has the title **All notes**, **+**, 
 
 ### 13.6 Delete
 
-- Asks first. A deleted note can be restored on the web page (**Show deleted**). **Delete forever** is on the web page only.
+- Asks first. A deleted note can be restored on the web page (**Show deleted**), unless 20 notes exist. **Delete forever** is on the web page only.
 - Unsent text is sent before the note is deleted, so a restored note has it.
 - Needs a connection ("Can't delete while offline"), except for a note that was never sent.
 
