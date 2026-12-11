@@ -443,6 +443,19 @@ All created from Rust.
 - At start: a window for each open note, and a hidden one for each local copy with unsent text.
 - Rust gives a window its colour before the first paint. `color.js` can no longer use `localStorage`, which all windows share.
 
+#### Snapping
+
+All in Rust, applied when a drag ends (spec 13.2).
+
+- **Where to:** a function with no window calls, `snap(moved, others, screen, threshold)`, returns the new position, taking the nearest match across and the nearest down. It has unit tests.
+- **Visible edges:** on Windows the frameless window has an invisible border (left, right and bottom, about 8 px at 100 %, from Tauri's window library), so the window's outer rectangle would leave a gap. Use the visible bounds and shift the position to match; measure whether the client area or `DWMWA_EXTENDED_FRAME_BOUNDS` gives them.
+- **End of a drag, Windows:** `WM_EXITSIZEMOVE`, through a window subclass. It also follows a resize, so act only when the size is unchanged and the position is not.
+- **End of a drag, macOS:** the system runs the drag. A move the app did not make itself starts a wait until the left button is up (`NSEvent.pressedMouseButtons`).
+- Both calls need a direct dependency on crates that Tauri already builds (the Windows API crate, `objc2-app-kit`).
+- Screens with different scaling: the threshold follows the dragged note's screen. Compare in physical pixels on Windows and in points on macOS.
+
+Moving notes into place while still dragging is left out. Windows allows it (`WM_MOVING`), but on macOS it would mean replacing the system's dragging.
+
 ### 15.2 Local data
 
 One writer for each file.
@@ -526,5 +539,6 @@ After step 7.
 | N4 | Note windows, header, tray, start and quit, move from one note | The existing note keeps its text, place and colour |
 | N5 | **All notes**, Settings moved, delete | Works against the stand-in server |
 | N6 | Against a local Andy with section 13 | [Checklist 13.11](01-functional-spec.md#1311-acceptance-checklist) passes |
+| N7 | Snapping (15.1) | Unit tests pass; checked by hand on Windows at two scalings, and on a Mac when one is at hand |
 
-The stand-in server needs the new routes for N5. N6 needs Andy's section 13 built.
+The stand-in server needs the new routes for N5. N6 needs Andy's section 13 built. N7 needs only N4, so it need not wait for N6; its checklist items are then run on their own.

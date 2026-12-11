@@ -229,6 +229,7 @@ Confirmed with the owner on 2026-12-10.
 | Several notes | One window for each note (section 13) |
 | Colour and pin with several notes | Each note has its own, remembered on each computer |
 | Settings with several notes | In one **All notes** window, not on each note |
+| Snapping | When a note is let go, not while dragging; snapped notes move on their own (13.2) |
 
 ## 13. Multiple notes (designed, not built)
 
@@ -256,6 +257,18 @@ The header has **+** on the left and **⋯**, **pin** and **−** on the right. 
 - Each note has its own status line, with the messages of section 7.
 - Nothing is sent for a new note until something is typed. Closing one that is still empty discards it.
 - With 20 notes, **+** says so and opens nothing.
+
+**Snapping.** A note let go within 12 px of another note on screen moves into place. Nothing moves while it is being dragged. Pixels are counted at 100 % scaling.
+
+| Let go near | Result |
+|---|---|
+| The left or right side of a note | The sides touch. The tops line up if within 12 px, otherwise the bottoms if those are |
+| The top or bottom of a note | They touch. The left sides line up if within 12 px, otherwise the right sides if those are |
+| An edge of the screen | The note meets the edge, clear of the taskbar, menu bar or Dock |
+
+- Only the dragged note moves. Snapped notes are not tied together: dragging one later moves only that one.
+- Hidden and closed notes do not count. Resizing does not snap.
+- To leave a gap, let go more than 12 px away.
 
 ### 13.3 All notes window
 
@@ -317,6 +330,8 @@ W2 (header), W3 and W11 (pin and colour become per note), W5 (tray), 5.6 (closin
 - [ ] A note deleted on the web closes here; one with unsent text comes back.
 - [ ] A note deleted here can be restored on the web.
 - [ ] The existing note survives the update with its text, place and colour.
+- [ ] Two notes let go close together snap side by side and stacked, with no visible gap, and stay there after **Quit**.
+- [ ] Snapping works at 100 % and a larger scaling, and on a second screen.
 
 ### 13.12 Chosen while writing, to confirm
 
