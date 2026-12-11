@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 (2026-12-11)
 
 - Renamed from Sticky Note to **DeskNotes**. It installs as a new app: uninstall Sticky Note, then connect to Andy again.
 
