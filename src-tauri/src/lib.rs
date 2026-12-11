@@ -1,4 +1,5 @@
 mod api;
+mod color;
 mod secrets;
 mod state;
 mod tray;
@@ -37,6 +38,7 @@ pub fn run() {
             state::set_aside_state,
             window::quit_app,
             window::set_pinned,
+            color::paint_window,
             web::open_web,
             api::connect,
             api::connection,
@@ -45,6 +47,7 @@ pub fn run() {
         ])
         .setup(|app| {
             tray::create(app)?;
+            color::paint_saved(app.handle());
             window::show(app.handle());
             Ok(())
         })

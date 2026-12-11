@@ -6,7 +6,7 @@ import { nextSize, parsePreferences, PreferenceStore } from "../src/preferences"
 const saved = (over: object = {}) =>
   JSON.stringify({ schema: 1, pinned: false, font_size: 18, ...over });
 
-const defaults = { schema: 1, pinned: true, font_size: 14 };
+const defaults = { schema: 1, pinned: true, font_size: 14, color: "blue" };
 
 function setup(onDisk: string | null = null) {
   const disk = { text: onDisk };
@@ -32,7 +32,7 @@ describe("settings.json", () => {
   it("reads what was saved, and drops what it does not know", async () => {
     const { store } = setup(saved({ shortcut: "Control+Alt+N" }));
     await store.load();
-    expect(store.current).toEqual({ schema: 1, pinned: false, font_size: 18 });
+    expect(store.current).toEqual({ schema: 1, pinned: false, font_size: 18, color: "blue" });
   });
 
   it("gives one bad value its default and keeps the rest", () => {
@@ -40,7 +40,13 @@ describe("settings.json", () => {
       schema: 1,
       pinned: true,
       font_size: 28,
+      color: "blue",
     });
+  });
+
+  it("keeps a known color and nothing else", () => {
+    expect(parsePreferences(saved({ color: "charcoal" }))?.color).toBe("charcoal");
+    expect(parsePreferences(saved({ color: "plaid" }))?.color).toBe("blue");
   });
 
   it.each(["not json", "null", saved({ schema: 2 })])("sets aside %j", async (disk) => {

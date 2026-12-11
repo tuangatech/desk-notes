@@ -36,6 +36,8 @@ export function openWeb(backupId: number | null = null): Promise<void> {
 /** The version in package.json. */
 export const appVersion = (): Promise<string> => getVersion();
 
+export const paintWindow = (color: string): Promise<void> => invoke("paint_window", { color });
+
 export function quitApp(): Promise<void> {
   return invoke<void>("quit_app");
 }

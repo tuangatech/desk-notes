@@ -27,7 +27,7 @@ One plain-text note, always at hand on the owner's Windows laptop, Mac and iPhon
 
 ## 4. Scope
 
-**Version 1:** the sticky window, plain-text editing with list helpers, autosave, sync, offline use, conflict notice, Settings page, updates from inside the app, text size, tray / menu-bar icon, pin on top, start at login, one running instance.
+**Version 1:** the sticky window, plain-text editing with list helpers, autosave, sync, offline use, conflict notice, Settings page, updates from inside the app, text size, note colour, tray / menu-bar icon, pin on top, start at login, one running instance.
 
 **Later, only if wanted:** dark mode, opacity, automatic three-way merge, tickable `[ ]` checkboxes.
 
@@ -86,8 +86,9 @@ The app looks for a new version when it starts and once a day. When there is one
 ### 6.1 Window
 | ID | Requirement |
 |---|---|
-| W1 | Small frameless window, about 320 × 360, resizable, minimum 240 × 200, pale-blue paper look, system font at 14 px |
-| W2 | A header bar to drag the window: the title **Tuan's Note** on the left; **pin**, **settings** (gear) and **hide** buttons on the right, in that order. The text is in the middle, and a status line at the bottom, which is always there. Both are a shade darker than the note, with a thin line between them and the text. On the Settings page the header shows a back arrow and the title **Settings**, with only **hide** on the right |
+| W1 | Small frameless window, about 320 × 360, resizable, minimum 240 × 200, paper look (pale blue unless another colour is chosen), system font at 14 px |
+| W2 | A header bar to drag the window: the title **Tuan's Note** on the left; **colour** (⋯), **pin**, **settings** (gear) and **hide** buttons on the right, in that order. The text is in the middle, and a status line at the bottom, which is always there. Both are a shade darker than the note, with a thin line between them and the text. On the Settings page the header shows a back arrow and the title **Settings**, with only **hide** on the right |
+| W11 | **⋯** opens a strip of seven colours under the header: yellow, green, pink, purple, blue (default), gray and charcoal. Picking one colours the note, with a darker shade for the header and status line; charcoal has light text. The choice is remembered on this computer only. The strip closes after a pick, on Esc or on a click elsewhere |
 | W3 | Stays on top of normal windows. The pin button turns this off and on; the choice is remembered |
 | W4 | Position and size are remembered across restarts |
 | W5 | Tray / menu-bar icon: click shows or hides (with pin off it only brings the note to the front); menu has Show, Pin on top, Open backups, Settings, Quit |

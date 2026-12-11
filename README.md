@@ -52,6 +52,8 @@ The app has no disconnect button. To take the token off a computer, delete the `
 
 Open them with the gear button or from the tray menu: start at login (off by default), always on top (on by default), Andy address and token (**Connect** once you have typed one), the version and updates. The back arrow or Esc returns to the note.
 
+**⋯** in the header changes the note's colour. It is remembered on that computer.
+
 ## Shortcuts
 
 | Keys (Windows / Mac) | Does |

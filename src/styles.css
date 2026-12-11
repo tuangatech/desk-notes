@@ -8,10 +8,62 @@
   --ink-soft: #4d647c;
   /* The main action and a switch that is on. */
   --accent: #1f6fbd;
+  /* Text fields and the card of switches. */
+  --field: #fff;
+  --disabled-ink: #6b8199;
+  --ok: #1d6b3a;
+  --warn: #8a5300;
+  --bad: #a32d2d;
   font-family: system-ui, sans-serif;
   font-size: 14px;
   color: var(--ink);
   background: var(--paper);
+}
+
+/* The other colors of the note; blue, above, is the default. */
+:root[data-color="yellow"] {
+  --paper: #fff7c6;
+  --paper-bar: #ffee96;
+  --paper-edge: #f4e173;
+}
+
+:root[data-color="green"] {
+  --paper: #e2f6dc;
+  --paper-bar: #ccebc3;
+  --paper-edge: #b4dca9;
+}
+
+:root[data-color="pink"] {
+  --paper: #ffe6f2;
+  --paper-bar: #ffd0e7;
+  --paper-edge: #f7bbda;
+}
+
+:root[data-color="purple"] {
+  --paper: #f1e7ff;
+  --paper-bar: #e7d9fc;
+  --paper-edge: #d6c3f6;
+}
+
+:root[data-color="gray"] {
+  --paper: #f1f1f1;
+  --paper-bar: #e2e2e2;
+  --paper-edge: #d2d2d2;
+}
+
+:root[data-color="charcoal"] {
+  --paper: #4a4a4a;
+  --paper-bar: #3a3a3a;
+  --paper-edge: #2c2c2c;
+  --ink: #f5f5f5;
+  --ink-soft: #c8c8c8;
+  --field: #3d3d3d;
+  --disabled-ink: #9a9a9a;
+  --ok: #8fe0a8;
+  --warn: #ffc46b;
+  --bad: #ffa3a3;
+  /* Scrollbars too. */
+  color-scheme: dark;
 }
 
 * {
@@ -33,6 +85,7 @@ body {
 }
 
 header {
+  position: relative;
   display: flex;
   align-items: center;
   height: 28px;
@@ -112,6 +165,88 @@ svg {
   stroke-linejoin: round;
 }
 
+/* The strip of swatches lies over the note, so the text does not move. */
+#palette {
+  position: absolute;
+  z-index: 1;
+  top: 100%;
+  right: 0;
+  left: 0;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  height: 36px;
+  border-bottom: 1px solid var(--paper-edge);
+}
+
+#palette button {
+  width: auto;
+  height: auto;
+  border-radius: 0;
+  color: #1f2d3d;
+}
+
+#palette [data-color="yellow"] {
+  background: #f2de65;
+}
+
+#palette [data-color="green"] {
+  background: #c0deba;
+}
+
+#palette [data-color="pink"] {
+  background: #f1b4d3;
+}
+
+#palette [data-color="purple"] {
+  background: #d5c0eb;
+}
+
+#palette [data-color="blue"] {
+  background: #bfd9f4;
+}
+
+#palette [data-color="gray"] {
+  background: #cccccc;
+}
+
+#palette [data-color="charcoal"] {
+  background: #7e7e7e;
+}
+
+#palette [data-color="charcoal"] {
+  color: #fff;
+}
+
+#palette button:hover {
+  box-shadow: inset 0 0 0 2px rgb(0 0 0 / 30%);
+}
+
+/* A tick on the color in use. */
+#palette button[aria-pressed="true"]::after {
+  content: "";
+  width: 6px;
+  height: 11px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  rotate: 45deg;
+}
+
+#colors svg {
+  stroke-width: 2.5;
+}
+
+/* Pressed in while the strip is open. */
+#colors[aria-expanded="true"] {
+  background: var(--paper-edge);
+  color: var(--ink);
+}
+
+/* Drawn on a 24-unit grid, not 16. */
+#pin svg,
+#open-settings svg {
+  stroke-width: 2;
+}
+
 main {
   display: flex;
   flex: 1;
@@ -143,7 +278,7 @@ h2 {
 .card {
   border: 1px solid var(--paper-edge);
   border-radius: 8px;
-  background: #fff;
+  background: var(--field);
 }
 
 .switch-row {
@@ -230,16 +365,16 @@ input[role="switch"]:focus-visible {
 }
 
 #connection-state[data-state="ok"] {
-  color: #1d6b3a;
+  color: var(--ok);
 }
 
 #connection-state[data-state="offline"],
 #connection-state[data-state="locked"] {
-  color: #8a5300;
+  color: var(--warn);
 }
 
 #connection-state[data-state="signed-out"] {
-  color: #a32d2d;
+  color: var(--bad);
 }
 
 form {
@@ -270,7 +405,7 @@ input {
   font: inherit;
   font-size: 13px;
   color: var(--ink);
-  background: #fff;
+  background: var(--field);
   user-select: text;
 }
 
@@ -320,7 +455,7 @@ input:focus-visible {
 }
 
 #connect:disabled {
-  color: #6b8199;
+  color: var(--disabled-ink);
   background: var(--paper-bar);
 }
 

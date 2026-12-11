@@ -8,16 +8,25 @@ const DEFAULT_SIZE = 14;
 const MIN_SIZE = 10;
 const MAX_SIZE = 28;
 
+/** In the order of the swatches. */
+export const COLORS = ["yellow", "green", "pink", "purple", "blue", "gray", "charcoal"] as const;
+
+export type Color = (typeof COLORS)[number];
+
+const isColor = (value: unknown): value is Color => COLORS.some((color) => color === value);
+
 export type Preferences = {
   schema: 1;
   pinned: boolean;
   font_size: number;
+  color: Color;
 };
 
 const defaults = (): Preferences => ({
   schema: 1,
   pinned: true,
   font_size: DEFAULT_SIZE,
+  color: "blue",
 });
 
 const clamp = (size: number) => Math.min(MAX_SIZE, Math.max(MIN_SIZE, Math.round(size)));
@@ -36,13 +45,14 @@ export function parsePreferences(json: string): Preferences | null {
     return null;
   }
   if (typeof value !== "object" || value === null) return null;
-  const { schema, pinned, font_size } = value as Record<string, unknown>;
+  const { schema, pinned, font_size, color } = value as Record<string, unknown>;
   if (schema !== 1) return null;
   const fallback = defaults();
   return {
     schema,
     pinned: typeof pinned === "boolean" ? pinned : fallback.pinned,
     font_size: typeof font_size === "number" ? clamp(font_size) : fallback.font_size,
+    color: isColor(color) ? color : fallback.color,
   };
 }
 

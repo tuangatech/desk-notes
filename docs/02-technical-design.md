@@ -80,16 +80,18 @@ sticky-note/
 │   ├── settings.ts        Settings page: the connection
 │   ├── options.ts         pin, text size, start at login
 │   ├── preferences.ts     settings.json
+│   ├── color.ts           the ⋯ button and the strip of note colours
 │   ├── dom.ts             finds the page's elements
 │   ├── editor.ts          keydown handling for the list helpers
 │   ├── sticky-list.d.ts   types for public/sticky-list.js
 │   └── styles.css
 ├── public/
+│   ├── color.js           applies the saved colour before the first paint
 │   └── sticky-list.js     copied unchanged from Andy
 ├── scripts/               stand-in-server.mjs, a server that fails on request
 ├── src-tauri/
 │   ├── Cargo.toml · tauri.conf.json · capabilities/default.json
-│   ├── src/               main.rs, lib.rs, window.rs, tray.rs, api.rs, secrets.rs, state.rs, web.rs, updates.rs
+│   ├── src/               main.rs, lib.rs, window.rs, tray.rs, api.rs, secrets.rs, state.rs, web.rs, color.rs, updates.rs
 │   └── icons/
 ├── tests/                 sync, session, buffer and andy tests; sticky-list.test.ts
 └── .github/workflows/     check.yml (every push), release.yml (tags)
@@ -104,6 +106,7 @@ sticky-note/
 | `connect(server_url, token)` | Checks the address, sends a test `GET`; only on `200` with a note in the reply saves both in the keychain. Returns that reply, which the UI makes its local copy from |
 | `connection()` | The saved server address, or none. Never the token |
 | `set_pinned(pinned)` | Sets always-on-top, updates the tray check mark and tells the UI |
+| `paint_window(color)` | Sets the window's background to the note colour of that name, blue for an unknown one |
 | `sticky_get(if_none_match?)` | `GET /api/sticky` |
 | `sticky_put(content, base_version)` | `PUT /api/sticky`; adds `device`: `mac` or `windows` |
 | `read_state(name)`, `write_state(name, text)` | Only `buffer.json` and `settings.json` in the app data folder. Reading gives none when there is no file, and empty text when the file is not UTF-8 |
@@ -142,7 +145,7 @@ type ApiResult = { status: number; retryAfter: number | null; body: Record<strin
 ### 4.4 Window, tray, plugins
 
 - Window: 320 × 360, minimum 240 × 200, `decorations: false`, `alwaysOnTop: true`, `maximizable: false`, `visibleOnAllWorkspaces: true` (macOS only; unsupported on Windows), `acceptFirstMouse: true` (macOS: the first click on an unfocused window already acts). On Windows it has a taskbar button while shown.
-- Created hidden, its position restored, then shown from Rust. The window background is the paper colour, so nothing flashes white.
+- Created hidden, its position restored, then shown from Rust. Before showing it, Rust sets the window background to the saved note colour, so no other colour flashes.
 - Drag region in the header (`data-tauri-drag-region`). No transparency.
 - **One way to hide.** The header's hide button and `Alt+F4` / `Cmd+W` all close the window; Rust cancels the close, saves the position and hides.
 - **Position and size** are kept by `window-state` in `.window-state.json`. The plugin writes that file only on a clean exit, so the app also saves on hide and whenever the window loses focus. A crash, a kill or a Windows shutdown then keeps the last place. A place on a monitor that is gone is ignored and the window opens centred.
@@ -150,7 +153,8 @@ type ApiResult = { status: number; retryAfter: number | null; body: Record<strin
 - A second start shows the running window (`single-instance`); this also stops two copies writing the same files. On macOS a click on the Dock icon shows it too.
 - Plugins: `window-state` (position and size only), `single-instance`, `autostart` and `opener`; `updater` arrives with its build step.
 - Tray menu: Show, Pin on top, Open backups (disabled without a connection), Settings, Quit. An item is added when its feature is built.
-- At start the UI reads `settings.json` and applies the pin and the text size; until then the window is pinned, as in `tauri.conf.json`.
+- At start the UI reads `settings.json` and applies the pin, the text size and the colour; until then the window is pinned, as in `tauri.conf.json`.
+- The colours are CSS variables in `styles.css`, chosen by `data-color` on the root element. `public/color.js` applies the last one before the first paint, from a copy in `localStorage`; `settings.json` is the record. `color.rs` repeats the seven note colours for the window background, and a test keeps the two the same.
 - Always on top has one owner: the header pin, the tray item and the Settings switch all go through `set_pinned`, and the UI saves the value in `settings.json`.
 - Start at login is read from and written to the `autostart` plugin, not stored in `settings.json`.
 - Icons in `src-tauri/icons/` come from `tauri icon`: `design/app-icon.png` for everything, except `icon.icns`, which comes from `design/app-icon-mac.png` (padded to the macOS grid). The tray uses the app icon.
@@ -180,7 +184,7 @@ Other ways of ending the app (`Cmd+Q`, signing out, shutting down) skip this ste
 `settings.json`
 
 ```json
-{ "schema": 1, "pinned": true, "font_size": 14 }
+{ "schema": 1, "pinned": true, "font_size": 14, "color": "blue" }
 ```
 
 Rules:

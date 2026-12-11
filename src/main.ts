@@ -8,9 +8,11 @@ import {
   onPinned,
   onQuitRequested,
   openWeb,
+  paintWindow,
   quitApp,
   server,
 } from "./api";
+import { colorPicker } from "./color";
 import { element } from "./dom";
 import { listKeys } from "./editor";
 import { options } from "./options";
@@ -48,10 +50,15 @@ const session = new Session(files, server, {
     settings.changed();
   },
 });
-const extras = options(new PreferenceStore(files), desktop);
+const preferences = new PreferenceStore(files);
+const extras = options(preferences, desktop);
+const colors = colorPicker(preferences, paintWindow, () => editor.focus());
 const settings = settingsPage(
   session,
-  () => extras.opened(),
+  () => {
+    colors.close();
+    extras.opened();
+  },
   () => editor.focus(),
 );
 
@@ -99,6 +106,7 @@ async function start(): Promise<void> {
   await onPinned((pinned) => extras.pinned(pinned));
   // Before the note is shown, so that its size does not jump.
   await extras.start();
+  colors.show();
   const firstRun = await session.start();
   if (firstRun) settings.open();
   else editor.focus();

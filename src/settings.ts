@@ -23,6 +23,7 @@ export function settingsPage(session: Session, onOpen: () => void, onClose: () =
   const connect = element<HTMLButtonElement>("#connect");
   const back = element<HTMLButtonElement>("#back");
   const title = element("#title");
+  const colors = element("#colors");
   const pin = element("#pin");
   const gear = element("#open-settings");
   const state = element("#connection-state");
@@ -53,6 +54,7 @@ export function settingsPage(session: Session, onOpen: () => void, onClose: () =
   /** The header names the page that is shown and offers only what works there. */
   const showHeader = (settings: boolean) => {
     back.hidden = !settings;
+    colors.hidden = settings;
     pin.hidden = settings;
     gear.hidden = settings;
     title.textContent = settings ? "Settings" : noteTitle;

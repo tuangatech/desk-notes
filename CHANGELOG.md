@@ -20,3 +20,5 @@
 - Start at login, off unless turned on.
 - **Open backups** in the tray menu, and a click on the conflict notice opens its backup.
 - Settings page with General and Andy connection groups, switches, the connection's state, the version and a back arrow.
+- Note colour: seven to choose from with the ⋯ button, including a charcoal one with light text.
+- New pin and gear icons.

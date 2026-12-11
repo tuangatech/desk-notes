@@ -60,6 +60,11 @@ fn folder(app: &AppHandle) -> Result<PathBuf, String> {
     app.path().app_data_dir().map_err(|error| error.to_string())
 }
 
+/// For Rust's own use at the start; `None` when there is nothing to read.
+pub fn saved(app: &AppHandle, name: &str) -> Option<String> {
+    read(&folder(app).ok()?, name).ok().flatten()
+}
+
 // Async, so that waiting for the disk never freezes the window.
 
 #[tauri::command]

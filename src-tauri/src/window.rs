@@ -7,7 +7,7 @@ use tauri_plugin_window_state::{AppHandleExt, StateFlags};
 
 use crate::tray;
 
-const LABEL: &str = "main";
+pub const LABEL: &str = "main";
 
 /// How long the UI may take to write the note before the app exits without its answer.
 const QUIT_WAIT: Duration = Duration::from_secs(3);
