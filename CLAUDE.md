@@ -4,7 +4,7 @@
 
 DeskNotes: one plain-text note in a small always-on-top window on Windows and Mac. The note is stored in Andy (separate repo, `../andy`, on Railway); this repo is only the desktop client. The iPhone uses Andy's `/sticky` page, so nothing is built for it here.
 
-**Status:** v0.1.0 released on 2026-12-11. Steps 1 to 7 of the technical design's section 11 (window and tray, local buffer, connection and Settings, sync, list helpers, pin, text size, start at login, Open backups, release workflow) are done; the installed app works on Windows and has never been run on macOS. What is below and not yet built is the plan.
+**Status:** v0.2.0 released on 2026-12-11 (v0.1.0 went out as Sticky Note; the app was then renamed). Steps 1 to 7 of the technical design's section 11 (window and tray, local buffer, connection and Settings, sync, list helpers, pin, text size, start at login, Open backups, release workflow) are done; the installed app works on Windows and has never been run on macOS. What is below and not yet built is the plan.
 
 | Document | Content |
 |---|---|

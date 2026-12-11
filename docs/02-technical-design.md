@@ -1,6 +1,6 @@
 # DeskNotes: Technical Design
 
-**Status:** build steps 1 to 7 done, v0.1.0 released on 2026-12-11 and working on Windows; not yet tried on macOS; multiple notes designed (section 15), not built · **Last updated:** 2026-12-11
+**Status:** build steps 1 to 7 done, v0.2.0 released on 2026-12-11 (v0.1.0 working on Windows); not yet tried on macOS; multiple notes designed (section 15), not built · **Last updated:** 2026-12-11
 
 Related: [functional spec](01-functional-spec.md) · [Andy sticky spec](03-andy-spec.md)
 
@@ -326,7 +326,7 @@ The Rust test against that server (it saves, so it refuses any other host): set 
 3. `git push --follow-tags`.
 4. CI builds both installers and publishes them as a release in this repository. It stops at once if the tag differs from `package.json`.
 
-The first release, v0.1.0, had nothing to bump and was tagged by hand. Nothing has to be set up for a release: the workflow writes it with GitHub's own token for the run.
+The first release, v0.1.0, had nothing to bump and was tagged by hand. v0.2.0 (the rename) followed these steps. Nothing has to be set up for a release: the workflow writes it with GitHub's own token for the run.
 
 ### 10.3 Build
 
@@ -379,7 +379,8 @@ On Windows the owner has confirmed in the real app (2026-12-10 and 11): the wind
 
 - **macOS, all of it.** The code compiles, the tests pass in the check workflow and the installer is built, but the app has never been run there. This includes the installer, the keychain (and how often the unsigned build asks for access again after an update), frameless always-on-top windows, and undo and Vietnamese Telex in the macOS web engine.
 - **In the real app on Windows:** going offline, a clash between two devices, and a wrong token. Each has tests.
-- **Upgrading:** installing a newer version over an older one, and whether Windows or macOS warns again.
+- **The 0.2.0 installer on Windows:** the first one named DeskNotes, with a new identifier, so it installs beside Sticky Note and starts with no saved note or token.
+- **Upgrading:** installing a newer version over an older one with the same name, and whether Windows or macOS warns again.
 - **Window place:** after a Windows restart, and on a monitor that is gone.
 - **Virtual desktops:** whether Windows Task View can pin the window to all of them.
 
@@ -449,10 +450,10 @@ One writer for each file.
 |---|---|---|
 | Main note | `buffer.json`, unchanged | its window |
 | Another note | `note-<uid>.json` | its window |
-| Colour, pin, open or closed for each note; text size | `settings.json` | Rust only |
+| Colour (a copy of Andy's), pin, open or closed for each note; text size | `settings.json` | Rust only |
 | Last list of notes and its `ETag` (an opaque string) | `notes.json` | Rust only |
 
-- `settings.json` becomes `schema: 2`: `{ schema, font_size, notes: { <uid>: { color, pinned, open } } }`. The colour and pin of schema 1 become those of `main`.
+- `settings.json` becomes `schema: 2`: `{ schema, font_size, notes: { <uid>: { color, color_pending, pinned, open } } }`. `color_pending` is true until Andy has the colour. The colour and pin of schema 1 become those of `main`.
 - Set-aside files get a name starting with `old-`, so they are never read as notes.
 - A note's copy gains `created_here` (absent means false; `schema` stays 1). It is true from **+** until the server first stores the note, that is, answers a save with a `version` above 0. The note is editable when connected, `server_url` matches, and `base_version > 0` **or** `created_here`. Without this, a new note (`base_version` 0) would be read only and never sent. A `created_here` note is not fetched.
 - A save of blank text (only spaces or line breaks) for a note the server does not have yet answers `200` with `version: 0` and `updated_at: null`, and stores nothing. The text counts as sent, but `base_version` stays 0 and **`created_here` stays true**; otherwise the note would turn read only.
@@ -468,7 +469,7 @@ One writer for each file.
 | `list_notes()` | The last list, plus local notes with unsent text that are not on it |
 | `new_note()`, `open_note(uid)` | Creates or focuses a window |
 | `delete_note(uid?)` | A note window deletes its own; only `notes` may name one |
-| `set_pinned`, `set_color`, `set_font_size` | Rust writes `settings.json` and tells the windows |
+| `set_pinned`, `set_color`, `set_font_size` | Rust writes `settings.json` and tells the windows. `set_color` also sends the colour (15.5) |
 | `open_web(backup_id?)` | `/sticky`, or one backup |
 | `quit_ready()` | Replaces `quit_app` |
 
@@ -481,13 +482,14 @@ Replies for several notes that differ from the one-note table in section 6 ([And
 
 | Call and reply | Meaning for the app |
 |---|---|
-| `GET /api/sticky/notes`: `200 {"notes": [{uid, title, version, updated_at, device}]}` or `304` | The notes not deleted, newest change first |
+| `GET /api/sticky/notes`: `200 {"notes": [{uid, title, version, updated_at, device, color}]}` or `304` | The notes not deleted, newest change first |
 | `GET` one note: `410 {"error": "note deleted"}` | Gone |
 | `GET` one note, or a blank save with `base_version` above 0: `404 {"error": "no such note"}` | Gone too (never saved, or deleted forever). A `404` without that body is still "not now" |
 | `PUT` blank text, `base_version` 0, no such note: `200`, `version: 0`, `updated_at: null` | Nothing stored (15.2) |
 | `PUT`: `409 {"error": "20 notes already"}` | Keep the text and say why |
 | `DELETE`: `200 {"deleted": true}`, also when repeated or for an unknown uid | Deleted |
 | `DELETE` of `main`: `403` | Never sent: no delete is offered for the main note |
+| `PATCH {"color"}`: `200 {"color"}` | The colour is stored ([request to Andy](04-andy-note-color.md), not built) |
 
 ### 15.4 Rules shared by all notes
 
@@ -512,6 +514,16 @@ Changes to `sync.ts`:
 - With unsent text, the next push brings the note back: a soft-deleted note is revived by changed text (even above 20), and a note deleted forever is created again by text that is not blank. Two cases end with the window closing instead. Text equal to what Andy already holds changes nothing, so the next check finds the note still deleted, now with nothing unsent. A blank save for a note deleted forever answers `404 no such note`, and there is no text to keep.
 - A `created_here` note is the exception to "gone": it was never on the server, so it is not asked for.
 
+**Colour.** Rust owns it; `sync.ts` does not change. It needs the [change in Andy](04-andy-note-color.md).
+
+- A pick is written to `settings.json` with `color_pending`, shown at once, then sent with `PATCH`.
+- It is sent only when the list's entries have a `color` field, which shows that this Andy can store it, and only for a note on the list. A new note's colour therefore waits for its first save.
+- While pending, the listed colour is ignored. Otherwise the listed colour replaces the stored one.
+- A listed `null` means no colour was ever picked. A colour stored here is then sent; with none, the note is blue.
+- A list reply requested before a colour was sent does not change that note's colour, as for polls and saves.
+- A colour picked while another is being sent stays pending.
+- `410` or `404 no such note` drops the pending colour, and so does `422`. Any other failure keeps it for the next successful list.
+
 ### 15.6 Delete, quit, another server
 
 - **Delete:** a note with a window sends its unsent text first; if that fails, nothing is deleted. After the server accepts the delete, the file is set aside and the window destroyed. A never-sent note is removed locally.
@@ -525,7 +537,7 @@ Whether a hidden web view keeps its timers and receives events on time, above al
 
 ### 15.8 Security
 
-- The token can now create and soft delete notes. It cannot delete forever. Andy accepts it on `/api/sticky`, `/api/sticky/notes` and `/api/sticky/notes/{uid}` only.
+- The token can now create and soft delete notes, and, with the colour change, recolour them. It cannot delete forever. Andy accepts it on `/api/sticky`, `/api/sticky/notes` and `/api/sticky/notes/{uid}` only.
 - A window's name holds the note's first line, which other programs can read.
 
 ### 15.9 Build order
@@ -535,11 +547,11 @@ After step 7.
 | Step | Content | Done when |
 |---|---|---|
 | N1 | Try a second and a hidden window (15.7) | Timers and events measured on Windows; macOS when a Mac is at hand |
-| N2 | Rust: files for each note, new calls, list poll, shared rules. The list's `if_none_match` is a string (today `Option<u64>` in `api.rs`) and its `ETag` header is read | `cargo test`, with cases for the shared rules, uid check, file per window and a hex `ETag` sent back unchanged |
+| N2 | Rust: files for each note, new calls, list poll, shared rules, shared colour. The list's `if_none_match` is a string (today `Option<u64>` in `api.rs`) and its `ETag` header is read | `cargo test`, with cases for the shared rules, uid check, file per window, a hex `ETag` sent back unchanged and the colour rules of 15.5 |
 | N3 | Sync engine changes. `notNow` in `sync.ts` treats every `404` as retry: `404 no such note` must count as gone, like `410`, in polls and pushes. A `created_here` note has to be sent although its `base_version` is 0 (`pushOnce` returns early on that today) | vitest: listed versions, `410`, both kinds of `404`, `409`, `created_here` including a `version: 0` reply |
 | N4 | Note windows, header, tray, start and quit, move from one note | The existing note keeps its text, place and colour |
 | N5 | **All notes**, Settings moved, delete | Works against the stand-in server |
 | N6 | Against a local Andy with section 13 | [Checklist 13.11](01-functional-spec.md#1311-acceptance-checklist) passes |
 | N7 | Snapping (15.1) | Unit tests pass; checked by hand on Windows at two scalings, and on a Mac when one is at hand |
 
-The stand-in server needs the new routes for N5. N6 needs a local Andy at v1.2. N7 needs only N4, so it need not wait for N6; its checklist items are then run on their own.
+The stand-in server needs the new routes for N5. N6 needs a local Andy at v1.2 with the colour change. N7 needs only N4, so it need not wait for N6; its checklist items are then run on their own.

@@ -1,6 +1,6 @@
 # DeskNotes: Functional Spec
 
-**Status:** build steps 1 to 7 done, v0.1.0 released on 2026-12-11, not yet tried on macOS; multiple notes designed (section 13), not built · **Owner:** Tuan · **Last updated:** 2026-12-11
+**Status:** build steps 1 to 7 done, v0.2.0 released on 2026-12-11, not yet tried on macOS; multiple notes designed (section 13), not built · **Owner:** Tuan · **Last updated:** 2026-12-11
 
 Related: [technical design](02-technical-design.md) · [Andy sticky spec](03-andy-spec.md) (the server and its API)
 
@@ -228,13 +228,13 @@ Confirmed with the owner on 2026-12-10.
 | Disconnect button | None |
 | Several notes | One window for each note (section 13) |
 | Name | **DeskNotes** (repository and package `desk-notes`), renamed from Sticky Note on 2026-12-11 because Windows listed it beside Microsoft's Sticky Notes. Andy's own names (`/api/sticky`, `/sticky`, `STICKY_API_TOKEN`) are unchanged |
-| Colour and pin with several notes | Each note has its own, remembered on each computer |
+| Colour and pin with several notes | Each note has its own. The colour is saved in Andy and is the same on every computer; the pin is remembered on each computer |
 | Settings with several notes | In one **All notes** window, not on each note |
 | Snapping | When a note is let go, not while dragging; snapped notes move on their own (13.2) |
 
 ## 13. Multiple notes (designed, not built)
 
-Sections 1 to 12 describe the app with one note. This section says what changes. It needs [section 13 of the Andy spec](03-andy-spec.md#13-multiple-notes-v12), which Andy has built (v1.2) and the live server runs. How the app will be built: [technical design, section 15](02-technical-design.md#15-multiple-notes-designed-not-built).
+Sections 1 to 12 describe the app with one note. This section says what changes. It needs [section 13 of the Andy spec](03-andy-spec.md#13-multiple-notes-v12), which Andy has built (v1.2) and the live server runs. Sharing colours needs [one more change in Andy](04-andy-note-color.md), not built yet; without it, colours stay on each computer. How the app will be built: [technical design, section 15](02-technical-design.md#15-multiple-notes-designed-not-built).
 
 ### 13.1 Notes
 
@@ -253,7 +253,8 @@ The header has **+** on the left and **⋯**, **pin** and **−** on the right. 
 | **Pin** | Keeps this note on top |
 | **−** | Closes this note |
 
-- Place, size, colour, pin and open or closed are remembered for each note, on that computer only. Text size is one setting for all notes.
+- The colour belongs to the note: it is saved in Andy and is the same on every computer.
+- Place, size, pin and open or closed are remembered for each note, on that computer only. Text size is one setting for all notes.
 - Ctrl (Cmd on Mac) + N opens a new note. Ctrl/Cmd + W and Alt+F4 close the note.
 - Each note has its own status line, with the messages of section 7.
 - Nothing is sent for a new note until something is typed. Closing one that is still empty discards it.
@@ -290,6 +291,7 @@ Opened from **⋯** or the tray. Its header has the title **All notes**, **+**, 
 ### 13.5 Notes across devices
 
 - A note made on another device appears in **All notes**. No window opens by itself.
+- A colour picked on one computer shows on the others within about 30 seconds. Offline, it is kept and sent later, and the last colour to reach Andy wins. Recolouring does not move a note up the list or cause a conflict notice.
 - A note deleted on another device closes here and leaves the list. If it has unsent text here, the text is sent and the note comes back. It stays deleted if that text is what the server already had, or if the note was deleted forever and all that is unsent is clearing it.
 - The conflict notice belongs to the note it happened in.
 - "Signed out" and "Locked" apply to every note at once.
@@ -309,11 +311,11 @@ Connecting to another address closes the note windows, sets aside every local co
 
 ### 13.8 Moving from one note
 
-At the first start of the new version the existing note is the main note, with its place, size, colour, pin and any unsent text. Nothing has to be done by hand.
+At the first start of the new version the existing note is the main note, with its place, size, colour, pin and any unsent text. Nothing has to be done by hand. If Andy holds no colour for it yet, this computer's colour is sent; otherwise Andy's is shown.
 
 ### 13.9 What this replaces
 
-W2 (header), W3 and W11 (pin and colour become per note), W5 (tray), 5.6 (closing), 6.4 (Settings moves to **All notes**) and C5 (the Always on top switch goes).
+W2 (header), W3 and W11 (pin and colour become per note, and the colour is shared between computers), W5 (tray), 5.6 (closing), 6.4 (Settings moves to **All notes**) and C5 (the Always on top switch goes).
 
 ### 13.10 Privacy
 
@@ -328,6 +330,7 @@ W2 (header), W3 and W11 (pin and colour become per note), W5 (tray), 5.6 (closin
 - [ ] With the server stopped: type in two notes, quit, start the server and the app; both arrive.
 - [ ] A rejected token with several notes open is tried once, with no lockout.
 - [ ] A note made on the web appears in **All notes** within 30 seconds, and no window opens.
+- [ ] A colour picked on one computer shows on the other within 30 seconds; one picked offline arrives later.
 - [ ] A note deleted on the web closes here; one with unsent text comes back.
 - [ ] A note deleted here can be restored on the web.
 - [ ] The existing note survives the update with its text, place and colour.
