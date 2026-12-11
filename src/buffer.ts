@@ -11,6 +11,12 @@ export type Note = {
   synced_text: string;
   /** True while the text has not reached the server. */
   dirty: boolean;
+  /**
+   * True from **+** until the server first stores the note, that is, answers a save with a
+   * version above 0. Absent means false. Such a note may be edited and sent before it has a
+   * `base_version`, and is never asked for.
+   */
+  created_here?: boolean;
 };
 
 export type Files = {
@@ -44,10 +50,8 @@ export function parseNote(json: string): Note | null {
     return null;
   }
   if (typeof value !== "object" || value === null) return null;
-  const { schema, server_url, text, base_version, synced_text, dirty } = value as Record<
-    string,
-    unknown
-  >;
+  const { schema, server_url, text, base_version, synced_text, dirty, created_here } =
+    value as Record<string, unknown>;
   if (
     schema !== 1 ||
     !(server_url === null || typeof server_url === "string") ||
@@ -58,7 +62,9 @@ export function parseNote(json: string): Note | null {
   ) {
     return null;
   }
-  return { schema, server_url, text, base_version, synced_text, dirty };
+  return created_here === true
+    ? { schema, server_url, text, base_version, synced_text, dirty, created_here }
+    : { schema, server_url, text, base_version, synced_text, dirty };
 }
 
 /**

@@ -1,16 +1,30 @@
-//! The app's local files. These two names are all the UI can read or write.
+//! The app's local files. A window can read and write only its own note; Rust alone writes
+//! the settings and the list.
 
 use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Manager, WebviewWindow};
 
-const NAMES: [&str; 2] = ["buffer.json", "settings.json"];
+use crate::notes;
+
+/// The files that are not a note's.
+const FIXED: [&str; 2] = ["settings.json", "notes.json"];
+
+/// A name that is a note's file (`buffer.json` for the main note) or one of the fixed ones.
+fn allowed(name: &str) -> bool {
+    FIXED.contains(&name)
+        || name == "buffer.json"
+        || name
+            .strip_prefix("note-")
+            .and_then(|rest| rest.strip_suffix(".json"))
+            .is_some_and(|uid| notes::is_uid(uid) && uid != notes::MAIN)
+}
 
 fn path_of(folder: &Path, name: &str) -> io::Result<PathBuf> {
-    if NAMES.contains(&name) {
+    if allowed(name) {
         Ok(folder.join(name))
     } else {
         Err(io::Error::new(
@@ -43,14 +57,15 @@ fn write(folder: &Path, name: &str, text: &str) -> io::Result<()> {
     fs::rename(temporary, path)
 }
 
-/// Renames the file so it is kept and no longer read. Nothing to do when there is none.
+/// Renames the file so it is kept and no longer read: `old-<name>-<time>.json`, which no
+/// note's file name starts like. Nothing to do when there is none.
 fn set_aside(folder: &Path, name: &str) -> io::Result<()> {
     let path = path_of(folder, name)?;
     let millis = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |since| since.as_millis());
     let stem = name.trim_end_matches(".json");
-    match fs::rename(path, folder.join(format!("{stem}-{millis}.json"))) {
+    match fs::rename(path, folder.join(format!("old-{stem}-{millis}.json"))) {
         Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
         _ => Ok(()),
     }
@@ -60,26 +75,45 @@ fn folder(app: &AppHandle) -> Result<PathBuf, String> {
     app.path().app_data_dir().map_err(|error| error.to_string())
 }
 
-/// For Rust's own use at the start; `None` when there is nothing to read.
+/// For Rust's own use; `None` when there is nothing to read.
 pub fn saved(app: &AppHandle, name: &str) -> Option<String> {
     read(&folder(app).ok()?, name).ok().flatten()
+}
+
+pub fn write_file(app: &AppHandle, name: &str, text: &str) -> Result<(), String> {
+    write(&folder(app)?, name, text).map_err(|error| error.to_string())
+}
+
+pub fn set_aside_file(app: &AppHandle, name: &str) -> Result<(), String> {
+    set_aside(&folder(app)?, name).map_err(|error| error.to_string())
+}
+
+/// The file of the note this window shows. A window never names its note, so it cannot read
+/// or write another's.
+fn file_of_window(window: &WebviewWindow) -> Result<String, String> {
+    notes::uid_of(window.label())
+        .and_then(notes::file_of)
+        .ok_or_else(|| "this window has no note".to_string())
 }
 
 // Async, so that waiting for the disk never freezes the window.
 
 #[tauri::command]
-pub async fn read_state(app: AppHandle, name: String) -> Result<Option<String>, String> {
-    read(&folder(&app)?, &name).map_err(|error| error.to_string())
+pub async fn read_note(window: WebviewWindow) -> Result<Option<String>, String> {
+    let name = file_of_window(&window)?;
+    read(&folder(window.app_handle())?, &name).map_err(|error| error.to_string())
 }
 
 #[tauri::command]
-pub async fn write_state(app: AppHandle, name: String, text: String) -> Result<(), String> {
-    write(&folder(&app)?, &name, &text).map_err(|error| error.to_string())
+pub async fn write_note(window: WebviewWindow, text: String) -> Result<(), String> {
+    let name = file_of_window(&window)?;
+    write(&folder(window.app_handle())?, &name, &text).map_err(|error| error.to_string())
 }
 
 #[tauri::command]
-pub async fn set_aside_state(app: AppHandle, name: String) -> Result<(), String> {
-    set_aside(&folder(&app)?, &name).map_err(|error| error.to_string())
+pub async fn set_aside_note(window: WebviewWindow) -> Result<(), String> {
+    let name = file_of_window(&window)?;
+    set_aside(&folder(window.app_handle())?, &name).map_err(|error| error.to_string())
 }
 
 #[cfg(test)]
@@ -147,7 +181,7 @@ mod tests {
         assert_eq!(read(&folder.0, "buffer.json").unwrap(), None);
         let names = folder.files();
         assert_eq!(names.len(), 1);
-        assert!(names[0].starts_with("buffer-") && names[0].ends_with(".json"));
+        assert!(names[0].starts_with("old-buffer-") && names[0].ends_with(".json"));
         assert_eq!(
             fs::read_to_string(folder.0.join(&names[0])).unwrap(),
             "keep me"
@@ -157,9 +191,34 @@ mod tests {
     }
 
     #[test]
+    fn a_note_file_is_allowed_by_its_uid() {
+        let folder = Folder::new("notefile");
+        write(&folder.0, "note-0f5e-1.json", "x").unwrap();
+        assert_eq!(
+            read(&folder.0, "note-0f5e-1.json").unwrap().as_deref(),
+            Some("x")
+        );
+        set_aside(&folder.0, "note-0f5e-1.json").unwrap();
+        assert!(folder.files()[0].starts_with("old-note-0f5e-1-"));
+        for name in ["settings.json", "notes.json", "buffer.json"] {
+            assert_eq!(read(&folder.0, name).unwrap(), None, "{name}");
+        }
+    }
+
+    #[test]
     fn other_names_are_refused() {
         let folder = Folder::new("names");
-        for name in ["../buffer.json", "notes.txt", ".window-state.json", ""] {
+        for name in [
+            "../buffer.json",
+            "notes.txt",
+            ".window-state.json",
+            "",
+            "note-.json",
+            "note-main.json",
+            "note-A.json",
+            "note-a/b.json",
+            "old-buffer-1.json",
+        ] {
             assert!(read(&folder.0, name).is_err(), "{name}");
             assert!(write(&folder.0, name, "x").is_err(), "{name}");
             assert!(set_aside(&folder.0, name).is_err(), "{name}");

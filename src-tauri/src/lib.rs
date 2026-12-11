@@ -1,23 +1,27 @@
 mod api;
 mod color;
+mod notes;
+mod notes_list;
 mod secrets;
+mod settings;
 mod state;
 mod tray;
 mod web;
-mod window;
+mod windows;
 
+use tauri::Manager;
 use tauri_plugin_autostart::MacosLauncher;
 
 pub fn run() {
     let app = tauri::Builder::default()
-        // Must be the first plugin: a second start only shows the running window.
+        // Must be the first plugin: a second start only brings the notes forward.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            window::show(app)
+            windows::show_all(app)
         }))
-        // Restores the place while the window is still hidden.
+        // Restores the place of each window while it is still hidden.
         .plugin(
             tauri_plugin_window_state::Builder::new()
-                .with_state_flags(window::REMEMBERED)
+                .with_state_flags(windows::REMEMBERED)
                 .build(),
         )
         .plugin(tauri_plugin_autostart::init(
@@ -31,37 +35,54 @@ pub fn run() {
                 .build(),
         )
         .manage(api::Api::default())
-        .on_window_event(window::handle_event)
+        .manage(windows::Flush::default())
+        .on_window_event(windows::handle_event)
         .invoke_handler(tauri::generate_handler![
-            state::read_state,
-            state::write_state,
-            state::set_aside_state,
-            window::quit_app,
-            window::set_pinned,
-            color::paint_window,
+            state::read_note,
+            state::write_note,
+            state::set_aside_note,
+            windows::note_state,
+            windows::set_pinned,
+            windows::set_color,
+            windows::set_font_size,
+            windows::new_note_command,
+            windows::open_note_command,
+            windows::open_all_notes,
+            windows::release_note,
+            windows::note_deleted,
+            windows::delete_note,
+            windows::flushed,
+            notes_list::list_notes,
+            notes_list::refresh_list,
+            notes_list::would_set_aside,
             web::open_releases,
             web::open_web,
             api::connect,
             api::connection,
             api::sticky_get,
             api::sticky_put,
-            api::sticky_list,
-            api::sticky_color,
+            api::sticky_delete,
         ])
         .setup(|app| {
+            let handle = app.handle();
+            app.manage(settings::Store::load(handle));
+            app.manage(notes_list::load(handle));
             tray::create(app)?;
-            color::paint_saved(app.handle());
-            window::show(app.handle());
+            windows::start(handle);
+            notes_list::start(handle);
             Ok(())
         })
         .build(tauri::generate_context!())
         .expect("failed to start DeskNotes");
 
-    app.run(|_app, _event| {
-        // macOS: a click on the Dock icon brings the hidden window back.
+    app.run(|app, event| match event {
+        // The tray keeps the app alive when every window is closed.
+        tauri::RunEvent::ExitRequested { api, code, .. } if code.is_none() => api.prevent_exit(),
+        // macOS: a click on the Dock icon brings the notes back.
         #[cfg(target_os = "macos")]
-        if let tauri::RunEvent::Reopen { .. } = _event {
-            window::show(_app);
+        tauri::RunEvent::Reopen { .. } => windows::show_all(app),
+        _ => {
+            let _ = app;
         }
     });
 }

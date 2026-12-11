@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Files, Note } from "../src/buffer";
-import { type ApiResult, problem, serverNote } from "../src/reply";
+import { type ApiResult, type ListRound, noteGone, problem, serverNote } from "../src/reply";
 import { type Server, Session } from "../src/session";
 
 const URL_A = "https://a.example";
@@ -25,7 +25,9 @@ const saved = (over: Partial<Note>): Note => ({
 });
 
 /** A session with its disk, server and screen in memory. */
-function setup(options: { disk?: Note; url?: string | null } = {}) {
+function setup(
+  options: { disk?: Note; url?: string | null; uid?: string; isNew?: boolean } = {},
+) {
   const disk = new Map<string, string>();
   if (options.disk) disk.set("buffer.json", JSON.stringify(options.disk));
   const aside: Note[] = [];
@@ -40,53 +42,58 @@ function setup(options: { disk?: Note; url?: string | null } = {}) {
       disk.delete(name);
     },
   };
-  let url = options.url ?? null;
+  let url: string | null = options.url ?? null;
   const server = {
     connection: vi.fn<Server["connection"]>(async () => url),
-    connect: vi.fn<Server["connect"]>(async (address) => {
-      url = address;
-      return noteReply("from the server");
-    }),
+    delete: vi.fn<Server["delete"]>(async () => reply(200, { deleted: true })),
     get: vi.fn<Server["get"]>(async () => noteReply("from the server")),
     put: vi.fn<Server["put"]>(async (_content, base) =>
       reply(200, { version: base + 1, conflict: false, backup_id: null }),
     ),
   };
-  const screen = { value: "", editable: false, message: "" };
-  const session = new Session(files, server, {
-    text: () => screen.value,
-    show: (text) => {
-      screen.value = text;
+  const screen = { value: "", editable: false, message: "", gone: 0 };
+  const session = new Session(
+    files,
+    server,
+    {
+      text: () => screen.value,
+      show: (text) => {
+        screen.value = text;
+      },
+      composing: () => false,
+      setEditable: (editable) => {
+        screen.editable = editable;
+      },
+      status: (message) => {
+        screen.message = message;
+      },
+      gone: () => {
+        screen.gone += 1;
+      },
     },
-    composing: () => false,
-    setEditable: (editable) => {
-      screen.editable = editable;
-    },
-    status: (message) => {
-      screen.message = message;
-    },
-  });
+    { uid: options.uid ?? "main", isNew: options.isNew ?? false },
+  );
   const type = (text: string) => {
     screen.value = text;
     session.edit();
   };
   /** Starts and lets the first request finish. */
   const start = async () => {
-    const firstRun = await session.start();
+    await session.start();
     await settle();
-    return firstRun;
   };
-  const connect = async (address: string, token: string) => {
-    const result = await session.connect(address, token);
+  /** The connection was saved again, maybe with another token. */
+  const reconnect = async (address: string | null = url) => {
+    url = address;
+    await session.reconnected();
     await settle();
-    return result;
   };
   const onDisk = async () => {
     await settle();
     const json = disk.get("buffer.json");
     return json === undefined ? null : (JSON.parse(json) as Note);
   };
-  return { session, server, screen, aside, type, start, connect, onDisk };
+  return { session, server, screen, aside, type, start, reconnect, onDisk };
 }
 
 /** Lets replies that are already there arrive, without moving the clock to the next poll. */
@@ -98,10 +105,13 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+const round = (status: number, notes: ListRound["notes"] = []): ListRound => ({ status, notes });
+const listed = (uid: string, version: number) => ({ uid, title: "", version });
+
 describe("before a connection", () => {
-  it("is a first run, read only, and typing changes nothing", async () => {
+  it("is read only, and typing changes nothing", async () => {
     const t = setup();
-    await expect(t.start()).resolves.toBe(true);
+    await t.start();
     expect(t.screen.editable).toBe(false);
     expect(t.screen.message).toBe("Not connected");
     t.type("typed anyway");
@@ -111,85 +121,21 @@ describe("before a connection", () => {
 
   it("shows text typed in an earlier version, read only", async () => {
     const t = setup({ disk: saved({ server_url: null, text: "step two", dirty: true }) });
-    // Still never connected, so the Settings page opens.
-    await expect(t.start()).resolves.toBe(true);
+    await t.start();
     expect(t.screen.value).toBe("step two");
     expect(t.screen.editable).toBe(false);
-  });
-});
-
-describe("connecting", () => {
-  it("shows the server's note and makes it editable", async () => {
-    const t = setup();
-    await t.start();
-    await expect(t.connect(URL_A, "token")).resolves.toBeNull();
-    expect(t.screen).toEqual({ value: "from the server", editable: true, message: "" });
-    await expect(t.onDisk()).resolves.toMatchObject({
-      server_url: URL_A,
-      text: "from the server",
-      synced_text: "from the server",
-      base_version: 5,
-      dirty: false,
-    });
-  });
-
-  it("sets aside text that has no server, and warns about it first", async () => {
-    const t = setup({ disk: saved({ server_url: null, text: "step two", dirty: true }) });
-    await t.start();
-    expect(t.session.wouldSetAside(URL_A)).toBe(true);
-    await t.connect(URL_A, "token");
-    expect(t.aside.map((note) => note.text)).toEqual(["step two"]);
-    expect(t.screen.value).toBe("from the server");
-  });
-
-  it("changes nothing when the token is rejected", async () => {
-    const t = setup({ disk: saved({ server_url: null, text: "mine", dirty: true }) });
-    t.server.connect.mockResolvedValueOnce(reply(401));
-    await t.start();
-    await expect(t.connect(URL_A, "wrong")).resolves.toBe("Token rejected");
-    expect(t.screen).toMatchObject({ value: "mine", editable: false });
-    expect(t.aside).toEqual([]);
-    await expect(t.onDisk()).resolves.toMatchObject({ text: "mine", server_url: null });
-  });
-
-  it("passes on why the address or the keychain was refused", async () => {
-    const t = setup();
-    t.server.connect.mockRejectedValueOnce("Enter an https:// address");
-    await t.start();
-    await expect(t.connect("x", "token")).resolves.toBe("Enter an https:// address");
-    expect(t.screen.editable).toBe(false);
-  });
-
-  it("keeps unsent text when connecting to the same server again", async () => {
-    const t = setup({ disk: saved({ text: "not sent", dirty: true }) });
-    await t.start();
-    expect(t.session.wouldSetAside(`${URL_A}/`)).toBe(false);
-    await t.connect(URL_A, "token");
-    expect(t.screen).toMatchObject({ value: "not sent", editable: true });
-    expect(t.server.put).toHaveBeenCalledWith("not sent", 3);
-    expect(t.screen.message).toBe("Saved · just now");
-    expect(t.aside).toEqual([]);
-  });
-
-  it("keeps another server's copy under another name", async () => {
-    const t = setup({ disk: saved({ text: "note of A", synced_text: "note of A" }), url: URL_A });
-    t.server.get.mockResolvedValue(noteReply("note of A"));
-    await t.start();
-    expect(t.session.wouldSetAside(URL_B)).toBe(false);
-    await t.connect(URL_B, "token");
-    expect(t.aside.map((note) => note.text)).toEqual(["note of A"]);
-    await expect(t.onDisk()).resolves.toMatchObject({ server_url: URL_B });
   });
 });
 
 describe("starting with a connection", () => {
   it("reads the newer note", async () => {
     const t = setup({ disk: saved({}), url: URL_A });
-    await expect(t.start()).resolves.toBe(false);
+    await t.start();
     expect(t.screen).toEqual({
       value: "from the server",
       editable: true,
       message: "Updated",
+      gone: 0,
     });
   });
 
@@ -205,7 +151,7 @@ describe("starting with a connection", () => {
     const t = setup({ disk: saved({}), url: URL_A });
     t.server.get.mockResolvedValue(reply(0));
     await t.start();
-    expect(t.screen).toEqual({
+    expect(t.screen).toMatchObject({
       value: "local copy",
       editable: true,
       message: "Can't reach the server",
@@ -227,7 +173,6 @@ describe("starting with a connection", () => {
   });
 
   it("says so when the local copy was damaged, until something is typed", async () => {
-    const t = setup({ url: URL_A });
     const broken = { ...saved({}), schema: 9 } as unknown as Note;
     const damaged = setup({ disk: broken, url: URL_A });
     await damaged.start();
@@ -237,31 +182,34 @@ describe("starting with a connection", () => {
     });
     damaged.type("from the server!");
     expect(damaged.screen.message).toBe("Unsaved changes");
-    expect(t.aside).toEqual([]);
   });
 
   it("is read only when the keychain cannot be read", async () => {
     const t = setup({ disk: saved({}) });
     t.server.connection.mockRejectedValueOnce("keychain: locked");
     await t.start();
-    expect(t.screen).toEqual({ value: "local copy", editable: false, message: "Not connected" });
+    expect(t.screen).toMatchObject({ value: "local copy", editable: false, message: "Not connected" });
   });
 
   it("is read only, and writes nothing, when the local copy cannot be read", async () => {
     const t = setup({ url: URL_A });
-    const files = { read: () => Promise.reject(new Error("locked")) };
     const write = vi.fn();
-    const session = new Session({ ...files, write, setAside: write }, t.server, {
-      text: () => "",
-      show: () => {},
-      composing: () => false,
-      setEditable: () => {},
-      status: () => {},
-    });
+    const session = new Session(
+      { read: () => Promise.reject(new Error("locked")), write, setAside: write },
+      t.server,
+      {
+        text: () => "",
+        show: () => {},
+        composing: () => false,
+        setEditable: () => {},
+        status: () => {},
+        gone: () => {},
+      },
+    );
     await session.start();
-    await expect(session.connect(URL_A, "token")).resolves.toBe("Can't read the local copy");
+    t.type("typed");
     expect(write).not.toHaveBeenCalled();
-    expect(t.server.connect).not.toHaveBeenCalled();
+    expect(t.server.get).not.toHaveBeenCalled();
   });
 
   it("does not replace text typed while the reply was on its way", async () => {
@@ -306,8 +254,8 @@ describe("quitting", () => {
   });
 });
 
-describe("a refused token", () => {
-  it("is not tried again until a new connection", async () => {
+describe("a new token for the same server", () => {
+  it("starts the engine over, and a refused token is tried again", async () => {
     const t = setup({ disk: saved({}), url: URL_A });
     t.server.get.mockResolvedValue(reply(401));
     await t.start();
@@ -316,36 +264,215 @@ describe("a refused token", () => {
     expect(t.server.get).toHaveBeenCalledTimes(1);
     expect(t.screen).toMatchObject({ editable: true, message: "Signed out, check token" });
     t.type("typed while signed out");
-    await t.connect(URL_A, "token");
+    t.server.get.mockResolvedValue(noteReply("typed while signed out", 3));
+    await t.reconnect();
     expect(t.server.put).toHaveBeenCalledWith("typed while signed out", 3);
   });
-});
 
-describe("the connection's state", () => {
-  it("is none without a saved connection", async () => {
-    const t = setup();
+  it("keeps unsent text, and sends it", async () => {
+    const t = setup({ disk: saved({ text: "mine", dirty: true }), url: URL_A });
+    t.server.put.mockResolvedValueOnce(reply(0));
     await t.start();
-    expect(t.session.health).toBe("none");
-  });
-
-  it("follows what the server answers", async () => {
-    const t = setup({ disk: saved({}), url: URL_A });
-    t.server.get.mockResolvedValue(reply(401));
-    await t.start();
-    await settle();
-    expect(t.session.health).toBe("signed-out");
-  });
-});
-
-describe("connecting again", () => {
-  it("leaves only the new engine asking", async () => {
-    vi.useFakeTimers();
-    const t = setup({ disk: saved({}), url: URL_A });
-    await t.start();
-    await t.connect(URL_B, "token");
     t.server.get.mockClear();
-    await vi.advanceTimersByTimeAsync(30_000);
-    expect(t.server.get).toHaveBeenCalledTimes(1);
+    await t.reconnect();
+    expect(t.screen.value).toBe("mine");
+    expect(t.server.put).toHaveBeenCalledTimes(2);
+    expect(t.aside).toEqual([]);
+  });
+});
+
+describe("a note made here", () => {
+  it("can be typed in at once, and is not asked for", async () => {
+    const t = setup({ url: URL_A, uid: "abc", isNew: true });
+    await t.start();
+    expect(t.screen.editable).toBe(true);
+    expect(t.server.get).not.toHaveBeenCalled();
+    await expect(t.onDisk()).resolves.toMatchObject({ base_version: 0, created_here: true });
+  });
+
+  it("is made by its first save, which ends 'made here'", async () => {
+    vi.useFakeTimers();
+    const t = setup({ url: URL_A, uid: "abc", isNew: true });
+    await t.start();
+    t.type("first words");
+    await t.session.quit();
+    expect(t.server.put).toHaveBeenCalledWith("first words", 0);
+    const note = await t.onDisk();
+    expect(note).toMatchObject({ base_version: 1, dirty: false });
+    expect(note).not.toHaveProperty("created_here");
+  });
+
+  it("stays one when a blank save is answered with version 0", async () => {
+    vi.useFakeTimers();
+    const t = setup({ url: URL_A, uid: "abc", isNew: true });
+    t.server.put.mockResolvedValue(reply(200, { version: 0, updated_at: null, conflict: false }));
+    await t.start();
+    t.type("  \n ");
+    await t.session.quit();
+    expect(t.server.put).toHaveBeenCalledWith("  \n ", 0);
+    expect(t.screen.editable).toBe(true);
+    await expect(t.onDisk()).resolves.toMatchObject({ base_version: 0, created_here: true });
+    expect(t.session.isBlankNew).toBe(true);
+  });
+
+  it("says why it was not saved when Andy has 20 notes", async () => {
+    vi.useFakeTimers();
+    const t = setup({ url: URL_A, uid: "abc", isNew: true });
+    t.server.put.mockResolvedValue(reply(409, { error: "20 notes already" }));
+    await t.start();
+    t.type("one too many");
+    await t.session.quit();
+    expect(t.screen.message).toBe("Not saved: 20 notes already");
+    // Sent again once the list has room.
+    t.server.put.mockResolvedValue(reply(200, { version: 1, conflict: false, backup_id: null }));
+    t.session.listed(round(200, Array.from({ length: 19 }, (_, i) => listed(`n${i}`, 1))));
+    await settle();
+    expect(t.server.put).toHaveBeenCalledTimes(2);
+    await expect(t.onDisk()).resolves.toMatchObject({ base_version: 1, dirty: false });
+  });
+});
+
+describe("a note opened from the list", () => {
+  it("is read only until its text has arrived", async () => {
+    const t = setup({ url: URL_A, uid: "abc" });
+    t.server.get.mockResolvedValueOnce(reply(0));
+    await t.start();
+    expect(t.screen.editable).toBe(false);
+    t.session.wake();
+    await settle();
+    expect(t.screen).toMatchObject({ value: "from the server", editable: true });
+  });
+});
+
+describe("the list", () => {
+  it("reads the note when its listed version is not the one seen", async () => {
+    const t = setup({ disk: saved({ base_version: 5 }), url: URL_A });
+    t.server.get.mockResolvedValue(reply(304));
+    await t.start();
+    t.server.get.mockClear();
+    t.session.listed(round(200, [listed("main", 5)]));
+    await settle();
+    expect(t.server.get).not.toHaveBeenCalled();
+    t.session.listed(round(200, [listed("main", 6)]));
+    await settle();
+    expect(t.server.get).toHaveBeenCalledOnce();
+  });
+
+  it("asks for a note that is missing from the list, and closes nothing on that alone", async () => {
+    const t = setup({ disk: saved({ base_version: 5 }), url: URL_A, uid: "abc" });
+    t.server.get.mockResolvedValue(reply(304));
+    await t.start();
+    t.server.get.mockClear();
+    t.session.listed(round(200, [listed("other", 1)]));
+    await settle();
+    expect(t.server.get).toHaveBeenCalledOnce();
+    expect(t.screen.gone).toBe(0);
+  });
+
+  it.each([0, 401, 429, 502])("ignores a round that ended in %i", async (status) => {
+    const t = setup({ disk: saved({ base_version: 5 }), url: URL_A });
+    t.server.get.mockResolvedValue(reply(304));
+    await t.start();
+    t.server.get.mockClear();
+    t.session.listed(round(status, []));
+    await settle();
+    expect(t.server.get).not.toHaveBeenCalled();
+  });
+
+  it("does not poll on its own", async () => {
+    vi.useFakeTimers();
+    const t = setup({ disk: saved({ base_version: 5 }), url: URL_A });
+    t.server.get.mockResolvedValue(reply(304));
+    await t.start();
+    t.server.get.mockClear();
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(t.server.get).not.toHaveBeenCalled();
+  });
+});
+
+describe("a note Andy no longer has", () => {
+  it.each([
+    ["deleted", reply(410, { error: "note deleted" })],
+    ["gone for good", reply(404, { error: "no such note" })],
+  ])("closes when it is %s and nothing is unsent", async (_name, answer) => {
+    const t = setup({ disk: saved({ base_version: 5 }), url: URL_A, uid: "abc" });
+    t.server.get.mockResolvedValue(reply(304));
+    await t.start();
+    t.server.get.mockResolvedValue(answer);
+    t.session.listed(round(200, []));
+    await settle();
+    expect(t.screen.gone).toBe(1);
+  });
+
+  it("is not taken for gone on a bare 404 from a host with nothing deployed", async () => {
+    const t = setup({ disk: saved({ base_version: 5 }), url: URL_A, uid: "abc" });
+    t.server.get.mockResolvedValue(reply(404));
+    await t.start();
+    expect(t.screen.gone).toBe(0);
+  });
+
+  it("is never closed for the main note", async () => {
+    const t = setup({ disk: saved({ base_version: 5 }), url: URL_A });
+    t.server.get.mockResolvedValue(reply(404, { error: "no such note" }));
+    await t.start();
+    expect(t.screen.gone).toBe(0);
+  });
+
+  it("is sent again when there is unsent text, and it stays open", async () => {
+    const t = setup({ disk: saved({ base_version: 5, text: "mine", dirty: true }), url: URL_A, uid: "abc" });
+    t.server.get.mockResolvedValue(reply(410, { error: "note deleted" }));
+    await t.start();
+    expect(t.server.put).toHaveBeenCalledWith("mine", 5);
+    expect(t.screen.gone).toBe(0);
+  });
+
+  it("knows what the replies mean", () => {
+    expect(noteGone(reply(410))).toBe(true);
+    expect(noteGone(reply(404, { error: "no such note" }))).toBe(true);
+    expect(noteGone(reply(404, { error: "other" }))).toBe(false);
+    expect(noteGone(reply(404))).toBe(false);
+    expect(noteGone(reply(200))).toBe(false);
+  });
+});
+
+describe("deleting", () => {
+  it("needs no server for a note that was never sent", async () => {
+    const t = setup({ url: URL_A, uid: "abc", isNew: true });
+    await t.start();
+    await expect(t.session.remove()).resolves.toBeNull();
+    expect(t.server.delete).not.toHaveBeenCalled();
+  });
+
+  it("sends the unsent text first, then deletes", async () => {
+    vi.useFakeTimers();
+    const t = setup({ disk: saved({}), url: URL_A, uid: "abc" });
+    await t.start();
+    t.type("last words");
+    await expect(t.session.remove()).resolves.toBeNull();
+    expect(t.server.put).toHaveBeenCalledWith("last words", 5);
+    expect(t.server.delete).toHaveBeenCalledOnce();
+  });
+
+  it("does not delete when the text could not be sent", async () => {
+    vi.useFakeTimers();
+    const t = setup({ disk: saved({}), url: URL_A, uid: "abc" });
+    await t.start();
+    t.server.put.mockResolvedValue(reply(0));
+    t.type("not sent");
+    await expect(t.session.remove()).resolves.toBe("Can't delete: the text is not saved yet");
+    expect(t.server.delete).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [reply(0), "Can't delete while offline"],
+    [reply(503), "Can't delete while offline"],
+    [reply(401), "Signed out, check token"],
+    [reply(403), "Can't delete this note"],
+  ])("says what went wrong: %o", async (answer, message) => {
+    const t = setup({ disk: saved({}), url: URL_A, uid: "abc" });
+    await t.start();
+    t.server.delete.mockResolvedValue(answer);
+    await expect(t.session.remove()).resolves.toBe(message);
   });
 });
 

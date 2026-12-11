@@ -2,51 +2,64 @@
 //! saved token, and cannot change where it is sent.
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use reqwest::header::{ETAG, IF_NONE_MATCH, RETRY_AFTER};
 use reqwest::redirect::Policy;
 use reqwest::{Client, RequestBuilder};
 use serde::Serialize;
 use serde_json::{Map, Value, json};
-use tauri::{AppHandle, State};
+use tauri::async_runtime::Mutex as AsyncMutex;
+use tauri::{AppHandle, State, WebviewWindow};
 use url::Url;
 
+use crate::notes;
 use crate::secrets::{self, Connection};
 use crate::tray;
 
 const TIMEOUT: Duration = Duration::from_secs(10);
-const PATH: &str = "/api/sticky";
 /// The list of notes, and below it each note by its uid.
 const NOTES: &str = "/api/sticky/notes";
-/// The only note this version has a window for.
-const MAIN: &str = "main";
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ApiResult {
     /// 0 for a network error or a timeout.
-    status: u16,
+    pub status: u16,
     retry_after: Option<u64>,
     /// The `ETag` header exactly as it came: an opaque string, sent back unchanged.
-    etag: Option<String>,
+    pub etag: Option<String>,
     /// `None` when the reply is not a JSON object.
-    body: Option<Map<String, Value>>,
+    pub body: Option<Map<String, Value>>,
 }
 
 impl ApiResult {
-    /// True when the reply is the note itself, not only a `200` from something else.
-    fn is_note(&self) -> bool {
+    fn without_sending(status: u16, retry_after: Option<u64>) -> Self {
+        ApiResult {
+            status,
+            retry_after,
+            etag: None,
+            body: None,
+        }
+    }
+
+    /// True when the reply is Andy's list, not only a `200` from something else.
+    fn is_list(&self) -> bool {
         self.status == 200
-            && self.body.as_ref().is_some_and(|body| {
-                body.get("content").is_some_and(Value::is_string)
-                    && body.get("version").is_some_and(Value::is_u64)
-            })
+            && self
+                .body
+                .as_ref()
+                .is_some_and(|body| body.get("notes").is_some_and(Value::is_array))
+    }
+
+    /// A reply that shows the token works: the server took it and answered.
+    fn succeeded(&self) -> bool {
+        matches!(self.status, 200..=299 | 304)
     }
 }
 
 /// The address as it is saved: an origin, `https` or the local test server.
-fn check_address(input: &str) -> Result<String, String> {
+pub fn check_address(input: &str) -> Result<String, String> {
     let wrong = || "Enter an https:// address with nothing after the host name".to_string();
     let url = Url::parse(input.trim()).map_err(|_| wrong())?;
     let allowed =
@@ -71,16 +84,6 @@ fn check_color(input: &str) -> Result<&str, String> {
         Ok(input)
     } else {
         Err("A color name is 1 to 20 lowercase letters".to_string())
-    }
-}
-
-/// An `ETag` the server gave, sent back as it came. It is checked only so that it can be a header.
-fn check_etag(input: &str) -> Result<&str, String> {
-    let printable = input.bytes().all(|byte| byte.is_ascii_graphic());
-    if printable && (1..=200).contains(&input.len()) {
-        Ok(input)
-    } else {
-        Err("That is not an ETag".to_string())
     }
 }
 
@@ -119,22 +122,32 @@ impl Server {
         format!("{}{path}", self.connection.server_url)
     }
 
-    async fn get(&self, if_none_match: Option<u64>) -> ApiResult {
-        let mut request = self.http.get(self.url(PATH));
+    fn note_url(&self, uid: &str) -> String {
+        self.url(&format!("{NOTES}/{uid}"))
+    }
+
+    async fn get(&self, uid: &str, if_none_match: Option<u64>) -> ApiResult {
+        let mut request = self.http.get(self.note_url(uid));
         if let Some(version) = if_none_match {
             request = request.header(IF_NONE_MATCH, format!("\"{version}\""));
         }
         self.send(request).await
     }
 
-    async fn put(&self, content: &str, base_version: u64) -> ApiResult {
+    async fn put(&self, uid: &str, content: &str, base_version: u64) -> ApiResult {
         let device = if cfg!(target_os = "macos") {
             "mac"
         } else {
             "windows"
         };
         let body = json!({ "content": content, "base_version": base_version, "device": device });
-        self.send(self.http.put(self.url(PATH)).json(&body)).await
+        self.send(self.http.put(self.note_url(uid)).json(&body))
+            .await
+    }
+
+    /// A soft delete: Andy keeps the note, and it can be restored on the web page.
+    async fn delete(&self, uid: &str) -> ApiResult {
+        self.send(self.http.delete(self.note_url(uid))).await
     }
 
     /// The notes not deleted. `if_none_match` is the `ETag` of the last list, as it came.
@@ -146,22 +159,20 @@ impl Server {
         self.send(request).await
     }
 
-    /// Sets the colour of the main note. A colour change is not an edit: Andy keeps the
-    /// note's version, time and device, so it needs no base version.
-    async fn set_color(&self, color: &str) -> ApiResult {
-        let url = self.url(&format!("{NOTES}/{MAIN}"));
-        self.send(self.http.patch(url).json(&json!({ "color": color })))
-            .await
+    /// Sets a note's colour. A colour change is not an edit: Andy keeps the note's version,
+    /// time and device, so it needs no base version.
+    async fn set_color(&self, uid: &str, color: &str) -> ApiResult {
+        self.send(
+            self.http
+                .patch(self.note_url(uid))
+                .json(&json!({ "color": color })),
+        )
+        .await
     }
 
     async fn send(&self, request: RequestBuilder) -> ApiResult {
         let Ok(response) = request.bearer_auth(&self.connection.token).send().await else {
-            return ApiResult {
-                status: 0,
-                retry_after: None,
-                etag: None,
-                body: None,
-            };
+            return ApiResult::without_sending(0, None);
         };
         let status = response.status().as_u16();
         let retry_after = response
@@ -186,25 +197,78 @@ impl Server {
     }
 }
 
-/// Tries the address and token. The connection is saved only when the reply is the note.
+/// Tries the address and token. The connection is saved only when the reply is Andy's list,
+/// so an Andy without several notes is refused.
 async fn try_connect(
     server_url: &str,
     token: &str,
     save: impl FnOnce(&Connection) -> Result<(), String>,
 ) -> Result<(Option<Server>, ApiResult), String> {
     let server = Server::new(server_url, token)?;
-    let result = server.get(None).await;
-    if !result.is_note() {
+    let result = server.list(None).await;
+    if !result.is_list() {
         return Ok((None, result));
     }
     save(&server.connection)?;
     Ok((Some(server), result))
 }
 
+/// What every window shares about the token, because wrong tries lock the API for everyone
+/// (technical design 15.4).
+#[derive(Default)]
+struct Rules {
+    /// A `401` came: nothing is sent until a connection is made.
+    signed_out: bool,
+    /// A `429` came: nothing is sent until then.
+    locked_until: Option<Instant>,
+    /// A request has succeeded since the start, so the token is known to work.
+    proven: bool,
+}
+
+impl Rules {
+    /// The reply to give without sending anything, if the token must not be tried now.
+    fn refuse(&mut self, now: Instant) -> Option<ApiResult> {
+        if self.signed_out {
+            return Some(ApiResult::without_sending(401, None));
+        }
+        if let Some(until) = self.locked_until {
+            if until > now {
+                let left = (until - now).as_secs() + 1;
+                return Some(ApiResult::without_sending(429, Some(left)));
+            }
+            self.locked_until = None;
+        }
+        None
+    }
+
+    fn learn(&mut self, result: &ApiResult, now: Instant) {
+        match result.status {
+            401 => self.signed_out = true,
+            429 => {
+                let wait = result.retry_after.unwrap_or(60);
+                self.locked_until = Some(now + Duration::from_secs(wait));
+            }
+            _ if result.succeeded() => self.proven = true,
+            _ => {}
+        }
+    }
+
+    /// A connection was just made: the token works.
+    fn connected(&mut self) {
+        *self = Rules {
+            proven: true,
+            ..Rules::default()
+        };
+    }
+}
+
 /// The connection in use, read from the keychain once.
 #[derive(Default)]
 pub struct Api {
     current: Mutex<Option<Arc<Server>>>,
+    rules: Mutex<Rules>,
+    /// Held while the token is still unproven, so that a revoked one is tried once.
+    one_at_a_time: AsyncMutex<()>,
 }
 
 impl Api {
@@ -212,10 +276,14 @@ impl Api {
         self.current.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    fn rules(&self) -> MutexGuard<'_, Rules> {
+        self.rules.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
     fn server(&self) -> Result<Option<Arc<Server>>, String> {
         let mut current = self.lock();
         if current.is_none()
-            && let Some(saved) = secrets::load(secrets::SERVICE)?
+            && let Some(saved) = secrets::load(&secrets::service())?
         {
             *current = Some(Arc::new(Server::new(&saved.server_url, &saved.token)?));
         }
@@ -230,8 +298,63 @@ impl Api {
     pub fn server_url(&self) -> Result<String, String> {
         Ok(self.connected()?.connection.server_url.clone())
     }
+
+    /// Sends one request under the shared rules: after a `401` or `429` it answers the same
+    /// without sending, and until one request has succeeded it sends one at a time.
+    async fn call<'a, F, Fut>(&'a self, request: F) -> Result<ApiResult, String>
+    where
+        F: FnOnce(Arc<Server>) -> Fut,
+        Fut: std::future::Future<Output = ApiResult> + 'a,
+    {
+        let server = self.connected()?;
+        let unproven = !self.rules().proven;
+        let _turn = if unproven {
+            Some(self.one_at_a_time.lock().await)
+        } else {
+            None
+        };
+        if let Some(refused) = self.rules().refuse(Instant::now()) {
+            return Ok(refused);
+        }
+        let result = request(server).await;
+        self.rules().learn(&result, Instant::now());
+        Ok(result)
+    }
+
+    pub async fn get(&self, uid: &str, if_none_match: Option<u64>) -> Result<ApiResult, String> {
+        self.call(|server| async move { server.get(uid, if_none_match).await })
+            .await
+    }
+
+    pub async fn put(&self, uid: &str, content: &str, base: u64) -> Result<ApiResult, String> {
+        self.call(|server| async move { server.put(uid, content, base).await })
+            .await
+    }
+
+    pub async fn delete(&self, uid: &str) -> Result<ApiResult, String> {
+        self.call(|server| async move { server.delete(uid).await })
+            .await
+    }
+
+    pub async fn list(&self, if_none_match: Option<&str>) -> Result<ApiResult, String> {
+        self.call(|server| async move { server.list(if_none_match).await })
+            .await
+    }
+
+    pub async fn set_color(&self, uid: &str, color: &str) -> Result<ApiResult, String> {
+        let color = check_color(color)?;
+        self.call(|server| async move { server.set_color(uid, color).await })
+            .await
+    }
 }
 
+/// The uid of the note this window shows. A window never names its note.
+fn uid_of(window: &WebviewWindow) -> Result<&str, String> {
+    notes::uid_of(window.label()).ok_or_else(|| "this window has no note".to_string())
+}
+
+/// Tries an address and token, saves them when Andy's list comes back, and tells the app that
+/// the connection changed. Returns the list's reply.
 #[tauri::command]
 pub async fn connect(
     app: AppHandle,
@@ -239,13 +362,21 @@ pub async fn connect(
     server_url: String,
     token: String,
 ) -> Result<ApiResult, String> {
+    let before = api
+        .server()
+        .ok()
+        .flatten()
+        .map(|s| s.connection.server_url.clone());
     let (server, result) = try_connect(&server_url, &token, |connection| {
-        secrets::save(secrets::SERVICE, connection)
+        secrets::save(&secrets::service(), connection)
     })
     .await?;
     if let Some(server) = server {
+        let after = server.connection.server_url.clone();
         *api.lock() = Some(Arc::new(server));
+        api.rules().connected();
         tray::set_connected(&app, true);
+        crate::notes_list::connection_changed(&app, before.as_deref(), &after);
     }
     Ok(result)
 }
@@ -262,36 +393,34 @@ pub async fn connection(app: AppHandle, api: State<'_, Api>) -> Result<Option<St
 
 #[tauri::command]
 pub async fn sticky_get(
+    window: WebviewWindow,
     api: State<'_, Api>,
     if_none_match: Option<u64>,
 ) -> Result<ApiResult, String> {
-    Ok(api.connected()?.get(if_none_match).await)
+    api.get(uid_of(&window)?, if_none_match).await
 }
 
 #[tauri::command]
 pub async fn sticky_put(
+    window: WebviewWindow,
     api: State<'_, Api>,
     content: String,
     base_version: u64,
 ) -> Result<ApiResult, String> {
-    Ok(api.connected()?.put(&content, base_version).await)
+    api.put(uid_of(&window)?, &content, base_version).await
 }
 
-/// The list of notes, for the colour of the main note.
+/// Deletes the window's own note, except the main one.
 #[tauri::command]
-pub async fn sticky_list(
+pub async fn sticky_delete(
+    window: WebviewWindow,
     api: State<'_, Api>,
-    if_none_match: Option<String>,
 ) -> Result<ApiResult, String> {
-    let etag = if_none_match.as_deref().map(check_etag).transpose()?;
-    Ok(api.connected()?.list(etag).await)
-}
-
-/// Sets the colour of the main note (Andy spec 13.7).
-#[tauri::command]
-pub async fn sticky_color(api: State<'_, Api>, color: String) -> Result<ApiResult, String> {
-    let color = check_color(&color)?;
-    Ok(api.connected()?.set_color(color).await)
+    let uid = uid_of(&window)?;
+    if uid == notes::MAIN {
+        return Err("the main note cannot be deleted".to_string());
+    }
+    api.delete(uid).await
 }
 
 #[cfg(test)]
@@ -394,19 +523,21 @@ mod tests {
     }
 
     #[test]
-    fn a_note_is_saved_as_the_connection() {
-        let note = r#"{"content":"hello","version":7}"#;
-        let (saved, status) = connect_to(reply("200 OK", "", note));
+    fn the_list_is_saved_as_the_connection() {
+        let list = r#"{"notes":[{"uid":"main","title":"hi","version":7}]}"#;
+        let (saved, status) = connect_to(reply("200 OK", "", list));
         assert!(saved.is_some_and(|url| url.starts_with("http://127.0.0.1:")));
         assert_eq!(status, 200);
     }
 
     #[test]
-    fn nothing_is_saved_unless_the_reply_is_the_note() {
+    fn nothing_is_saved_unless_the_reply_is_the_list() {
         for (status_line, body, status) in [
             ("401 Unauthorized", r#"{"error":"unauthorized"}"#, 401),
             ("200 OK", "<html>Sign in to this network</html>", 200),
-            ("200 OK", r#"{"content":"hello"}"#, 200),
+            // The one-note reply of an Andy without several notes.
+            ("200 OK", r#"{"content":"hello","version":7}"#, 200),
+            ("200 OK", r#"{"notes":"none"}"#, 200),
             ("502 Bad Gateway", "<html></html>", 502),
         ] {
             assert_eq!(
@@ -427,11 +558,11 @@ mod tests {
     fn a_request_carries_the_token_and_the_version_seen() {
         let (address, received) = answer(reply("304 Not Modified", "", ""));
         let server = Server::new(&address, TOKEN).unwrap();
-        let result = block_on(server.get(Some(7)));
+        let result = block_on(server.get("main", Some(7)));
         assert_eq!(result.status, 304);
         assert!(result.body.is_none());
         let request = received.join().unwrap().to_ascii_lowercase();
-        assert!(request.starts_with("get /api/sticky http/1.1"));
+        assert!(request.starts_with("get /api/sticky/notes/main http/1.1"));
         assert!(request.contains(&format!("authorization: bearer {TOKEN}")));
         assert!(request.contains("if-none-match: \"7\""));
     }
@@ -440,10 +571,10 @@ mod tests {
     fn a_save_sends_the_text_its_base_and_the_device() {
         let (address, received) = answer(reply("429 Too Many Requests", "Retry-After: 90\r\n", ""));
         let server = Server::new(&address, TOKEN).unwrap();
-        let result = block_on(server.put("Tiếng Việt\nline 2", 3));
+        let result = block_on(server.put("abc-1", "Tiếng Việt\nline 2", 3));
         assert_eq!((result.status, result.retry_after), (429, Some(90)));
         let request = received.join().unwrap();
-        assert!(request.starts_with("PUT /api/sticky HTTP/1.1"));
+        assert!(request.starts_with("PUT /api/sticky/notes/abc-1 HTTP/1.1"));
         let body: Value = serde_json::from_str(request.split("\r\n\r\n").nth(1).unwrap()).unwrap();
         assert_eq!(body["content"], "Tiếng Việt\nline 2");
         assert_eq!(body["base_version"], 3);
@@ -466,16 +597,6 @@ mod tests {
             "bleu\u{e9}",
         ] {
             assert!(check_color(name).is_err(), "{name:?}");
-        }
-    }
-
-    #[test]
-    fn an_etag_is_sent_back_as_it_came() {
-        for etag in ["\"3f9a\"", "W/\"3f9a\"", "abc"] {
-            assert_eq!(check_etag(etag), Ok(etag));
-        }
-        for etag in ["", "two words", "line\nbreak", &"x".repeat(201)] {
-            assert!(check_etag(etag).is_err(), "{etag:?}");
         }
     }
 
@@ -503,10 +624,10 @@ mod tests {
     }
 
     #[test]
-    fn a_color_is_patched_onto_the_main_note_only() {
+    fn a_color_is_patched_onto_one_note() {
         let (address, received) = answer(reply("200 OK", "", r#"{"color":"pink"}"#));
         let server = Server::new(&address, TOKEN).unwrap();
-        let result = block_on(server.set_color("pink"));
+        let result = block_on(server.set_color("main", "pink"));
         assert_eq!(result.status, 200);
         let request = received.join().unwrap();
         assert!(request.starts_with("PATCH /api/sticky/notes/main HTTP/1.1"));
@@ -526,7 +647,7 @@ mod tests {
             format!("http://{}", listener.local_addr().unwrap())
         };
         let server = Server::new(&address, TOKEN).unwrap();
-        assert_eq!(block_on(server.get(None)).status, 0);
+        assert_eq!(block_on(server.get("main", None)).status, 0);
     }
 
     /// Needs a local Andy (technical design, section 9), never the real one: it saves.
@@ -542,27 +663,29 @@ mod tests {
         assert!(none.is_none());
         assert_eq!(refused.status, 401);
 
-        let (server, found) = block_on(try_connect(&address, &token, nothing)).unwrap();
+        let (server, listed) = block_on(try_connect(&address, &token, nothing)).unwrap();
         let server = server.expect("the token is accepted");
+        assert!(listed.is_list());
+        let found = block_on(server.get("main", None));
         let version = found.body.unwrap()["version"].as_u64().unwrap();
-        assert_eq!(block_on(server.get(Some(version))).status, 304);
+        assert_eq!(block_on(server.get("main", Some(version))).status, 304);
 
         let text = format!("from the desktop app, after version {version}\r\nTiếng Việt 📝");
-        let saved = block_on(server.put(&text, version)).body.unwrap();
+        let saved = block_on(server.put("main", &text, version)).body.unwrap();
         assert_eq!(saved["conflict"], false);
-        let note = block_on(server.get(Some(version))).body.unwrap();
+        let note = block_on(server.get("main", Some(version))).body.unwrap();
         assert_eq!(note["content"], text.replace("\r\n", "\n"));
         assert_eq!(note["version"], version + 1);
 
         // The same base again is now out of date.
-        let stale = block_on(server.put("written over it", version))
+        let stale = block_on(server.put("main", "written over it", version))
             .body
             .unwrap();
         assert_eq!(stale["conflict"], true);
         assert!(stale["backup_id"].is_u64());
 
         // The colour of the main note: in the list, set by PATCH, and not an edit.
-        let before = block_on(server.get(None)).body.unwrap();
+        let before = block_on(server.get("main", None)).body.unwrap();
         let listed = block_on(server.list(None));
         let etag = listed.etag.clone().expect("the list has an ETag");
         let main = |result: &ApiResult| {
@@ -580,7 +703,7 @@ mod tests {
         } else {
             "pink"
         };
-        let set = block_on(server.set_color(other));
+        let set = block_on(server.set_color("main", other));
         assert_eq!(
             (set.status, set.body.unwrap()["color"].clone()),
             (200, other.into())
@@ -588,8 +711,59 @@ mod tests {
         let after = block_on(server.list(Some(&etag)));
         assert_eq!(after.status, 200, "a new color is a new ETag");
         assert_eq!(main(&after)["color"], other);
-        let note = block_on(server.get(None)).body.unwrap();
+        let note = block_on(server.get("main", None)).body.unwrap();
         assert_eq!(note["version"], before["version"], "not an edit");
         assert_eq!(note["updated_at"], before["updated_at"]);
+
+        // Another note: made by its first save, deleted, and then gone.
+        let uid = "desknotes-test-note";
+        let made = block_on(server.put(uid, "a second note", 0)).body.unwrap();
+        assert_eq!(made["version"], 1);
+        assert_eq!(block_on(server.set_color(uid, "green")).status, 200);
+        assert_eq!(block_on(server.delete(uid)).status, 200);
+        let gone = block_on(server.get(uid, None));
+        assert_eq!(gone.status, 410);
+        assert_eq!(gone.body.unwrap()["error"], "note deleted");
+        assert_eq!(
+            block_on(server.get("desknotes-never-saved", None)).status,
+            404
+        );
+    }
+
+    #[test]
+    fn a_rejected_token_is_tried_once() {
+        let mut rules = Rules::default();
+        let now = Instant::now();
+        assert!(rules.refuse(now).is_none());
+        rules.learn(&ApiResult::without_sending(401, None), now);
+        for _ in 0..3 {
+            assert_eq!(rules.refuse(now).map(|result| result.status), Some(401));
+        }
+        // A new connection makes the token worth trying again.
+        rules.connected();
+        assert!(rules.refuse(now).is_none());
+        assert!(rules.proven);
+    }
+
+    #[test]
+    fn a_lockout_is_waited_out_by_every_window() {
+        let mut rules = Rules::default();
+        let now = Instant::now();
+        rules.learn(&ApiResult::without_sending(429, Some(90)), now);
+        let wait = rules.refuse(now + Duration::from_secs(30)).unwrap();
+        assert_eq!((wait.status, wait.retry_after), (429, Some(61)));
+        assert!(rules.refuse(now + Duration::from_secs(91)).is_none());
+    }
+
+    #[test]
+    fn the_token_counts_as_proven_after_one_good_reply_only() {
+        let mut rules = Rules::default();
+        let now = Instant::now();
+        for status in [0, 500, 502, 404] {
+            rules.learn(&ApiResult::without_sending(status, None), now);
+            assert!(!rules.proven, "{status}");
+        }
+        rules.learn(&ApiResult::without_sending(304, None), now);
+        assert!(rules.proven);
     }
 }

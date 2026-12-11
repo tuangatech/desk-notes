@@ -838,7 +838,9 @@ dependencies = [
  "tauri-plugin-opener",
  "tauri-plugin-single-instance",
  "tauri-plugin-window-state",
+ "tokio",
  "url",
+ "uuid",
 ]
 
 [[package]]

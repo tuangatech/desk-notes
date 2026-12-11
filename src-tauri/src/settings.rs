@@ -1,0 +1,336 @@
+//! What this computer remembers about each note, in settings.json (technical design 15.2).
+//! Rust is the only writer: the windows ask for a change and are told the result.
+
+use std::collections::BTreeMap;
+use std::sync::{Mutex, MutexGuard, PoisonError};
+
+use serde_json::{Value, json};
+use tauri::{AppHandle, Manager};
+
+use crate::{color, notes, state};
+
+const FILE: &str = "settings.json";
+const DEFAULT_SIZE: u8 = 14;
+const MIN_SIZE: u8 = 10;
+const MAX_SIZE: u8 = 28;
+
+/// One note's settings. The place and size of its window are the window-state plugin's.
+#[derive(Clone, Debug, PartialEq)]
+pub struct NoteSettings {
+    /// `None` until one was picked here or taken from Andy; the note is then blue.
+    pub color: Option<String>,
+    /// The colour is not yet stored in Andy.
+    pub color_pending: bool,
+    pub pinned: bool,
+    /// Has a window on this computer (not put away).
+    pub open: bool,
+}
+
+impl Default for NoteSettings {
+    fn default() -> Self {
+        NoteSettings {
+            color: None,
+            color_pending: false,
+            pinned: true,
+            open: true,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Settings {
+    pub font_size: u8,
+    pub notes: BTreeMap<String, NoteSettings>,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Settings {
+            font_size: DEFAULT_SIZE,
+            notes: BTreeMap::new(),
+        }
+    }
+}
+
+pub fn clamp_size(size: i64) -> u8 {
+    u8::try_from(size.clamp(MIN_SIZE.into(), MAX_SIZE.into())).unwrap_or(DEFAULT_SIZE)
+}
+
+fn known_color(value: &Value) -> Option<String> {
+    value
+        .as_str()
+        .filter(|name| color::is_known(name))
+        .map(str::to_owned)
+}
+
+fn flag(value: Option<&Value>, default: bool) -> bool {
+    value.and_then(Value::as_bool).unwrap_or(default)
+}
+
+fn size_of(value: &Value) -> u8 {
+    value
+        .get("font_size")
+        .and_then(Value::as_i64)
+        .map_or(DEFAULT_SIZE, clamp_size)
+}
+
+/// `None` when the file is not ours. A single bad value gets its default. Schema 1, the
+/// file of the one-note app, becomes the settings of `main`.
+pub fn parse(json: &str) -> Option<Settings> {
+    let value: Value = serde_json::from_str(json).ok()?;
+    let mut settings = Settings {
+        font_size: size_of(&value),
+        notes: BTreeMap::new(),
+    };
+    match value.get("schema")?.as_u64()? {
+        1 => {
+            let color = value.get("color").and_then(known_color);
+            // A file from before colours were shared holds a colour that was picked, or the
+            // default; either counts as this computer's own.
+            let set = flag(value.get("color_set"), color.is_some()) && color.is_some();
+            settings.notes.insert(
+                notes::MAIN.to_owned(),
+                NoteSettings {
+                    color: if set { color.clone() } else { None },
+                    color_pending: set && flag(value.get("color_pending"), false),
+                    pinned: flag(value.get("pinned"), true),
+                    open: true,
+                },
+            );
+        }
+        2 => {
+            let entries = value.get("notes")?.as_object()?;
+            for (uid, entry) in entries {
+                if !notes::is_uid(uid) {
+                    continue;
+                }
+                let color = entry.get("color").and_then(known_color);
+                settings.notes.insert(
+                    uid.clone(),
+                    NoteSettings {
+                        color_pending: color.is_some() && flag(entry.get("color_pending"), false),
+                        color,
+                        pinned: flag(entry.get("pinned"), true),
+                        open: flag(entry.get("open"), true),
+                    },
+                );
+            }
+        }
+        _ => return None,
+    }
+    Some(settings)
+}
+
+pub fn to_json(settings: &Settings) -> String {
+    let notes: serde_json::Map<String, Value> = settings
+        .notes
+        .iter()
+        .map(|(uid, note)| {
+            let entry = json!({
+                "color": note.color,
+                "color_pending": note.color_pending,
+                "pinned": note.pinned,
+                "open": note.open,
+            });
+            (uid.clone(), entry)
+        })
+        .collect();
+    json!({ "schema": 2, "font_size": settings.font_size, "notes": notes }).to_string()
+}
+
+/// What a window needs to draw itself.
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+pub struct View {
+    pub color: String,
+    pub pinned: bool,
+    pub font_size: u8,
+}
+
+impl Settings {
+    pub fn note(&self, uid: &str) -> NoteSettings {
+        self.notes.get(uid).cloned().unwrap_or_default()
+    }
+
+    pub fn view(&self, uid: &str) -> View {
+        let note = self.note(uid);
+        View {
+            color: note.color.unwrap_or_else(|| "blue".to_owned()),
+            pinned: note.pinned,
+            font_size: self.font_size,
+        }
+    }
+}
+
+/// The settings in memory, and the file they are written to.
+pub struct Store {
+    inner: Mutex<Settings>,
+    /// False when the file was there but could not be read: writing would replace what was
+    /// never seen.
+    writable: bool,
+}
+
+impl Store {
+    pub fn load(app: &AppHandle) -> Store {
+        let (settings, writable) = match state::saved(app, FILE) {
+            None => (Settings::default(), true),
+            Some(json) => match parse(&json) {
+                Some(settings) => (settings, true),
+                None => {
+                    // Not ours: kept under another name, never overwritten.
+                    let moved = state::set_aside_file(app, FILE).is_ok();
+                    (Settings::default(), moved)
+                }
+            },
+        };
+        Store {
+            inner: Mutex::new(settings),
+            writable,
+        }
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Settings> {
+        self.inner.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub fn get(&self) -> Settings {
+        self.lock().clone()
+    }
+
+    /// Changes one note's settings, writes the file, and returns the note's new view. A lost
+    /// write is not worth a failure: the next change writes everything again.
+    pub fn update(
+        &self,
+        app: &AppHandle,
+        uid: &str,
+        change: impl FnOnce(&mut NoteSettings),
+    ) -> View {
+        let mut settings = self.lock();
+        change(settings.notes.entry(uid.to_owned()).or_default());
+        self.write(app, &settings);
+        settings.view(uid)
+    }
+
+    pub fn set_font_size(&self, app: &AppHandle, size: i64) -> u8 {
+        let mut settings = self.lock();
+        settings.font_size = clamp_size(size);
+        self.write(app, &settings);
+        settings.font_size
+    }
+
+    /// Forgets a note's settings (it was deleted, or its server was left).
+    pub fn forget(&self, app: &AppHandle, uid: &str) {
+        let mut settings = self.lock();
+        if settings.notes.remove(uid).is_some() {
+            self.write(app, &settings);
+        }
+    }
+
+    fn write(&self, app: &AppHandle, settings: &Settings) {
+        if !self.writable {
+            return;
+        }
+        if let Err(error) = state::write_file(app, FILE, &to_json(settings)) {
+            eprintln!("could not save the settings: {error}");
+        }
+    }
+}
+
+pub fn store(app: &AppHandle) -> tauri::State<'_, Store> {
+    app.state::<Store>()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_file_of_the_one_note_app_becomes_the_main_note() {
+        let old = r#"{"schema":1,"pinned":false,"font_size":18,"color":"pink"}"#;
+        let settings = parse(old).unwrap();
+        assert_eq!(settings.font_size, 18);
+        assert_eq!(
+            settings.note("main"),
+            NoteSettings {
+                color: Some("pink".into()),
+                color_pending: false,
+                pinned: false,
+                open: true
+            }
+        );
+    }
+
+    #[test]
+    fn an_old_colour_that_was_never_shared_is_still_pending() {
+        let old = r#"{"schema":1,"color":"green","color_set":true,"color_pending":true}"#;
+        let main = parse(old).unwrap().note("main");
+        assert_eq!(main.color.as_deref(), Some("green"));
+        assert!(main.color_pending);
+        let none = parse(r#"{"schema":1,"color":"green","color_set":false}"#).unwrap();
+        assert_eq!(none.note("main").color, None);
+        let unknown = parse(r#"{"schema":1,"color":"plaid"}"#).unwrap();
+        assert_eq!(unknown.note("main").color, None);
+    }
+
+    #[test]
+    fn a_bad_value_gets_its_default_and_the_rest_is_kept() {
+        let json = r#"{"schema":2,"font_size":400,"notes":{
+            "main":{"color":"charcoal","pinned":"yes","open":false},
+            "Bad Uid":{"color":"pink"},
+            "a-1":{"color":"plaid","color_pending":true}}}"#;
+        let settings = parse(json).unwrap();
+        assert_eq!(settings.font_size, 28);
+        assert_eq!(settings.notes.len(), 2);
+        let main = settings.note("main");
+        assert_eq!(main.color.as_deref(), Some("charcoal"));
+        assert!(main.pinned);
+        assert!(!main.open);
+        // An unknown colour, and a pending flag that goes with none.
+        assert_eq!(settings.note("a-1"), NoteSettings::default());
+    }
+
+    #[test]
+    fn a_file_that_is_not_ours_is_refused() {
+        for json in [
+            "not json",
+            "null",
+            "[]",
+            r#"{"schema":3}"#,
+            r#"{"pinned":true}"#,
+        ] {
+            assert_eq!(parse(json), None, "{json}");
+        }
+        assert_eq!(parse(r#"{"schema":2}"#), None, "a schema 2 file has notes");
+    }
+
+    #[test]
+    fn what_is_written_is_read_back() {
+        let mut settings = Settings {
+            font_size: 20,
+            ..Settings::default()
+        };
+        settings.notes.insert(
+            "main".into(),
+            NoteSettings {
+                color: Some("yellow".into()),
+                color_pending: true,
+                pinned: false,
+                open: true,
+            },
+        );
+        settings.notes.insert("a-1".into(), NoteSettings::default());
+        assert_eq!(parse(&to_json(&settings)), Some(settings));
+    }
+
+    #[test]
+    fn a_note_with_no_colour_looks_blue() {
+        let view = Settings::default().view("main");
+        assert_eq!(
+            view,
+            View {
+                color: "blue".into(),
+                pinned: true,
+                font_size: 14
+            }
+        );
+    }
+}

@@ -12,6 +12,27 @@ export type ApiResult = {
 
 export type ServerNote = { content: string; version: number };
 
+/** A note in Andy's list. */
+export type ListedNote = { uid: string; title: string; version: number };
+
+/** What Rust tells a window after each question about the list. */
+export type ListRound = {
+  /** 200 or 304 when Andy answered; 0 for no answer; otherwise the error's status. */
+  status: number;
+  notes: ListedNote[];
+};
+
+/**
+ * True when the reply says the note is gone: deleted (`410`), or never saved or deleted for
+ * good (`404` with Andy's own words). A bare `404` from a host with nothing deployed is not.
+ */
+export function noteGone(result: ApiResult): boolean {
+  return (
+    result.status === 410 ||
+    (result.status === 404 && result.body?.error === "no such note")
+  );
+}
+
 /** The note in a reply, or null when the reply is anything else. */
 export function serverNote(result: ApiResult): ServerNote | null {
   const { content, version } = result.body ?? {};

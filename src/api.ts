@@ -1,66 +1,93 @@
-// The Rust commands, and the events Rust sends.
+// The Rust commands, and the events Rust sends. A note window never names its note: Rust
+// takes it from the window that calls.
 
 import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
 
 import type { Files } from "./buffer";
-import type { Desktop } from "./options";
-import type { ApiResult } from "./reply";
-import type { ColorServer } from "./colorsync";
+import type { ApiResult, ListRound } from "./reply";
 import type { Server } from "./session";
 
+/** What a note window needs to draw itself, from Rust. */
+export type NoteView = { color: string; pinned: boolean; font_size: number };
+
+/** A row of the All notes window. */
+export type Row = {
+  uid: string;
+  title: string;
+  color: string;
+  /** Text that has not reached Andy. */
+  unsent: boolean;
+  open: boolean;
+};
+
+/** The window's own note file; the names are the one-note app's and are not used. */
 export const files: Files = {
-  read: (name) => invoke<string | null>("read_state", { name }),
-  write: (name, text) => invoke<void>("write_state", { name, text }),
-  setAside: (name) => invoke<void>("set_aside_state", { name }),
+  read: () => invoke<string | null>("read_note"),
+  write: (_name, text) => invoke<void>("write_note", { text }),
+  setAside: () => invoke<void>("set_aside_note"),
 };
 
 export const server: Server = {
   connection: () => invoke<string | null>("connection"),
-  connect: (address, token) => invoke<ApiResult>("connect", { serverUrl: address, token }),
   get: (ifNoneMatch) => invoke<ApiResult>("sticky_get", { ifNoneMatch }),
   put: (content, baseVersion) => invoke<ApiResult>("sticky_put", { content, baseVersion }),
+  delete: () => invoke<ApiResult>("sticky_delete"),
 };
 
-export const colorServer: ColorServer = {
-  list: (ifNoneMatch) => invoke<ApiResult>("sticky_list", { ifNoneMatch }),
-  setColor: (color) => invoke<ApiResult>("sticky_color", { color }),
-};
-
-export const desktop: Desktop = {
-  setPinned: (pinned) => invoke<void>("set_pinned", { pinned }),
-  autostart: { isEnabled, enable, disable },
-};
-
-/** Opens Andy's sticky page, or one backup on it, in the browser. */
-export function openWeb(backupId: number | null = null): Promise<void> {
-  return invoke<void>("open_web", { backupId });
+/** The uid of this window's note: `main`, or what follows `note-` in the label. */
+export function noteUid(): string {
+  const label = getCurrentWindow().label;
+  return label.startsWith("note-") ? label.slice("note-".length) : label;
 }
 
-/** The version in package.json. */
-export const appVersion = (): Promise<string> => getVersion();
-
-export const paintWindow = (color: string): Promise<void> => invoke("paint_window", { color });
-
+export const noteState = (): Promise<NoteView> => invoke<NoteView>("note_state");
+export const setPinned = (pinned: boolean): Promise<void> => invoke("set_pinned", { pinned });
+export const setColor = (color: string): Promise<void> => invoke("set_color", { color });
+export const setFontSize = (size: number): Promise<void> => invoke("set_font_size", { size });
+export const newNote = (): Promise<string> => invoke<string>("new_note_command");
+export const openNote = (uid: string): Promise<void> => invoke("open_note_command", { uid });
+export const openAllNotes = (): Promise<void> => invoke("open_all_notes");
+export const releaseNote = (): Promise<void> => invoke("release_note");
+export const noteDeleted = (): Promise<void> => invoke("note_deleted");
+export const flushed = (): Promise<void> => invoke("flushed");
+export const refreshList = (): Promise<void> => invoke("refresh_list");
+export const listNotes = (): Promise<Row[]> => invoke<Row[]>("list_notes");
+/** From All notes only. Resolves to the server's status, or 0 when the note's own window will delete it. */
+export const deleteNote = (uid: string): Promise<number> => invoke<number>("delete_note", { uid });
+export const wouldSetAside = (address: string): Promise<boolean> =>
+  invoke<boolean>("would_set_aside", { address });
+export const connect = (address: string, token: string): Promise<ApiResult> =>
+  invoke<ApiResult>("connect", { serverUrl: address, token });
+export const connection = (): Promise<string | null> => invoke<string | null>("connection");
+export const openWeb = (backupId: number | null = null): Promise<void> =>
+  invoke<void>("open_web", { backupId });
 export const openReleases = (): Promise<void> => invoke("open_releases");
+export const appVersion = (): Promise<string> => getVersion();
+export const autostart = { isEnabled, enable, disable };
 
-export function quitApp(): Promise<void> {
-  return invoke<void>("quit_app");
+/** What Rust sets in the window before the page loads. */
+export function start(): { color: string; isNew: boolean } {
+  const given = (window as unknown as { __DESKNOTES__?: { color?: string; isNew?: boolean } })
+    .__DESKNOTES__;
+  return { color: given?.color ?? "blue", isNew: given?.isNew === true };
 }
 
-/** Called when the tray's Quit is chosen. The app waits a few seconds for `quitApp`. */
-export async function onQuitRequested(handler: () => void): Promise<void> {
-  await listen("flush-and-quit", handler);
-}
+type Unlisten = () => void;
+const on = <T>(name: string, handler: (payload: T) => void): Promise<Unlisten> =>
+  listen<T>(name, (event) => handler(event.payload));
 
-/** Called when the tray's Settings is chosen. */
-export async function onOpenSettings(handler: () => void): Promise<void> {
-  await listen("open-settings", handler);
-}
-
-/** Called when always on top has changed, from here or from the tray menu. */
-export async function onPinned(handler: (pinned: boolean) => void): Promise<void> {
-  await listen<boolean>("pinned", (event) => handler(event.payload));
-}
+export const onNoteState = (handler: (view: NoteView) => void) => on("note-state", handler);
+export const onFontSize = (handler: (size: number) => void) => on("font-size", handler);
+export const onList = (handler: (round: ListRound) => void) => on("list-changed", handler);
+export const onListChangedLocally = (handler: () => void) => on("list-changed-locally", handler);
+export const onConnectionChanged = (handler: () => void) => on("connection-changed", handler);
+/** Quit, or a change of server: write and send what there is, then call `flushed`. */
+export const onFlush = (handler: () => void) => on("flush", handler);
+export const onClosing = (handler: () => void) => on("closing", handler);
+export const onOpened = (handler: () => void) => on("opened", handler);
+export const onDeleteRequest = (handler: () => void) => on("delete-request", handler);
+export const onOpenSettings = (handler: () => void) => on("open-settings", handler);

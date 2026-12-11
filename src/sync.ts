@@ -1,10 +1,10 @@
 // The sync engine for one connection (technical design, section 6). No DOM or Tauri imports.
 
 import type { Note } from "./buffer";
-import { type ApiResult, serverNote } from "./reply";
+import { type ApiResult, type ListRound, noteGone, serverNote } from "./reply";
 
 export type SyncServer = {
-  get(ifNoneMatch: number): Promise<ApiResult>;
+  get(ifNoneMatch: number | null): Promise<ApiResult>;
   put(content: string, baseVersion: number): Promise<ApiResult>;
 };
 
@@ -22,6 +22,15 @@ export type SyncDeps = {
   save(note: Note): void;
   /** The note or the status changed. */
   changed(): void;
+  /**
+   * Called when Andy says the note is gone and nothing here is unsent: the window closes and
+   * the local copy is set aside. Never called for the main note.
+   */
+  gone?(): void;
+  /** Ask every this many ms; null when the list (`listed`) says when to ask. Default 30 000. */
+  pollEvery?: number | null;
+  /** The note is Andy's main one, which is never closed for being missing. */
+  isMain?: boolean;
 };
 
 const IDLE_MS = 1_000;
@@ -44,6 +53,9 @@ function tooLong(text: string): boolean {
 function notNow(status: number): boolean {
   return status === 0 || status === 200 || status === 404 || status === 408 || status >= 500;
 }
+
+/** The status line for a save Andy refused because it has 20 notes. */
+const FULL = "Not saved: 20 notes already";
 
 export class Sync {
   /** The newest server version seen, used by the poll. */
@@ -69,6 +81,8 @@ export class Sync {
   private maxTimer: ReturnType<typeof setTimeout> | undefined;
   private retryTimer: ReturnType<typeof setTimeout> | undefined;
   private pollTimer: ReturnType<typeof setInterval> | undefined;
+  /** A save was refused because Andy has 20 notes; it is tried again when the list shrinks. */
+  private full = false;
 
   /** `note` is the live local copy; the engine updates it in place. */
   constructor(
@@ -79,8 +93,27 @@ export class Sync {
   }
 
   start(): Promise<void> {
-    this.pollTimer = setInterval(() => void this.poll(), POLL_MS);
-    return this.note.dirty ? this.push() : this.poll();
+    const every = this.deps.pollEvery === undefined ? POLL_MS : this.deps.pollEvery;
+    if (every !== null) this.pollTimer = setInterval(() => void this.poll(), every);
+    if (this.note.dirty) return this.push();
+    // A note made here is not on the server yet: there is nothing to read.
+    return this.note.created_here ? Promise.resolve() : this.poll();
+  }
+
+  /**
+   * Andy's list, as Rust asked for it. A note whose listed version is not the one seen is
+   * read; one that is missing is asked for, since a list may be stale or older than the note
+   * (never closed on that alone). With 20 notes a refused save waits for room.
+   */
+  listed(round: ListRound, uid: string): void {
+    if (round.status !== 200 && round.status !== 304) return;
+    const entry = round.notes.find((note) => note.uid === uid);
+    if (this.full && round.notes.length < 20) {
+      this.full = false;
+      void this.push();
+    }
+    if (this.note.created_here) return;
+    if (!entry || entry.version !== this.seenVersion) void this.poll();
   }
 
   stop(): void {
@@ -151,6 +184,7 @@ export class Sync {
     if (this.note.dirty && tooLong(this.note.text)) {
       return "Too long to save (limit 100 000 characters)";
     }
+    if (this.full && this.note.dirty) return FULL;
     if (this.note.dirty && this.note.text === this.refusedText) return "Can't save: app problem";
     if (this.offline) {
       return this.note.dirty ? "Not saved, retrying…" : "Can't reach the server";
@@ -180,8 +214,10 @@ export class Sync {
     clearTimeout(this.maxTimer);
     this.maxTimer = undefined;
     const note = this.note;
-    // A copy still waiting for the server's note has nothing to send.
-    if (this.blocked || note.base_version === 0 || Date.now() < this.waitUntil) return;
+    // A copy still waiting for the server's note has nothing to send, unless the note was
+    // made here: its first save is what makes it.
+    if (this.blocked || (note.base_version === 0 && !note.created_here)) return;
+    if (Date.now() < this.waitUntil || this.full) return;
     if (note.text === note.synced_text) {
       if (note.dirty) {
         note.dirty = false;
@@ -212,9 +248,22 @@ export class Sync {
     if (this.stopped) return;
 
     const { version, conflict, backup_id } = result.body ?? {};
-    if (result.status === 200 && typeof version === "number") {
+    if (result.status === 409 && result.body?.error === "20 notes already") {
       this.reached();
-      note.base_version = this.seenVersion = version;
+      this.full = true;
+    } else if (noteGone(result)) {
+      // Blank text for a note Andy does not have: nothing to keep, and nothing to send.
+      this.reached();
+      if (!this.deps.isMain && !note.created_here) this.deps.gone?.();
+      return;
+    } else if (result.status === 200 && typeof version === "number") {
+      this.reached();
+      // `version` 0: blank text for a note Andy has not stored. It counts as sent, and the
+      // note stays one that is made here.
+      if (version > 0) {
+        note.base_version = this.seenVersion = version;
+        delete note.created_here;
+      }
       note.synced_text = sent;
       note.dirty = note.text !== sent;
       this.savedAt = Date.now();
@@ -236,6 +285,20 @@ export class Sync {
     this.deps.changed();
   }
 
+  /**
+   * Andy no longer has the note. With unsent text the next save brings it back (changed text
+   * revives a deleted note, other text creates a deleted-for-good one again); with none, the
+   * window goes. The main note is never closed.
+   */
+  private vanished(): void {
+    if (this.deps.isMain || this.note.created_here) return;
+    if (this.note.dirty && this.note.text !== this.note.synced_text) {
+      void this.push();
+    } else {
+      this.deps.gone?.();
+    }
+  }
+
   private async poll(): Promise<void> {
     if (this.blocked || this.inflight || this.polling) return;
     this.polling = true;
@@ -253,7 +316,10 @@ export class Sync {
     const note = this.note;
     const found = serverNote(result);
     const wasOffline = this.offline;
-    if (found) {
+    if (noteGone(result)) {
+      this.reached();
+      this.vanished();
+    } else if (found) {
       this.reached();
       if (this.deps.editor.composing()) return;
       this.seenVersion = found.version;

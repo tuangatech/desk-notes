@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>All notes</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body class="always">
+    <header data-tauri-drag-region>
+      <button id="back" type="button" title="Back to the list" aria-label="Back to the list" hidden>
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M13 8H3.5M7.5 4l-4 4 4 4" />
+        </svg>
+      </button>
+      <span id="title" class="title">All notes</span>
+      <div class="buttons">
+        <button id="add" type="button" title="New note" aria-label="New note">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M8 3.5v9M3.5 8h9" />
+          </svg>
+        </button>
+        <button id="open-settings" type="button" title="Settings" aria-label="Settings">
+          <!-- This gear is from Tabler Icons, MIT licence, (c) Paweł Kuna. -->
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065z"
+            />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+        </button>
+        <button id="hide" type="button" title="Hide" aria-label="Hide">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M3.5 8h9" />
+          </svg>
+        </button>
+      </div>
+    </header>
+    <main id="list-page">
+      <ul id="rows"></ul>
+      <p id="empty" hidden>No notes yet.</p>
+      <p id="status" role="status"></p>
+    </main>
+    <section id="settings" aria-label="Settings" hidden>
+      <h2>General</h2>
+      <div class="card">
+        <label class="switch-row">Start at login <input id="autostart" type="checkbox" role="switch" /></label>
+      </div>
+      <p id="options-message" class="message" role="status"></p>
+      <div class="heading-row">
+        <h2>Andy connection</h2>
+        <span id="connection-state" role="status"></span>
+      </div>
+      <form id="connect-form">
+        <label for="server-url">Address</label>
+        <input id="server-url" type="text" inputmode="url" spellcheck="false" required />
+        <label for="token">Token</label>
+        <input id="token" type="password" autocomplete="off" />
+        <p id="settings-message" class="message" role="status"></p>
+        <div class="submit-row">
+          <span id="token-saved" hidden>
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <rect x="3.5" y="7" width="9" height="6.5" rx="1.5" />
+              <path d="M5.5 7V5.5a2.5 2.5 0 0 1 5 0V7" />
+            </svg>
+            Token saved in your keychain
+          </span>
+          <button id="connect" type="submit" disabled>Connect</button>
+        </div>
+      </form>
+      <p id="version-row">
+        <span id="version"></span>
+        <button id="releases" type="button" title="Download installers from GitHub">Releases</button>
+      </p>
+    </section>
+    <script type="module" src="/src/notes.ts"></script>
+  </body>
+</html>

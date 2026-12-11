@@ -1,16 +1,14 @@
-// The note's color: the ⋯ button in the header and the strip of swatches under it.
+// The note's color: the ⋯ button in the header and the strip of swatches under it. Picking one
+// asks Rust, which keeps it, paints the window and shares it through Andy.
 
 import { element } from "./dom";
-import { COLORS, type Color, type PreferenceStore } from "./preferences";
+import { COLORS, type Color } from "./preferences";
 
 export function colorPicker(
-  preferences: PreferenceStore,
-  /** Paints behind the page, which shows while the window is resized. */
-  paint: (color: Color) => Promise<void>,
+  /** A swatch was picked. */
+  picked: (color: Color) => void,
   /** The strip was used or dismissed, and the keyboard goes back to the note. */
   onDone: () => void,
-  /** A swatch was picked. It is kept and shared by the caller, which then calls `show`. */
-  picked: (color: Color) => void,
 ) {
   const button = element<HTMLButtonElement>("#colors");
   const palette = element("#palette");
@@ -18,21 +16,6 @@ export function colorPicker(
     color,
     swatch: element<HTMLButtonElement>(`#palette [data-color="${color}"]`),
   }));
-
-  const show = () => {
-    const current = preferences.current.color;
-    document.documentElement.dataset.color = current;
-    for (const { color, swatch } of swatches) {
-      swatch.setAttribute("aria-pressed", String(color === current));
-    }
-    void paint(current).catch(() => {});
-    // color.js reads this before the page is first drawn.
-    try {
-      localStorage.setItem("color", current);
-    } catch {
-      // Then the next start is blue for a moment.
-    }
-  };
 
   const setOpen = (open: boolean) => {
     palette.hidden = !open;
@@ -48,7 +31,6 @@ export function colorPicker(
   for (const { color, swatch } of swatches) {
     swatch.addEventListener("click", () => {
       picked(color);
-      show();
       done();
     });
   }
@@ -64,8 +46,14 @@ export function colorPicker(
   window.addEventListener("blur", () => setOpen(false));
 
   return {
-    /** Applies the saved color. */
-    show,
+    /** Shows the color in use. */
+    show(current: string): void {
+      document.documentElement.dataset.color = current;
+      for (const { color, swatch } of swatches) {
+        swatch.setAttribute("aria-pressed", String(color === current));
+      }
+    },
     close: () => setOpen(false),
+    isOpen: () => !palette.hidden,
   };
 }

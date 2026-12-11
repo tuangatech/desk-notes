@@ -4,7 +4,23 @@ use keyring::{Entry, Error};
 use serde::{Deserialize, Serialize};
 
 /// The keychain entry the app uses.
-pub const SERVICE: &str = "desk-notes";
+const SERVICE: &str = "desk-notes";
+
+/// The keychain entry in use. A debug build started with `DESKNOTES_PROFILE=<name>` uses its
+/// own entry, so a test run never reads or replaces the real connection. A release build
+/// ignores the variable.
+pub fn service() -> String {
+    #[cfg(debug_assertions)]
+    if let Ok(profile) = std::env::var("DESKNOTES_PROFILE")
+        && !profile.is_empty()
+        && profile
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
+    {
+        return format!("{SERVICE}-{profile}");
+    }
+    SERVICE.to_string()
+}
 const USER: &str = "andy";
 
 /// Address and token are one value, so the token only goes where it was saved for.

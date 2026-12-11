@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Tuan's Note</title>
+    <title>New note</title>
     <link rel="stylesheet" href="/src/styles.css" />
     <!-- Andy's list rules, served as written: bundled, they would not set window.StickyList. -->
     <script src="/sticky-list.js"></script>
@@ -13,13 +13,11 @@
   <body>
     <!-- The drag attribute counts only on the element itself, so the title ignores the mouse. -->
     <header data-tauri-drag-region>
-      <!-- Shown on the Settings page, in place of the pin and the gear. -->
-      <button id="back" type="button" title="Back to the note" aria-label="Back to the note" hidden>
+      <button id="new-note" type="button" title="New note (Ctrl+N)" aria-label="New note">
         <svg viewBox="0 0 16 16" aria-hidden="true">
-          <path d="M13 8H3.5M7.5 4l-4 4 4 4" />
+          <path d="M8 3.5v9M3.5 8h9" />
         </svg>
       </button>
-      <span id="title" class="title">Tuan's Note</span>
       <div class="buttons">
         <button
           id="colors"
@@ -34,28 +32,31 @@
           </svg>
         </button>
         <!-- Under the header, and next after its button for the keyboard. -->
-        <div id="palette" role="group" aria-label="Note color" hidden>
-          <button type="button" data-color="yellow" title="Yellow" aria-label="Yellow"></button>
-          <button type="button" data-color="green" title="Green" aria-label="Green"></button>
-          <button type="button" data-color="pink" title="Pink" aria-label="Pink"></button>
-          <button type="button" data-color="purple" title="Purple" aria-label="Purple"></button>
-          <button type="button" data-color="blue" title="Blue" aria-label="Blue"></button>
-          <button type="button" data-color="gray" title="Gray" aria-label="Gray"></button>
-          <button type="button" data-color="charcoal" title="Charcoal" aria-label="Charcoal"></button>
+        <div id="palette" role="group" aria-label="Note menu" hidden>
+          <div class="swatches" role="group" aria-label="Note color">
+<button type="button" data-color="yellow" title="Yellow" aria-label="Yellow"></button>
+            <button type="button" data-color="green" title="Green" aria-label="Green"></button>
+            <button type="button" data-color="pink" title="Pink" aria-label="Pink"></button>
+            <button type="button" data-color="purple" title="Purple" aria-label="Purple"></button>
+            <button type="button" data-color="blue" title="Blue" aria-label="Blue"></button>
+            <button type="button" data-color="gray" title="Gray" aria-label="Gray"></button>
+            <button type="button" data-color="charcoal" title="Charcoal" aria-label="Charcoal"></button>
+          </div>
+          <div id="note-menu">
+            <button id="all-notes" type="button" class="menu-row">All notes</button>
+            <button id="delete-row" type="button" class="menu-row">Delete…</button>
+            <div id="confirm-row" class="menu-row confirm" hidden>
+              <span>Delete this note?</span>
+              <button id="delete-yes" type="button">Delete</button>
+              <button id="keep" type="button">Keep</button>
+            </div>
+          </div>
         </div>
         <button id="pin" type="button" aria-label="Always on top" aria-pressed="true">
           <!-- This pin and the gear are from Tabler Icons, MIT licence, (c) Paweł Kuna. -->
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path class="head" d="M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5 -1.5l1.5 -4l4 -4" />
             <path d="M9 15l-4.5 4.5M14.5 4l5.5 5.5" />
-          </svg>
-        </button>
-        <button id="open-settings" type="button" title="Settings" aria-label="Settings">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path
-              d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065z"
-            />
-            <circle cx="12" cy="12" r="3" />
           </svg>
         </button>
         <button id="hide" type="button" title="Hide" aria-label="Hide">
@@ -77,40 +78,6 @@
       ></textarea>
       <p id="status" role="status"></p>
     </main>
-    <section id="settings" aria-label="Settings" hidden>
-      <!-- Unlike the connection below, these take effect as they are changed. -->
-      <h2>General</h2>
-      <div class="card">
-        <label class="switch-row">Start at login <input id="autostart" type="checkbox" role="switch" /></label>
-        <label class="switch-row">Always on top <input id="on-top" type="checkbox" role="switch" /></label>
-      </div>
-      <p id="options-message" class="message" role="status"></p>
-      <div class="heading-row">
-        <h2>Andy connection</h2>
-        <span id="connection-state" role="status"></span>
-      </div>
-      <form id="connect-form">
-        <label for="server-url">Address</label>
-        <input id="server-url" type="text" inputmode="url" spellcheck="false" required />
-        <label for="token">Token</label>
-        <input id="token" type="password" autocomplete="off" />
-        <p id="settings-message" class="message" role="status"></p>
-        <div class="submit-row">
-          <span id="token-saved" hidden>
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <rect x="3.5" y="7" width="9" height="6.5" rx="1.5" />
-              <path d="M5.5 7V5.5a2.5 2.5 0 0 1 5 0V7" />
-            </svg>
-            Token saved in your keychain
-          </span>
-          <button id="connect" type="submit" disabled>Connect</button>
-        </div>
-      </form>
-      <p id="version-row">
-        <span id="version"></span>
-        <button id="releases" type="button" title="Download installers from GitHub">Releases</button>
-      </p>
-    </section>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

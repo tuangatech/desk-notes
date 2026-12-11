@@ -1,13 +1,18 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "All the note window may ask Tauri to do",
-  "windows": ["main"],
+  "description": "All the note windows, and the All notes window, may ask Tauri to do:",
+  "windows": [
+    "main",
+    "note-*",
+    "notes"
+  ],
   "permissions": [
     "core:app:allow-version",
     "core:event:allow-listen",
     "core:window:allow-close",
     "core:window:allow-start-dragging",
+    "core:window:allow-set-title",
     "autostart:allow-enable",
     "autostart:allow-disable",
     "autostart:allow-is-enabled"

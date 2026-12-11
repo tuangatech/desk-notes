@@ -1,0 +1,491 @@
+//! Andy's list of notes: asked every 30 s and when a window gets the focus, kept in
+//! notes.json for the first moments of the next start, and the place where the shared colour
+//! is settled (technical design 15.2, 15.5).
+
+use std::collections::HashSet;
+use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
+
+use serde::Serialize;
+use serde_json::{Value, json};
+use tauri::{AppHandle, Emitter, Manager};
+
+use crate::api::{Api, ApiResult};
+use crate::notes::{self, Colour, Listed, Shade};
+use crate::settings;
+use crate::{color, state, windows};
+
+const FILE: &str = "notes.json";
+const POLL: Duration = Duration::from_secs(30);
+/// A focus event is not a reason to ask again right after an answer.
+const MIN_GAP: Duration = Duration::from_secs(5);
+
+/// A note as Andy lists it.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Entry {
+    pub uid: String,
+    pub title: String,
+    pub version: u64,
+    pub updated_at: Option<String>,
+    pub device: Option<String>,
+}
+
+/// What a window is told after each round.
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Round {
+    /// The last answer: 200, 304, 0 for no answer, or the error's status.
+    pub status: u16,
+    pub notes: Vec<Entry>,
+}
+
+#[derive(Default)]
+struct Known {
+    etag: Option<String>,
+    notes: Vec<Entry>,
+    /// The list had a `color` field, so this Andy stores colours.
+    colors: bool,
+    /// Counts colour picks and sends: a list asked for before the last one is not trusted.
+    epoch: u64,
+    asked_at: Option<Instant>,
+    busy: bool,
+    /// Notes whose colour is on its way to Andy.
+    sending: HashSet<String>,
+}
+
+#[derive(Default)]
+pub struct List {
+    inner: Mutex<Known>,
+}
+
+impl List {
+    fn lock(&self) -> MutexGuard<'_, Known> {
+        self.inner.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub fn entries(&self) -> Vec<Entry> {
+        self.lock().notes.clone()
+    }
+
+    /// A note this computer deleted is gone from the list now, not at the next round.
+    pub fn remove(&self, uid: &str) {
+        self.lock().notes.retain(|entry| entry.uid != uid);
+    }
+}
+
+fn text_of(entry: &Value, key: &str) -> Option<String> {
+    entry.get(key)?.as_str().map(str::to_owned)
+}
+
+/// The notes of a list reply; `None` when it is not Andy's list.
+fn entries_of(body: &serde_json::Map<String, Value>) -> Option<Vec<Entry>> {
+    let mut entries = Vec::new();
+    for note in body.get("notes")?.as_array()? {
+        let uid = text_of(note, "uid").filter(|uid| notes::is_uid(uid))?;
+        entries.push(Entry {
+            title: text_of(note, "title").unwrap_or_default(),
+            version: note.get("version")?.as_u64()?,
+            updated_at: text_of(note, "updated_at"),
+            device: text_of(note, "device"),
+            uid,
+        });
+    }
+    Some(entries)
+}
+
+/// What the list says about a note's colour.
+fn listed_color<'a>(body: &'a serde_json::Map<String, Value>, uid: &str) -> Listed<'a> {
+    let note = body
+        .get("notes")
+        .and_then(Value::as_array)
+        .and_then(|notes| {
+            notes
+                .iter()
+                .find(|note| note.get("uid") == Some(&json!(uid)))
+        });
+    match note.and_then(|note| note.get("color")) {
+        None => Listed::Nothing,
+        Some(Value::Null) => Listed::Unset,
+        Some(Value::String(name)) => Listed::Named(name),
+        // A value that is neither: treated like an Andy that does not store colours.
+        Some(_) => Listed::Nothing,
+    }
+}
+
+fn has_color_field(body: &serde_json::Map<String, Value>) -> bool {
+    body.get("notes")
+        .and_then(Value::as_array)
+        .is_some_and(|notes| {
+            notes.iter().all(|note| {
+                note.get("color")
+                    .is_some_and(|c| c.is_string() || c.is_null())
+            })
+        })
+}
+
+fn shade_of(note: &settings::NoteSettings) -> Shade {
+    Shade {
+        name: note.color.clone(),
+        pending: note.color_pending,
+    }
+}
+
+/// What the notes window and the tray list: Andy's notes, and notes only this computer has.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Row {
+    pub uid: String,
+    pub title: String,
+    pub color: String,
+    pub unsent: bool,
+    pub open: bool,
+}
+
+/// The first non-blank line, cut to 60 characters, as Andy makes its titles.
+pub fn title_of(text: &str) -> String {
+    text.lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty())
+        .map(|line| line.chars().take(60).collect())
+        .unwrap_or_default()
+}
+
+/// What a note's local file says: its text and whether it is waiting to be sent.
+pub fn local_note(app: &AppHandle, uid: &str) -> Option<(String, bool)> {
+    let json = state::saved(app, &notes::file_of(uid)?)?;
+    let value: Value = serde_json::from_str(&json).ok()?;
+    let text = value.get("text")?.as_str()?.to_owned();
+    let dirty = value.get("dirty")?.as_bool()?;
+    Some((text, dirty))
+}
+
+/// One row for each note, newest change first as Andy lists them, then those only here.
+pub fn rows(app: &AppHandle) -> Vec<Row> {
+    let settings = settings::store(app).get();
+    let listed = app.state::<List>().entries();
+    let row = |uid: &str, title: String| {
+        let local = local_note(app, uid);
+        let note = settings.note(uid);
+        Row {
+            uid: uid.to_owned(),
+            title: match &local {
+                Some((text, true)) if !text.trim().is_empty() => title_of(text),
+                _ => title,
+            },
+            color: settings.view(uid).color,
+            unsent: local.is_some_and(|(text, dirty)| dirty && !text.trim().is_empty()),
+            open: note.open,
+        }
+    };
+    let mut rows: Vec<Row> = listed
+        .iter()
+        .map(|entry| row(&entry.uid, entry.title.clone()))
+        .collect();
+    for uid in settings.notes.keys() {
+        if !listed.iter().any(|entry| &entry.uid == uid)
+            && let Some((text, true)) = local_note(app, uid)
+            && !text.trim().is_empty()
+        {
+            rows.push(row(uid, title_of(&text)));
+        }
+    }
+    rows
+}
+
+fn store_list(app: &AppHandle, etag: &Option<String>, entries: &[Entry]) {
+    let json = json!({ "schema": 1, "etag": etag, "notes": entries }).to_string();
+    if let Err(error) = state::write_file(app, FILE, &json) {
+        eprintln!("could not save the list of notes: {error}");
+    }
+}
+
+/// The list as it was at the last run, for the first moments before Andy answers.
+pub fn load(app: &AppHandle) -> List {
+    let list = List::default();
+    if let Some(json) = state::saved(app, FILE)
+        && let Ok(value) = serde_json::from_str::<Value>(&json)
+        && let Some(body) = value.as_object()
+        && let Some(entries) = entries_of(body)
+    {
+        // The ETag is not taken back: the first question gets the whole list.
+        list.lock().notes = entries;
+    }
+    list
+}
+
+fn tell(app: &AppHandle, status: u16) {
+    let round = Round {
+        status,
+        notes: app.state::<List>().entries(),
+    };
+    let _ = app.emit("list-changed", round);
+}
+
+/// Asks for the list now, unless one question is under way or was just answered.
+pub async fn poll(app: &AppHandle, force: bool) {
+    let epoch = {
+        let list = app.state::<List>();
+        let mut known = list.lock();
+        let recent = known.asked_at.is_some_and(|at| at.elapsed() < MIN_GAP);
+        if known.busy || (recent && !force) {
+            return;
+        }
+        known.busy = true;
+        known.asked_at = Some(Instant::now());
+        known.epoch
+    };
+    let api = app.state::<Api>();
+    let etag = app.state::<List>().lock().etag.clone();
+    let result = api.list(etag.as_deref()).await;
+    let status = match &result {
+        Ok(result) => settle(app, epoch, result).await,
+        // Not connected, or the keychain could not be read.
+        Err(_) => 0,
+    };
+    app.state::<List>().lock().busy = false;
+    tell(app, status);
+    send_pending(app).await;
+}
+
+/// Takes in an answer; returns the status to report.
+async fn settle(app: &AppHandle, epoch: u64, result: &ApiResult) -> u16 {
+    if result.status != 200 {
+        return result.status;
+    }
+    let Some(body) = result.body.as_ref() else {
+        return 0;
+    };
+    let Some(entries) = entries_of(body) else {
+        // A 200 that is not Andy's list, such as a sign-in page of a network.
+        return 0;
+    };
+    let colors = has_color_field(body);
+    let list = app.state::<List>();
+    let current = {
+        let mut known = list.lock();
+        known.colors = colors;
+        // Never from a list that was asked for before the last pick or send.
+        let current = known.epoch == epoch;
+        if current {
+            known.etag = result.etag.clone();
+            known.notes = entries.clone();
+        }
+        current
+    };
+    if current {
+        store_list(app, &result.etag, &entries);
+        if colors {
+            take_colors(app, body, &entries);
+        }
+    }
+    200
+}
+
+/// Shows the listed colours, for each note that has no pick of its own waiting.
+fn take_colors(app: &AppHandle, body: &serde_json::Map<String, Value>, entries: &[Entry]) {
+    let store = settings::store(app);
+    for entry in entries {
+        let settings = store.get().note(&entry.uid);
+        let mut shade = shade_of(&settings);
+        let listed = listed_color(body, &entry.uid);
+        let kept = shade.clone();
+        let action = notes::reconcile(&mut shade, listed, color::is_known);
+        if shade == kept && action == Colour::Keep {
+            continue;
+        }
+        let view = store.update(app, &entry.uid, |note| {
+            note.color = shade.name.clone();
+            note.color_pending = shade.pending;
+        });
+        if matches!(action, Colour::Take(_)) {
+            windows::apply_view(app, &entry.uid, &view);
+        }
+    }
+}
+
+/// Sends the colours picked here that Andy has not got, for notes that are on its list.
+pub async fn send_pending(app: &AppHandle) {
+    let wanted: Vec<(String, String)> = {
+        let list = app.state::<List>();
+        let known = list.lock();
+        if !known.colors {
+            return;
+        }
+        let settings = settings::store(app).get();
+        known
+            .notes
+            .iter()
+            .filter(|entry| !known.sending.contains(&entry.uid))
+            .filter_map(|entry| {
+                let note = settings.note(&entry.uid);
+                (note.color_pending)
+                    .then(|| note.color.map(|name| (entry.uid.clone(), name)))
+                    .flatten()
+            })
+            .collect()
+    };
+    for (uid, name) in wanted {
+        send_one(app, &uid, &name).await;
+    }
+}
+
+async fn send_one(app: &AppHandle, uid: &str, name: &str) {
+    let list = app.state::<List>();
+    if !list.lock().sending.insert(uid.to_owned()) {
+        return;
+    }
+    let result = app.state::<Api>().set_color(uid, name).await;
+    {
+        let mut known = list.lock();
+        known.sending.remove(uid);
+        known.epoch += 1;
+    }
+    let Ok(result) = result else { return };
+    let drop_it = matches!(result.status, 404 | 410 | 422);
+    if result.status != 200 && !drop_it {
+        // Kept for the next round: Andy may be restarting.
+        return;
+    }
+    // A pick made while this one was on its way stays pending, and goes next.
+    let store = settings::store(app);
+    store.update(app, uid, |note| {
+        if drop_it || note.color.as_deref() == Some(name) {
+            note.color_pending = false;
+        }
+    });
+    if store.get().note(uid).color_pending {
+        Box::pin(send_one(
+            app,
+            uid,
+            name_now(app, uid).as_deref().unwrap_or(name),
+        ))
+        .await;
+    }
+}
+
+fn name_now(app: &AppHandle, uid: &str) -> Option<String> {
+    settings::store(app).get().note(uid).color
+}
+
+/// A colour was picked on this computer. It shows at once; this keeps it and sends it.
+pub fn picked(app: &AppHandle, uid: &str, name: &str) -> settings::View {
+    app.state::<List>().lock().epoch += 1;
+    let view = settings::store(app).update(app, uid, |note| {
+        note.color = Some(name.to_owned());
+        note.color_pending = true;
+    });
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move { send_pending(&app).await });
+    view
+}
+
+/// The connection was saved. A first connection opens the main note; another address means
+/// another set of notes; the same address with a new token only restarts the engines.
+pub fn connection_changed(app: &AppHandle, before: Option<&str>, after: &str) {
+    if before == Some(after) {
+        app.state::<List>().lock().etag = None;
+        let _ = app.emit("connection-changed", ());
+    } else {
+        *app.state::<List>().lock() = Known::default();
+        if before.is_none() {
+            let _ = windows::open_note(app, notes::MAIN);
+        } else {
+            windows::reset_for_new_server(app);
+        }
+    }
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move { poll(&app, true).await });
+}
+
+/// Starts the 30 s rounds.
+pub fn start(app: &AppHandle) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        loop {
+            poll(&app, false).await;
+            tokio::time::sleep(POLL).await;
+        }
+    });
+}
+
+/// True when connecting to this address would set aside text that was never sent: another
+/// server than the saved one, and a note with unsent text.
+#[tauri::command]
+pub fn would_set_aside(app: AppHandle, api: tauri::State<'_, Api>, address: String) -> bool {
+    let Ok(address) = crate::api::check_address(&address) else {
+        return false;
+    };
+    if api.server_url().ok().as_deref() == Some(address.as_str()) {
+        return false;
+    }
+    settings::store(&app).get().notes.keys().any(|uid| {
+        local_note(&app, uid).is_some_and(|(text, dirty)| dirty && !text.trim().is_empty())
+    })
+}
+
+/// The rows, for the notes window.
+#[tauri::command]
+pub fn list_notes(app: AppHandle) -> Vec<Row> {
+    rows(&app)
+}
+
+/// A window gained the focus, or the network is back.
+#[tauri::command]
+pub async fn refresh_list(app: AppHandle) {
+    poll(&app, true).await;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn body(json: &str) -> serde_json::Map<String, Value> {
+        serde_json::from_str::<Value>(json)
+            .unwrap()
+            .as_object()
+            .unwrap()
+            .clone()
+    }
+
+    #[test]
+    fn a_title_is_the_first_line_cut_to_sixty() {
+        assert_eq!(title_of("\n  \n  hello \nworld"), "hello");
+        assert_eq!(title_of(""), "");
+        assert_eq!(title_of(&"é".repeat(70)).chars().count(), 60);
+    }
+
+    #[test]
+    fn the_list_is_read_with_its_colour_field() {
+        let list = body(
+            r#"{"notes":[
+                {"uid":"main","title":"hi","version":3,"updated_at":"2026-12-11 10:00:00","device":"windows","color":null},
+                {"uid":"a-1","title":"","version":1,"updated_at":null,"device":null,"color":"pink"}]}"#,
+        );
+        let entries = entries_of(&list).unwrap();
+        assert_eq!(entries.len(), 2);
+        assert_eq!(entries[0].version, 3);
+        assert_eq!(entries[1].device, None);
+        assert!(has_color_field(&list));
+        assert_eq!(listed_color(&list, "main"), Listed::Unset);
+        assert_eq!(listed_color(&list, "a-1"), Listed::Named("pink"));
+        assert_eq!(listed_color(&list, "gone"), Listed::Nothing);
+    }
+
+    #[test]
+    fn an_andy_without_colours_is_noticed() {
+        let list = body(r#"{"notes":[{"uid":"main","title":"","version":1}]}"#);
+        assert!(!has_color_field(&list));
+        assert_eq!(listed_color(&list, "main"), Listed::Nothing);
+        // A list with no notes at all shows nothing either way.
+        assert!(has_color_field(&body(r#"{"notes":[]}"#)));
+    }
+
+    #[test]
+    fn a_reply_that_is_not_the_list_is_refused() {
+        assert!(entries_of(&body(r#"{"notes":"none"}"#)).is_none());
+        assert!(entries_of(&body(r#"{"notes":[{"uid":"Bad Uid","version":1}]}"#)).is_none());
+        assert!(entries_of(&body(r#"{"notes":[{"uid":"main"}]}"#)).is_none());
+        assert!(entries_of(&body(r#"{"content":"x","version":1}"#)).is_none());
+    }
+}

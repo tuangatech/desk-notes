@@ -1,6 +1,6 @@
 # DeskNotes: Technical Design
 
-**Status:** build steps 1 to 7 done, v0.2.0 released on 2026-12-11 (v0.1.0 working on Windows); not yet tried on macOS; multiple notes designed (section 15), not built · **Last updated:** 2026-12-11
+**Status:** build steps 1 to 7 done, v0.2.0 released on 2026-12-11 (v0.1.0 working on Windows); not yet tried on macOS; several notes built (section 15), snapping not yet built · **Last updated:** 2026-12-11
 
 Related: [functional spec](01-functional-spec.md) · [Andy sticky spec](03-andy-spec.md)
 
@@ -415,9 +415,9 @@ Done 2026-12-10 by reading Andy's `webapp/auth.py`, `webapp/main.py` and `webapp
 |---|---|
 | Owner | Long, unique web password; two-factor sign-in on Railway and GitHub; BitLocker and FileVault on |
 
-## 15. Multiple notes (designed, not built)
+## 15. Multiple notes (built, except snapping)
 
-What it does: [functional spec, section 13](01-functional-spec.md#13-multiple-notes-designed-not-built). Server: [Andy spec, section 13](03-andy-spec.md#13-multiple-notes-v12), built in Andy (v1.2). Sections 1 to 14 describe the app with one note.
+What it does: [functional spec, section 13](01-functional-spec.md#13-multiple-notes-snapping-not-built). Server: [Andy spec, section 13](03-andy-spec.md#13-multiple-notes-v12), built in Andy (v1.2). Sections 1 to 14 describe the app with one note.
 
 **Deploy Andy first.** Andy with section 13 must be running on Railway before a desktop build that makes these calls is installed. It is: on 2026-12-11 the live server answered an unsigned `GET /api/sticky/notes` with a JSON `401`, as only v1.2 does (the calls were not tried with the token). The colour change (v1.3, `color` in the list and `PATCH`) was deployed the same day; Andy's Railway deployment of its commit succeeded, and the calls were tried against a local copy only. An older Andy does not accept the token on `/api/sticky/notes…` and redirects to `/login`. `connect` then refuses it, but an app already connected does not run `connect` again after an upgrade: it would neither save nor receive anything.
 
@@ -542,6 +542,8 @@ Changes to `sync.ts`:
 
 Whether a hidden web view keeps its timers and receives events on time, above all on macOS. It matters for a closed note that is still retrying. If it does not hold, the engines move into one hidden window and the note windows only show text; that is a different build, so it is settled before any other step. Memory for each extra window is not measured either.
 
+**Result on Windows (2026-12-11, N1).** A throwaway Tauri 2 app (WebView2) with a visible window and a second one created hidden, both hidden from minute 1 to minute 8: a 1 s `setInterval` and a chain of `setTimeout`s ran every 1000 ms (largest gap 1039 ms) for more than 6 minutes, with no throttling after 5 minutes, and `document.visibilityState` stayed `visible`. Events sent from Rust arrived within 38 ms. So every note window keeps its own engine, as designed. **macOS is not measured**: WKWebView may treat a hidden window differently, so repeat the probe on a Mac before the first Mac release with several notes; the fallback is the one above.
+
 ### 15.8 Security
 
 - The token can now create and soft delete notes, and, with the colour change, recolour them. It cannot delete forever. Andy accepts it on `/api/sticky`, `/api/sticky/notes` and `/api/sticky/notes/{uid}` only.
@@ -553,12 +555,16 @@ After step 7.
 
 | Step | Content | Done when |
 |---|---|---|
-| N1 | Try a second and a hidden window (15.7) | Timers and events measured on Windows; macOS when a Mac is at hand |
-| N2 | Rust: files for each note, new calls, list poll, shared rules, shared colour. The list's `if_none_match` is a string (today `Option<u64>` in `api.rs`) and its `ETag` header is read | `cargo test`, with cases for the shared rules, uid check, file per window, a hex `ETag` sent back unchanged and the colour rules of 15.5 |
-| N3 | Sync engine changes. `notNow` in `sync.ts` treats every `404` as retry: `404 no such note` must count as gone, like `410`, in polls and pushes. A `created_here` note has to be sent although its `base_version` is 0 (`pushOnce` returns early on that today) | vitest: listed versions, `410`, both kinds of `404`, `409`, `created_here` including a `version: 0` reply |
-| N4 | Note windows, header, tray, start and quit, move from one note | The existing note keeps its text, place and colour |
-| N5 | **All notes**, Settings moved, delete | Works against the stand-in server |
-| N6 | Against a local Andy with section 13 | [Checklist 13.11](01-functional-spec.md#1311-acceptance-checklist) passes |
-| N7 | Snapping (15.1) | Unit tests pass; checked by hand on Windows at two scalings, and on a Mac when one is at hand |
+| N1 (done) | Try a second and a hidden window (15.7) | Timers and events measured on Windows; macOS when a Mac is at hand |
+| N2 (done) | Rust: files for each note, new calls, list poll, shared rules, shared colour. The list's `if_none_match` is a string (today `Option<u64>` in `api.rs`) and its `ETag` header is read | `cargo test`, with cases for the shared rules, uid check, file per window, a hex `ETag` sent back unchanged and the colour rules of 15.5 |
+| N3 (done) | Sync engine changes. `notNow` in `sync.ts` treats every `404` as retry: `404 no such note` must count as gone, like `410`, in polls and pushes. A `created_here` note has to be sent although its `base_version` is 0 (`pushOnce` returns early on that today) | vitest: listed versions, `410`, both kinds of `404`, `409`, `created_here` including a `version: 0` reply |
+| N4 (done) | Note windows, header, tray, start and quit, move from one note | The existing note keeps its text, place and colour |
+| N5 (done) | **All notes**, Settings moved, delete | Works against the stand-in server |
+| N6 (partly) | Against a local Andy with section 13 | [Checklist 13.11](01-functional-spec.md#1311-acceptance-checklist) passes |
+| N7 (not built) | Snapping (15.1) | Unit tests pass; checked by hand on Windows at two scalings, and on a Mac when one is at hand |
 
 The stand-in server needs the new routes for N5. N6 needs a local Andy at v1.3 (colour change). N7 needs only N4, so it need not wait for N6; its checklist items are then run on their own.
+
+**Status (2026-12-11).** N1 to N5 are built; vitest, `cargo test`, clippy and `npm run build` pass. N6 was run by hand against a local Andy, in a debug build with its own keychain entry and data folder (`DESKNOTES_PROFILE=<name>` and `tauri dev --config '{"identifier":"com.andy.desknotes.<name>"}'`): connect, a second note made, saved and coloured, delete from All notes, a note deleted on the server closing its window within a poll, a colour set elsewhere arriving, restart with the notes restored. Not yet checked: the rest of checklist 13.11 (pin and place per note, text size across windows, Quit with unsent text, offline start), anything on a Mac, two real computers, and the live Andy. N7 (snapping) is not built.
+
+**Lesson from the run.** A Tauri command that makes a window must be `async`: a synchronous one waits on the thread that has to make the window, and the new window never loads on Windows.

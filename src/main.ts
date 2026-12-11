@@ -1,32 +1,49 @@
+// A note window: one note, its header, and its sync engine.
+
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
 import {
-  appVersion,
-  colorServer,
-  desktop,
   files,
-  onOpenSettings,
-  onPinned,
-  onQuitRequested,
-  openReleases,
+  flushed,
+  newNote,
+  noteDeleted,
+  noteState,
+  noteUid,
+  onClosing,
+  onConnectionChanged,
+  onDeleteRequest,
+  onFlush,
+  onFontSize,
+  onList,
+  onNoteState,
+  onOpened,
+  openAllNotes,
   openWeb,
-  paintWindow,
-  quitApp,
+  releaseNote,
   server,
+  setColor,
+  setFontSize,
+  setPinned,
+  start as startOptions,
 } from "./api";
 import { colorPicker } from "./color";
-import { ColorSync } from "./colorsync";
 import { element } from "./dom";
 import { listKeys } from "./editor";
 import { options } from "./options";
-import { PreferenceStore } from "./preferences";
+import { isColor } from "./preferences";
 import { movedCursor } from "./reply";
 import { Session } from "./session";
-import { settingsPage } from "./settings";
 
 const editor = element<HTMLTextAreaElement>("#note");
 const status = element("#status");
+const window_ = getCurrentWindow();
+const uid = noteUid();
 let composing = false;
+/** The note was put away: its window goes as soon as nothing is unsent. */
+let closing = false;
+/** Said in place of the status for a few seconds, such as "20 notes already". */
+let flash: string | null = null;
+let flashTimer: ReturnType<typeof setTimeout> | undefined;
 
 /** Puts text from elsewhere in the editor without moving the cursor away from where it was. */
 function showText(text: string): void {
@@ -37,46 +54,75 @@ function showText(text: string): void {
     movedCursor(value, text, selectionEnd),
   );
   editor.scrollTop = scrollTop;
+  titled();
 }
 
-const session = new Session(files, server, {
-  text: () => editor.value,
-  show: showText,
-  composing: () => composing,
-  setEditable: (editable) => {
-    editor.readOnly = !editable;
-    editor.placeholder = editable ? "Type your note" : "";
-  },
-  status: (message) => {
-    status.textContent = message;
-    status.classList.toggle("link", session.noticeShown);
-    settings.changed();
-  },
-});
+/** The window's name, in the taskbar and Alt+Tab, is the note's first line. */
+function titled(): void {
+  const first = editor.value.split("\n").find((line) => line.trim() !== "");
+  void window_.setTitle(first ? first.trim().slice(0, 60) : "New note").catch(() => {});
+}
 
-const preferences = new PreferenceStore(files);
-const extras = options(preferences, desktop);
+function say(message: unknown): void {
+  flash = message instanceof Error ? message.message : String(message);
+  clearTimeout(flashTimer);
+  flashTimer = setTimeout(() => {
+    flash = null;
+    status.textContent = lastStatus;
+  }, 4_000);
+  status.textContent = flash;
+}
+
+let lastStatus = "";
+
+const session = new Session(
+  files,
+  server,
+  {
+    text: () => editor.value,
+    show: showText,
+    composing: () => composing,
+    setEditable: (editable) => {
+      editor.readOnly = !editable;
+      editor.placeholder = editable ? "Type your note" : "";
+    },
+    status: (message) => {
+      lastStatus = message;
+      status.textContent = flash ?? message;
+      status.classList.toggle("link", session.noticeShown);
+      // A note put away goes once it has nothing left to send.
+      if (closing && session.settled) void releaseNote().catch(() => {});
+    },
+    gone: () => void noteDeleted().catch(() => {}),
+  },
+  { uid, isNew: startOptions().isNew },
+);
+
+const extras = options({ setPinned, setFontSize }, say);
 const colors = colorPicker(
-  preferences,
-  paintWindow,
+  (color) => void setColor(color).catch(say),
   () => editor.focus(),
-  (color) => void colorSync.pick(color),
-);
-const colorSync = new ColorSync(preferences, colorServer, {
-  connected: () => session.connected,
-  changed: () => colors.show(),
-});
-const settings = settingsPage(
-  session,
-  () => {
-    colors.close();
-    extras.opened();
-  },
-  () => editor.focus(),
-  () => colorSync.resume(),
 );
 
-editor.addEventListener("input", () => session.edit());
+const menu = element("#note-menu");
+const deleteRow = element("#delete-row");
+const confirmRow = element("#confirm-row");
+if (uid === "main") deleteRow.hidden = true;
+
+/** Asks, then deletes: the unsent text goes first, and nothing is deleted if that fails. */
+async function deleteThisNote(): Promise<void> {
+  const problem = await session.remove();
+  if (problem !== null) {
+    say(problem);
+    return;
+  }
+  await noteDeleted();
+}
+
+editor.addEventListener("input", () => {
+  session.edit();
+  titled();
+});
 listKeys(editor);
 editor.addEventListener("compositionstart", () => {
   composing = true;
@@ -88,47 +134,94 @@ status.addEventListener("click", () => {
   const backup = session.dismissNotice();
   if (backup !== null) void openWeb(backup).catch(() => {});
 });
-element("#releases").addEventListener("click", () => void openReleases().catch(() => {}));
-element("#open-settings").addEventListener("click", () => settings.open());
 
-// Closing is how the window is hidden: the Rust side cancels the close and hides it.
-element("#hide").addEventListener("click", () => {
+element("#new-note").addEventListener("click", () => void newNote().catch(say));
+element("#all-notes").addEventListener("click", () => {
+  colors.close();
+  void openAllNotes().catch(say);
+});
+deleteRow.addEventListener("click", () => {
+  deleteRow.hidden = true;
+  confirmRow.hidden = false;
+});
+element("#keep").addEventListener("click", () => {
+  confirmRow.hidden = true;
+  deleteRow.hidden = uid === "main";
+});
+element("#delete-yes").addEventListener("click", () => {
+  confirmRow.hidden = true;
+  deleteRow.hidden = uid === "main";
+  colors.close();
+  void deleteThisNote().catch(say);
+});
+
+// Closing is how the note is put away: Rust hides the window and destroys it later.
+const close = () => {
   session.push();
-  void getCurrentWindow().close();
+  void window_.close();
+};
+element("#hide").addEventListener("click", close);
+
+window.addEventListener("keydown", (event) => {
+  if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
+  if (event.key === "n") {
+    event.preventDefault();
+    void newNote().catch(say);
+  } else if (event.key === "w") {
+    event.preventDefault();
+    close();
+  }
 });
 
 window.addEventListener("focus", () => {
-  if (!element("#note-page").hidden) editor.focus();
+  document.body.classList.add("focused");
+  editor.focus();
   session.wake();
-  void colorSync.tick();
 });
 // Leaving the window sends what was typed; this also covers hiding it from the tray or keys.
-window.addEventListener("blur", () => session.push());
+window.addEventListener("blur", () => {
+  document.body.classList.remove("focused");
+  session.push();
+});
 window.addEventListener("online", () => session.wake());
 
-// Left empty if it cannot be read: nothing depends on it.
-void appVersion()
-  .then((version) => {
-    element("#version").textContent = `Version ${version}`;
-  })
-  .catch(() => {});
+function show(view: { color: string; pinned: boolean; font_size: number }): void {
+  extras.show(view);
+  colors.show(isColor(view.color) ? view.color : "blue");
+}
 
 async function start(): Promise<void> {
   // First, so that Quit does not have to wait for the timeout even if loading fails.
-  await onQuitRequested(() => {
-    void session.quit().finally(quitApp);
+  await onFlush(() => {
+    void session.quit().finally(() => void flushed());
   });
-  await onOpenSettings(() => settings.open());
-  await onPinned((pinned) => extras.pinned(pinned));
+  await onNoteState(show);
+  await onFontSize((size) => extras.size(size));
+  await onList((round) => session.listed(round));
+  await onConnectionChanged(() => void session.reconnected());
+  await onDeleteRequest(() => void deleteThisNote().catch(say));
+  await onOpened(() => {
+    closing = false;
+    editor.focus();
+  });
+  await onClosing(() => {
+    closing = true;
+    if (session.isBlankNew) {
+      // Nothing was typed in a note made here: it is thrown away.
+      void noteDeleted().catch(() => {});
+      return;
+    }
+    session.push();
+    if (session.settled) void releaseNote().catch(() => {});
+  });
   // Before the note is shown, so that its size does not jump.
-  await extras.start();
-  colors.show();
-  const firstRun = await session.start();
-  colorSync.start();
-  if (firstRun) settings.open();
-  else editor.focus();
+  await noteState().then(show, say);
+  await session.start();
+  titled();
+  editor.focus();
 }
 
+void menu;
 start().catch(() => {
   status.textContent = "The app did not start properly. Quit it and start it again.";
 });

@@ -1,15 +1,22 @@
-// The connection and the local copy: which note is on screen, whether it can be edited, and
-// the sync engine that goes with it. No DOM or Tauri imports.
+// The connection and the local copy of one note: whether it can be edited, and the sync
+// engine that goes with it. A window has one. No DOM or Tauri imports.
 
 import { type Files, loadNote, type Note, NoteWriter } from "./buffer";
-import { type ApiResult, problem, type ServerNote, serverNote } from "./reply";
+import type { ApiResult, ListRound, ServerNote } from "./reply";
 import { Sync, type SyncServer } from "./sync";
 
 export type Server = SyncServer & {
   /** The saved address, or null. Rejects when the keychain cannot be read. */
   connection(): Promise<string | null>;
-  /** Saves the connection only when the reply is the note. Rejects on a bad address or token. */
-  connect(address: string, token: string): Promise<ApiResult>;
+  /** Deletes this window's note on the server (a soft delete). */
+  delete(): Promise<ApiResult>;
+};
+
+export type NoteOptions = {
+  /** Andy's id for the note; the window's own, never typed by the user. */
+  uid: string;
+  /** Made here a moment ago, so Andy does not have it yet. */
+  isNew: boolean;
 };
 
 export type Screen = {
@@ -19,9 +26,9 @@ export type Screen = {
   composing(): boolean;
   setEditable(editable: boolean): void;
   status(message: string): void;
+  /** Andy no longer has the note and nothing here is unsent: the window goes. */
+  gone(): void;
 };
-
-const origin = (address: string) => address.trim().replace(/\/+$/, "").toLowerCase();
 
 /** How long Quit waits for the last push. */
 const QUIT_PUSH_MS = 2_000;
@@ -40,6 +47,7 @@ export class Session {
     private readonly files: Files,
     private readonly server: Server,
     private readonly screen: Screen,
+    private readonly options: NoteOptions = { uid: "main", isNew: false },
   ) {
     this.writer = new NoteWriter(files, (saved) => {
       this.writeFailed = !saved;
@@ -47,30 +55,32 @@ export class Session {
     });
   }
 
-  /** The address to offer on the Settings page. */
-  get address(): string | null {
-    return this.url ?? this.note?.server_url ?? null;
-  }
-
   get connected(): boolean {
     return this.url !== null;
   }
 
-  /** "none" without a saved connection, otherwise how it is doing. */
-  get health(): "none" | Sync["health"] {
-    if (this.url === null) return "none";
-    return this.sync?.health ?? "ok";
-  }
-
-  /** The editor holds this server's note. Until then nothing typed may replace it. */
+  /** The editor holds this server's note, or a note made here. Until then nothing typed may
+   * replace it. */
   private get editable(): boolean {
+    const note = this.note;
     return (
-      this.url !== null && this.note?.server_url === this.url && this.note.base_version > 0
+      this.url !== null &&
+      note?.server_url === this.url &&
+      (note.base_version > 0 || note.created_here === true)
     );
   }
 
-  /** Resolves to true when no connection was ever set up. */
-  async start(): Promise<boolean> {
+  /** True when this is a note made here that has no text: closing it throws it away. */
+  get isBlankNew(): boolean {
+    return this.note?.created_here === true && this.note.text.trim() === "";
+  }
+
+  /** True when the text has reached Andy, or there is nothing to send. */
+  get settled(): boolean {
+    return !(this.note?.dirty ?? false);
+  }
+
+  async start(): Promise<void> {
     let damaged: boolean;
     try {
       const loaded = await loadNote(this.files);
@@ -79,7 +89,7 @@ export class Session {
     } catch {
       this.message = "Can't read the local copy";
       this.render();
-      return false;
+      return;
     }
     this.screen.show(this.note.text);
     try {
@@ -87,15 +97,18 @@ export class Session {
     } catch {
       this.url = null;
     }
-    const firstRun = this.url === null && this.note.server_url === null;
     if (this.url === null) {
       this.message = damaged ? "Local copy was damaged and set aside" : "Not connected";
       this.render();
-      return firstRun;
+      return;
     }
     try {
       // The app can stop between saving a connection and writing its copy.
       if (this.note.server_url !== this.url) await this.replaceNote(this.url, null);
+      if (this.options.isNew && this.note.base_version === 0 && !this.note.dirty) {
+        this.note.created_here = true;
+        await this.writer.save(this.note);
+      }
       // Shown until something is typed.
       if (damaged) this.message = "Local copy was damaged and set aside";
       this.render();
@@ -105,7 +118,50 @@ export class Session {
       this.message = error instanceof Error ? error.message : String(error);
       this.render();
     }
-    return false;
+  }
+
+  /** Andy's list was asked for. */
+  listed(round: ListRound): void {
+    this.sync?.listed(round, this.options.uid);
+  }
+
+  /**
+   * The connection was saved again: the token may be new, so the engine starts over. The
+   * notes stay as they are.
+   */
+  async reconnected(): Promise<void> {
+    this.stopSync();
+    try {
+      this.url = await this.server.connection();
+    } catch {
+      this.url = null;
+    }
+    this.message = this.url === null ? "Not connected" : "";
+    this.render();
+    if (this.url !== null && this.note?.server_url === this.url) void this.startSync();
+  }
+
+  /**
+   * Resolves to null when the note is gone from Andy (or never was there), and to what to
+   * tell the owner otherwise. Unsent text is sent first.
+   */
+  async remove(): Promise<string | null> {
+    const note = this.note;
+    if (!note) return "Can't read the local copy";
+    if (note.created_here || note.base_version === 0) return null;
+    await this.sync?.push();
+    if (note.dirty) return "Can't delete: the text is not saved yet";
+    let result: ApiResult;
+    try {
+      result = await this.server.delete();
+    } catch {
+      return "Can't delete while offline";
+    }
+    if (result.status === 200) return null;
+    if (result.status === 401) return "Signed out, check token";
+    return result.status === 0 || result.status >= 500
+      ? "Can't delete while offline"
+      : "Can't delete this note";
   }
 
   /** Called on every change in the editor. */
@@ -149,36 +205,6 @@ export class Session {
     await this.writer.flush();
   }
 
-  /** True when connecting to this address would set aside text that was never sent. */
-  wouldSetAside(address: string): boolean {
-    const note = this.note;
-    if (!note || !note.dirty || note.text === "") return false;
-    return note.server_url === null || origin(address) !== note.server_url;
-  }
-
-  /** Resolves to null on success, or to what to tell the owner. Nothing changes on failure. */
-  async connect(address: string, token: string): Promise<string | null> {
-    if (!this.note) return "Can't read the local copy";
-    try {
-      const result = await this.server.connect(address, token);
-      const found = serverNote(result);
-      if (!found) return problem(result);
-      const url = await this.server.connection();
-      if (url === null) return "The connection was not saved";
-      this.stopSync();
-      this.url = url;
-      this.message = "";
-      // Unsent text for this server stays, and the engine sends it.
-      if (!(this.note.server_url === url && this.note.dirty)) await this.replaceNote(url, found);
-      this.render();
-      void this.startSync();
-      return null;
-    } catch (error) {
-      this.render();
-      return error instanceof Error ? error.message : String(error);
-    }
-  }
-
   /**
    * Makes a clean copy for this server: its note, or an empty one still waiting for it.
    * Another server's text, or text typed before there was one, is kept under another name.
@@ -208,6 +234,10 @@ export class Session {
       editor: this.screen,
       save: (note) => void this.writer.save(note),
       changed: () => this.render(),
+      // Rust asks for the list and says when this note's version has moved.
+      pollEvery: null,
+      isMain: this.options.uid === "main",
+      gone: () => this.screen.gone(),
     });
     return this.sync.start();
   }

@@ -1,6 +1,6 @@
 # DeskNotes: Functional Spec
 
-**Status:** build steps 1 to 7 done, v0.2.0 released on 2026-12-11, not yet tried on macOS; multiple notes designed (section 13), not built · **Owner:** Tuan · **Last updated:** 2026-12-11
+**Status:** build steps 1 to 7 done, v0.2.0 released on 2026-12-11, not yet tried on macOS; several notes built (section 13), snapping not yet built · **Owner:** Tuan · **Last updated:** 2026-12-11
 
 Related: [technical design](02-technical-design.md) · [Andy sticky spec](03-andy-spec.md) (the server and its API)
 
@@ -27,11 +27,19 @@ One plain-text note, always at hand on the owner's Windows laptop, Mac and iPhon
 
 ## 4. Scope
 
-**Version 1:** the sticky window, plain-text editing with list helpers, autosave, sync, offline use, conflict notice, Settings page, upgrades by running a newer installer, text size, note colour, tray / menu-bar icon, pin on top, start at login, one running instance.
+**Implemented:**
 
-**Later, only if wanted:** dark mode, opacity, automatic three-way merge, tickable `[ ]` checkboxes.
+- A small frameless note window, always on top (pin on or off), with a tray / menu-bar icon.
+- Plain-text editing with list helpers (bullets, numbers, Tab), and adjustable text size.
+- Autosave, sync with Andy about every 30 seconds, offline use, and a conflict notice with backups.
+- Several notes, each in its own window, up to 20, with an **All notes** window to list, open and delete them ([section 13](#13-multiple-notes-snapping-not-built)).
+- Note colours, including a dark one (charcoal), shared between computers through Andy.
+- A Settings page: Andy address and token, start at login, version and a link to releases.
+- Start at login, one running instance, and upgrades by running a newer installer.
 
-**Next, designed and not built:** several notes, each in its own window ([section 13](#13-multiple-notes-designed-not-built)).
+**Next, designed and not built:** snapping a note to another note or a screen edge ([13.2](#132-note-window)).
+
+**Later, only if wanted:** opacity, automatic three-way merge, tickable `[ ]` checkboxes.
 
 **Not planned:** a title field, markdown or rich text, real-time push, history browsing in the app, a native iOS app.
 
@@ -233,9 +241,9 @@ Confirmed with the owner on 2026-12-10.
 | Settings with several notes | In one **All notes** window, not on each note |
 | Snapping | When a note is let go, not while dragging; snapped notes move on their own (13.2) |
 
-## 13. Multiple notes (designed, not built)
+## 13. Multiple notes (snapping not built)
 
-Sections 1 to 12 describe the app with one note. This section says what changes. It needs [section 13 of the Andy spec](03-andy-spec.md#13-multiple-notes-v12), which Andy has built (v1.2) and the live server runs. Sharing colours needs [section 13.7 of the Andy spec](03-andy-spec.md#137-colour-per-note-v13) (v1.3), which Andy has built and the live server runs; against an older Andy, colours stay on each computer. How the app will be built: [technical design, section 15](02-technical-design.md#15-multiple-notes-designed-not-built).
+Sections 1 to 12 describe the app with one note. This section says what changes. It needs [section 13 of the Andy spec](03-andy-spec.md#13-multiple-notes-v12), which Andy has built (v1.2) and the live server runs. Sharing colours needs [section 13.7 of the Andy spec](03-andy-spec.md#137-colour-per-note-v13) (v1.3), which Andy has built and the live server runs; against an older Andy, colours stay on each computer. How the app will be built: [technical design, section 15](02-technical-design.md#15-multiple-notes-built-except-snapping).
 
 ### 13.1 Notes
 

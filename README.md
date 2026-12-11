@@ -8,12 +8,16 @@ One plain-text note that stays on top of your windows and stays the same on your
 
 ## What it does
 
-- A small note window, pinned on top, with a tray / menu-bar icon.
+- Small note windows that stay on top (pin on or off), with a tray / menu-bar icon.
+- Several notes, up to 20, each in its own window. **+** or Ctrl+N makes a new one; **All notes** lists, opens and deletes them. The first line names a note.
+- Each note has its own colour (seven, including a dark one), shared with your other computers through Andy, and its own pin and place.
 - Saves by itself while you type and syncs within about 30 seconds.
 - Keeps working offline and sends your text later.
 - If two devices edit at once, the replaced text is kept as a backup you can restore.
 - Bullets and numbered lists continue on Enter.
 - The text size is adjustable.
+- Settings (Andy address and token, start at login) are in the **All notes** window.
+- Not built yet: snapping notes to each other and to the screen edges.
 
 ## Install on Windows
 
@@ -49,9 +53,9 @@ The app has no disconnect button. To take the token off a computer, delete the `
 
 ## Settings
 
-Open them with the gear button or from the tray menu: start at login (off by default), always on top (on by default), Andy address and token (**Connect** once you have typed one), the version and a link to the releases. The back arrow or Esc returns to the note.
+Open them with the gear button in the **All notes** window or from the tray menu: start at login (off by default), Andy address and token (**Connect** once you have typed one), the version and a link to the releases. The back arrow or Esc returns to the list.
 
-**⋯** in the header changes the note's colour. It is remembered on that computer.
+**⋯** in a note's header changes its colour and opens **All notes**. The colour is saved in Andy, so every computer shows it.
 
 ## Shortcuts
 
@@ -59,6 +63,8 @@ Open them with the gear button or from the tray menu: start at login (off by def
 |---|---|
 | Ctrl / Cmd with + or − | Bigger or smaller text |
 | Ctrl / Cmd with 0 | Default text size |
+| Ctrl / Cmd with N | New note |
+| Ctrl / Cmd with W | Close (put away) the note |
 
 **Open backups** in the tray menu opens the page where replaced text can be restored.
 
