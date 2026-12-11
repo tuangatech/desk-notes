@@ -3,6 +3,8 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { Files } from "../src/buffer";
+import { ColorSync, type ColorServer } from "../src/colorsync";
+import { PreferenceStore } from "../src/preferences";
 import type { ApiResult } from "../src/reply";
 import { type Server, Session } from "../src/session";
 
@@ -96,4 +98,64 @@ describe.skipIf(!url || !token)("against a local Andy", () => {
     a.session.wake();
     await vi.waitFor(() => expect(a.screen.value).toBe("B, written offline"));
   }, 20_000);
+});
+
+/** The color calls of the Rust commands, with `fetch`. */
+const colorServer: ColorServer = {
+  list: async (etag) => {
+    const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
+    if (etag) headers["If-None-Match"] = etag;
+    const response = await fetch(`${url}/api/sticky/notes`, { headers });
+    const body = response.status === 304 ? null : await response.json();
+    return {
+      status: response.status,
+      retryAfter: null,
+      etag: response.headers.get("etag"),
+      body: body as Record<string, unknown> | null,
+    };
+  },
+  setColor: async (color) => {
+    const response = await fetch(`${url}/api/sticky/notes/main`, {
+      method: "PATCH",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ color }),
+    });
+    return { status: response.status, retryAfter: null, body: await response.json() };
+  },
+};
+
+/** One laptop's settings.json and its color sync, at its own pace. */
+async function colorLaptop(saved: object | null) {
+  const disk = { text: saved ? JSON.stringify({ schema: 1, ...saved }) : null };
+  const files: Files = {
+    read: async () => disk.text,
+    write: async (_, text) => {
+      disk.text = text;
+    },
+    setAside: async () => {},
+  };
+  const preferences = new PreferenceStore(files);
+  await preferences.load();
+  let time = 0;
+  const sync = new ColorSync(preferences, colorServer, { connected: () => true, changed: () => {} }, () => (time += 60_000));
+  return { preferences, sync };
+}
+
+describe.skipIf(!url || !token)("a shared color, against a local Andy", () => {
+  it("shows on the other laptop and is the first one's when nobody picked", async () => {
+    expect(url).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
+    const a = await colorLaptop({ color: "yellow" });
+    const b = await colorLaptop({ color: "gray" });
+    await a.sync.tick();
+    await b.sync.tick();
+    // Whichever was first has set it, or it was set by an earlier run: both now agree.
+    expect(b.preferences.current.color).toBe(a.preferences.current.color);
+
+    const picked = a.preferences.current.color === "purple" ? "green" : "purple";
+    await a.sync.pick(picked);
+    await vi.waitFor(() => expect(a.preferences.current.color_pending).toBe(false));
+    await b.sync.tick();
+    await vi.waitFor(() => expect(b.preferences.current.color).toBe(picked));
+    expect(b.preferences.current.color_pending).toBe(false);
+  });
 });

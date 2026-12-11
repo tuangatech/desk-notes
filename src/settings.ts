@@ -13,7 +13,13 @@ const HEALTH: Record<Session["health"], string> = {
   locked: "Locked for now",
 };
 
-export function settingsPage(session: Session, onOpen: () => void, onClose: () => void) {
+export function settingsPage(
+  session: Session,
+  onOpen: () => void,
+  onClose: () => void,
+  /** A connection was saved: its address or token may be new. */
+  onConnected: () => void,
+) {
   const page = element("#settings");
   const note = element("#note-page");
   const form = element<HTMLFormElement>("#connect-form");
@@ -103,7 +109,10 @@ export function settingsPage(session: Session, onOpen: () => void, onClose: () =
       connecting = false;
       render();
       message.textContent = problem ?? "";
-      if (problem === null) close();
+      if (problem === null) {
+        onConnected();
+        close();
+      }
     });
   });
 

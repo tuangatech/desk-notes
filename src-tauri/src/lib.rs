@@ -45,6 +45,8 @@ pub fn run() {
             api::connection,
             api::sticky_get,
             api::sticky_put,
+            api::sticky_list,
+            api::sticky_color,
         ])
         .setup(|app| {
             tray::create(app)?;

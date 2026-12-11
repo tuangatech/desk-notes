@@ -7,6 +7,9 @@ use tauri::{AppHandle, Manager};
 use crate::{state, window};
 
 /// The note area of each color in src/styles.css. Blue is also in tauri.conf.json.
+///
+/// The names are what Andy stores, so each is 1 to 20 lowercase letters (Andy spec 13.7): a
+/// new color is `darkblue`, not `dark-blue`. The list is in src/preferences.ts too.
 const PAPERS: [(&str, u32); 7] = [
     ("yellow", 0xfff7c6),
     ("green", 0xe2f6dc),
@@ -73,6 +76,14 @@ mod tests {
             let block = styles.split_once(&selector).expect(name).1;
             let value = block.split_once("--paper: #").expect(name).1;
             assert_eq!(value[..6], format!("{rgb:06x}"), "{name}");
+        }
+    }
+
+    #[test]
+    fn the_names_are_what_andy_accepts() {
+        for (name, _) in PAPERS {
+            assert!((1..=20).contains(&name.len()), "{name}");
+            assert!(name.bytes().all(|byte| byte.is_ascii_lowercase()), "{name}");
         }
     }
 

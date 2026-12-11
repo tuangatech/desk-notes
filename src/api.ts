@@ -8,6 +8,7 @@ import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
 import type { Files } from "./buffer";
 import type { Desktop } from "./options";
 import type { ApiResult } from "./reply";
+import type { ColorServer } from "./colorsync";
 import type { Server } from "./session";
 
 export const files: Files = {
@@ -21,6 +22,11 @@ export const server: Server = {
   connect: (address, token) => invoke<ApiResult>("connect", { serverUrl: address, token }),
   get: (ifNoneMatch) => invoke<ApiResult>("sticky_get", { ifNoneMatch }),
   put: (content, baseVersion) => invoke<ApiResult>("sticky_put", { content, baseVersion }),
+};
+
+export const colorServer: ColorServer = {
+  list: (ifNoneMatch) => invoke<ApiResult>("sticky_list", { ifNoneMatch }),
+  setColor: (color) => invoke<ApiResult>("sticky_color", { color }),
 };
 
 export const desktop: Desktop = {

@@ -1,13 +1,13 @@
 # Sticky Note — Spec
 
-**Status:** v1.2 — built, including note history (marked v1.1 below) and multiple notes (section 13); the page's save, poll, conflict, offline-draft and signed-out paths were checked in a real browser  
+**Status:** v1.3 — built, including note history (marked v1.1 below), multiple notes (section 13) and a shared colour per note (section 13.7); the page's save, poll, conflict, offline-draft and signed-out paths were checked in a real browser  
 **Owner:** Tuan · **Last updated:** 2026-12-11
 
 ---
 
 ## 1. Purpose and decisions
 
-Plain-text notes (up to 20, v1.2) that live in Andy and are shown in sticky-note windows on the owner's Windows and Mac laptops (a separate desktop app, in its own repo) and on a web page in the web viewer (including the iPhone). Andy is only the storage and the API.
+Plain-text notes (up to 20, v1.2, each with a shared colour, v1.3) that live in Andy and are shown in sticky-note windows on the owner's Windows and Mac laptops (a separate desktop app, in its own repo) and on a web page in the web viewer (including the iPhone). Andy is only the storage and the API.
 
 | Decision | Choice |
 |---|---|
@@ -222,7 +222,7 @@ Limits to know: iOS may discard a suspended tab from memory, which is why the dr
 | Concern | Measure |
 |---|---|
 | API token (desktop app) | The sticky app is not a browser, so it cannot use the cookie login. Instead it gets its own long random password, `STICKY_API_TOKEN` (at least 32 characters, e.g. `python -c "import secrets; print(secrets.token_urlsafe(32))"`), set once as a Railway variable and pasted once into the app, which keeps it in the Windows Credential Manager / macOS Keychain and sends `Authorization: Bearer <token>` with every request. Both laptops use the same token. It is separate from `WEB_APP_PASSWORD`; to revoke it, change the Railway variable. The iPhone page does not use it (it uses the login cookie) |
-| Scope | The token is accepted **only** on exactly `/api/sticky`, `/api/sticky/notes` and `/api/sticky/notes/{uid}` (section 13.3). On any other path (or a look-alike such as `/api/sticky/x`) the middleware ignores it and the normal login redirect applies |
+| Scope | The token is accepted **only** on exactly `/api/sticky`, `/api/sticky/notes` and `/api/sticky/notes/{uid}` (section 13.3), for any method there. On any other path (or a look-alike such as `/api/sticky/x`) the middleware ignores it and the normal login redirect applies |
 | Unset or short token | Bearer auth is off when `STICKY_API_TOKEN` is missing, empty or **shorter than 32 characters** (nothing matches, not even an empty header); a short value logs a warning at startup. Cookie login still works. Andy still starts |
 | Comparison | `hmac.compare_digest` |
 | Brute force | 5 wrong tokens from one address lock the **API** for that address for 15 minutes (`429` with `Retry-After`). It is a **separate counter** from `/login`: a laptop with an old token must never lock the owner out of the website, and password failures never block the sticky app. Only a *wrong* `Authorization` header counts, not a signed-out request without one, and a valid login session is never blocked |
@@ -322,6 +322,8 @@ Also: after a large secret is removed from the note and the copies are deleted, 
 | `tests/test_features.py` | create (and a repeated create), list order and `ETag`/`304`, titles, the 20-note cap and revival above it, `410` and `404`, blank saves to unknown uids, repeated delete, `main` refused, history kept per note, restore into the right note, web list and note pages, restore and delete forever, migration 022 on a v1.1 database run three times |
 | `tests/test_security.py` | the new paths answer anonymous calls with JSON `401`; the token opens exactly those and no look-alike, web page or web action |
 
+**v1.3 colour:** `tests/test_features.py` (`test_sticky_color`): `PATCH` stores the colour and the list shows it with a new `ETag`; version, `updated_at`, device, list order and backup count stay; the single-note reply has no colour; the same colour again writes nothing; every case in 13.7 (bad names including a trailing newline, wrong content type, invalid JSON, 413, bad uid, `404` creating nothing, `410`); restore, edit and restore from a backup keep it; a never-coloured note lists `"color": null`; migration 023 runs repeatedly with the colour kept. `tests/test_security.py`: anonymous `PATCH` is JSON `401` and sets nothing; the token can `PATCH` its exact path and no look-alike.
+
 ## 10. Rollout
 
 1. Migration 021, `webapp/routers/sticky.py`, middleware change, nav item, tests, docs: done.
@@ -329,6 +331,7 @@ Also: after a large secret is removed from the note and the copies are deleted, 
 3. Build the desktop app in its own repo: section 12 is the recommended tech stack and build plan, section 11 the client guide (sections 4 to 6 are the reference).
 4. v1.1 note history: the rule (section 5), the page and delete routes (section 8), the tests (section 9), and the hard-delete exception for sticky backups in `CLAUDE.md`: done. No migration, API change or new variable; the desktop app needs no change.
 5. v1.2 multiple notes (section 13): migration 022, API, middleware, web pages, tests: done. Deploy Andy **before** a desktop app that uses it (that app refuses an older Andy).
+6. v1.3 colour per note (section 13.7): migration 023, `color` in the list, `PATCH`, tests: done. Deploy Andy before the desktop app starts sending colours.
 
 ## 11. Guide: connecting a desktop app
 
@@ -644,6 +647,7 @@ STICKY_API_TOKEN=dev-sticky-token-0123456789abcdefghij python -m uvicorn webapp.
 | Identity | A `uid` chosen by the client (a UUID): lowercase letters, digits and dashes, at most 36 characters. The existing note has the fixed uid `main`. Lowercase only, because the desktop app uses the uid in file names and Windows and macOS do not tell `Main` from `main` |
 | Conflicts, history | Sections 4 and 5, applied to **each note on its own** |
 | Delete | Soft (`archived = 1`). **Delete forever** is a web-only button that removes the note and its backups |
+| Colour (v1.3) | A colour name per note, shared by every computer; `null` until one is picked. Changing it is **not an edit** (section 13.7) |
 | `/api/sticky` | Stays, permanently, as the `main` note, so an app that knows one note keeps working. `main` cannot be deleted |
 
 ### 13.2 Database
@@ -668,6 +672,7 @@ VALUES (22, 'sticky_multiple_notes');
 
 - `entrypoint.sh` runs **every** migration on every start. The three `ALTER`s then fail with "duplicate column" and the `sqlite3` shell carries on, so every later statement must be safe to repeat. Python's `executescript` stops at the first error, so the test of re-running this file runs it one statement at a time.
 - Migration 021 no longer builds `idx_sticky_one_current`. Left in, each start would try to build it again (and fail once there are two notes).
+- Migration `023_sticky_note_color.sql` (v1.3) adds `color TEXT` the same way: one `ALTER` that fails harmlessly after the first start, then `INSERT OR IGNORE INTO schema_migrations (version, name) VALUES (23, 'sticky_note_color')`. Backup rows never use the column. Older code does not read it, so rolling back to this version or to `4183fd0` needs nothing.
 - **Rolling back to a one-note version** is safe only if that version reads the oldest `current` row (`ORDER BY id LIMIT 1`), which is `main`. Commit `7786c04` and earlier do not: with two notes they serve, and save over, the newest one. So deploy that one-line change on the one-note code first, then this section. The other notes are untouched and come back on the next roll forward. While rolled back, the backup list mixes the copies of all notes, so do not use Restore or Delete all there.
 
 ### 13.3 API
@@ -676,9 +681,10 @@ Same credentials, headers and body rules as section 4. All errors are JSON `{"er
 
 | Call | Does |
 |---|---|
-| `GET /api/sticky/notes` | `200 {"notes": [{uid, title, version, updated_at, device}]}`: the notes not deleted, newest change first, with one `ETag` for the whole list (`304` when nothing changed). The `ETag` is an opaque string: send it back as it came |
+| `GET /api/sticky/notes` | `200 {"notes": [{uid, title, version, updated_at, device, color}]}` (`color` is a string or `null`, present on every entry): the notes not deleted, newest change first, with one `ETag` for the whole list (`304` when nothing changed). The `ETag` is an opaque string: send it back as it came |
 | `GET /api/sticky/notes/{uid}` | One note, as `GET /api/sticky` |
 | `PUT /api/sticky/notes/{uid}` | Save, as `PUT /api/sticky`. The first non-blank save to an unknown uid creates the note, so creating works offline and a retry cannot make a duplicate |
+| `PATCH /api/sticky/notes/{uid}` | Set the colour, `{"color": "yellow"}` (v1.3, section 13.7) |
 | `DELETE /api/sticky/notes/{uid}` | Soft delete |
 
 | Case | Answer |
@@ -695,7 +701,7 @@ Same credentials, headers and body rules as section 4. All errors are JSON `{"er
 | `DELETE` of `main` | `403 {"error": "the main note cannot be deleted"}` |
 
 - **uid:** `[a-z0-9-]{1,36}`. A signed-in call with another value is `422`.
-- **Token:** the middleware accepts it only on `/api/sticky`, `/api/sticky/notes` and `/api/sticky/notes/{uid}`, matched exactly (a uid that breaks the rule above does not match); look-alikes get the login redirect. A token holder can create and soft delete, never delete forever, and cannot read or delete backups.
+- **Token:** the middleware accepts it only on `/api/sticky`, `/api/sticky/notes` and `/api/sticky/notes/{uid}`, matched exactly (a uid that breaks the rule above does not match); look-alikes get the login redirect. A token holder can create, recolour and soft delete, never delete forever, and cannot read or delete backups.
 - **Database connection:** unchanged (one shared connection, WAL, one lock).
 
 ### 13.4 History per note
@@ -727,4 +733,30 @@ Same credentials, headers and body rules as section 4. All errors are JSON `{"er
 - A **deleted** note's page is read-only, with **Restore** (refused while 20 notes exist) and **Delete forever**.
 - **Delete** sends unsent text first and does nothing if that fails. **Delete** and **Delete forever** remove this browser's draft, so the list cannot send it back.
 - Backup pages keep `/sticky/backups/{id}`; **Delete all** is `POST /sticky/notes/{uid}/backups/delete-all`.
+- The web pages do not show or change the colour (they could later). A colour change does change the list's `ETag`, so an open web list reloads once; harmless.
+
+### 13.7 Colour per note (v1.3)
+
+Why: with several notes the colour is how the owner tells them apart, so it is the same on every computer. Nothing else about a window is shared: place, size, pin and open or closed stay on each computer.
+
+`PATCH /api/sticky/notes/{uid}` with `{"color": "yellow"}`. The checks run in this order, so a malformed request is `422`/`415`/`413` before any lookup:
+
+| Case | Answer |
+|---|---|
+| Stored, or already that colour (nothing is written) | `200 {"color": "yellow"}` |
+| `main` | the same; it can be recoloured |
+| Bad uid (section 13.3) | `422` |
+| Not `Content-Type: application/json` | `415`, as for `PUT` |
+| Body over 1 MB | `413` |
+| Invalid JSON, not an object, or `color` missing, `null`, not a string, or not 1 to 20 lowercase letters (`a-z` only: no digits, dashes, capitals or spaces) | `422` |
+| Deleted note | `410 {"error": "note deleted"}` |
+| No note with that uid | `404 {"error": "no such note"}`; nothing is created |
+
+- **A colour change is not an edit.** It leaves `version`, `updated_at` and `device` alone, makes no backup and does not move the note up the list. Other keys in the body are ignored.
+- **The list** (`GET /api/sticky/notes`) carries `color` on every entry, `null` when never set. The app uses its presence to know that this Andy can store colours. The list's `ETag` is a hash of the entries as sent, so a new colour changes it by itself. A single note's `GET` has no colour: its `ETag` is the version, which a colour change leaves alone, so a colour there would hide behind `304`.
+- **No way back to "none":** `null` is `422`. A note that has a colour keeps one; a client shows `null` and any name it does not know as blue.
+- The server keeps no list of colours, so a new one needs no change in Andy. Because the name is checked as letters only, a palette must use names such as `darkblue`, not `dark-blue`.
+- Last change wins. A **restored** note, an edit and a restore from a backup all keep the colour.
+- Colour is sent after the note exists: a `PATCH` for a note not yet saved is `404`, and the client waits for the list. Taking `color` on the creating `PUT` was considered and left out (it would show blue for up to 30 s on the other computer).
+- Deploy Andy before a desktop app that sends `PATCH`.
 - Other web actions: `POST /sticky/notes/{uid}/delete`, `/restore`, `/purge` (only for a deleted note).

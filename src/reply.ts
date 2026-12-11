@@ -4,6 +4,8 @@ export type ApiResult = {
   /** 0 for a network error or a timeout. */
   status: number;
   retryAfter: number | null;
+  /** The `ETag` header as it came, to send back unchanged. */
+  etag?: string | null;
   /** Null when the reply is not JSON. */
   body: Record<string, unknown> | null;
 };

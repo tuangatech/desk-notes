@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The note's colour is now shared through Andy: a colour picked on one computer shows on the other within about 30 seconds. A computer that has not picked one takes Andy's. Needs Andy v1.3.
+
 ## 0.2.0 (2026-12-11)
 
 - Renamed from Sticky Note to **DeskNotes**. It installs as a new app: uninstall Sticky Note, then connect to Andy again.

@@ -20,7 +20,9 @@
   background: var(--paper);
 }
 
-/* The other colors of the note; blue, above, is the default. */
+/* The other colors of the note; blue, above, is the default. A color's name is also what Andy
+   stores: 1 to 20 lowercase letters, so `darkblue`, not `dark-blue` (see COLORS in
+   preferences.ts for what a new color needs). */
 :root[data-color="yellow"] {
   --paper: #fff7c6;
   --paper-bar: #ffee96;

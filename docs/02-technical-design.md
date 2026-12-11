@@ -80,6 +80,7 @@ desk-notes/
 │   ├── options.ts         pin, text size, start at login
 │   ├── preferences.ts     settings.json
 │   ├── color.ts           the ⋯ button and the strip of note colours
+│   ├── colorsync.ts       shares the colour through Andy (15.5), no DOM or Tauri imports
 │   ├── dom.ts             finds the page's elements
 │   ├── editor.ts          keydown handling for the list helpers
 │   ├── sticky-list.d.ts   types for public/sticky-list.js
@@ -108,6 +109,8 @@ desk-notes/
 | `paint_window(color)` | Sets the window's background to the note colour of that name, blue for an unknown one |
 | `sticky_get(if_none_match?)` | `GET /api/sticky` |
 | `sticky_put(content, base_version)` | `PUT /api/sticky`; adds `device`: `mac` or `windows` |
+| `sticky_list(if_none_match?)` | `GET /api/sticky/notes`; the `ETag` is sent back as it came (a string) and returned in `etag`. Used for the note's colour |
+| `sticky_color(color)` | `PATCH /api/sticky/notes/main` with `{"color"}`. The name must be 1 to 20 lowercase letters, or the call is refused before it is sent |
 | `read_state(name)`, `write_state(name, text)` | Only `buffer.json` and `settings.json` in the app data folder. Reading gives none when there is no file, and empty text when the file is not UTF-8 |
 | `set_aside_state(name)` | Renames a damaged or outdated file, adding the time in milliseconds (`buffer-<time>.json`) |
 | `open_web(backup_id?)` | Opens `/sticky` or `/sticky/backups/<id>` on the saved server in the default browser |
@@ -152,6 +155,8 @@ type ApiResult = { status: number; retryAfter: number | null; body: Record<strin
 - Tray menu: Show, Pin on top, Open backups (disabled without a connection), Settings, Quit.
 - At start the UI reads `settings.json` and applies the pin, the text size and the colour; until then the window is pinned, as in `tauri.conf.json`.
 - The colours are CSS variables in `styles.css`, chosen by `data-color` on the root element. `public/color.js` applies the last one before the first paint, from a copy in `localStorage`; `settings.json` is the record. `color.rs` repeats the seven note colours for the window background, and a test keeps the two the same.
+- **Colour names are letters only.** The name is also what Andy stores, and Andy refuses anything but 1 to 20 lowercase letters with `422` ([spec 13.7](03-andy-spec.md#137-colour-per-note-v13)), after which the pick would never be shared. A new colour is `darkblue`, not `dark-blue`. To add one: the name in `COLORS` (`preferences.ts`), a `:root[data-color]` block and a swatch in `styles.css`, and a line in `PAPERS` (`color.rs`). Tests check the name's shape in both lists and that `PAPERS` and `styles.css` agree; `api.rs` also refuses a bad name before sending. An older app shows a colour it does not know as blue and never sends it back.
+- **The colour is shared** (0.3.0): `colorsync.ts` keeps `color_set` (this computer has a colour of its own to give Andy) and `color_pending` (not yet stored in Andy) in `settings.json`, and follows the rules of 15.5 for the main note.
 - Always on top has one owner: the header pin, the tray item and the Settings switch all go through `set_pinned`, and the UI saves the value in `settings.json`.
 - Start at login is read from and written to the `autostart` plugin, not stored in `settings.json`.
 - Icons in `src-tauri/icons/` come from `tauri icon`: `design/app-icon.png` for everything, except `icon.icns`, which comes from `design/app-icon-mac.png` (padded to the macOS grid). The tray uses the app icon.
@@ -181,8 +186,10 @@ Other ways of ending the app (`Cmd+Q`, signing out, shutting down) skip this ste
 `settings.json`
 
 ```json
-{ "schema": 1, "pinned": true, "font_size": 14, "color": "blue" }
+{ "schema": 1, "pinned": true, "font_size": 14, "color": "blue", "color_set": false, "color_pending": false }
 ```
+
+`color_set` and `color_pending` came with 0.3.0 and are optional, so `schema` stays 1. A file without `color_set` counts as set when it holds a valid `color`.
 
 Rules:
 - `buffer.ts` allows **one write in flight**. While it runs, only the newest pending text is kept and written next. Overlapping writes could leave older text on disk.
@@ -412,7 +419,7 @@ Done 2026-12-10 by reading Andy's `webapp/auth.py`, `webapp/main.py` and `webapp
 
 What it does: [functional spec, section 13](01-functional-spec.md#13-multiple-notes-designed-not-built). Server: [Andy spec, section 13](03-andy-spec.md#13-multiple-notes-v12), built in Andy (v1.2). Sections 1 to 14 describe the app with one note.
 
-**Deploy Andy first.** Andy with section 13 must be running on Railway before a desktop build that makes these calls is installed. It is: on 2026-12-11 the live server answered an unsigned `GET /api/sticky/notes` with a JSON `401`, as only v1.2 does (the calls were not tried with the token). An older Andy does not accept the token on `/api/sticky/notes…` and redirects to `/login`. `connect` then refuses it, but an app already connected does not run `connect` again after an upgrade: it would neither save nor receive anything.
+**Deploy Andy first.** Andy with section 13 must be running on Railway before a desktop build that makes these calls is installed. It is: on 2026-12-11 the live server answered an unsigned `GET /api/sticky/notes` with a JSON `401`, as only v1.2 does (the calls were not tried with the token). The colour change (v1.3, `color` in the list and `PATCH`) was deployed the same day; Andy's Railway deployment of its commit succeeded, and the calls were tried against a local copy only. An older Andy does not accept the token on `/api/sticky/notes…` and redirects to `/login`. `connect` then refuses it, but an app already connected does not run `connect` again after an upgrade: it would neither save nor receive anything.
 
 ### 15.1 Windows
 
@@ -489,7 +496,7 @@ Replies for several notes that differ from the one-note table in section 6 ([And
 | `PUT`: `409 {"error": "20 notes already"}` | Keep the text and say why |
 | `DELETE`: `200 {"deleted": true}`, also when repeated or for an unknown uid | Deleted |
 | `DELETE` of `main`: `403` | Never sent: no delete is offered for the main note |
-| `PATCH {"color"}`: `200 {"color"}` | The colour is stored ([request to Andy](04-andy-note-color.md), not built) |
+| `PATCH {"color"}`: `200 {"color"}` | The colour is stored ([Andy spec 13.7](03-andy-spec.md#137-colour-per-note-v13)); `null` is `422`, so a colour is never cleared |
 
 ### 15.4 Rules shared by all notes
 
@@ -514,7 +521,7 @@ Changes to `sync.ts`:
 - With unsent text, the next push brings the note back: a soft-deleted note is revived by changed text (even above 20), and a note deleted forever is created again by text that is not blank. Two cases end with the window closing instead. Text equal to what Andy already holds changes nothing, so the next check finds the note still deleted, now with nothing unsent. A blank save for a note deleted forever answers `404 no such note`, and there is no text to keep.
 - A `created_here` note is the exception to "gone": it was never on the server, so it is not asked for.
 
-**Colour.** Rust owns it; `sync.ts` does not change. It needs the [change in Andy](04-andy-note-color.md).
+**Colour.** Rust owns it; `sync.ts` does not change. (0.3.0 builds these rules first, for the main note only, in TypeScript: `colorsync.ts`, with Rust only making the calls `sticky_list` and `sticky_color`. N2 moves them to Rust together with the other notes.) Andy side: [spec 13.7](03-andy-spec.md#137-colour-per-note-v13) (built). Colour names are letters only (`darkblue`, not `dark-blue`).
 
 - A pick is written to `settings.json` with `color_pending`, shown at once, then sent with `PATCH`.
 - It is sent only when the list's entries have a `color` field, which shows that this Andy can store it, and only for a note on the list. A new note's colour therefore waits for its first save.
@@ -554,4 +561,4 @@ After step 7.
 | N6 | Against a local Andy with section 13 | [Checklist 13.11](01-functional-spec.md#1311-acceptance-checklist) passes |
 | N7 | Snapping (15.1) | Unit tests pass; checked by hand on Windows at two scalings, and on a Mac when one is at hand |
 
-The stand-in server needs the new routes for N5. N6 needs a local Andy at v1.2 with the colour change. N7 needs only N4, so it need not wait for N6; its checklist items are then run on their own.
+The stand-in server needs the new routes for N5. N6 needs a local Andy at v1.3 (colour change). N7 needs only N4, so it need not wait for N6; its checklist items are then run on their own.

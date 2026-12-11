@@ -90,7 +90,7 @@ Settings shows the version and a **Releases** link, which opens the repository's
 |---|---|
 | W1 | Small frameless window, about 320 × 360, resizable, minimum 240 × 200, paper look (pale blue unless another colour is chosen), system font at 14 px |
 | W2 | A header bar to drag the window: the title **Tuan's Note** on the left; **colour** (⋯), **pin**, **settings** (gear) and **hide** buttons on the right, in that order. The text is in the middle, and a status line at the bottom, which is always there. Both are a shade darker than the note, with a thin line between them and the text. On the Settings page the header shows a back arrow and the title **Settings**, with only **hide** on the right |
-| W11 | **⋯** opens a strip of seven colours under the header: yellow, green, pink, purple, blue (default), gray and charcoal. Picking one colours the note, with a darker shade for the header and status line; charcoal has light text. The choice is remembered on this computer only. The strip closes after a pick, on Esc or on a click elsewhere |
+| W11 | **⋯** opens a strip of seven colours under the header: yellow, green, pink, purple, blue (default), gray and charcoal. Picking one colours the note, with a darker shade for the header and status line; charcoal has light text. The choice is saved in Andy, so every computer shows the same colour: a pick shows on the other computer within about 30 seconds. Offline, it is kept and sent later; the last pick to reach Andy wins. A computer that has never picked one shows Andy's colour, and if Andy has none yet, the first computer's colour is sent. An older Andy that cannot store colours leaves each computer with its own. The strip closes after a pick, on Esc or on a click elsewhere |
 | W3 | Stays on top of normal windows. The pin button turns this off and on; the choice is remembered |
 | W4 | Position and size are remembered across restarts |
 | W5 | Tray / menu-bar icon: click shows or hides (with pin off it only brings the note to the front); menu has Show, Pin on top, Open backups, Settings, Quit |
@@ -207,6 +207,7 @@ To be run on both Windows and Mac.
 - [ ] Offline, the local copy can be edited.
 - [ ] The pin button, tray menu and Settings always agree on Always on top.
 - [ ] Text size changes with the keys and is the same after a restart.
+- [ ] A colour picked on one computer shows on the other within 30 seconds; one picked offline arrives later.
 - [ ] **Open backups** opens the page in the browser.
 - [ ] A newer version installed over an older one keeps the note, the token and the settings.
 - [ ] The token is found in the keychain and in no file or log.
@@ -234,7 +235,7 @@ Confirmed with the owner on 2026-12-10.
 
 ## 13. Multiple notes (designed, not built)
 
-Sections 1 to 12 describe the app with one note. This section says what changes. It needs [section 13 of the Andy spec](03-andy-spec.md#13-multiple-notes-v12), which Andy has built (v1.2) and the live server runs. Sharing colours needs [one more change in Andy](04-andy-note-color.md), not built yet; without it, colours stay on each computer. How the app will be built: [technical design, section 15](02-technical-design.md#15-multiple-notes-designed-not-built).
+Sections 1 to 12 describe the app with one note. This section says what changes. It needs [section 13 of the Andy spec](03-andy-spec.md#13-multiple-notes-v12), which Andy has built (v1.2) and the live server runs. Sharing colours needs [section 13.7 of the Andy spec](03-andy-spec.md#137-colour-per-note-v13) (v1.3), which Andy has built and the live server runs; against an older Andy, colours stay on each computer. How the app will be built: [technical design, section 15](02-technical-design.md#15-multiple-notes-designed-not-built).
 
 ### 13.1 Notes
 

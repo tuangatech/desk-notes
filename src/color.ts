@@ -9,6 +9,8 @@ export function colorPicker(
   paint: (color: Color) => Promise<void>,
   /** The strip was used or dismissed, and the keyboard goes back to the note. */
   onDone: () => void,
+  /** A swatch was picked. It is kept and shared by the caller, which then calls `show`. */
+  picked: (color: Color) => void,
 ) {
   const button = element<HTMLButtonElement>("#colors");
   const palette = element("#palette");
@@ -45,7 +47,7 @@ export function colorPicker(
   button.addEventListener("click", () => (palette.hidden ? setOpen(true) : done()));
   for (const { color, swatch } of swatches) {
     swatch.addEventListener("click", () => {
-      void preferences.update({ color });
+      picked(color);
       show();
       done();
     });

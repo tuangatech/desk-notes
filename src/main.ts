@@ -2,6 +2,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 
 import {
   appVersion,
+  colorServer,
   desktop,
   files,
   onOpenSettings,
@@ -14,6 +15,7 @@ import {
   server,
 } from "./api";
 import { colorPicker } from "./color";
+import { ColorSync } from "./colorsync";
 import { element } from "./dom";
 import { listKeys } from "./editor";
 import { options } from "./options";
@@ -54,7 +56,16 @@ const session = new Session(files, server, {
 
 const preferences = new PreferenceStore(files);
 const extras = options(preferences, desktop);
-const colors = colorPicker(preferences, paintWindow, () => editor.focus());
+const colors = colorPicker(
+  preferences,
+  paintWindow,
+  () => editor.focus(),
+  (color) => void colorSync.pick(color),
+);
+const colorSync = new ColorSync(preferences, colorServer, {
+  connected: () => session.connected,
+  changed: () => colors.show(),
+});
 const settings = settingsPage(
   session,
   () => {
@@ -62,6 +73,7 @@ const settings = settingsPage(
     extras.opened();
   },
   () => editor.focus(),
+  () => colorSync.resume(),
 );
 
 editor.addEventListener("input", () => session.edit());
@@ -88,6 +100,7 @@ element("#hide").addEventListener("click", () => {
 window.addEventListener("focus", () => {
   if (!element("#note-page").hidden) editor.focus();
   session.wake();
+  void colorSync.tick();
 });
 // Leaving the window sends what was typed; this also covers hiding it from the tray or keys.
 window.addEventListener("blur", () => session.push());
@@ -111,6 +124,7 @@ async function start(): Promise<void> {
   await extras.start();
   colors.show();
   const firstRun = await session.start();
+  colorSync.start();
   if (firstRun) settings.open();
   else editor.focus();
 }
