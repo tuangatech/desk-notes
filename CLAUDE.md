@@ -32,7 +32,8 @@ For the desktop app, 02 wins over section 12 of 10.
 - The note is plain text: only `textarea` / `textContent`, never HTML. No remote code.
 - App icon: `design/app-icon.svg` (Windows), `design/app-icon-mac.png` (macOS padding).
 - No updater in the app: a version tag publishes installers in this private repo, and the owner runs them by hand.
-- Not building: several notes, markdown, real-time push, a native iOS app.
+- Next, designed and not built: several notes, one window each (functional spec section 13, technical design section 15). It needs Andy's section 13 built first.
+- Not building: markdown, real-time push, a native iOS app.
 
 ## Coding standard
 
