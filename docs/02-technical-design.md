@@ -606,7 +606,19 @@ Size snapping: if the size changed, the movement of each outer edge goes to the 
 - Marking a task done or not writes the box into the textarea and goes through the same `input` path as typing, so the local copy and sync need nothing new. Boxes follow `sticky-list.js` (`boxes`, `toggleAction`).
 - A change from another device draws the cards again. Until the note has arrived, nothing can be started or ticked.
 
-The paper is `#e8f5ff` with dots of `#9ecbf2`, about 1.2 px in radius, scattered unevenly. They come from one small SVG tile shipped with the app (`public/focus-dots.svg`), repeated, so a window looks the same each time it opens. The header is `#cfe8ff` and the edge `#a9d3fa`. The window's colour before the page paints (`color.js`) is the paper's, so it needs the kind from `settings.json` (16.1). A Focus sends no colour to Andy.
+A Focus takes its note's colour (`data-color`), with its own paper and dot colour for each:
+
+| Colour | Paper | Dots |
+|---|---|---|
+| blue (default) | `#e8f5ff` | `#9ecbf2` |
+| yellow | `#fffbe0` | `#ecd65c` |
+| green | `#eefaea` | `#a3d395` |
+| pink | `#fff0f7` | `#f2a8cf` |
+| purple | `#f7f1ff` | `#c8aef2` |
+| gray | `#f7f7f7` | `#c4c4c4` |
+| charcoal | `#4a4a4a` | `#6e6e6e` |
+
+The dots are about 1.2 px in radius, scattered unevenly in one 120 px tile that repeats, so a window looks the same each time it opens. The tile (`public/focus-dots.svg`) is used as a CSS mask and filled with the dot colour, so one file serves all seven. The header and the edge are those of a Note. The window's colour before the page paints (`color.js`) is the Focus paper's, so it needs the kind from `settings.json` (16.1).
 
 ### 16.3 Limits
 
