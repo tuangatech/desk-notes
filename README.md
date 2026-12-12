@@ -14,10 +14,19 @@ One plain-text note that stays on top of your windows and stays the same on your
 - Saves by itself while you type and syncs within about 30 seconds.
 - Keeps working offline and sends your text later.
 - If two devices edit at once, the replaced text is kept as a backup you can restore.
-- Bullets and numbered lists continue on Enter.
+- Bullets, numbered lists and tickable `[ ]` checkboxes continue on Enter.
 - The text size is adjustable.
 - Settings (Andy address and token, start at login) are in the **All notes** window.
 - A note let go near another note or a screen edge snaps into place, and a resized one takes the width or height of a note beside it.
+
+## How to use
+
+- **Checkbox:** type `[ ]` and a space at the start of a line (or after `-` or `1.`). Click the box, or press Ctrl+Enter (Cmd+Enter on Mac), to tick or untick it. Enter starts the next one; Enter on an empty one ends the list.
+- **Lists:** Tab and Shift+Tab indent and outdent a list line.
+- **Show all:** right-click the tray (menu bar) icon → **Show all** brings every note to the front. A left click does the same, or hides them all if they are all showing and pinned.
+- **Pin:** the pin button keeps one note on top; **Pin on top** in the tray menu does it for all.
+- **Close:** **−** puts a note away without deleting it. Open it again from **All notes**.
+- **Delete:** **⋯** → **Delete…** in the note, or point at its card in **All notes** and click **×**. The first note, labelled **Main**, cannot be deleted. To restore a deleted note, use **Show deleted** on the web page.
 
 ## Install on Windows
 
@@ -76,6 +85,7 @@ Open them with the gear button in the **All notes** window or from the tray menu
 | Ctrl / Cmd with 0 | Default text size |
 | Ctrl / Cmd with N | New note |
 | Ctrl / Cmd with W | Close (put away) the note |
+| Ctrl / Cmd with Enter | Tick or untick the checkbox on the line |
 
 **Open backups** in the tray menu opens the page where replaced text can be restored.
 
