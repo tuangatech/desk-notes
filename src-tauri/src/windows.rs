@@ -67,6 +67,48 @@ fn window_of(app: &AppHandle, uid: &str) -> Option<WebviewWindow> {
     app.get_webview_window(&notes::label_of(uid))
 }
 
+/// How tall, in points, a note window and the All notes window are made.
+const NOTE_SIZE: (f64, f64) = (320.0, 360.0);
+const NOTES_WINDOW_SIZE: (f64, f64) = (340.0, 420.0);
+
+/// Where the top edge of a window belongs once it has been resized from `made` to `now` points
+/// tall around its bottom-left corner: back where it was before the resize.
+// Used on macOS only; built everywhere so its test runs everywhere.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn top_before_resize(top: f64, made: f64, now: f64) -> f64 {
+    top - (made - now)
+}
+
+/// The window-state plugin puts a window at its saved place and then gives it its saved size.
+/// On macOS a size change keeps the window's bottom edge where it is, so a window whose saved
+/// height is not the one it was made with ended up that far below (or above) its saved place,
+/// and a little further at every start. This puts the top edge back. Call it right after the
+/// window is built, which is where the plugin has done its part. Windows keeps the top edge, so
+/// nothing is done there.
+fn keep_top_edge<R: Runtime>(window: &WebviewWindow<R>, made: f64) {
+    #[cfg(target_os = "macos")]
+    {
+        let (Ok(scale), Ok(size), Ok(at)) = (
+            window.scale_factor(),
+            window.outer_size(),
+            window.outer_position(),
+        ) else {
+            return;
+        };
+        let now = f64::from(size.height) / scale;
+        if (made - now).abs() < 0.5 {
+            return;
+        }
+        let at = at.to_logical::<f64>(scale);
+        let _ = window.set_position(LogicalPosition::new(
+            at.x,
+            top_before_resize(at.y, made, now),
+        ));
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = (window, made);
+}
+
 fn save_place<R: Runtime>(app: &AppHandle<R>) {
     // The plugin writes only on a clean exit, so a crash or a shutdown would lose the places.
     if let Err(error) = app.save_window_state(REMEMBERED) {
@@ -120,7 +162,7 @@ fn create_note(
     let start = serde_json::json!({ "color": view.color, "isNew": is_new });
     let mut window = builder(app, &notes::label_of(uid), "index.html")
         .title("New note")
-        .inner_size(320.0, 360.0)
+        .inner_size(NOTE_SIZE.0, NOTE_SIZE.1)
         .always_on_top(view.pinned)
         .background_color(color::paper(&view.color))
         .initialization_script(format!("window.__DESKNOTES__ = {start};"));
@@ -128,6 +170,7 @@ fn create_note(
         window = window.position(at.x, at.y);
     }
     let window = window.build().map_err(|error| error.to_string())?;
+    keep_top_edge(&window, NOTE_SIZE.1);
     snapping::attach(&window);
     if !hidden {
         let _ = window.show();
@@ -231,11 +274,12 @@ pub fn open_notes_window(app: &AppHandle, settings_page: bool) {
     };
     let created = builder(app, NOTES, page)
         .title("DeskNotes")
-        .inner_size(340.0, 420.0)
+        .inner_size(NOTES_WINDOW_SIZE.0, NOTES_WINDOW_SIZE.1)
         .always_on_top(true)
         .build();
     match created {
         Ok(window) => {
+            keep_top_edge(&window, NOTES_WINDOW_SIZE.1);
             let _ = window.show();
             let _ = window.set_focus();
         }
@@ -569,6 +613,16 @@ pub fn handle_event(window: &Window, event: &WindowEvent) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_top_edge_goes_back_where_a_resize_around_the_bottom_moved_it() {
+        // Made 360 tall, saved 200 tall at a top of 220: the resize left the top at 380.
+        assert_eq!(top_before_resize(380.0, 360.0, 200.0), 220.0);
+        // Saved taller than made: the resize lifted the top.
+        assert_eq!(top_before_resize(100.0, 360.0, 500.0), 240.0);
+        // The same height: nothing moved.
+        assert_eq!(top_before_resize(220.0, 360.0, 360.0), 220.0);
+    }
 
     #[test]
     fn a_click_hides_notes_that_are_all_on_screen_and_pinned() {

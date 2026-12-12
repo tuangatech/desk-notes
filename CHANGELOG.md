@@ -8,6 +8,7 @@
 - If the keychain refuses to give the token (macOS asks for permission), the app asks once and shows "Not connected", instead of asking again every 30 seconds. Connect again in Settings, or restart, to recover.
 - Changing the pin, the colour or the text size no longer waits for the disk on the thread that draws the windows, so a slow disk cannot make the windows stutter.
 - **Show all** in the tray now brings every note forward, including an unpinned one under other windows.
+- On a Mac a note that was not 320 × 360 came back lower than it was left, a little more at every start. It now opens where it was.
 - **All notes** (its window is titled **DeskNotes**) shows each note as a card in its own colour, with when it was last saved, on a white window. Deleting a note asks inside its card; the main note, which cannot be deleted, is labelled **Main**.
 
 ## 0.2.0 (2026-12-11)
