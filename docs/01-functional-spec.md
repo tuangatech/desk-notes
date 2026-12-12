@@ -414,6 +414,8 @@ W2 (header), W3 and W11 (pin and colour become per note, and the colour is share
 - **Editing:** the lines as plain text, with done tasks as `[x]`, the length of the current line and the number of tasks.
 - The **pencil** in the header goes to editing; the **check** there, or Escape, goes back. A new, empty Focus opens in editing.
 
+**Background.** A Focus has its own paper, light blue with blue dots, so it is told from a Note at a glance. It has no choice of colour: **⋯** has no swatches. Its card in **All notes** has the same dots. The header is plain.
+
 | Card | Looks like | A click |
 |---|---|---|
 | Waiting | Text, **play** | Play starts the clock |
@@ -458,6 +460,7 @@ This replaces the menu of 13.4 when built, whether or not Focus is there yet: **
 ### 14.8 Acceptance checklist
 
 - [ ] **New focus** makes a Focus, which is a Focus on the other computer too.
+- [ ] A Focus has the dotted paper in both views and in **All notes**, no colour swatches, and text that is easy to read.
 - [ ] Typing and pasting stop at 30 characters and 3 tasks, with Vietnamese Telex too; longer text from elsewhere is not cut.
 - [ ] Each line is one card; bullets and numbers are not shown on it.
 - [ ] Play, pause by clicking the clock, and go on: the time left is right.

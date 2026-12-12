@@ -606,6 +606,8 @@ Size snapping: if the size changed, the movement of each outer edge goes to the 
 - Marking a task done or not writes the box into the textarea and goes through the same `input` path as typing, so the local copy and sync need nothing new. Boxes follow `sticky-list.js` (`boxes`, `toggleAction`).
 - A change from another device draws the cards again. Until the note has arrived, nothing can be started or ticked.
 
+The paper is CSS, with no image file: `#e8f5ff` with a `radial-gradient` dot of `#9ecbf2`, 1.2 px in radius, every 12 px; the header is `#cfe8ff` and the edge `#a9d3fa`. The window's colour before the page paints (`color.js`) is the paper's, so it needs the kind from `settings.json` (16.1). A Focus sends no colour to Andy.
+
 ### 16.3 Limits
 
 - `focus.ts` counts tasks and the length of a line without its marker, as pure functions.
