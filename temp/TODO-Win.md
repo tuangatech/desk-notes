@@ -21,11 +21,11 @@ The owner decides on the merge. CI had not reported when this was written.
 Written on the Mac on 2026-12-11. The Mac session reviewed the code after the fix `f47a3c3`
 and found two problems to fix. The first (clippy `-D warnings` failing on macOS because `snap.rs`
 was unused there) was solved meanwhile by `8734dd6` (macOS snapping): clippy is clean on the
-Mac with that commit, so that branch was dropped. Two independent branches are pushed to `origin`, with no
-pull request yet (the second was added later the same day).
+Mac with that commit, so that branch was dropped. Two independent branches are pushed to `origin`. Item 1 has its PR (see the result above).
+Item 2 was added later the same day (Mac), and has no PR yet.
 
-**Your job:** review each branch, check it on this Windows machine, and open one pull request
-against `main` for each. They touch different files, so either can go first. Read `CLAUDE.md` first. In particular:
+**Your job (item 2 now):** review the branch, check it on this Windows machine, and open a pull
+request against `main`. They touch different files, so either can go first. Read `CLAUDE.md` first. In particular:
 no AI contribution text in commits, PR titles or PR descriptions, and run the matching tests.
 
 ```bash
