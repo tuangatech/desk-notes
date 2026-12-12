@@ -1,0 +1,68 @@
+import { describe, expect, it } from "vitest";
+
+const raw = import.meta.glob<string>(
+  ["../src-tauri/build.rs", "../src-tauri/src/lib.rs", "../src-tauri/capabilities/*.json"],
+  { query: "?raw", import: "default", eager: true },
+);
+
+function file(name: string): string {
+  const entry = Object.entries(raw).find(([path]) => path.endsWith(name));
+  if (!entry) throw new Error(`${name} not found`);
+  return entry[1];
+}
+
+type Capability = { identifier: string; windows: string[]; permissions: string[] };
+
+const capabilities = Object.entries(raw)
+  .filter(([path]) => path.endsWith(".json"))
+  .map(([, text]) => JSON.parse(text) as Capability);
+
+const handled = [...file("lib.rs").matchAll(/generate_handler!\[([^\]]*)\]/g)]
+  .flatMap((m) => m[1]!.split(","))
+  .map((s) => s.trim().split("::").pop() ?? "")
+  .filter(Boolean);
+
+const listed = [...(/COMMANDS: &\[&str\] = &\[([^\]]*)\]/.exec(file("build.rs"))?.[1] ?? "").matchAll(/"([a-z_]+)"/g)].map(
+  (m) => m[1]!,
+);
+
+const allowed = (c: Capability): string[] =>
+  c.permissions.filter((p) => !p.includes(":")).map((p) => p.replace(/^allow-/, "").replaceAll("-", "_"));
+
+const forWindow = (label: string): string[] =>
+  capabilities.filter((c) => c.windows.includes(label)).flatMap(allowed);
+
+describe("which window may call which command", () => {
+  it("lists in build.rs exactly the commands lib.rs handles", () => {
+    expect(handled.length).toBeGreaterThan(10);
+    expect([...listed].sort()).toEqual([...handled].sort());
+  });
+
+  it("gives every command to some window, and names no command that does not exist", () => {
+    const given = capabilities.flatMap(allowed);
+    expect([...new Set(given)].sort()).toEqual([...handled].sort());
+  });
+
+  it("puts each window label in one capability file", () => {
+    const labels = capabilities.flatMap((c) => c.windows);
+    expect(new Set(labels).size).toBe(labels.length);
+    expect(labels.sort()).toEqual(["main", "note-*", "notes"]);
+  });
+
+  it("keeps the All notes commands out of the note windows", () => {
+    const note = forWindow("note-*");
+    expect(forWindow("main")).toEqual(note);
+    for (const command of ["list_notes", "refresh_list", "delete_note", "connect", "would_set_aside", "open_note_command", "open_releases"]) {
+      expect(note, command).not.toContain(command);
+    }
+  });
+
+  it("keeps the note's own commands and the autostart calls away from the wrong window", () => {
+    const all = forWindow("notes");
+    for (const command of ["read_note", "write_note", "sticky_get", "sticky_put", "sticky_delete", "set_pinned", "note_deleted"]) {
+      expect(all, command).not.toContain(command);
+    }
+    const note = capabilities.find((c) => c.windows.includes("note-*"));
+    expect(note?.permissions.some((p) => p.startsWith("autostart:"))).toBe(false);
+  });
+});

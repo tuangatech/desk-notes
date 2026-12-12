@@ -90,7 +90,7 @@ desk-notes/
 │   └── sticky-list.js     copied unchanged from Andy
 ├── scripts/               stand-in-server.mjs, a server that fails on request
 ├── src-tauri/
-│   ├── Cargo.toml · tauri.conf.json · capabilities/default.json
+│   ├── Cargo.toml · build.rs · tauri.conf.json · capabilities/note.json, all-notes.json
 │   ├── src/               main.rs, lib.rs, window.rs, tray.rs, api.rs, secrets.rs, state.rs, web.rs, color.rs
 │   └── icons/
 ├── tests/                 sync, session, buffer, preferences and andy tests; sticky-list.test.ts
@@ -164,7 +164,7 @@ type ApiResult = { status: number; retryAfter: number | null; body: Record<strin
 ### 4.5 Locking down the UI
 
 - Bundled assets only. Content Security Policy: `default-src 'self'`, with `connect-src` limited to Tauri's internal channel.
-- Capabilities: only the commands above, plus window drag and close (which Rust turns into hide), listening for events (`flush-and-quit`, `open-settings`, `pinned`), reading the app's version, and the autostart enable, disable and is-enabled calls.
+- Capabilities: only the commands above, plus window drag and close (which Rust turns into hide), listening for events, setting the window title (note windows), reading the app's version, and the autostart enable, disable and is-enabled calls (All notes). `build.rs` lists every command (`AppManifest`), so each needs an `allow-…` permission in a capability file; without the list Tauri lets every window call every command. `tests/capabilities.test.ts` keeps `build.rs`, `generate_handler!` and the capability files equal. A new command is added in all three.
 - The note is only ever placed in a `<textarea>` or `textContent`.
 
 ### 4.6 Quit
@@ -483,7 +483,7 @@ One writer for each file.
 - A uid is `[a-z0-9-]{1,36}`, **lowercase only**: Windows and macOS do not tell `Main` from `main` in file names, and Andy answers `422` to anything else. A new note gets a lowercase hyphenated UUID (36 characters). The uid is checked before it is used in a file name or an address.
 - `connect` tests `GET /api/sticky/notes` and saves only on a `200` whose body has a `notes` array, so an Andy without section 13 is refused. The reply is an object, `{"notes": [...]}`, so `ApiResult` can keep reading objects only.
 - The list's `ETag` is an opaque hex string, not a version number. `api.rs` takes `if_none_match: Option<u64>` and keeps no response header but `Retry-After`: the list call has to read the `ETag` header, keep it as a string and send it back as it came.
-- Capabilities cover `main`, `note-*` and `notes`. Only `notes` gets the autostart calls.
+- Two capability files: `note.json` for `main` and `note-*` (its own note's files, `note_state`, `set_*`, `sticky_*`, `connection`, `new_note_command`, `open_all_notes`, `open_web`, `release_note`, `note_deleted`, `flushed`), and `all-notes.json` for `notes` (`list_notes`, `refresh_list`, `would_set_aside`, `open_note_command`, `new_note_command`, `delete_note`, `connect`, `connection`, `open_releases`, the autostart calls and the version). A note window cannot connect, list or delete other notes, and All notes cannot read or save a note's text.
 
 Replies for several notes that differ from the one-note table in section 6 ([Andy spec 13.3](03-andy-spec.md#133-api)):
 
