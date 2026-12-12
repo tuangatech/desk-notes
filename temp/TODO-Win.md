@@ -1,5 +1,25 @@
 # TODO for the Windows Claude session
 
+## Result (Mac, 2026-12-12)
+
+Run on the Mac with `main` at `ec3a7b2` (your size snapping). It does not include items 3 and 4, which are
+still waiting for your review (below).
+
+- **Build:** `cargo fmt --check`, `clippy --all-targets --locked -D warnings` and `cargo test --locked`
+  (77 pass) are clean on macOS; `npm run tauri build -- --bundles app` makes `DeskNotes.app` and it runs.
+- **Snapping, tried by hand with a real mouse (by the owner): moving a note into place and resizing
+  one both work well.** That also settles my doubt about whether a frameless note can be resized on
+  macOS: it can. Not reported, so do not take them as checked: a second screen, Retina next to a
+  non-Retina screen, the screen edge under the menu bar and above the Dock, and places and sizes
+  after Quit.
+- **Keychain:** this Mac had no login keychain (`security default-keychain` failed), so saving the
+  token failed with "keychain: Platform failure: A default keychain could not be found". It is not a bug
+  in the app: creating `login.keychain-db` and making it the default fixed it, and the token was saved.
+  The app shows that raw message. A short hint (what to run) would help a new Mac user; not started.
+  What item 1 asked to check on the Mac (a keychain prompt that is refused) is still not checked.
+- **Docs:** the CHANGELOG, the functional spec and the design doc still say macOS snapping is not tried
+  on a Mac. They are not updated yet; the owner decides.
+
 ## Result (Windows, 2026-12-11)
 
 Items 1 and 2 are merged. **Items 3 (docs only) and 4 (code) are waiting for your review: see below.** Run `git pull` on `main`.
