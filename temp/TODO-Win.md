@@ -2,11 +2,11 @@
 
 ## Result (Windows, 2026-12-11)
 
-**Reviewed and OK. PR open, not merged yet:** https://github.com/tuangatech/desk-notes/pull/1
-The owner decides on the merge. CI had not reported when this was written.
+**Item 1 reviewed and merged into `main`** as `4fbebd3` (squash):
+https://github.com/tuangatech/desk-notes/pull/1. CI passed on Windows and macOS. The branch
+`fix/keychain-failure-cache` is still on `origin`; do not build on it. Run `git pull` on `main`.
 
-- Added one commit to the branch, `87fa2ba` (a stray blank line in `CHANGELOG.md`), so run
-  `git pull` on the branch before changing anything there.
+- The squash includes one commit added here (a stray blank line in `CHANGELOG.md`).
 - **"Once" or retry:** agreed, once. The old retry did not fully recover either: note windows are
   opened only at the start, and Settings reads the saved address only when it opens its page or
   connects.
