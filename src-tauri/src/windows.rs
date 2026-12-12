@@ -6,8 +6,8 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use tauri::{
-    AppHandle, Emitter, LogicalPosition, Manager, PhysicalPosition, Runtime, WebviewUrl,
-    WebviewWindow, WebviewWindowBuilder, Window, WindowEvent,
+    AppHandle, Emitter, LogicalPosition, Manager, PhysicalPosition, PhysicalSize, Runtime,
+    WebviewUrl, WebviewWindow, WebviewWindowBuilder, Window, WindowEvent,
 };
 use tauri_plugin_window_state::{AppHandleExt, StateFlags};
 
@@ -70,6 +70,37 @@ fn window_of(app: &AppHandle, uid: &str) -> Option<WebviewWindow> {
 /// How tall, in points, a note window and the All notes window are made.
 const NOTE_SIZE: (f64, f64) = (320.0, 360.0);
 const NOTES_WINDOW_SIZE: (f64, f64) = (340.0, 420.0);
+/// The room All notes leaves, at first, to the taskbar or the Dock and to the screen's side.
+/// Windows counts an unseen border about this wide in a window's size, so none is added there.
+const CORNER_GAP: f64 = if cfg!(windows) { 0.0 } else { 8.0 };
+
+/// Where a window of `size` stands in the bottom right of the area at `from` that is `room`
+/// wide and high, `gap` in from both edges. All in pixels.
+fn bottom_right(
+    from: PhysicalPosition<i32>,
+    room: PhysicalSize<u32>,
+    size: PhysicalSize<u32>,
+    gap: i32,
+) -> PhysicalPosition<i32> {
+    // A window larger than the room starts where the room does.
+    let far = |start: i32, room: u32, own: u32| {
+        start.saturating_add((room as i32 - own as i32 - gap).max(0))
+    };
+    PhysicalPosition::new(
+        far(from.x, room.width, size.width),
+        far(from.y, room.height, size.height),
+    )
+}
+
+/// Puts a window in the bottom right of the main screen, clear of the taskbar and the Dock.
+fn put_in_corner<R: Runtime>(window: &WebviewWindow<R>) {
+    let (Ok(Some(screen)), Ok(size)) = (window.primary_monitor(), window.outer_size()) else {
+        return;
+    };
+    let area = screen.work_area();
+    let gap = (CORNER_GAP * screen.scale_factor()).round() as i32;
+    let _ = window.set_position(bottom_right(area.position, area.size, size, gap));
+}
 
 /// Where the top edge of a window belongs once it has been resized from `made` to `now` points
 /// tall around its bottom-left corner: back where it was before the resize.
@@ -214,7 +245,13 @@ pub fn open_note(app: &AppHandle, uid: &str) -> Result<(), String> {
     } else {
         create_note(app, uid, false, false, None)?;
     }
+    list_changed(app);
     Ok(())
+}
+
+/// All notes draws itself again.
+fn list_changed(app: &AppHandle) {
+    let _ = app.emit_to(NOTES, "list-changed-locally", ());
 }
 
 fn live_notes(app: &AppHandle) -> usize {
@@ -255,6 +292,7 @@ pub fn new_note(app: &AppHandle, kind: Kind) -> Result<String, String> {
         note.kind = kind;
     });
     create_note(app, &uid, false, true, at)?;
+    list_changed(app);
     Ok(uid)
 }
 
@@ -310,6 +348,10 @@ pub fn open_notes_window(app: &AppHandle, settings_page: bool) {
     match created {
         Ok(window) => {
             keep_top_edge(&window, NOTES_WINDOW_SIZE.1);
+            if settings::store(app).first_placement(app) {
+                put_in_corner(&window);
+                save_place(app);
+            }
             let _ = window.show();
             let _ = window.set_focus();
         }
@@ -407,6 +449,7 @@ fn put_away(window: &Window) {
     if let Some(uid) = notes::uid_of(window.label()) {
         settings::store(app).update(app, uid, |note| note.open = false);
         clocks::pause(app, Some(uid));
+        list_changed(app);
     }
     save_place(app);
     let _ = window.hide();
@@ -444,7 +487,7 @@ fn forget_note(app: &AppHandle, uid: &str) {
     settings::store(app).forget(app, uid);
     clocks::forget(app, uid);
     app.state::<notes_list::List>().remove(uid);
-    let _ = app.emit_to(NOTES, "list-changed-locally", ());
+    list_changed(app);
 }
 
 /// "Accepted": the note's own window will delete it. Also in `deleteProblem` (src/reply.ts).
@@ -579,15 +622,17 @@ pub fn reset_for_new_server(app: &AppHandle) {
     });
 }
 
-/// At the start: the open notes come back, and a note put away with unsent text gets a
-/// hidden window, so that it is still sent. With no connection only All notes opens, on
-/// the Settings page.
+/// At the start: All notes opens, the open notes come back, and a note put away with unsent
+/// text gets a hidden window, so that it is still sent. With no connection only All notes
+/// opens, on the Settings page.
 pub fn start(app: &AppHandle) {
     let connected = app.state::<Api>().server_url().is_ok();
     if !connected {
         open_notes_window(app, true);
         return;
     }
+    // All notes first, so that a note ends up with the keyboard.
+    open_notes_window(app, false);
     let settings = settings::store(app).get();
     let mut shown = false;
     for (uid, note) in &settings.notes {
@@ -636,6 +681,20 @@ pub fn handle_event(window: &Window, event: &WindowEvent) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn all_notes_stands_in_the_bottom_right_of_the_free_area() {
+        let at = |from: (i32, i32), room: (u32, u32), size: (u32, u32)| {
+            let at = bottom_right(from.into(), room.into(), size.into(), 8);
+            (at.x, at.y)
+        };
+        // A 1920 by 1080 screen with a taskbar of 48 at the bottom.
+        assert_eq!(at((0, 0), (1920, 1032), (340, 420)), (1572, 604));
+        // The main screen need not start at the top left, as with a taskbar there.
+        assert_eq!(at((62, 0), (1858, 1080), (340, 420)), (1572, 652));
+        // Too small a screen keeps the window's top left on it.
+        assert_eq!(at((0, 25), (300, 300), (340, 420)), (0, 25));
+    }
 
     #[test]
     fn the_top_edge_goes_back_where_a_resize_around_the_bottom_moved_it() {

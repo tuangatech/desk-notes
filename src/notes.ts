@@ -31,6 +31,7 @@ const MAX_NOTES = 20;
 
 const window_ = getCurrentWindow();
 const rows = element("#rows");
+const trashIcon = element<HTMLTemplateElement>("#trash-icon");
 const empty = element("#empty");
 const status = element("#status");
 const listPage = element("#list-page");
@@ -106,26 +107,34 @@ function rowOf(row: Row): HTMLElement {
   const open = document.createElement("button");
   open.type = "button";
   open.className = "open";
-  const time = document.createElement("span");
-  time.className = "when";
-  time.textContent = when(row.updatedAt, new Date());
+  const meta = document.createElement("span");
+  meta.className = "meta";
   // "Main" says why this card has no delete button.
   if (row.uid === "main") {
     const tag = document.createElement("span");
     tag.className = "tag";
     tag.textContent = "Main";
     tag.title = "Always first in this list. It can't be deleted.";
-    time.prepend(tag);
+    meta.append(tag);
   }
+  if (row.open) {
+    const dot = document.createElement("span");
+    dot.className = "on-screen";
+    dot.title = "Open on screen";
+    meta.append(dot);
+  }
+  const time = document.createElement("span");
+  time.textContent = when(row.updatedAt, new Date());
+  meta.append(time);
   const text = document.createElement("span");
   text.className = row.title ? "title-text" : "title-text empty";
   text.textContent = row.title || (row.kind === "focus" ? "Empty focus" : "Empty note");
-  open.append(time, text);
+  open.append(text, meta);
   if (row.unsent) {
     const badge = document.createElement("span");
     badge.className = "badge";
     badge.textContent = "Not saved";
-    open.append(badge);
+    meta.append(badge);
   }
   open.addEventListener("click", () => void openNote(row.uid).catch(say));
   item.append(open);
@@ -135,7 +144,7 @@ function rowOf(row: Row): HTMLElement {
     remove.className = "remove";
     remove.title = "Delete";
     remove.setAttribute("aria-label", "Delete");
-    remove.textContent = "×";
+    remove.append(trashIcon.content.cloneNode(true));
     remove.addEventListener("click", () => void ask(row.uid));
     item.append(remove);
   }
@@ -296,7 +305,7 @@ function closeSettings(): void {
   back.hidden = true;
   add.hidden = false;
   gear.hidden = false;
-  title.textContent = "DeskNotes";
+  title.textContent = "Notes";
   void showList();
 }
 

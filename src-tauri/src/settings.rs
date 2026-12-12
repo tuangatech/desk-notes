@@ -97,6 +97,8 @@ fn focus_of(value: &Value) -> FocusSettings {
 pub struct Settings {
     pub font_size: u8,
     pub focus: FocusSettings,
+    /// All notes has been put in its default place; where it is moved to is kept from then on.
+    pub list_placed: bool,
     pub notes: BTreeMap<String, NoteSettings>,
 }
 
@@ -105,6 +107,7 @@ impl Default for Settings {
         Settings {
             font_size: DEFAULT_SIZE,
             focus: FocusSettings::default(),
+            list_placed: false,
             notes: BTreeMap::new(),
         }
     }
@@ -139,6 +142,7 @@ pub fn parse(json: &str) -> Option<Settings> {
     let mut settings = Settings {
         font_size: size_of(&value),
         focus: focus_of(&value),
+        list_placed: flag(value.get("list_placed"), false),
         notes: BTreeMap::new(),
     };
     match value.get("schema")?.as_u64()? {
@@ -201,6 +205,7 @@ pub fn to_json(settings: &Settings) -> String {
         "schema": 2,
         "font_size": settings.font_size,
         "focus": settings.focus,
+        "list_placed": settings.list_placed,
         "notes": notes,
     })
     .to_string()
@@ -303,6 +308,15 @@ impl Store {
         };
         self.write(app);
         size
+    }
+
+    /// True the first time it is asked on this computer, and never again.
+    pub fn first_placement(&self, app: &AppHandle) -> bool {
+        let first = !std::mem::replace(&mut self.lock().list_placed, true);
+        if first {
+            self.write(app);
+        }
+        first
     }
 
     /// Keeps the settings of Focus; a value that Settings does not offer is refused.
@@ -421,6 +435,7 @@ mod tests {
     fn what_is_written_is_read_back() {
         let mut settings = Settings {
             font_size: 20,
+            list_placed: true,
             ..Settings::default()
         };
         settings.notes.insert(

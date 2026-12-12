@@ -62,7 +62,7 @@ One plain-text note, always at hand on the owner's Windows laptop, Mac and iPhon
 The note cannot be edited until the first connection has succeeded, so an empty app can never replace the existing note (see 5.7).
 
 ### 5.2 Daily use
-Type in the window. The status line shows "Unsaved changes", then "Saved · just now". Changes made elsewhere appear by themselves within 30 seconds, or as soon as the window is clicked.
+Type in the window. It is saved by itself; nothing is said while that works. Changes made elsewhere appear by themselves within 30 seconds, or as soon as the window is clicked.
 
 ### 5.3 Offline, or Andy is restarting
 The app keeps working. The status line shows "Not saved, retrying…". The text is saved on the laptop and sent when the server answers again, including after the app or laptop has been restarted.
@@ -101,8 +101,8 @@ Settings shows the version and a **Releases** link, which opens the repository's
 | ID | Requirement |
 |---|---|
 | W1 | Small frameless window, about 320 × 360, resizable, minimum 240 × 200, paper look (pale blue unless another colour is chosen), system font at 14 px |
-| W2 | A header bar to drag the window: the title **Tuan's Note** on the left; **colour** (⋯), **pin**, **settings** (gear) and **hide** buttons on the right, in that order. The text is in the middle, and a status line at the bottom, which is always there. Both are a shade darker than the note, with a thin line between them and the text. On the Settings page the header shows a back arrow and the title **Settings**, with only **hide** on the right |
-| W11 | **⋯** opens a strip of seven colours under the header: yellow, green, pink, purple, blue (default), gray and charcoal. Picking one colours the note, with a darker shade for the header and status line; charcoal has light text. The choice is saved in Andy, so every computer shows the same colour: a pick shows on the other computer within about 30 seconds. Offline, it is kept and sent later; the last pick to reach Andy wins. A computer that has never picked one shows Andy's colour, and if Andy has none yet, the first computer's colour is sent. An older Andy that cannot store colours leaves each computer with its own. The strip closes after a pick, on Esc or on a click elsewhere |
+| W2 | The top of the window drags it, and holds the buttons (13.2). There is no bar: the note's colour runs from edge to edge. The text is under it. A status line shows at the bottom only when there is something to say: not for **Saved**, **Unsaved changes** or **Updated**. A long note has a thin scrollbar. On the Settings page the header shows a back arrow and the title **Settings**, with only **hide** on the right |
+| W11 | **⋯** opens a strip of seven colours under the header: yellow, green, pink, purple, blue (default), gray and charcoal. Picking one colours the note; charcoal has light text. The choice is saved in Andy, so every computer shows the same colour: a pick shows on the other computer within about 30 seconds. Offline, it is kept and sent later; the last pick to reach Andy wins. A computer that has never picked one shows Andy's colour, and if Andy has none yet, the first computer's colour is sent. An older Andy that cannot store colours leaves each computer with its own. The strip closes after a pick, on Esc or on a click elsewhere |
 | W3 | Stays on top of normal windows. The pin button turns this off and on; the choice is remembered |
 | W4 | Position and size are remembered across restarts |
 | W5 | Tray / menu-bar icon: click shows or hides (with pin off it only brings the note to the front); menu has Show, Pin on top, Open backups, Settings, Quit |
@@ -262,7 +262,7 @@ Sections 1 to 12 describe the app with one note. This section says what changes.
 
 ### 13.2 Note window
 
-The header has **+** on the left and **⋯**, **pin** and **−** on the right. It has no title and no gear. The buttons show only on the window in use (focused, or under the pointer). The window's name in the taskbar and Alt+Tab is the note's first line, or "New note" while it is empty.
+The header has **+**, **⋯**, **pin** and **−** on the right. It has no title and no gear. The buttons show only on the window in use (focused, or under the pointer); a pinned note keeps a faint pin otherwise. The window's name in the taskbar and Alt+Tab is the note's first line, or "New note" while it is empty.
 
 | Control | Does |
 |---|---|
@@ -306,10 +306,10 @@ The header has **+** on the left and **⋯**, **pin** and **−** on the right. 
 
 ### 13.3 All notes window
 
-Opened from **⋯** or the tray. Its header has the title **DeskNotes**, **+**, the gear and **hide**; the menu entries that open it keep the name **All notes**. It stays above the notes while open.
+Open from the start, and from **⋯** or the tray once hidden. Its header has the title **Notes**, **+**, the gear and **hide**; the menu entries that open it keep the name **All notes**. It stays above the notes while open. The first time, it stands in the bottom right of the main screen, just above the taskbar or the Dock; after that, where it was last left.
 
-- One card for each note: the main note first, then the others, newest change first. The card looks like a small note in the note's colour, with its first line (up to two rows of it) and **Not saved** when it has unsent text. At its top right is when Andy last stored the text: the time for today, else the date, with the year when it is not this one; nothing for a note Andy does not have yet. With unsent text it is still the time of the last save. The window itself, Settings included, is white with light grey bars, whatever the notes' colours: a gray note would be lost on a grey page.
-- Clicking a card opens the note, or brings it forward. A card under the pointer also shows **Delete** to the right of the time, except the main note's: Andy does not delete that one. That card is labelled **Main**. **Delete** first asks inside the card, with **Delete** and **Cancel** (Escape cancels). The question is part of the page: a web view's own pop-up is cut off in a window this narrow, and macOS shows none. With no answer from the server, the note stays and the window says so.
+- One card for each note: the main note first, then the others, newest change first. The card is in the note's colour, with its first line (up to two rows of it) and under it: a dot when the note is open on screen, when Andy last stored the text, and **Not saved** when it has unsent text. The time is the time for today, else the date, with the year when it is not this one; nothing for a note Andy does not have yet. With unsent text it is still the time of the last save. The window itself, Settings included, is white, whatever the notes' colours: a gray note would be lost on a grey page.
+- Clicking a card opens the note, or brings it forward. A card under the pointer also shows **Delete** (a bin) in its top right corner, except the main note's: Andy does not delete that one. That card is labelled **Main**. **Delete** first asks inside the card, with **Delete** and **Cancel** (Escape cancels). The question is part of the page: a web view's own pop-up is cut off in a window this narrow, and macOS shows none. With no answer from the server, the note stays and the window says so.
 - The gear shows the Settings page in this window, with a back arrow. It is the page of 6.4 without **Always on top**, with an **Open backups** button at the bottom (unavailable without a connection).
 - At first run this window opens on Settings, and the main note opens once connected.
 
@@ -317,7 +317,7 @@ Opened from **⋯** or the tray. Its header has the title **DeskNotes**, **+**, 
 
 - **Left click:** if every open note is visible and pinned, hides them all; otherwise brings them all forward. This does not close them. With no note open, it opens the one closed last.
 - **Menu:** Show all, New note, New focus, All notes, Quit. Settings is behind the gear in **All notes**, **Open backups** is at the bottom of Settings, and each note has its own pin button.
-- **Start:** the open notes come back. Starting the app a second time brings them all forward.
+- **Start:** **All notes** opens, and the open notes come back. Starting the app a second time brings the notes forward.
 - **Quit:** every note is saved on the laptop and tries to send, waiting about 2 seconds at most in total.
 
 ### 13.5 Notes across devices

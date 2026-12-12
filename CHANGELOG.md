@@ -5,6 +5,7 @@
 - **Focus**, a second kind of note for a very short task list: **New focus** in the tray and in All notes, at most 3 tasks of 30 characters, on dotted paper. The task with the clock stands at the top with a large dial and bigger text, the others are a list under it. **+** in a Focus makes another Focus. Needs Andy v1.4.
 - Each task of a Focus has a countdown clock of 20 minutes: press play, click the clock to pause. One clock runs at a time, its window stays on top, and at zero the task is marked done. Click the checkmark of a done task to run it again.
 - **Settings** has three choices for Focus: task time (10 to 30 minutes), characters in a task (20 to 40) and tasks in a Focus (3 to 5).
+- A cleaner note window: no header or status bar, a thin scrollbar, and a status line only when there is something to say. A pinned note keeps a faint pin while it is not in use.
 - The tray menu is shorter: **Show all**, **New note**, **All notes**, **Quit**. Settings is behind the gear in All notes, and **Open backups** is a button at the bottom of Settings. **Pin on top** for every note at once is gone; each note keeps its own pin button.
 - Checkboxes: type `[ ]` at the start of a line (or after a bullet or number), then click the box or press Ctrl+Enter (Cmd+Enter on a Mac) to tick it. Enter starts the next line with an empty box.
 - Several notes, one window each. A **+** button and Ctrl+N make a new note; **All notes** (tray, or the ⋯ menu) lists them with their colours, opens one, or deletes one. Closing a note's window puts it away; it stays in All notes. A note made on another computer appears in All notes, and no window opens for it by itself. Each note has its own colour, pin and place. A note deleted on another computer closes here. Up to 20 notes. A note let go within 12 px of another note or a screen edge snaps into place, and a resized note takes the width or height of a note nearby when it is within 12 px, or lines its dragged side up with an edge. Settings moved into the All notes window. Needs Andy v1.3.
@@ -13,7 +14,7 @@
 - Changing the pin, the colour or the text size no longer waits for the disk on the thread that draws the windows, so a slow disk cannot make the windows stutter.
 - **Show all** in the tray now brings every note forward, including an unpinned one under other windows.
 - On a Mac a note that was not 320 × 360 came back lower than it was left, a little more at every start. It now opens where it was.
-- **All notes** (its window is titled **DeskNotes**) shows each note as a card in its own colour, with when it was last saved, on a white window. Deleting a note asks inside its card; the main note, which cannot be deleted, is labelled **Main** and is always first.
+- **All notes** opens at the start, the first time in the bottom right above the taskbar or the Dock. It shows each note as a card in its own colour, with when it was last saved and a dot when it is open. Deleting a note asks inside its card; the main note, which cannot be deleted, is labelled **Main** and is always first.
 
 ## 0.2.0 (2026-12-11)
 
