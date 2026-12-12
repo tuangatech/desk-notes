@@ -414,7 +414,7 @@ W2 (header), W3 and W11 (pin and colour become per note, and the colour is share
 - **Editing:** the lines as plain text, with done tasks as `[x]`, the length of the current line and the number of tasks.
 - The **pencil** in the header goes to editing; the **check** there, or Escape, goes back. A new, empty Focus opens in editing.
 
-**Background.** A Focus has its own paper, light blue with blue dots, so it is told from a Note at a glance. It has no choice of colour: **⋯** has no swatches. Its card in **All notes** has the same dots. The header is plain.
+**Background.** A Focus has its own paper, light blue with blue dots scattered unevenly, so it is told from a Note at a glance. It has no choice of colour: **⋯** has no swatches. Its card in **All notes** has the same dots. The header is plain.
 
 | Card | Looks like | A click |
 |---|---|---|
