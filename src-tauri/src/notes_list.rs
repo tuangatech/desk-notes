@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::api::{Api, ApiResult};
-use crate::notes::{self, Colour, Listed, Shade};
+use crate::notes::{self, Colour, Kind, Listed, Shade};
 use crate::settings;
 use crate::{color, state, windows};
 
@@ -29,6 +29,7 @@ pub struct Entry {
     pub version: u64,
     pub updated_at: Option<String>,
     pub device: Option<String>,
+    pub kind: Kind,
 }
 
 /// What a window is told after each round.
@@ -89,6 +90,7 @@ fn entries_of(body: &serde_json::Map<String, Value>) -> Option<Vec<Entry>> {
             // Andy's name, or the one the saved copy of the list uses.
             updated_at: text_of(note, "updated_at").or_else(|| text_of(note, "updatedAt")),
             device: text_of(note, "device"),
+            kind: Kind::named(note.get("kind").and_then(Value::as_str)),
             uid,
         });
     }
@@ -137,6 +139,7 @@ fn shade_of(note: &settings::NoteSettings) -> Shade {
 #[serde(rename_all = "camelCase")]
 pub struct Row {
     pub uid: String,
+    pub kind: Kind,
     pub title: String,
     pub color: String,
     pub unsent: bool,
@@ -179,6 +182,7 @@ pub fn rows(app: &AppHandle) -> Vec<Row> {
         let note = settings.note(uid);
         Row {
             uid: uid.to_owned(),
+            kind: kind_of(app, uid),
             title: match &local {
                 Some((text, true)) if !text.trim().is_empty() => title_of(text),
                 _ => title,
@@ -203,6 +207,43 @@ pub fn rows(app: &AppHandle) -> Vec<Row> {
     }
     main_first(&mut rows);
     rows
+}
+
+/// What the list says a note is; `None` for a note it does not have.
+pub fn listed_kind(app: &AppHandle, uid: &str) -> Option<Kind> {
+    let list = app.state::<List>();
+    let known = list.lock();
+    known
+        .notes
+        .iter()
+        .find(|entry| entry.uid == uid)
+        .map(|entry| entry.kind)
+}
+
+/// What a note is: as this computer has it, else as Andy lists it, else a note.
+pub fn kind_of(app: &AppHandle, uid: &str) -> Kind {
+    match settings::store(app).get().notes.get(uid) {
+        Some(note) => note.kind,
+        None => listed_kind(app, uid).unwrap_or_default(),
+    }
+}
+
+/// Keeps the listed kind of each note that has settings here. Andy has the last word: a note
+/// whose kind was not known when its window opened is redrawn. No settings are made for a
+/// note that has none, so that one made elsewhere does not get a window by itself.
+fn take_kinds(app: &AppHandle, entries: &[Entry]) {
+    let store = settings::store(app);
+    for entry in entries {
+        let differs = store
+            .get()
+            .notes
+            .get(&entry.uid)
+            .is_some_and(|note| note.kind != entry.kind);
+        if differs {
+            let view = store.update(app, &entry.uid, |note| note.kind = entry.kind);
+            windows::apply_view(app, &entry.uid, &view);
+        }
+    }
 }
 
 fn store_list(app: &AppHandle, etag: &Option<String>, entries: &[Entry]) {
@@ -290,6 +331,8 @@ async fn settle(app: &AppHandle, epoch: u64, result: &ApiResult) -> u16 {
         if colors {
             take_colors(app, body, &entries);
         }
+        // After the colours: taking one can make a note's settings, which need the kind.
+        take_kinds(app, &entries);
     }
     200
 }
@@ -464,6 +507,7 @@ mod tests {
     fn the_main_note_leads_and_the_others_keep_their_order() {
         let row = |uid: &str| Row {
             uid: uid.to_owned(),
+            kind: Kind::Note,
             title: String::new(),
             color: "blue".to_owned(),
             unsent: false,
@@ -509,6 +553,22 @@ mod tests {
         assert_eq!(listed_color(&list, "main"), Listed::Unset);
         assert_eq!(listed_color(&list, "a-1"), Listed::Named("pink"));
         assert_eq!(listed_color(&list, "gone"), Listed::Nothing);
+    }
+
+    #[test]
+    fn the_list_says_which_note_is_a_focus() {
+        let list = body(
+            r#"{"notes":[
+                {"uid":"main","version":1},
+                {"uid":"a-1","version":1,"kind":"focus"},
+                {"uid":"a-2","version":1,"kind":"note"}]}"#,
+        );
+        let entries = entries_of(&list).unwrap();
+        let kinds: Vec<_> = entries.iter().map(|entry| entry.kind).collect();
+        assert_eq!(kinds, [Kind::Note, Kind::Focus, Kind::Note]);
+        // The saved copy of the list keeps it.
+        let saved = json!({ "schema": 1, "notes": entries }).to_string();
+        assert_eq!(entries_of(&body(&saved)).unwrap(), entries);
     }
 
     #[test]

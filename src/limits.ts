@@ -1,0 +1,58 @@
+// The limits of a Focus while it is typed in: typing past one is undone and a paste is cut,
+// by public/sticky-focus.js. The same as on Andy's page. Text from elsewhere is never cut.
+
+/**
+ * Listen before whatever saves the text: an edit of which nothing is left stops there.
+ */
+export function limitTyping(
+  editor: HTMLTextAreaElement,
+  active: () => boolean,
+  limits: FocusLimits,
+) {
+  /** The text before the edit under way. */
+  let kept = editor.value;
+  // Vietnamese Telex and similar: the text is left alone until the composition ends.
+  let composing = false;
+
+  /** Cuts the edit back to what is allowed; true when nothing of it is left. */
+  function check(): boolean {
+    const fit = window.StickyFocus.limit(kept, editor.value, editor.selectionEnd, limits);
+    const cut = fit.text !== editor.value;
+    if (cut) {
+      editor.value = fit.text;
+      editor.setSelectionRange(fit.caret, fit.caret);
+    }
+    const nothing = cut && fit.text === kept;
+    kept = fit.text;
+    return nothing;
+  }
+
+  editor.addEventListener("compositionstart", () => {
+    composing = true;
+  });
+  editor.addEventListener("compositionend", () => {
+    composing = false;
+    if (!active()) return;
+    const typed = editor.value;
+    check();
+    // The input events of the composition have passed: what was cut is saved by another.
+    if (editor.value !== typed) editor.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  editor.addEventListener("input", (event) => {
+    const { isComposing, inputType } = event as InputEvent;
+    if (composing || isComposing) return;
+    // Undo only brings back what was there.
+    if (!active() || inputType === "historyUndo" || inputType === "historyRedo") {
+      kept = editor.value;
+      return;
+    }
+    if (check()) event.stopImmediatePropagation();
+  });
+
+  return {
+    /** The text was put there by the app, not typed. */
+    reset(): void {
+      kept = editor.value;
+    },
+  };
+}

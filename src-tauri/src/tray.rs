@@ -1,15 +1,23 @@
 //! The tray (menu bar) icon and its menu.
 
-use tauri::App;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{App, AppHandle};
 
+use crate::notes::Kind;
 use crate::windows;
 
 const SHOW: &str = "show";
 const NEW: &str = "new";
+const FOCUS: &str = "focus";
 const ALL: &str = "all";
 const QUIT: &str = "quit";
+
+fn make(app: &AppHandle, kind: Kind) {
+    if let Err(error) = windows::new_note(app, kind) {
+        eprintln!("could not make a note: {error}");
+    }
+}
 
 pub fn create(app: &App) -> tauri::Result<()> {
     let menu = Menu::with_items(
@@ -17,6 +25,7 @@ pub fn create(app: &App) -> tauri::Result<()> {
         &[
             &MenuItem::with_id(app, SHOW, "Show all", true, None::<&str>)?,
             &MenuItem::with_id(app, NEW, "New note", true, None::<&str>)?,
+            &MenuItem::with_id(app, FOCUS, "New focus", true, None::<&str>)?,
             &MenuItem::with_id(app, ALL, "All notes", true, None::<&str>)?,
             &MenuItem::with_id(app, QUIT, "Quit", true, None::<&str>)?,
         ],
@@ -28,11 +37,8 @@ pub fn create(app: &App) -> tauri::Result<()> {
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id().as_ref() {
             SHOW => windows::show_all(app),
-            NEW => {
-                if let Err(error) = windows::new_note(app) {
-                    eprintln!("could not make a note: {error}");
-                }
-            }
+            NEW => make(app, Kind::Note),
+            FOCUS => make(app, Kind::Focus),
             ALL => windows::open_notes_window(app, false),
             QUIT => windows::request_quit(app),
             _ => {}

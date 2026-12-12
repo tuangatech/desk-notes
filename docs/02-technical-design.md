@@ -1,6 +1,6 @@
 # DeskNotes: Technical Design
 
-**Status:** build steps 1 to 7 done, v0.2.0 released on 2026-12-11 (v0.1.0 working on Windows); tried on a Mac on 2026-12-12 (connect, move and size snapping; the rest of the Mac checks are open); several notes and snapping built (section 15); Focus designed, with Andy's part built and the app's not (section 16) · **Last updated:** 2026-12-12
+**Status:** build steps 1 to 7 done, v0.2.0 released on 2026-12-11 (v0.1.0 working on Windows); tried on a Mac on 2026-12-12 (connect, move and size snapping; the rest of the Mac checks are open); several notes and snapping built (section 15); Focus: making, typing and showing built (F2), the clock not (section 16) · **Last updated:** 2026-12-12
 
 Related: [functional spec](01-functional-spec.md) · [Andy sticky spec](03-andy-spec.md)
 
@@ -85,16 +85,22 @@ desk-notes/
 │   ├── editor.ts          keydown handling for the list helpers, and ticking a checkbox
 │   ├── checkbox.ts        finds the checkbox under the pointer
 │   ├── sticky-list.d.ts   types for public/sticky-list.js
+│   ├── sticky-focus.d.ts  types for public/sticky-focus.js
+│   ├── focus.ts           the showing and editing views of a Focus
+│   ├── tasks.ts           the tasks of a Focus, one for each card; no DOM
+│   ├── limits.ts          the limits of a Focus while it is typed in
 │   └── styles.css
 ├── public/
 │   ├── color.js           applies the saved colour before the first paint
-│   └── sticky-list.js     copied unchanged from Andy
+│   ├── sticky-list.js     copied unchanged from Andy
+│   ├── sticky-focus.js    copied unchanged from Andy
+│   └── focus-dots.svg     the dots of a Focus's paper
 ├── scripts/               stand-in-server.mjs, a server that fails on request
 ├── src-tauri/
 │   ├── Cargo.toml · build.rs · tauri.conf.json · capabilities/note.json, all-notes.json
 │   ├── src/               main.rs, lib.rs, window.rs, tray.rs, api.rs, secrets.rs, state.rs, web.rs, color.rs
 │   └── icons/
-├── tests/                 sync, session, buffer, preferences and andy tests; sticky-list.test.ts
+├── tests/                 sync, session, buffer, preferences and andy tests; sticky-list.test.ts, focus.test.ts
 └── .github/workflows/     check.yml (every push), release.yml (tags)
 ```
 
@@ -109,7 +115,7 @@ desk-notes/
 | `set_pinned(pinned)` | Sets always-on-top and tells the UI |
 | `paint_window(color)` | Sets the window's background to the note colour of that name, blue for an unknown one |
 | `sticky_get(if_none_match?)` | `GET /api/sticky` |
-| `sticky_put(content, base_version)` | `PUT /api/sticky`; adds `device`: `mac` or `windows` |
+| `sticky_put(content, base_version)` | `PUT /api/sticky`; adds `device`: `mac` or `windows`, and the note's `kind` |
 | `sticky_list(if_none_match?)` | `GET /api/sticky/notes`; the `ETag` is sent back as it came (a string) and returned in `etag`. Used for the note's colour |
 | `sticky_color(color)` | `PATCH /api/sticky/notes/main` with `{"color"}`. The name must be 1 to 20 lowercase letters, or the call is refused before it is sent |
 | `read_state(name)`, `write_state(name, text)` | Only `buffer.json` and `settings.json` in the app data folder. Reading gives none when there is no file, and empty text when the file is not UTF-8 |
@@ -153,7 +159,7 @@ type ApiResult = { status: number; retryAfter: number | null; body: Record<strin
 - Tray icon: a left click hides the window when it is visible and pinned, and otherwise shows and focuses it (an unpinned window may be covered, so a click must bring it forward). A right click opens the menu. Same on both systems.
 - A second start shows the running window (`single-instance`); this also stops two copies writing the same files. On macOS a click on the Dock icon shows it too.
 - Plugins: `window-state` (position and size only), `single-instance`, `autostart` and `opener`.
-- Tray menu: Show all, New note, All notes, Quit. **Open backups** is a button in Settings (disabled without a connection).
+- Tray menu: Show all, New note, New focus, All notes, Quit. **Open backups** is a button in Settings (disabled without a connection).
 - At start the UI reads `settings.json` and applies the pin, the text size and the colour; until then the window is pinned, as in `tauri.conf.json`.
 - The colours are CSS variables in `styles.css`, chosen by `data-color` on the root element. `public/color.js` applies the last one before the first paint, from a copy in `localStorage`; `settings.json` is the record. `color.rs` repeats the seven note colours for the window background, and a test keeps the two the same.
 - **Colour names are letters only.** The name is also what Andy stores, and Andy refuses anything but 1 to 20 lowercase letters with `422` ([spec 13.7](03-andy-spec.md#137-colour-per-note-v13)), after which the pick would never be shared. A new colour is `darkblue`, not `dark-blue`. To add one: the name in `COLORS` (`preferences.ts`), a `:root[data-color]` block and a swatch in `styles.css`, and a line in `PAPERS` (`color.rs`). Tests check the name's shape in both lists and that `PAPERS` and `styles.css` agree; `api.rs` also refuses a bad name before sending. An older app shows a colour it does not know as blue and never sends it back.
@@ -594,17 +600,18 @@ Size snapping: if the size changed, the movement of each outer edge goes to the 
 
 ## 16. Focus
 
-**The app's part is not built.** The behaviour is in [functional spec section 14](01-functional-spec.md#14-focus); the server is [Andy spec 13.8](03-andy-spec.md#138-focus-notes-v14), built and deployed (tried against a local copy only). The sync rules and `sticky-list.js` do not change.
+**Built: F0 to F2 (16.7). Not built: the clock, running a done task again, the settings.** The behaviour is in [functional spec section 14](01-functional-spec.md#14-focus); the server is [Andy spec 13.8](03-andy-spec.md#138-focus-notes-v14), built and deployed (tried against a local copy only). The sync rules and `sticky-list.js` do not change.
 
 ### 16.1 The kind of a note
 
 - Andy keeps `kind` (`note` or `focus`) for each note. It is set by the save that creates the note (also one that brings back a note deleted forever) and is ignored after that. Any other value, `null` included, is `422` and nothing is saved. The main note is always a `note`. Delete, restore and backups keep the kind.
 - The app sends `kind` with every save, so a note made offline arrives with the right kind. It reads `kind` from the list and from a note; a missing one means `note`.
-- The kind is also kept in `settings.json`, so a window knows it before Andy has answered, and offline.
+- The kind is also kept in `settings.json`, so a window knows it before Andy has answered, and offline. Rust adds it to each save from there; the page never names it. A round of the list corrects the kind of a note that has settings here, and makes no settings for one that has none.
+- The window's `__DESKNOTES__` and `note_state` carry the kind.
 
 ### 16.2 Showing view
 
-- The textarea stays the source of the text. In the showing view it is hidden, and `focus.ts` draws one card for each task from its value, with `textContent` only.
+- The textarea stays the source of the text. In the showing view it is hidden, and `focus.ts` draws one card for each task from its value, with `textContent` only. `tasks.ts` asks `sticky-focus.js` which lines are tasks, so the cards and the limits cannot disagree.
 - Marking a task done or not writes the box into the textarea and goes through the same `input` path as typing, so the local copy and sync need nothing new. Boxes follow `sticky-list.js` (`boxes`, `toggleAction`).
 - A change from another device draws the cards again. Until the note has arrived, nothing can be started or ticked.
 
@@ -627,7 +634,7 @@ The dots are about 1.2 px in radius, scattered unevenly in one 120 px tile that 
 - Counting and limiting come from `public/sticky-focus.js`, copied unchanged from Andy, so the app and the iPhone page count the same. Like `sticky-list.js` it is loaded by a script tag, not imported. It sets `window.StickyFocus`; fix a rule in Andy, then copy again.
 - A task is a line with something left after its indentation, bullet or number (which needs a space after it) and checkbox (which needs a space or the end of the line). Length is what is left, normalised to NFC and counted by code point, trailing spaces included.
 - `allowed(before, after, limits)` and `limit(before, after, caret, limits)` take this computer's limits as `{tasks, chars}`; without them they use 3 and 30.
-- After each edit the editor calls `limit`, which undoes typing past a limit and cuts a paste there. It does not during an IME composition (Vietnamese Telex), where the check runs when the composition ends, nor for undo and redo.
+- After each edit the editor (`limits.ts`, which listens before the listener that saves) calls `limit`, which undoes typing past a limit and cuts a paste there. It does not during an IME composition (Vietnamese Telex), where the check runs when the composition ends, nor for undo and redo.
 - Text from disk or from Andy is never cut. Text already over a limit can be shortened or ticked; a long line cannot grow and no task can be added.
 
 ### 16.4 Local data
@@ -639,9 +646,10 @@ The dots are about 1.2 px in radius, scattered unevenly in one 120 px tile that 
 
 ### 16.5 Rust
 
-- New commands, added to the capability files: make a Focus; start, pause and read the clock (the window's own note only); the three settings, and **Open backups**, from the All notes window.
+- Making a Focus needs no new command: `new_note_command` takes `focus` from the All notes window, and a note window makes a note of its own kind.
+- New commands, added to the capability files: start, pause and read the clock (the window's own note only); the three settings.
 - A window is on top when its note is pinned or its clock is running. Only the pin is saved.
-- `tray.rs` gets **New focus** (functional spec 14.7).
+- `tray.rs` has **New focus** (functional spec 14.7).
 
 ### 16.6 Testing
 
@@ -657,7 +665,7 @@ Each step is its own pull request.
 |---|---|---|
 | F0 (done) | The shorter tray menu, **Open backups** in Settings. Needs no Andy change | Show all, New note, All notes and Quit work |
 | F1 (done) | Andy stores `kind`, and its web page applies the limits (Andy repo) | The list returns it |
-| F2 | **New note** / **New focus** (tray too), editing with limits, showing view | A Focus can be made, typed and shown as cards on both computers |
+| F2 (done) | **New note** / **New focus** (tray too), editing with limits, showing view | A Focus can be made, typed and shown as cards on both computers |
 | F3 | Clock: start, pause, one at a time, on top while running | The clock items of checklist 14.8 |
 | F4 | Done and run again | Ticks reach the iPhone and come back |
 | F5 | The three settings | New values apply |

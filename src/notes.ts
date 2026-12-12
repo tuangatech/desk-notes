@@ -34,6 +34,7 @@ const status = element("#status");
 const listPage = element("#list-page");
 const page = element("#settings");
 const add = element<HTMLButtonElement>("#add");
+const addMenu = element("#add-menu");
 const back = element<HTMLButtonElement>("#back");
 const title = element("#title");
 const gear = element("#open-settings");
@@ -91,6 +92,7 @@ function rowOf(row: Row): HTMLElement {
   item.className = "row";
   // The stylesheet knows the colors by name; any other name shows blue.
   item.dataset.color = row.color;
+  item.dataset.kind = row.kind;
   if (row.uid === asking) {
     item.append(questionOf(row));
     return item;
@@ -101,17 +103,17 @@ function rowOf(row: Row): HTMLElement {
   const time = document.createElement("span");
   time.className = "when";
   time.textContent = when(row.updatedAt, new Date());
-  // Says why this card has no delete button.
-  if (row.uid === "main") {
+  // "Main" says why this card has no delete button.
+  if (row.uid === "main" || row.kind === "focus") {
     const tag = document.createElement("span");
     tag.className = "tag";
-    tag.textContent = "Main";
-    tag.title = "Always first in this list. It can't be deleted.";
+    tag.textContent = row.uid === "main" ? "Main" : "Focus";
+    if (row.uid === "main") tag.title = "Always first in this list. It can't be deleted.";
     time.prepend(tag);
   }
   const text = document.createElement("span");
   text.className = row.title ? "title-text" : "title-text empty";
-  text.textContent = row.title || "Empty note";
+  text.textContent = row.title || (row.kind === "focus" ? "Empty focus" : "Empty note");
   open.append(time, text);
   if (row.unsent) {
     const badge = document.createElement("span");
@@ -165,13 +167,30 @@ async function showList(): Promise<void> {
   rows.replaceChildren(...all.map(rowOf));
   empty.hidden = all.length > 0;
   add.disabled = all.length >= MAX_NOTES;
-  add.title = add.disabled ? "20 notes already" : "New note";
+  add.title = add.disabled ? "20 notes already" : "New";
+  if (add.disabled) showAddMenu(false);
 }
 
-add.addEventListener("click", () => {
+function showAddMenu(open: boolean): void {
+  addMenu.hidden = !open;
+  add.setAttribute("aria-expanded", String(open));
+}
+
+function make(focus: boolean): void {
+  showAddMenu(false);
   status.textContent = "";
-  void newNote().catch(say);
+  void newNote(focus).catch(say);
+}
+
+add.addEventListener("click", () => showAddMenu(addMenu.hidden !== false));
+element("#add-note").addEventListener("click", () => make(false));
+element("#add-focus").addEventListener("click", () => make(true));
+// A click anywhere else, or on another window, puts the menu away.
+document.addEventListener("pointerdown", (event) => {
+  const target = event.target as Node;
+  if (!addMenu.contains(target) && !add.contains(target)) showAddMenu(false);
 });
+window.addEventListener("blur", () => showAddMenu(false));
 
 // ---- Settings ----
 
@@ -223,6 +242,7 @@ function openSettings(): void {
       optionsMessage.textContent = error instanceof Error ? error.message : String(error);
     });
   }
+  showAddMenu(false);
   listPage.hidden = true;
   page.hidden = false;
   back.hidden = false;
@@ -305,7 +325,8 @@ backups.addEventListener("click", () => {
 element("#releases").addEventListener("click", () => void openReleases().catch(() => {}));
 window.addEventListener("keydown", (event) => {
   if (event.key !== "Escape" || event.isComposing) return;
-  if (!page.hidden) closeSettings();
+  if (!addMenu.hidden) showAddMenu(false);
+  else if (!page.hidden) closeSettings();
   else if (asking !== null) void ask(null);
 });
 

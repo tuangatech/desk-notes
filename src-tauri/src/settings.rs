@@ -7,6 +7,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use serde_json::{Value, json};
 use tauri::{AppHandle, Manager};
 
+use crate::notes::Kind;
 use crate::{color, notes, state};
 
 const FILE: &str = "settings.json";
@@ -17,6 +18,8 @@ const MAX_SIZE: u8 = 28;
 /// One note's settings. The place and size of its window are the window-state plugin's.
 #[derive(Clone, Debug, PartialEq)]
 pub struct NoteSettings {
+    /// Kept here so that a window knows it before Andy has answered, and offline.
+    pub kind: Kind,
     /// `None` until one was picked here or taken from Andy; the note is then blue.
     pub color: Option<String>,
     /// The colour is not yet stored in Andy.
@@ -30,6 +33,7 @@ pub struct NoteSettings {
 impl Default for NoteSettings {
     fn default() -> Self {
         NoteSettings {
+            kind: Kind::Note,
             color: None,
             color_pending: false,
             pinned: true,
@@ -92,6 +96,7 @@ pub fn parse(json: &str) -> Option<Settings> {
             settings.notes.insert(
                 notes::MAIN.to_owned(),
                 NoteSettings {
+                    kind: Kind::Note,
                     color: if set { color.clone() } else { None },
                     color_pending: set && flag(value.get("color_pending"), false),
                     pinned: flag(value.get("pinned"), true),
@@ -109,6 +114,7 @@ pub fn parse(json: &str) -> Option<Settings> {
                 settings.notes.insert(
                     uid.clone(),
                     NoteSettings {
+                        kind: Kind::named(entry.get("kind").and_then(Value::as_str)),
                         color_pending: color.is_some() && flag(entry.get("color_pending"), false),
                         color,
                         pinned: flag(entry.get("pinned"), true),
@@ -128,6 +134,7 @@ pub fn to_json(settings: &Settings) -> String {
         .iter()
         .map(|(uid, note)| {
             let entry = json!({
+                "kind": note.kind.name(),
                 "color": note.color,
                 "color_pending": note.color_pending,
                 "pinned": note.pinned,
@@ -142,6 +149,7 @@ pub fn to_json(settings: &Settings) -> String {
 /// What a window needs to draw itself.
 #[derive(Clone, Debug, PartialEq, serde::Serialize)]
 pub struct View {
+    pub kind: Kind,
     pub color: String,
     pub pinned: bool,
     pub font_size: u8,
@@ -162,6 +170,7 @@ impl Settings {
     pub fn view(&self, uid: &str) -> View {
         let note = self.note(uid);
         View {
+            kind: note.kind,
             color: note.color.unwrap_or_else(|| "blue".to_owned()),
             pinned: note.pinned,
             font_size: self.font_size,
@@ -286,6 +295,7 @@ mod tests {
         assert_eq!(
             settings.note("main"),
             NoteSettings {
+                kind: Kind::Note,
                 color: Some("pink".into()),
                 color_pending: false,
                 pinned: false,
@@ -346,6 +356,7 @@ mod tests {
         settings.notes.insert(
             "main".into(),
             NoteSettings {
+                kind: Kind::Focus,
                 color: Some("yellow".into()),
                 color_pending: true,
                 pinned: false,
@@ -357,11 +368,22 @@ mod tests {
     }
 
     #[test]
+    fn a_file_from_before_the_kinds_holds_notes() {
+        let old =
+            r#"{"schema":2,"notes":{"main":{},"a-1":{"kind":"plaid"},"a-2":{"kind":"focus"}}}"#;
+        let settings = parse(old).unwrap();
+        assert_eq!(settings.note("main").kind, Kind::Note);
+        assert_eq!(settings.note("a-1").kind, Kind::Note);
+        assert_eq!(settings.note("a-2").kind, Kind::Focus);
+    }
+
+    #[test]
     fn a_note_with_no_colour_looks_blue() {
         let view = Settings::default().view("main");
         assert_eq!(
             view,
             View {
+                kind: Kind::Note,
                 color: "blue".into(),
                 pinned: true,
                 font_size: 14
