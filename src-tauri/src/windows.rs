@@ -304,27 +304,39 @@ pub fn refresh_tray(app: &AppHandle) {
     tray::show_pinned(app, all_pinned(app));
 }
 
+/// Pin, colour and text size change on a worker thread, not the main one: each writes the
+/// settings file and waits for the disk, which would freeze every window. They go one at a
+/// time, so that two quick clicks leave the windows showing the last one.
+static VIEW_ORDER: Mutex<()> = Mutex::new(());
+
+fn one_at_a_time() -> MutexGuard<'static, ()> {
+    VIEW_ORDER.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 #[tauri::command]
-pub fn set_pinned(app: AppHandle, window: WebviewWindow, pinned: bool) -> Result<(), String> {
+pub async fn set_pinned(app: AppHandle, window: WebviewWindow, pinned: bool) -> Result<(), String> {
     let uid = notes::uid_of(window.label()).ok_or("this window has no note")?;
+    let _turn = one_at_a_time();
     let view = settings::store(&app).update(&app, uid, |note| note.pinned = pinned);
     apply_view(&app, uid, &view);
     Ok(())
 }
 
 #[tauri::command]
-pub fn set_color(app: AppHandle, window: WebviewWindow, color: String) -> Result<(), String> {
+pub async fn set_color(app: AppHandle, window: WebviewWindow, color: String) -> Result<(), String> {
     let uid = notes::uid_of(window.label()).ok_or("this window has no note")?;
     if !color::is_known(&color) {
         return Err("not a colour of this version".to_string());
     }
+    let _turn = one_at_a_time();
     let view = notes_list::picked(&app, uid, &color);
     apply_view(&app, uid, &view);
     Ok(())
 }
 
 #[tauri::command]
-pub fn set_font_size(app: AppHandle, size: i64) {
+pub async fn set_font_size(app: AppHandle, size: i64) {
+    let _turn = one_at_a_time();
     let size = settings::store(&app).set_font_size(&app, size);
     let _ = app.emit("font-size", size);
 }
