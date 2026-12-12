@@ -9,6 +9,7 @@ import {
   noteDeleted,
   noteState,
   noteUid,
+  onClocks,
   onClosing,
   onConnectionChanged,
   onDeleteRequest,
@@ -19,12 +20,14 @@ import {
   onOpened,
   openAllNotes,
   openWeb,
+  readClocks,
   releaseNote,
   server,
   setColor,
   setFontSize,
   setPinned,
   start as startOptions,
+  writeClocks,
 } from "./api";
 import { checkboxes } from "./checkbox";
 import { colorPicker } from "./color";
@@ -87,8 +90,10 @@ const session = new Session(
     show: showText,
     composing: () => composing,
     setEditable: (editable) => {
+      const changed = editor.readOnly === editable;
       editor.readOnly = !editable;
       editor.placeholder = editable ? "Type your note" : "";
+      if (changed) focus.editableChanged();
     },
     status: (message) => {
       lastStatus = message;
@@ -109,7 +114,7 @@ const colors = colorPicker(
 );
 
 // Before the listener that saves: what a Focus cuts off is not saved.
-const focus = focusView(editor, colors.isOpen);
+const focus = focusView(editor, colors.isOpen, (clocks) => void writeClocks(clocks).catch(say));
 const deleteRow = element("#delete-row");
 const confirmRow = element("#confirm-row");
 if (uid === "main") deleteRow.hidden = true;
@@ -205,6 +210,7 @@ async function start(): Promise<void> {
   await onNoteState(show);
   await onFontSize((size) => extras.size(size));
   await onList((round) => session.listed(round));
+  await onClocks((clocks) => focus.clocks(clocks));
   await onConnectionChanged(() => void session.reconnected());
   await onDeleteRequest(() => void deleteThisNote().catch(say));
   await onOpened(() => {
@@ -223,7 +229,9 @@ async function start(): Promise<void> {
   });
   // Before the note is shown, so that its size does not jump.
   await noteState().then(show, say);
+  await readClocks().then(focus.clocks, say);
   await session.start();
+  focus.loaded();
   titled();
   // A new, empty Focus is there to be written.
   if (startOptions().isNew || session.isBlankNew) focus.edit();

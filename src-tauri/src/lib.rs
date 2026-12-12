@@ -1,4 +1,5 @@
 mod api;
+mod clocks;
 mod color;
 // Used on macOS only; built everywhere so its tests run everywhere.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -67,11 +68,14 @@ pub fn run() {
             api::sticky_get,
             api::sticky_put,
             api::sticky_delete,
+            clocks::read_clocks,
+            clocks::write_clocks,
         ])
         .setup(|app| {
             let handle = app.handle();
             app.manage(settings::Store::load(handle));
             app.manage(notes_list::load(handle));
+            app.manage(clocks::load(handle));
             tray::create(app)?;
             windows::start(handle);
             notes_list::start(handle);
@@ -83,7 +87,12 @@ pub fn run() {
     app.run(|app, event| match event {
         // The tray keeps the app alive when every window is closed.
         tauri::RunEvent::ExitRequested { api, code, .. } if code.is_none() => api.prevent_exit(),
-        tauri::RunEvent::Exit => settings::store(app).save(app),
+        tauri::RunEvent::Exit => {
+            // A shutdown does not go through Quit.
+            clocks::pause(app, None);
+            clocks::save_now(app);
+            settings::store(app).save(app);
+        }
         // macOS: a click on the Dock icon brings the notes back.
         #[cfg(target_os = "macos")]
         tauri::RunEvent::Reopen { .. } => windows::show_all(app),

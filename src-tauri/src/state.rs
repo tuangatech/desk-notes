@@ -11,7 +11,7 @@ use tauri::{AppHandle, Manager, WebviewWindow};
 use crate::notes;
 
 /// The files that are not a note's.
-const FIXED: [&str; 2] = ["settings.json", "notes.json"];
+const FIXED: [&str; 3] = ["settings.json", "notes.json", "focus.json"];
 
 /// A name that is a note's file (`buffer.json` for the main note) or one of the fixed ones.
 fn allowed(name: &str) -> bool {

@@ -8,6 +8,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
 
 import type { Files } from "./buffer";
+import type { Clock } from "./clock";
 import type { Kind } from "./focus";
 import type { ApiResult, ListRound } from "./reply";
 import type { Server } from "./session";
@@ -57,6 +58,9 @@ export const newNote = (focus = false): Promise<string> =>
   invoke<string>("new_note_command", { focus });
 export const openNote = (uid: string): Promise<void> => invoke("open_note_command", { uid });
 export const openAllNotes = (): Promise<void> => invoke("open_all_notes");
+/** The clocks of this window's note, which Rust keeps. */
+export const readClocks = (): Promise<Clock[]> => invoke<Clock[]>("read_clocks");
+export const writeClocks = (clocks: Clock[]): Promise<void> => invoke("write_clocks", { clocks });
 export const releaseNote = (): Promise<void> => invoke("release_note");
 export const noteDeleted = (): Promise<void> => invoke("note_deleted");
 export const flushed = (): Promise<void> => invoke("flushed");
@@ -89,6 +93,8 @@ type Unlisten = () => void;
 const on = <T>(name: string, handler: (payload: T) => void): Promise<Unlisten> =>
   getCurrentWebviewWindow().listen<T>(name, (event) => handler(event.payload));
 
+/** Rust stopped a clock of this note: another started, or the note was closed. */
+export const onClocks = (handler: (clocks: Clock[]) => void) => on("clocks", handler);
 export const onNoteState = (handler: (view: NoteView) => void) => on("note-state", handler);
 export const onFontSize = (handler: (size: number) => void) => on("font-size", handler);
 export const onList = (handler: (round: ListRound) => void) => on("list-changed", handler);

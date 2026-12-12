@@ -15,7 +15,7 @@ use crate::api::Api;
 use crate::notes::{self, Kind, MAX_NOTES};
 use crate::notes_list::{self, List};
 use crate::settings::{self, View};
-use crate::{color, snapping, state};
+use crate::{clocks, color, snapping, state};
 
 /// The window with the list of notes and the Settings.
 pub const NOTES: &str = "notes";
@@ -121,9 +121,17 @@ pub fn apply_view(app: &AppHandle, uid: &str, view: &View) {
     let Some(window) = window_of(app, uid) else {
         return;
     };
-    let _ = window.set_always_on_top(view.pinned);
+    let _ = window.set_always_on_top(view.pinned || clocks::running(app, uid));
     let _ = window.set_background_color(Some(color::paper(&view.color, view.kind)));
     let _ = app.emit_to(window.label(), "note-state", view);
+}
+
+/// A window is on top when its note is pinned or its clock is running. Only the pin is saved.
+pub fn keep_on_top(app: &AppHandle, uid: &str) {
+    if let Some(window) = window_of(app, uid) {
+        let pinned = settings::store(app).get().note(uid).pinned;
+        let _ = window.set_always_on_top(pinned || clocks::running(app, uid));
+    }
 }
 
 /// The window's own settings, for the page to draw itself.
@@ -345,7 +353,7 @@ pub fn toggle_from_tray(app: &AppHandle) {
             (
                 window.is_visible().unwrap_or(false),
                 window.is_minimized().unwrap_or(false),
-                settings.note(uid).pinned,
+                settings.note(uid).pinned || clocks::running(app, uid),
             )
         })
         .collect();
@@ -385,6 +393,7 @@ fn put_away(window: &Window) {
     let app = window.app_handle();
     if let Some(uid) = notes::uid_of(window.label()) {
         settings::store(app).update(app, uid, |note| note.open = false);
+        clocks::pause(app, Some(uid));
     }
     save_place(app);
     let _ = window.hide();
@@ -420,6 +429,7 @@ fn forget_note(app: &AppHandle, uid: &str) {
         let _ = state::set_aside_file(app, &name);
     }
     settings::store(app).forget(app, uid);
+    clocks::forget(app, uid);
     app.state::<notes_list::List>().remove(uid);
     let _ = app.emit_to(NOTES, "list-changed-locally", ());
 }
@@ -530,6 +540,7 @@ pub fn flushed(app: AppHandle, window: WebviewWindow) {
 }
 
 pub fn request_quit(app: &AppHandle) {
+    clocks::pause(app, None);
     flush_all(app, |app| app.exit(0));
 }
 
@@ -549,6 +560,7 @@ pub fn reset_for_new_server(app: &AppHandle) {
                 let _ = state::set_aside_file(app, &name);
             }
             store.forget(app, uid);
+            clocks::forget(app, uid);
         }
         let _ = open_note(app, notes::MAIN);
     });

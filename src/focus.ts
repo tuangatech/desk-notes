@@ -1,41 +1,26 @@
-// A Focus in its window: the showing view, one card for each task, and the editing view, the
-// plain text with its limits (functional spec 14.3). A note is left as it is.
+// A Focus in its window: the showing view, one card for each task with its clock, and the
+// editing view, the plain text with its limits (functional spec 14.3, 14.4). A note is left as
+// it is.
 
+import { cardOf, showTime } from "./cards";
+import { type Clock, doneEdit, followed, leftOf, matched, paused, started } from "./clock";
 import { element } from "./dom";
 import { limitTyping } from "./limits";
-import { lengthAt, type Task, tasksOf } from "./tasks";
+import { lengthAt, tasksOf } from "./tasks";
 
 export type Kind = "note" | "focus";
 
-/** The check on a done task. */
-const CHECK = "M3 8.5l3.5 3.5L13 4.5";
-
-function checkmark(): SVGSVGElement {
-  const namespace = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(namespace, "svg");
-  svg.setAttribute("viewBox", "0 0 16 16");
-  svg.setAttribute("role", "img");
-  svg.setAttribute("aria-label", "Done");
-  const path = document.createElementNS(namespace, "path");
-  path.setAttribute("d", CHECK);
-  svg.append(path);
-  return svg;
-}
-
-function cardOf(task: Task): HTMLElement {
-  const card = document.createElement("li");
-  card.className = task.done ? "task done" : "task";
-  const text = document.createElement("span");
-  text.textContent = task.text;
-  card.append(text);
-  if (task.done) card.append(checkmark());
-  return card;
-}
+/** The time of a task, until there is a setting for it (functional spec 14.5). */
+const TASK_MS = 20 * 60 * 1000;
+/** How often a running clock is drawn. */
+const TICK_MS = 250;
 
 export function focusView(
   editor: HTMLTextAreaElement,
   /** True while the ⋯ menu is open: Escape is for it. */
   menuOpen: () => boolean,
+  /** Gives Rust this note's clocks to keep. */
+  save: (clocks: Clock[]) => void,
 ) {
   const limits = { tasks: window.StickyFocus.MAX_TASKS, chars: window.StickyFocus.MAX_CHARS };
   const cards = element("#cards");
@@ -49,6 +34,12 @@ export function focusView(
   const count = element("#count");
   let focus = false;
   let editing = false;
+  let clocks: Clock[] = [];
+  /** The note's text is in the editor: until then no clock is matched to it, or dropped. */
+  let ready = false;
+  /** How many tasks there were when the clocks were last matched. */
+  let counted: number | null = null;
+  let ticking: ReturnType<typeof setInterval> | undefined;
   // First, so that what it cuts is not saved.
   const typing = limitTyping(editor, () => focus, limits);
 
@@ -61,6 +52,27 @@ export function focusView(
     count.classList.toggle("over", tasks > limits.tasks);
   }
 
+  function keep(next: Clock[]): void {
+    clocks = next;
+    save(clocks);
+  }
+
+  /** Keeps each clock with its task after the text has changed. */
+  function follow(): void {
+    if (!focus || !ready || (editor.readOnly && editor.value === "")) return;
+    const tasks = tasksOf(editor.value);
+    const next = followed(clocks, tasks, counted);
+    counted = tasks.length;
+    if (next.changed) keep(next.clocks);
+  }
+
+  const actions = {
+    pause: () => {
+      keep(paused(clocks, Date.now()));
+      redraw();
+    },
+  };
+
   function drawCards(): void {
     const tasks = tasksOf(editor.value);
     if (tasks.length === 0) {
@@ -68,8 +80,57 @@ export function focusView(
       none.className = "none";
       none.textContent = "No tasks yet";
       cards.replaceChildren(none);
-    } else {
-      cards.replaceChildren(...tasks.map(cardOf));
+      return;
+    }
+    const own = matched(clocks, tasks, counted);
+    const now = Date.now();
+    // Nothing can be started until the note has arrived.
+    const start = editor.readOnly
+      ? null
+      : (task: (typeof tasks)[number]) => {
+          keep(started(clocks, task, TASK_MS, Date.now()));
+          redraw();
+        };
+    cards.replaceChildren(
+      ...tasks.map((task, at) => cardOf(task, own[at], { ...actions, start }, now)),
+    );
+  }
+
+  /** A clock at zero: its task is ticked, the same way as by typing, so that it is saved. */
+  function finish(): boolean {
+    if (editor.readOnly) return false;
+    const tasks = tasksOf(editor.value);
+    const own = matched(clocks, tasks, counted);
+    const now = Date.now();
+    const at = own.findIndex((clock) => clock !== undefined && leftOf(clock, now) === 0);
+    if (at < 0) return false;
+    const edit = doneEdit(editor.value, tasks[at]);
+    editor.setRangeText(edit.insert, edit.from, edit.to, "preserve");
+    editor.dispatchEvent(new Event("input", { bubbles: true }));
+    return true;
+  }
+
+  /** Moves the running clock on, and ticks a task whose time is up. */
+  function tick(): void {
+    if (!focus) return;
+    if (finish()) return;
+    if (editing) return;
+    for (const clock of clocks) {
+      if (clock.phase !== "running") continue;
+      const card = cards.querySelector(`li[data-line="${clock.line}"]`);
+      if (card) showTime(card, clock, Date.now());
+    }
+  }
+
+  /** Runs the tick only while there is something for it to do. */
+  function watch(): void {
+    const now = Date.now();
+    const needed =
+      focus && clocks.some((clock) => clock.phase === "running" || leftOf(clock, now) === 0);
+    if (needed && ticking === undefined) ticking = setInterval(tick, TICK_MS);
+    if (!needed && ticking !== undefined) {
+      clearInterval(ticking);
+      ticking = undefined;
     }
   }
 
@@ -86,6 +147,12 @@ export function focusView(
     pinButton.hidden = writing;
     if (showing) drawCards();
     if (writing) drawCounter();
+    watch();
+  }
+
+  function redraw(): void {
+    follow();
+    draw();
   }
 
   function setEditing(on: boolean): void {
@@ -99,7 +166,7 @@ export function focusView(
   }
 
   editor.addEventListener("input", () => {
-    if (focus) draw();
+    if (focus) redraw();
   });
   document.addEventListener("selectionchange", () => {
     if (focus && editing) drawCounter();
@@ -124,12 +191,26 @@ export function focusView(
       document.documentElement.dataset.kind = kind;
       newButton.title = focus ? "New focus (Ctrl+N)" : "New note (Ctrl+N)";
       newButton.setAttribute("aria-label", focus ? "New focus" : "New note");
-      draw();
+      redraw();
     },
     /** The app put text in the editor. */
     textSet(): void {
       typing.reset();
-      if (focus) draw();
+      if (focus) redraw();
+    },
+    /** The clocks as Rust has them: at the start, and after it stopped one. */
+    clocks(kept: Clock[]): void {
+      clocks = kept;
+      redraw();
+    },
+    /** The local copy is in the editor. */
+    loaded(): void {
+      ready = true;
+      if (focus) redraw();
+    },
+    /** Whether the note can be edited has changed: so has what can be started. */
+    editableChanged(): void {
+      if (focus) redraw();
     },
     /** Opens the editing view: a new Focus starts in it. */
     edit(): void {
