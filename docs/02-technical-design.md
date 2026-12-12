@@ -35,7 +35,7 @@ Versions, latest stable on 2026-12-10:
 | `@tauri-apps/cli`, `@tauri-apps/api` | 2.13 | |
 | `vite`, `vitest`, `typescript` | 8.4, 5.1, 7.0 | |
 
-These resolved together, and the Rust set passed `cargo check` on Windows with Rust 1.94.1. The code also builds on macOS in CI. The keychain works on Windows and has not been tried on macOS.
+These resolved together, and the Rust set passed `cargo check` on Windows with Rust 1.94.1. The code also builds on macOS in CI. The keychain works on Windows, and on macOS a token was saved to it (2026-12-12). A Mac with no login keychain cannot save it ("A default keychain could not be found") until one is created and made the default.
 
 Memory, measured on Windows at step 1 (empty window): about 150 MB private memory over seven processes. The app's own process is 6 MB; the rest is the WebView2 system web view.
 
@@ -384,7 +384,7 @@ The steps for multiple notes, which come after step 7, are in section 15.9.
 
 On Windows the owner has confirmed in the real app (2026-12-10 and 11): the window and tray, the local copy, connecting, syncing both ways with the phone, the list keys with undo and Vietnamese Telex, pin, text size, start at login, **Open backups**, and the installed v0.1.0. Still open:
 
-- **macOS, all of it.** The code compiles, the tests pass in the check workflow and the installer is built, but the app has never been run there. This includes the installer, the keychain (and how often the unsigned build asks for access again after an update), frameless always-on-top windows, and undo and Vietnamese Telex in the macOS web engine.
+- **Most of macOS.** A build from source has run on a Mac (2026-12-12): the token was saved to the keychain, and notes snapped when moved and resized. Not reported, so still open: the installer, a refused keychain prompt, how often the unsigned build asks for access again after an update, frameless always-on-top windows, and undo and Vietnamese Telex in the macOS web engine.
 - **In the real app on Windows:** going offline, a clash between two devices, and a wrong token. Each has tests.
 - **The 0.2.0 installer on Windows:** the first one named DeskNotes, with a new identifier, so it installs beside Sticky Note and starts with no saved note or token.
 - **Upgrading:** installing a newer version over an older one with the same name, and whether Windows or macOS warns again.
@@ -577,7 +577,7 @@ After step 7.
 
 The stand-in server needs the new routes for N5. N6 needs a local Andy at v1.3 (colour change). N7 needs only N4, so it need not wait for N6; its checklist items are then run on their own.
 
-**Status (2026-12-11).** N1 to N5 and N7 (Windows) are built; vitest, `cargo test`, clippy and `npm run build` pass. N6 was run by hand against a local Andy, in a debug build with its own keychain entry and data folder (`DESKNOTES_PROFILE=<name>` and `tauri dev --config '{"identifier":"com.andy.desknotes.<name>"}'`): connect, a second note made, saved and coloured, delete from All notes, a note deleted on the server closing its window within a poll, a colour set elsewhere arriving, restart with the notes restored. Not yet checked: the rest of checklist 13.11 (pin and place per note, text size across windows, Quit with unsent text, offline start), anything on a Mac, two real computers, and the live Andy. Snapping on macOS is written (below) but has only been compile-checked as far as possible on Windows.
+**Status (2026-12-11).** N1 to N5 and N7 (Windows) are built; vitest, `cargo test`, clippy and `npm run build` pass. N6 was run by hand against a local Andy, in a debug build with its own keychain entry and data folder (`DESKNOTES_PROFILE=<name>` and `tauri dev --config '{"identifier":"com.andy.desknotes.<name>"}'`): connect, a second note made, saved and coloured, delete from All notes, a note deleted on the server closing its window within a poll, a colour set elsewhere arriving, restart with the notes restored. Not yet checked: the rest of checklist 13.11 (pin and place per note, text size across windows, Quit with unsent text, offline start), anything on a Mac but snapping (tried 2026-12-12, below), two real computers, and the live Andy.
 
 **Lesson from the run.** A Tauri command that makes a window must be `async`: a synchronous one waits on the thread that has to make the window, and the new window never loads on Windows.
 

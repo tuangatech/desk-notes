@@ -21,7 +21,8 @@ import {
   wouldSetAside,
 } from "./api";
 import { element } from "./dom";
-import { type ApiResult, problem } from "./reply";
+import { type ApiResult, deleteProblem, problem } from "./reply";
+import { when } from "./when";
 
 const DEFAULT_ADDRESS = "https://andy-service-production.up.railway.app";
 const MAX_NOTES = 20;
@@ -52,24 +53,65 @@ const say = (error: unknown) => {
 
 // ---- The list ----
 
-/** The color class of a row's dot is one of the known names, never taken from the page. */
-function dot(color: string): HTMLElement {
-  const span = document.createElement("span");
-  span.className = "dot";
-  span.dataset.color = color;
-  return span;
+/** The note whose card is asking whether to delete it. */
+let asking: string | null = null;
+
+function answer(kind: string, label: string, chosen: () => void): HTMLButtonElement {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = kind;
+  button.textContent = label;
+  button.addEventListener("click", chosen);
+  return button;
 }
 
+/**
+ * The question takes the card's place. It is part of the page: a web view's own pop-up is
+ * cut off in a window this narrow, and macOS shows none at all.
+ */
+function questionOf(row: Row): HTMLElement {
+  const box = document.createElement("div");
+  box.className = "ask";
+  const question = document.createElement("span");
+  question.textContent = `Delete "${row.title || "this note"}"? It can be restored on the web page.`;
+  const answers = document.createElement("span");
+  answers.className = "answers";
+  answers.append(
+    answer("yes", "Delete", () => void remove_(row)),
+    answer("no", "Cancel", () => void ask(null)),
+  );
+  box.append(question, answers);
+  return box;
+}
+
+/** A note in the list: a card in the note's color. */
 function rowOf(row: Row): HTMLElement {
   const item = document.createElement("li");
   item.className = "row";
+  // The stylesheet knows the colors by name; any other name shows blue.
+  item.dataset.color = row.color;
+  if (row.uid === asking) {
+    item.append(questionOf(row));
+    return item;
+  }
   const open = document.createElement("button");
   open.type = "button";
   open.className = "open";
+  const time = document.createElement("span");
+  time.className = "when";
+  time.textContent = when(row.updatedAt, new Date());
+  // Says why this card has no delete button.
+  if (row.uid === "main") {
+    const tag = document.createElement("span");
+    tag.className = "tag";
+    tag.textContent = "Main";
+    tag.title = "The note the iPhone page shows. It can't be deleted.";
+    time.prepend(tag);
+  }
   const text = document.createElement("span");
   text.className = row.title ? "title-text" : "title-text empty";
   text.textContent = row.title || "Empty note";
-  open.append(dot(row.color), text);
+  open.append(time, text);
   if (row.unsent) {
     const badge = document.createElement("span");
     badge.className = "badge";
@@ -85,23 +127,30 @@ function rowOf(row: Row): HTMLElement {
     remove.title = "Delete";
     remove.setAttribute("aria-label", "Delete");
     remove.textContent = "×";
-    remove.addEventListener("click", () => void remove_(row));
+    remove.addEventListener("click", () => void ask(row.uid));
     item.append(remove);
   }
   return item;
 }
 
-/** Asks, then deletes. A note with a window sends its own unsent text first. */
+/** Shows the question on one card, or takes it away. */
+async function ask(uid: string | null): Promise<void> {
+  asking = uid;
+  await showList();
+  // Enter should not delete.
+  rows.querySelector<HTMLButtonElement>(".ask .no")?.focus();
+}
+
+/** A note with a window sends its own unsent text first. */
 async function remove_(row: Row): Promise<void> {
-  const name = row.title || "this note";
-  if (!window.confirm(`Delete "${name}"? It can be restored on the web page.`)) return;
   status.textContent = "";
+  await ask(null);
   try {
-    const result = await deleteNote(row.uid);
-    if (result !== 0 && result !== 200) status.textContent = "Can't delete while offline";
+    status.textContent = deleteProblem(await deleteNote(row.uid)) ?? "";
   } catch (error) {
     say(error);
   }
+  await showList();
 }
 
 async function showList(): Promise<void> {
@@ -191,7 +240,7 @@ function closeSettings(): void {
   back.hidden = true;
   add.hidden = false;
   gear.hidden = false;
-  title.textContent = "All notes";
+  title.textContent = "DeskNotes";
   void showList();
 }
 
@@ -247,7 +296,9 @@ back.addEventListener("click", closeSettings);
 element("#hide").addEventListener("click", () => void window_.close());
 element("#releases").addEventListener("click", () => void openReleases().catch(() => {}));
 window.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && !event.isComposing && !page.hidden) closeSettings();
+  if (event.key !== "Escape" || event.isComposing) return;
+  if (!page.hidden) closeSettings();
+  else if (asking !== null) void ask(null);
 });
 
 void appVersion()

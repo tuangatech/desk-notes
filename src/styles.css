@@ -1,3 +1,4 @@
+.row,
 :root {
   /* --paper is also the window's backgroundColor in tauri.conf.json. */
   --paper: #d8efff;
@@ -14,6 +15,9 @@
   --ok: #1d6b3a;
   --warn: #8a5300;
   --bad: #a32d2d;
+}
+
+:root {
   font-family: system-ui, sans-serif;
   font-size: 14px;
   color: var(--ink);
@@ -23,36 +27,42 @@
 /* The other colors of the note; blue, above, is the default. A color's name is also what Andy
    stores: 1 to 20 lowercase letters, so `darkblue`, not `dark-blue` (see COLORS in
    preferences.ts for what a new color needs). */
+.row[data-color="yellow"],
 :root[data-color="yellow"] {
   --paper: #fff7c6;
   --paper-bar: #ffee96;
   --paper-edge: #f4e173;
 }
 
+.row[data-color="green"],
 :root[data-color="green"] {
   --paper: #e2f6dc;
   --paper-bar: #ccebc3;
   --paper-edge: #b4dca9;
 }
 
+.row[data-color="pink"],
 :root[data-color="pink"] {
   --paper: #ffe6f2;
   --paper-bar: #ffd0e7;
   --paper-edge: #f7bbda;
 }
 
+.row[data-color="purple"],
 :root[data-color="purple"] {
   --paper: #f1e7ff;
   --paper-bar: #e7d9fc;
   --paper-edge: #d6c3f6;
 }
 
+.row[data-color="gray"],
 :root[data-color="gray"] {
   --paper: #f1f1f1;
   --paper-bar: #e2e2e2;
   --paper-edge: #d2d2d2;
 }
 
+.row[data-color="charcoal"],
 :root[data-color="charcoal"] {
   --paper: #4a4a4a;
   --paper-bar: #3a3a3a;
@@ -66,6 +76,17 @@
   --bad: #ffa3a3;
   /* Scrollbars too. */
   color-scheme: dark;
+}
+
+/* The All notes window is white, so that each note stands out in its own color; a gray one
+   would be lost on gray. */
+:root[data-window="notes"] {
+  --paper: #fff;
+  --paper-bar: #f3f3f3;
+  --paper-edge: #dcdcdc;
+  --ink: #1f1f1f;
+  --ink-soft: #5f5f5f;
+  --disabled-ink: #767676;
 }
 
 * {
@@ -581,53 +602,85 @@ textarea::placeholder {
   text-decoration: underline;
 }
 
-/* The All notes window. */
+/* The All notes window: each note is a small note of its own. */
 #rows {
+  display: flex;
   flex: 1;
+  flex-direction: column;
+  gap: 8px;
   margin: 0;
-  padding: 0;
+  padding: 10px;
   overflow-y: auto;
   list-style: none;
   user-select: none;
 }
 
 .row {
+  position: relative;
   display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 34px;
-  padding: 0 4px 0 10px;
-  border-bottom: 1px solid var(--paper-edge);
+  flex: none;
+  min-height: 48px;
+  border: 1px solid var(--paper-edge);
+  /* The strip a note's header makes. */
+  border-top: 8px solid var(--paper-bar);
+  border-radius: 4px;
+  color: var(--ink);
+  background: var(--paper);
 }
 
 .row:hover {
-  background: var(--paper-bar);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 18%);
 }
 
 .row .open {
   display: flex;
   flex: 1;
-  align-items: center;
-  gap: 8px;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 0;
   width: auto;
   min-width: 0;
-  height: 100%;
-  padding: 0;
-  border-radius: 0;
+  height: auto;
+  padding: 1px 4px 8px 12px;
+  border-radius: 0 0 3px 3px;
   font-size: 13px;
   color: var(--ink);
   text-align: left;
-  justify-content: flex-start;
 }
 
 .row .open:hover {
   background: transparent;
 }
 
+.row .when {
+  align-self: stretch;
+  text-align: right;
+  height: 12px;
+  /* Room for the delete button, on every card so that the times line up. */
+  margin-right: 16px;
+  font-size: 10px;
+  line-height: 12px;
+  color: var(--ink-soft);
+}
+
+/* At the far end of the time's line, so the card is no taller. */
+.row .tag {
+  float: left;
+  padding: 0 5px;
+  border-radius: 6px;
+  background: var(--paper-edge);
+}
+
 .row .title-text {
+  padding-right: 8px;
+  display: -webkit-box;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  line-height: 18px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
 .row .title-text.empty {
@@ -635,44 +688,9 @@ textarea::placeholder {
   font-style: italic;
 }
 
-.dot {
-  flex: none;
-  width: 12px;
-  height: 12px;
-  border: 1px solid rgb(0 0 0 / 25%);
-  border-radius: 50%;
-}
-
-.dot[data-color="yellow"] {
-  background: #f2de65;
-}
-
-.dot[data-color="green"] {
-  background: #c0deba;
-}
-
-.dot[data-color="pink"] {
-  background: #f1b4d3;
-}
-
-.dot[data-color="purple"] {
-  background: #d5c0eb;
-}
-
-.dot[data-color="blue"] {
-  background: #bfd9f4;
-}
-
-.dot[data-color="gray"] {
-  background: #cccccc;
-}
-
-.dot[data-color="charcoal"] {
-  background: #7e7e7e;
-}
-
 .badge {
   flex: none;
+  margin-top: 4px;
   padding: 1px 6px;
   border-radius: 8px;
   font-size: 11px;
@@ -681,14 +699,51 @@ textarea::placeholder {
 }
 
 .row .remove {
-  width: 24px;
-  height: 24px;
+  position: absolute;
+  top: 0;
+  right: 3px;
+  width: 16px;
+  height: 14px;
+  font-size: 14px;
+  line-height: 1;
   opacity: 0;
 }
 
 .row:hover .remove,
 .row .remove:focus-visible {
   opacity: 1;
+}
+
+/* The question before a delete, in the card's place. */
+.row .ask {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px 8px 8px 12px;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+
+.row .answers {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.row .answers button {
+  width: auto;
+  height: 24px;
+  padding: 0 12px;
+  border: 1px solid var(--paper-edge);
+  font-size: 12px;
+  color: var(--ink);
+}
+
+.row .answers .yes {
+  background: var(--paper-edge);
+  font-weight: 600;
 }
 
 #empty {

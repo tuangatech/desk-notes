@@ -39,7 +39,7 @@ One plain-text note, always at hand on the owner's Windows laptop, Mac and iPhon
 - A Settings page: Andy address and token, start at login, version and a link to releases.
 - Start at login, one running instance, and upgrades by running a newer installer.
 
-**Next:** try the app, and snapping, on a Mac.
+**Next:** try the rest of the app, and the installer, on a Mac.
 
 **Later, only if wanted:** opacity, automatic three-way merge, tickable `[ ]` checkboxes.
 
@@ -300,10 +300,10 @@ The header has **+** on the left and **⋯**, **pin** and **−** on the right. 
 
 ### 13.3 All notes window
 
-Opened from **⋯** or the tray. Its header has the title **All notes**, **+**, the gear and **hide**. It stays above the notes while open.
+Opened from **⋯** or the tray. Its header has the title **DeskNotes**, **+**, the gear and **hide**; the menu entries that open it keep the name **All notes**. It stays above the notes while open.
 
-- One row for each note, newest change first: its colour, its first line, and **Not saved** when it has unsent text.
-- Clicking a row opens the note, or brings it forward. A row also has **Delete**, except the main note's.
+- One card for each note, newest change first. The card looks like a small note in the note's colour, with its first line (up to two rows of it) and **Not saved** when it has unsent text. At its top right is when Andy last stored the text: the time for today, else the date, with the year when it is not this one; nothing for a note Andy does not have yet. With unsent text it is still the time of the last save. The window itself, Settings included, is white with light grey bars, whatever the notes' colours: a gray note would be lost on a grey page.
+- Clicking a card opens the note, or brings it forward. A card under the pointer also shows **Delete** to the right of the time, except the main note's: Andy does not delete that one. That card is labelled **Main**. **Delete** first asks inside the card, with **Delete** and **Cancel** (Escape cancels). The question is part of the page: a web view's own pop-up is cut off in a window this narrow, and macOS shows none. With no answer from the server, the note stays and the window says so.
 - The gear shows the Settings page in this window, with a back arrow. It is the page of 6.4 without **Always on top**.
 - At first run this window opens on Settings, and the main note opens once connected.
 
