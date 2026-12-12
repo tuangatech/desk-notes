@@ -59,11 +59,6 @@ Run on the Mac with `main` at `ec3a7b2` (your size snapping), before items 3 and
      `tray_click_action` relies on the same call for an unpinned note. `open_note` does call `set_focus()`,
      which is why All notes works. A visible window is not raised by `show()` on macOS; I have not
      checked whether Windows is the same. A fix is a `set_focus()` for each window (or for the last one).
-     **Fix, branch `fix/show-all-focus` (1 commit):** `show_all` now calls `set_focus()` on each window
-     after `show()`, plus a CHANGELOG line. On the Mac `cargo fmt --check`, clippy and `cargo test` (80)
-     are clean. Not yet tried by hand on the Mac, and not tried on Windows: please check that Show all
-     and a tray click bring an unpinned note forward there, and that one window taking the focus
-     after another is not a problem (several notes). Please review and open the PR if it is good.
   2. **Places are not kept across a Quit and a start.** Three notes came back on the screen but not at
      the places they were left. Not expected: the plugin's file (`.window-state.json`) holds sensible
      places. The owner has three screens: the Retina built-in one and two 1080p ones, one left and
