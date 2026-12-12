@@ -3,10 +3,19 @@
 // it is.
 
 import { cardOf, showTime } from "./cards";
-import { type Clock, doneEdit, followed, leftOf, matched, paused, started } from "./clock";
+import {
+  type Clock,
+  doneEdit,
+  followed,
+  leftOf,
+  matched,
+  paused,
+  reopenEdit,
+  started,
+} from "./clock";
 import { element } from "./dom";
 import { limitTyping } from "./limits";
-import { lengthAt, tasksOf } from "./tasks";
+import { lengthAt, type Task, tasksOf } from "./tasks";
 
 export type Kind = "note" | "focus";
 
@@ -40,6 +49,8 @@ export function focusView(
   /** How many tasks there were when the clocks were last matched. */
   let counted: number | null = null;
   let ticking: ReturnType<typeof setInterval> | undefined;
+  /** The done task whose card is asking whether to run it again. */
+  let asking: Task | null = null;
   // First, so that what it cuts is not saved.
   const typing = limitTyping(editor, () => focus, limits);
 
@@ -66,11 +77,36 @@ export function focusView(
     if (next.changed) keep(next.clocks);
   }
 
-  const actions = {
-    pause: () => {
-      keep(paused(clocks, Date.now()));
-      redraw();
-    },
+  function start(task: Task): void {
+    keep(started(clocks, task, TASK_MS, Date.now()));
+    redraw();
+  }
+
+  /** Changes the text the same way as typing, so that it is saved. */
+  function write(edit: ListEdit): void {
+    editor.setRangeText(edit.insert, edit.from, edit.to, "preserve");
+    editor.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
+  function ask(task: Task | null): void {
+    asking = task;
+    draw();
+    // Enter should not start anything.
+    cards.querySelector<HTMLButtonElement>(".again .no")?.focus();
+  }
+
+  /** The tick goes, and a new clock starts. */
+  function again(task: Task): void {
+    asking = null;
+    if (editor.readOnly) return draw();
+    write(reopenEdit(editor.value, task));
+    const open = tasksOf(editor.value).find((one) => one.line === task.line);
+    if (open && !open.done) start(open);
+  }
+
+  const pause = () => {
+    keep(paused(clocks, Date.now()));
+    redraw();
   };
 
   function drawCards(): void {
@@ -85,14 +121,20 @@ export function focusView(
     const own = matched(clocks, tasks, counted);
     const now = Date.now();
     // Nothing can be started until the note has arrived.
-    const start = editor.readOnly
-      ? null
-      : (task: (typeof tasks)[number]) => {
-          keep(started(clocks, task, TASK_MS, Date.now()));
-          redraw();
-        };
+    const actions = {
+      start: editor.readOnly ? null : start,
+      pause,
+      ask: editor.readOnly ? null : ask,
+      again,
+      cancel: () => ask(null),
+    };
+    // A question about a task that has changed meanwhile is gone.
+    const asked = tasks.find(
+      (task) => task.done && task.line === asking?.line && task.text === asking.text,
+    );
+    asking = asked ?? null;
     cards.replaceChildren(
-      ...tasks.map((task, at) => cardOf(task, own[at], { ...actions, start }, now)),
+      ...tasks.map((task, at) => cardOf(task, own[at], actions, now, task === asked)),
     );
   }
 
@@ -104,9 +146,7 @@ export function focusView(
     const now = Date.now();
     const at = own.findIndex((clock) => clock !== undefined && leftOf(clock, now) === 0);
     if (at < 0) return false;
-    const edit = doneEdit(editor.value, tasks[at]);
-    editor.setRangeText(edit.insert, edit.from, edit.to, "preserve");
-    editor.dispatchEvent(new Event("input", { bubbles: true }));
+    write(doneEdit(editor.value, tasks[at]));
     return true;
   }
 
@@ -157,6 +197,7 @@ export function focusView(
 
   function setEditing(on: boolean): void {
     editing = on;
+    asking = null;
     draw();
     if (on) {
       editor.focus();
@@ -177,9 +218,9 @@ export function focusView(
   window.addEventListener(
     "keydown",
     (event) => {
-      if (event.key === "Escape" && !event.isComposing && focus && editing && !menuOpen()) {
-        setEditing(false);
-      }
+      if (event.key !== "Escape" || event.isComposing || !focus || menuOpen()) return;
+      if (editing) setEditing(false);
+      else if (asking) ask(null);
     },
     true,
   );

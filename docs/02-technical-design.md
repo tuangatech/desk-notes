@@ -1,6 +1,6 @@
 # DeskNotes: Technical Design
 
-**Status:** build steps 1 to 7 done, v0.2.0 released on 2026-12-11 (v0.1.0 working on Windows); tried on a Mac on 2026-12-12 (connect, move and size snapping; the rest of the Mac checks are open); several notes and snapping built (section 15); Focus: built up to the clock (F3, section 16) · **Last updated:** 2026-12-12
+**Status:** build steps 1 to 7 done, v0.2.0 released on 2026-12-11 (v0.1.0 working on Windows); tried on a Mac on 2026-12-12 (connect, move and size snapping; the rest of the Mac checks are open); several notes and snapping built (section 15); Focus: built except its settings (F4, section 16) · **Last updated:** 2026-12-12
 
 Related: [functional spec](01-functional-spec.md) · [Andy sticky spec](03-andy-spec.md)
 
@@ -602,7 +602,7 @@ Size snapping: if the size changed, the movement of each outer edge goes to the 
 
 ## 16. Focus
 
-**Built: F0 to F3 (16.7). Not built: running a done task again, the settings.** The behaviour is in [functional spec section 14](01-functional-spec.md#14-focus); the server is [Andy spec 13.8](03-andy-spec.md#138-focus-notes-v14), built and deployed (tried against a local copy only). The sync rules and `sticky-list.js` do not change.
+**Built: F0 to F4 (16.7). Not built: the settings.** The behaviour is in [functional spec section 14](01-functional-spec.md#14-focus); the server is [Andy spec 13.8](03-andy-spec.md#138-focus-notes-v14), built and deployed (tried against a local copy only). The sync rules and `sticky-list.js` do not change.
 
 ### 16.1 The kind of a note
 
@@ -647,6 +647,7 @@ The dots are about 1.2 px in radius, scattered unevenly in one 120 px tile that 
 - The time left is worked out from the end time, not by counting ticks: a hidden window's timers run late (15.7), and the computer may sleep.
 - Lines have no id. A clock is matched to its task by text (its own line first), then by line, so it stays with its task when lines are added above it or its text is edited. The match by line is made only while there are as many tasks as before, so that a deleted task's clock does not move to the task below it. A done or deleted task has no clock.
 - A clock at zero ticks its task with the same `input` path as typing. While the window cannot be edited it waits.
+- **Running a done task again:** its checkmark asks "Run this again?" on the card. OK takes the ticked box out of the line, by the same path, and starts a new clock. Cancel, Esc or the pencil leaves it done.
 
 ### 16.5 Rust
 
@@ -671,5 +672,5 @@ Each step is its own pull request.
 | F1 (done) | Andy stores `kind`, and its web page applies the limits (Andy repo) | The list returns it |
 | F2 (done) | **New note** / **New focus** (tray too), editing with limits, showing view | A Focus can be made, typed and shown as cards on both computers |
 | F3 (done) | Clock: start, pause, one at a time, on top while running, done at zero | The clock items of checklist 14.8 |
-| F4 | Run a done task again | Ticks reach the iPhone and come back |
+| F4 (done) | Run a done task again | Ticks reach the iPhone and come back |
 | F5 | The three settings | New values apply |

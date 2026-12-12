@@ -23,7 +23,7 @@ Plain-text notes that stay on top of your windows and stay the same on your Wind
 ## How to use
 
 - **New note:** **+** or Ctrl+N (Cmd+N on Mac) in a note, or **New note** in the tray (menu bar) menu.
-- **New focus:** in **All notes**, **+** then **New focus**, or **New focus** in the tray menu; **+** in a Focus makes another. Type one task on each line, then press the check in its header (or Esc). The pencil goes back to editing, where `[x]` marks a task done. Press **play** on a card to start its clock and click the clock to pause it.
+- **New focus:** in **All notes**, **+** then **New focus**, or **New focus** in the tray menu; **+** in a Focus makes another. Type one task on each line, then press the check in its header (or Esc). The pencil goes back to editing, where `[x]` marks a task done. Press **play** on a card to start its clock and click the clock to pause it. Click the checkmark of a done task to run it again.
 - **Colour:** **⋯** in a note's header, then pick one. Every computer shows it.
 - **Checkbox:** type `[ ]` and a space at the start of a line (or after `-` or `1.`). Click the box, or press Ctrl+Enter (Cmd+Enter on Mac), to tick or untick it. Enter starts the next one; Enter on an empty one ends the list.
 - **Lists:** Tab and Shift+Tab indent and outdent a list line.

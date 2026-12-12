@@ -4,7 +4,16 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 
 import focusRules from "../public/sticky-focus.js?raw";
 import listRules from "../public/sticky-list.js?raw";
-import { type Clock, doneEdit, followed, leftOf, paused, started, timeText } from "../src/clock";
+import {
+  type Clock,
+  doneEdit,
+  followed,
+  leftOf,
+  paused,
+  reopenEdit,
+  started,
+  timeText,
+} from "../src/clock";
 import { tasksOf } from "../src/tasks";
 
 const page = {} as Window;
@@ -109,5 +118,27 @@ describe("the end of a clock", () => {
 
   it("writes the time left in minutes and seconds", () => {
     expect([20 * MINUTE, 9_000, 8_001, 0].map(timeText)).toEqual(["20:00", "0:09", "0:09", "0:00"]);
+  });
+});
+
+describe("running a done task again", () => {
+  const reopened = (text: string, at = 0) => {
+    const edit = reopenEdit(text, tasksOf(text)[at]);
+    return text.slice(0, edit.from) + edit.insert + text.slice(edit.to);
+  };
+
+  it("takes the ticked box out, and leaves the rest of the line", () => {
+    expect(reopened("[x] Reply")).toBe("Reply");
+    expect(reopened("a\n[x] Stretch\nb", 1)).toBe("a\nStretch\nb");
+    expect(reopened("  - [x] Stretch")).toBe("  - Stretch");
+    expect(reopened("x\n2) [X] Email", 1)).toBe("x\n2) Email");
+    expect(tasksOf(reopened("[x] Reply"))).toMatchObject([{ text: "Reply", done: false }]);
+  });
+
+  it("is the reverse of ticking it", () => {
+    const text = "- Việt 👍";
+    const edit = doneEdit(text, tasksOf(text)[0]);
+    const ticked = text.slice(0, edit.from) + edit.insert + text.slice(edit.to);
+    expect(reopened(ticked)).toBe(text);
   });
 });
