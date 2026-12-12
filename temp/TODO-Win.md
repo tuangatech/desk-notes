@@ -56,6 +56,24 @@ decide.
 
 ## Result (Mac, 2026-12-12)
 
+### Review of `c94e3a9` (cards in All notes, Delete) and `c358fb8`, Mac, 09:40
+
+Read and tried; no blocking issue. On macOS `cargo fmt --check`, clippy `-D warnings`, `cargo test` (81),
+`npm test` (184) and `npm run build` are clean. I also drew `notes.html` in a browser with the Tauri calls
+faked (five cards: Main, unsent, an old date, no time, an unknown colour): the cards, the colours (the
+unknown one shows blue), the "Main" tag, the time and the date with a year all draw as intended, and the
+Delete question takes the card's place with the focus on Cancel. Escape cancels it. Delete answers 200 (card
+gone), 202 (silent, as the note's own window deletes), 0 (Can't delete while offline) and 401 (Signed out,
+check token) as `deleteProblem` says. This is a browser, not the Mac app: the real window, a real server
+and the real `delete_note` were not run.
+- **Small, yours to decide:** `tests/when.test.ts` "shows the date for an earlier day" fails in a time zone
+  at UTC+12 or more (`TZ=Pacific/Auckland` and `Pacific/Kiritimati`: Dec 10, not Dec 9), because
+  12:00 UTC on Dec 9 is already Dec 10 there. Passes in UTC and in the US. A time of 00:30 UTC would
+  do for both tests if you want it timezone-proof.
+- **Small:** if the note being asked about disappears (deleted elsewhere), `asking` keeps its uid; harmless.
+- Still open from before: `fix/show-all-focus` (Show all, tried by the owner on the Mac) is waiting for your
+  review and PR; places are not kept after Quit (see below), not started.
+
 Run on the Mac with `main` at `ec3a7b2` (your size snapping), before items 3 and 4 were merged.
 
 - **Build:** `cargo fmt --check`, `clippy --all-targets --locked -D warnings` and `cargo test --locked`
