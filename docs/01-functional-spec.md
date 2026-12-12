@@ -428,7 +428,7 @@ W2 (header), W3 and W11 (pin and colour become per note, and the colour is share
 - Which view a note has, and its clocks, are kept on each computer only. On another computer the same note opens as a Note until it is switched (14.5).
 - No change to Andy.
 
-### 14.5 Chosen while writing, to confirm
+### 14.5 Chosen while writing, confirmed on 2026-12-12
 
 - **Making one:** **New focus** in the tray menu, beside **New note**. **+** makes the same kind as the window it is in.
 - **Switching:** **⋯** has **Show as Focus** or **Show as Note**. Nothing in the text changes.
