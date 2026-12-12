@@ -22,7 +22,8 @@ pub struct NoteSettings {
     /// The colour is not yet stored in Andy.
     pub color_pending: bool,
     pub pinned: bool,
-    /// Has a window on this computer (not put away).
+    /// Has a window on this computer (not put away). Only opening or making the note here
+    /// sets it: settings made to remember something else must not bring a window.
     pub open: bool,
 }
 
@@ -32,7 +33,7 @@ impl Default for NoteSettings {
             color: None,
             color_pending: false,
             pinned: true,
-            open: true,
+            open: false,
         }
     }
 }
@@ -111,7 +112,7 @@ pub fn parse(json: &str) -> Option<Settings> {
                         color_pending: color.is_some() && flag(entry.get("color_pending"), false),
                         color,
                         pinned: flag(entry.get("pinned"), true),
-                        open: flag(entry.get("open"), true),
+                        open: flag(entry.get("open"), false),
                     },
                 );
             }
@@ -149,6 +150,13 @@ pub struct View {
 impl Settings {
     pub fn note(&self, uid: &str) -> NoteSettings {
         self.notes.get(uid).cloned().unwrap_or_default()
+    }
+
+    /// Changes one note's settings, making them first for a note that had none, and returns
+    /// its new view.
+    fn change(&mut self, uid: &str, change: impl FnOnce(&mut NoteSettings)) -> View {
+        change(self.notes.entry(uid.to_owned()).or_default());
+        self.view(uid)
     }
 
     pub fn view(&self, uid: &str) -> View {
@@ -213,11 +221,7 @@ impl Store {
         uid: &str,
         change: impl FnOnce(&mut NoteSettings),
     ) -> View {
-        let view = {
-            let mut settings = self.lock();
-            change(settings.notes.entry(uid.to_owned()).or_default());
-            settings.view(uid)
-        };
+        let view = self.lock().change(uid, change);
         self.write(app);
         view
     }
@@ -413,5 +417,21 @@ mod tests {
         store.persist(|_| Err("disk full".into()));
         let store = store_with_font_size(20, false);
         store.persist(|_| panic!("the file was not read, so it must not be replaced"));
+    }
+
+    #[test]
+    fn remembering_something_about_a_note_does_not_open_its_window() {
+        let mut settings = Settings::default();
+        // A listed note that was never opened here, with a colour picked on another computer.
+        settings.change("a-1", |note| note.color = Some("pink".into()));
+        assert!(!settings.note("a-1").open);
+        // Nor at the next start.
+        let saved = parse(&to_json(&settings)).unwrap();
+        assert!(!saved.note("a-1").open);
+        assert_eq!(saved.note("a-1").color.as_deref(), Some("pink"));
+        // A note opened here comes back, also after its colour changes.
+        settings.change("a-2", |note| note.open = true);
+        settings.change("a-2", |note| note.color = Some("green".into()));
+        assert!(parse(&to_json(&settings)).unwrap().note("a-2").open);
     }
 }
