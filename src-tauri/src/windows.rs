@@ -26,6 +26,9 @@ const FLUSH_WAIT: Duration = Duration::from_secs(3);
 /// A new note opens this far to the right of and below the one it was made from.
 const CASCADE: f64 = 28.0;
 
+/// The smallest a window can be made: width and height.
+pub const SMALLEST: (f64, f64) = (240.0, 200.0);
+
 /// What is remembered about each window.
 pub const REMEMBERED: StateFlags = StateFlags::POSITION.union(StateFlags::SIZE);
 
@@ -100,7 +103,7 @@ fn builder<'a>(
         .visible(false)
         .accept_first_mouse(true)
         .visible_on_all_workspaces(true)
-        .min_inner_size(240.0, 200.0)
+        .min_inner_size(SMALLEST.0, SMALLEST.1)
 }
 
 /// Makes the window of a note and, unless `hidden`, shows it. `is_new` is true for a note

@@ -1,5 +1,6 @@
-//! Where a note lands when it is let go near another note or the edge of the screen (functional
-//! spec 13.2). Pure: no windows, no screen. Sizes are in one unit for all arguments (physical
+//! Where a note lands when it is let go near another note or the edge of the screen, and what
+//! size it takes when it is let go after a resize (functional spec 13.2). Pure: no windows, no
+//! screen. Sizes are in one unit for all arguments (physical
 //! pixels on Windows), so the caller scales the threshold.
 
 /// A rectangle: `right` and `bottom` are the first pixel outside it.
@@ -139,6 +140,104 @@ pub fn snap(moved: Rect, others: &[Rect], area: Rect, threshold: i32) -> (i32, i
     (dx, dy)
 }
 
+/// Another note, as a resize sees it.
+#[derive(Clone, Copy, Debug)]
+pub struct Neighbour {
+    pub rect: Rect,
+    /// How big the resized note has to be to look the same size. It is the size of `rect`, except
+    /// for a note on a screen with another scaling.
+    pub width: i32,
+    pub height: i32,
+}
+
+/// The distances and the smallest size a resize works with, in the unit of the rectangles.
+#[derive(Clone, Copy, Debug)]
+pub struct Limits {
+    /// How close an edge or a size has to be.
+    pub threshold: i32,
+    /// How far away a note can be, across and down, and still count.
+    pub near: i32,
+    pub min_width: i32,
+    pub min_height: i32,
+}
+
+/// One axis of a resize: `before` and `after` are the two edges along it. Only an edge that was
+/// dragged moves, to the nearest place within `threshold` that gives the note one of `sizes` or
+/// puts the edge on one of `edges`. Both edges having moved is not a resize of this kind.
+fn dragged_edge(
+    before: (i32, i32),
+    after: (i32, i32),
+    sizes: impl Iterator<Item = i32>,
+    edges: impl Iterator<Item = i32>,
+    threshold: i32,
+    min: i32,
+) -> (i32, i32) {
+    let (low, high) = after;
+    let low_dragged = before.0 != low;
+    if low_dragged == (before.1 != high) {
+        return after;
+    }
+    let now = if low_dragged { low } else { high };
+    let by_size = sizes.map(|size| if low_dragged { high - size } else { low + size });
+    let best = by_size
+        .chain(edges)
+        .filter(|&to| (to - now).abs() <= threshold)
+        .filter(|&to| {
+            if low_dragged {
+                high - to >= min
+            } else {
+                to - low >= min
+            }
+        })
+        .min_by_key(|&to| (to - now).abs());
+    match best {
+        Some(to) if low_dragged => (to, high),
+        Some(to) => (low, to),
+        None => after,
+    }
+}
+
+/// Where the edges of a note go when it is let go after being resized from `before` to `after`.
+/// Each dragged edge moves, if within `threshold`, so that the note gets the width or height of a
+/// note nearby, or so that the edge lines up with one of its edges or of `area`. The others stay.
+pub fn snap_size(
+    before: Rect,
+    after: Rect,
+    others: &[Neighbour],
+    area: Rect,
+    limits: Limits,
+) -> Rect {
+    let near: Vec<&Neighbour> = others
+        .iter()
+        .filter(|o| {
+            let across = (o.rect.left - after.right).max(after.left - o.rect.right);
+            let down = (o.rect.top - after.bottom).max(after.top - o.rect.bottom);
+            across <= limits.near && down <= limits.near
+        })
+        .collect();
+    let (left, right) = dragged_edge(
+        (before.left, before.right),
+        (after.left, after.right),
+        near.iter().map(|o| o.width),
+        near.iter()
+            .flat_map(|o| [o.rect.left, o.rect.right])
+            .chain([area.left, area.right]),
+        limits.threshold,
+        limits.min_width,
+    );
+    let (top, bottom) = dragged_edge(
+        (before.top, before.bottom),
+        (after.top, after.bottom),
+        near.iter().map(|o| o.height),
+        near.iter()
+            .flat_map(|o| [o.rect.top, o.rect.bottom])
+            .chain([area.top, area.bottom]),
+        limits.threshold,
+        limits.min_height,
+    );
+    Rect::new(left, top, right, bottom)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -257,5 +356,101 @@ mod tests {
         // 4 px from the screen's left edge, 8 px from the note's right edge.
         let moved = note(4, 300);
         assert_eq!(snap(moved, &[other], AREA, T), (-4, 0));
+    }
+
+    const LIMITS: Limits = Limits {
+        threshold: T,
+        near: 48,
+        min_width: 240,
+        min_height: 200,
+    };
+    fn neighbour(rect: Rect) -> Neighbour {
+        Neighbour {
+            rect,
+            width: rect.right - rect.left,
+            height: rect.bottom - rect.top,
+        }
+    }
+    fn sized(before: Rect, after: Rect, others: &[Rect]) -> Rect {
+        let others: Vec<Neighbour> = others.iter().copied().map(neighbour).collect();
+        snap_size(before, after, &others, AREA, LIMITS)
+    }
+    /// 400 wide and 300 high, with room around it.
+    const BIG: Rect = Rect::new(500, 600, 900, 900);
+
+    #[test]
+    fn a_width_close_to_that_of_a_note_nearby_matches_it() {
+        // Just above the big note, the right side dragged to 394 wide.
+        let before = Rect::new(520, 230, 840, 590);
+        let after = Rect::new(520, 230, 914, 590);
+        assert_eq!(sized(before, after, &[BIG]), Rect::new(520, 230, 920, 590));
+    }
+
+    #[test]
+    fn a_height_close_to_that_of_a_note_nearby_matches_it() {
+        // Beside the big note, the bottom dragged to 307 high.
+        let before = Rect::new(910, 560, 1230, 920);
+        let after = Rect::new(910, 560, 1230, 867);
+        assert_eq!(sized(before, after, &[BIG]), Rect::new(910, 560, 1230, 860));
+    }
+
+    #[test]
+    fn the_side_that_was_not_dragged_stays() {
+        // The left side dragged, to 405 wide: the right side does not move.
+        let before = Rect::new(600, 230, 940, 590);
+        let after = Rect::new(535, 230, 940, 590);
+        assert_eq!(sized(before, after, &[BIG]), Rect::new(540, 230, 940, 590));
+        // The top dragged, on a note beside the big one.
+        let before = Rect::new(910, 560, 1230, 920);
+        let after = Rect::new(910, 628, 1230, 920);
+        assert_eq!(sized(before, after, &[BIG]), Rect::new(910, 620, 1230, 920));
+    }
+
+    #[test]
+    fn a_dragged_edge_lines_up_with_an_edge_nearby() {
+        // 372 wide, which matches nothing, but the right side is 8 from the big note's.
+        let before = Rect::new(520, 230, 850, 590);
+        let after = Rect::new(520, 230, 892, 590);
+        assert_eq!(sized(before, after, &[BIG]), Rect::new(520, 230, 900, 590));
+    }
+
+    #[test]
+    fn a_note_far_away_does_not_count() {
+        // The same 394 wide, but 110 above the big note.
+        let before = Rect::new(520, 130, 840, 490);
+        let after = Rect::new(520, 130, 914, 490);
+        assert_eq!(sized(before, after, &[BIG]), after);
+    }
+
+    #[test]
+    fn a_dragged_edge_meets_the_screen_edge() {
+        let before = Rect::new(1500, 100, 1840, 460);
+        let after = Rect::new(1500, 100, 1911, 460);
+        assert_eq!(sized(before, after, &[]), Rect::new(1500, 100, 1920, 460));
+    }
+
+    #[test]
+    fn a_corner_snaps_both_ways() {
+        // Beside the big note, dragged by the lower right corner to 395 by 306.
+        let before = Rect::new(910, 600, 1230, 960);
+        let after = Rect::new(910, 600, 1305, 906);
+        assert_eq!(sized(before, after, &[BIG]), Rect::new(910, 600, 1310, 900));
+    }
+
+    #[test]
+    fn a_move_or_a_change_of_both_sides_is_left_alone() {
+        let before = Rect::new(520, 200, 914, 560);
+        let after = Rect::new(521, 230, 915, 590);
+        assert_eq!(sized(before, after, &[BIG]), after);
+        assert_eq!(sized(after, after, &[BIG]), after);
+    }
+
+    #[test]
+    fn a_note_is_not_made_smaller_than_the_smallest() {
+        // A neighbour's edge 5 inside the smallest width.
+        let other = Rect::new(755, 600, 1155, 900);
+        let before = Rect::new(520, 230, 840, 590);
+        let after = Rect::new(520, 230, 762, 590);
+        assert_eq!(sized(before, after, &[other]), after);
     }
 }

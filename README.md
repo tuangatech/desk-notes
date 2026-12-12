@@ -17,7 +17,7 @@ One plain-text note that stays on top of your windows and stays the same on your
 - Bullets and numbered lists continue on Enter.
 - The text size is adjustable.
 - Settings (Andy address and token, start at login) are in the **All notes** window.
-- A note let go near another note or a screen edge snaps into place (checked on Windows; written for the Mac but not yet tried there).
+- A note let go near another note or a screen edge snaps into place, and a resized one takes the width or height of a note beside it (written for the Mac too, but not yet tried there).
 
 ## Install on Windows
 

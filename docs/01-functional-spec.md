@@ -1,6 +1,6 @@
 # DeskNotes: Functional Spec
 
-**Status:** build steps 1 to 7 done, v0.2.0 released on 2026-12-11, not yet tried on macOS; several notes and snapping built (section 13), snapping on macOS not yet tried on a Mac · **Owner:** Tuan · **Last updated:** 2026-12-11
+**Status:** build steps 1 to 7 done, v0.2.0 released on 2026-12-11, not yet tried on macOS; several notes, snapping and size snapping built (section 13), neither snapping yet tried on a Mac · **Owner:** Tuan · **Last updated:** 2026-12-11
 
 Related: [technical design](02-technical-design.md) · [Andy sticky spec](03-andy-spec.md) (the server and its API)
 
@@ -35,6 +35,7 @@ One plain-text note, always at hand on the owner's Windows laptop, Mac and iPhon
 - Several notes, each in its own window, up to 20, with an **All notes** window to list, open and delete them ([section 13](#13-multiple-notes)).
 - Note colours, including a dark one (charcoal), shared between computers through Andy.
 - Snapping: a note let go near another note or a screen edge moves into place ([13.2](#132-note-window)). Checked on Windows; built for macOS but not yet tried on a Mac.
+- Size snapping: a resized note takes the width or height of a note nearby, or lines its edge up ([13.2](#132-note-window)). Built for both; not yet tried with a real mouse.
 - A Settings page: Andy address and token, start at login, version and a link to releases.
 - Start at login, one running instance, and upgrades by running a newer installer.
 
@@ -241,6 +242,7 @@ Confirmed with the owner on 2026-12-10.
 | Colour and pin with several notes | Each note has its own. The colour is saved in Andy and is the same on every computer; the pin is remembered on each computer |
 | Settings with several notes | In one **All notes** window, not on each note |
 | Snapping | When a note is let go, not while dragging; snapped notes move on their own (13.2) |
+| Size snapping | When a resized note is let go; sizes are taken from visible notes nearby, not from ones across the screen (13.2) |
 
 ## 13. Multiple notes
 
@@ -279,8 +281,22 @@ The header has **+** on the left and **⋯**, **pin** and **−** on the right. 
 | An edge of the screen | The note meets the edge, clear of the taskbar, menu bar or Dock |
 
 - Only the dragged note moves. Snapped notes are not tied together: dragging one later moves only that one.
-- Hidden and closed notes do not count. Resizing does not snap.
+- Hidden and closed notes do not count.
 - To leave a gap, let go more than 12 px away.
+
+**Size snapping.** A note let go after a resize adjusts the sides that were dragged, by at most 12 px. The others stay where they are. Nothing changes while it is being dragged.
+
+| Dragged side comes within 12 px of | Result |
+|---|---|
+| The width of a note nearby (left or right side), or its height (top or bottom) | The note gets the same width, or height |
+| An edge of a note nearby | The side lines up with that edge, or touches it |
+| An edge of the screen | The side meets it |
+
+- **Nearby** means within 48 px, both across and down; touching and overlapping count. A note further away gives nothing, however close its size.
+- The closest of these wins; a size wins a tie. A corner is two sides, each on its own.
+- A note is never made smaller than 240 × 200.
+- Each note keeps its size on that computer, as before. New notes still open at 320 × 360.
+- There is no key to turn it off: a note cannot be left within 12 px of the size of a neighbour.
 
 ### 13.3 All notes window
 
@@ -346,6 +362,8 @@ W2 (header), W3 and W11 (pin and colour become per note, and the colour is share
 - [ ] The existing note survives the update with its text, place and colour.
 - [ ] Two notes let go close together snap side by side and stacked, with no visible gap, and stay there after **Quit**.
 - [ ] Snapping works at 100 % and a larger scaling, and on a second screen.
+- [ ] A note resized to within 12 px of the width or height of one beside it takes exactly that size; the side not dragged does not move, and the size is still there after **Quit**.
+- [ ] A note resized far from any other keeps the size it was let go at.
 
 ### 13.12 Chosen while writing, confirmed on 2026-12-11
 
