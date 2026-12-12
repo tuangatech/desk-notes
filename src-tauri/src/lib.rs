@@ -83,6 +83,7 @@ pub fn run() {
     app.run(|app, event| match event {
         // The tray keeps the app alive when every window is closed.
         tauri::RunEvent::ExitRequested { api, code, .. } if code.is_none() => api.prevent_exit(),
+        tauri::RunEvent::Exit => settings::store(app).save(app),
         // macOS: a click on the Dock icon brings the notes back.
         #[cfg(target_os = "macos")]
         tauri::RunEvent::Reopen { .. } => windows::show_all(app),

@@ -240,7 +240,15 @@ impl Store {
         }
     }
 
+    /// Saves on a worker thread: the write waits for the disk, and the caller is usually the
+    /// thread that draws the windows.
     fn write(&self, app: &AppHandle) {
+        let app = app.clone();
+        tauri::async_runtime::spawn_blocking(move || store(&app).save(&app));
+    }
+
+    /// Saves before returning. On the way out, so that a write still waiting is not lost.
+    pub fn save(&self, app: &AppHandle) {
         self.persist(|json| state::write_file(app, FILE, json));
     }
 
