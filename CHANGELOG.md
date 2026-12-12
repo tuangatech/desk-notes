@@ -6,6 +6,7 @@
 - The note's colour is now shared through Andy: a colour picked on one computer shows on the other within about 30 seconds. A computer that has not picked one takes Andy's. Needs Andy v1.3.
 - If the keychain refuses to give the token (macOS asks for permission), the app asks once and shows "Not connected", instead of asking again every 30 seconds. Connect again in Settings, or restart, to recover.
 - Changing the pin, the colour or the text size no longer waits for the disk on the thread that draws the windows, so a slow disk cannot make the windows stutter.
+- **Show all** in the tray now brings every note forward, including an unpinned one under other windows (on a Mac it stayed hidden).
 
 ## 0.2.0 (2026-12-11)
 
