@@ -86,7 +86,8 @@ fn entries_of(body: &serde_json::Map<String, Value>) -> Option<Vec<Entry>> {
         entries.push(Entry {
             title: text_of(note, "title").unwrap_or_default(),
             version: note.get("version")?.as_u64()?,
-            updated_at: text_of(note, "updated_at"),
+            // Andy's name, or the one the saved copy of the list uses.
+            updated_at: text_of(note, "updated_at").or_else(|| text_of(note, "updatedAt")),
             device: text_of(note, "device"),
             uid,
         });
@@ -140,6 +141,8 @@ pub struct Row {
     pub color: String,
     pub unsent: bool,
     pub open: bool,
+    /// When Andy last stored the text (UTC); none for a note it does not have.
+    pub updated_at: Option<String>,
 }
 
 /// The first non-blank line, cut to 60 characters, as Andy makes its titles.
@@ -164,7 +167,7 @@ pub fn local_note(app: &AppHandle, uid: &str) -> Option<(String, bool)> {
 pub fn rows(app: &AppHandle) -> Vec<Row> {
     let settings = settings::store(app).get();
     let listed = app.state::<List>().entries();
-    let row = |uid: &str, title: String| {
+    let row = |uid: &str, title: String, updated_at: Option<String>| {
         let local = local_note(app, uid);
         let note = settings.note(uid);
         Row {
@@ -176,18 +179,19 @@ pub fn rows(app: &AppHandle) -> Vec<Row> {
             color: settings.view(uid).color,
             unsent: local.is_some_and(|(text, dirty)| dirty && !text.trim().is_empty()),
             open: note.open,
+            updated_at,
         }
     };
     let mut rows: Vec<Row> = listed
         .iter()
-        .map(|entry| row(&entry.uid, entry.title.clone()))
+        .map(|entry| row(&entry.uid, entry.title.clone(), entry.updated_at.clone()))
         .collect();
     for uid in settings.notes.keys() {
         if !listed.iter().any(|entry| &entry.uid == uid)
             && let Some((text, true)) = local_note(app, uid)
             && !text.trim().is_empty()
         {
-            rows.push(row(uid, title_of(&text)));
+            rows.push(row(uid, title_of(&text), None));
         }
     }
     rows
@@ -446,6 +450,17 @@ mod tests {
             .as_object()
             .unwrap()
             .clone()
+    }
+
+    #[test]
+    fn the_saved_list_keeps_the_times() {
+        let listed =
+            body(r#"{"notes":[{"uid":"main","version":1,"updated_at":"2026-12-11 14:02:11"}]}"#);
+        let entries = entries_of(&listed).unwrap();
+        let saved = json!({ "schema": 1, "notes": entries }).to_string();
+        let back = entries_of(&body(&saved)).unwrap();
+        assert_eq!(back, entries);
+        assert_eq!(back[0].updated_at.as_deref(), Some("2026-12-11 14:02:11"));
     }
 
     #[test]

@@ -55,6 +55,16 @@ export function problem(result: ApiResult): string {
 }
 
 /**
+ * What All notes says after asking to delete a note; null when there is nothing to say.
+ * 202 is Rust's: the note's own window deletes it, and says itself if it cannot.
+ */
+export function deleteProblem(status: number): string | null {
+  if (status === 200 || status === 202) return null;
+  if (status === 401) return "Signed out, check token";
+  return status === 0 || status >= 500 ? "Can't delete while offline" : "Can't delete this note";
+}
+
+/**
  * Where the cursor belongs after the text changed under it: it stays with the text around it,
  * moving along when something was added or removed before it.
  */

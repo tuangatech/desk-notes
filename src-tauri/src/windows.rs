@@ -230,7 +230,7 @@ pub fn open_notes_window(app: &AppHandle, settings_page: bool) {
         "notes.html"
     };
     let created = builder(app, NOTES, page)
-        .title("All notes")
+        .title("DeskNotes")
         .inner_size(340.0, 420.0)
         .always_on_top(true)
         .build();
@@ -378,8 +378,12 @@ fn forget_note(app: &AppHandle, uid: &str) {
     let _ = app.emit_to(NOTES, "list-changed-locally", ());
 }
 
+/// "Accepted": the note's own window will delete it. Also in `deleteProblem` (src/reply.ts).
+const HANDED_OVER: u16 = 202;
+
 /// Deletes a note from the All notes window. A note with a window deletes itself, so that
-/// its unsent text goes first.
+/// its unsent text goes first: that answers `HANDED_OVER`, else it is the server's status,
+/// 0 with no answer.
 #[tauri::command]
 pub async fn delete_note(
     app: AppHandle,
@@ -396,7 +400,7 @@ pub async fn delete_note(
     if let Some(note) = window_of(&app, &uid) {
         app.emit_to(note.label(), "delete-request", ())
             .map_err(|error| error.to_string())?;
-        return Ok(0);
+        return Ok(HANDED_OVER);
     }
     let result = api.delete(&uid).await?;
     if result.status == 200 {

@@ -22,6 +22,8 @@ export type Row = {
   /** Text that has not reached Andy. */
   unsent: boolean;
   open: boolean;
+  /** When Andy last stored the text, in UTC; null for a note it does not have. */
+  updatedAt: string | null;
 };
 
 /** The window's own note file; the names are the one-note app's and are not used. */
@@ -56,7 +58,7 @@ export const noteDeleted = (): Promise<void> => invoke("note_deleted");
 export const flushed = (): Promise<void> => invoke("flushed");
 export const refreshList = (): Promise<void> => invoke("refresh_list");
 export const listNotes = (): Promise<Row[]> => invoke<Row[]>("list_notes");
-/** From All notes only. Resolves to the server's status, or 0 when the note's own window will delete it. */
+/** From All notes only. Resolves to the server's status (0 with no answer), or 202 when the note's own window will delete it. */
 export const deleteNote = (uid: string): Promise<number> => invoke<number>("delete_note", { uid });
 export const wouldSetAside = (address: string): Promise<boolean> =>
   invoke<boolean>("would_set_aside", { address });
