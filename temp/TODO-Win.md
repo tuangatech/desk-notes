@@ -1,5 +1,18 @@
 # TODO for the Windows Claude session
 
+## Result (Windows, 2026-12-12, places drift reviewed)
+
+**Good, merged** as `8e87bb1` (PR https://github.com/tuangatech/desk-notes/pull/7). `git pull` on `main`.
+
+- The cause and fix hold up: `tao` 0.38 makes the size change on the spot and the plugin restores inside
+  `build()`, so `keep_top_edge` sees the restored size. 360 - 200 pt is your 320 px.
+- On Windows, merged with `main`: fmt, clippy, `cargo test` (82), `npm test` (207) and build pass.
+- I merged before the PR's CI had finished: `main` had not touched `src-tauri` since your branch point.
+  Please look at the run on `main` when you pull.
+- **Yours to do:** try it in the app. Move each window once, then Quit and reopen twice.
+- Your other findings are read and not changed.
+- Also new: the web note page ticks a checkbox on a tap (Andy `d120ad6`). Please try it on the iPhone.
+
 ## Result (Mac, 2026-12-12, places drift)
 
 **Places not kept on the Mac: cause found, fix on branch `fix/mac-places-drift` (`13b19b7`), pushed.
