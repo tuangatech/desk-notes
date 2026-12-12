@@ -10,7 +10,7 @@ DeskNotes: one plain-text note in a small always-on-top window on Windows and Ma
 |---|---|
 | `docs/01-functional-spec.md` | What the app does, acceptance checklist, owner decisions |
 | `docs/02-technical-design.md` | Architecture, Rust commands, sync rules, build order |
-| `docs/03-andy-spec.md` | Copy of Andy's spec: the API contract (sections 4, 5, 11; 13 for several notes) |
+| `docs/03-andy-spec.md` | Copy of Andy's spec: the API contract (sections 4, 5, 11; 13 for several notes, 13.8 for Focus) |
 
 For the desktop app, 02 wins over section 12 of 03.
 
@@ -32,7 +32,7 @@ For the desktop app, 02 wins over section 12 of 03.
 - The note is plain text: only `textarea` / `textContent`, never HTML. No remote code.
 - App icon: `design/app-icon.svg` (Windows), `design/app-icon-mac.png` (macOS padding).
 - No updater in the app: a version tag publishes installers in this private repo, and the owner runs them by hand.
-- Several notes, one window each (functional spec section 13, technical design section 15): built after 0.2.0, not released; snapping (15.1, N7) is checked on Windows and, by hand, on a Mac. Andy's side is built and live (spec v1.3: section 13, with a shared colour per note in 13.7).
+- Several notes, one window each (functional spec section 13, technical design section 15): built after 0.2.0, not released; snapping (15.1, N7) is checked on Windows and, by hand, on a Mac. Andy's side is built and live (spec v1.3: section 13, with a shared colour per note in 13.7; v1.4 adds the Focus kind, 13.8).
 - Not building: markdown, real-time push, a native iOS app.
 
 ## Coding standard

@@ -1,6 +1,6 @@
 # DeskNotes: Functional Spec
 
-**Status:** build steps 1 to 7 done, v0.2.0 released on 2026-12-11, tried on a Mac on 2026-12-12 (connect, both kinds of snapping; the rest of the Mac checks are open); several notes, snapping and size snapping built (section 13); Focus designed, not built (section 14) · **Owner:** Tuan · **Last updated:** 2026-12-12
+**Status:** build steps 1 to 7 done, v0.2.0 released on 2026-12-11, tried on a Mac on 2026-12-12 (connect, both kinds of snapping; the rest of the Mac checks are open); several notes, snapping and size snapping built (section 13); Focus designed, with Andy's part built and the app's not (section 14) · **Owner:** Tuan · **Last updated:** 2026-12-12
 
 Related: [technical design](02-technical-design.md) · [Andy sticky spec](03-andy-spec.md) (the server and its API)
 
@@ -381,7 +381,7 @@ W2 (header), W3 and W11 (pin and colour become per note, and the colour is share
 
 ## 14. Focus
 
-**Designed on 2026-12-12, not built.** It needs a change in Andy (14.6). There are two kinds of note. A **Note** is what sections 1 to 13 describe. A **Focus** is a very short task list with a countdown clock. The kind is chosen when the note is made and never changes. The main note is always a Note.
+**Designed on 2026-12-12. Andy's part is built (14.6); the app's part is not.** There are two kinds of note. A **Note** is what sections 1 to 13 describe. A **Focus** is a very short task list with a countdown clock. The kind is chosen when the note is made and never changes. The main note is always a Note.
 
 ### 14.1 Making one
 
@@ -391,9 +391,9 @@ W2 (header), W3 and W11 (pin and colour become per note, and the colour is share
 
 ### 14.2 Tasks
 
-- Each line that is not blank is one task, shown as one card. A leading bullet, number or checkbox is not shown on the card.
-- A Focus holds at most **3 tasks** of at most **30 characters** each (both can be changed, 14.5). Bullets, numbers and checkboxes do not count towards the 30. Done tasks count towards the 3.
-- Typing stops at a limit, and a longer paste is cut there. Text that is already longer (typed on a computer with higher limits) is shown in full and never cut: it can only be shortened.
+- Each line with something left after its indentation, bullet or number, and checkbox is one task, shown as one card without them. A line holding only a marker, such as the empty `[ ] ` that Enter adds, is not a task.
+- A Focus holds at most **3 tasks** of at most **30 characters** each (both can be changed, 14.5). Indentation, bullets, numbers and checkboxes do not count towards the 30; spaces at the end of a line do. An accented Vietnamese letter or a simple emoji counts as 1 (an emoji built from several, such as a family, counts as more). Done tasks count towards the 3.
+- Typing stops at a limit, and a longer paste is cut there. Text already over a limit (typed on a computer with higher limits) is shown in full and never cut: it can be shortened or ticked, but a long line cannot grow and no task can be added. Undo is not blocked.
 - A task that is **done** has a ticked box at the start of its line, after its bullet or number if it has one (`[x] Stretch`).
 
 ### 14.3 Two views
@@ -444,7 +444,7 @@ Kept on each computer. A new task time applies to tasks not yet started. Lowerin
 
 ### 14.6 Andy, the iPhone and other computers
 
-- Andy stores the kind of each note, so every computer shows a Focus as a Focus. This is a change in Andy, made before the app's part.
+- Andy stores the kind of each note, so every computer shows a Focus as a Focus. It takes the kind when the note is made and never changes it ([Andy spec 13.8](03-andy-spec.md#138-focus-notes-v14); built).
 - The tasks are the note's text, so they sync like any note, and so does **done**.
 - Clocks and the settings of 14.5 are kept on each computer only.
 - The iPhone page labels a Focus, stops at 30 characters and 3 tasks (fixed there), and shows plain text. A tap on `[x]` unticks a done task. An open task has no box to tap. It has no clock and cannot make a Focus.
