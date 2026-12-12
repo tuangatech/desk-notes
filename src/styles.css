@@ -836,22 +836,31 @@ textarea::placeholder {
   background: transparent;
 }
 
-/* The task whose clock runs or is paused has a larger card with a blue edge. */
+/* The task whose clock runs or is paused has a larger card with a blue edge and bigger text:
+   it is the one to look at. */
 .task.running,
 .task.paused {
   min-height: 72px;
+  padding-block: 3px;
   border: 2px solid var(--accent);
+  font-size: calc(var(--note-size, 14px) + 6px);
+  line-height: 1.3;
 }
 
 .task.running .side,
 .task.paused .side {
   flex-direction: column;
-  gap: 2px;
+  gap: 0;
+}
+
+.task.running .left,
+.task.paused .left {
+  line-height: 1.2;
 }
 
 .task .clock {
-  width: 40px;
-  height: 40px;
+  width: 56px;
+  height: 56px;
   border-radius: 50%;
 }
 
@@ -862,8 +871,8 @@ textarea::placeholder {
 /* A dial that fills as the time passes. */
 .face {
   position: relative;
-  width: 34px;
-  height: 34px;
+  width: 48px;
+  height: 48px;
   border: 2px solid var(--accent);
   border-radius: 50%;
   background: conic-gradient(var(--accent) var(--gone, 0turn), transparent 0);
@@ -878,9 +887,9 @@ textarea::placeholder {
 .task.paused .face::after {
   content: "";
   position: absolute;
-  inset: 9px 10px;
-  border-right: 3px solid var(--ink);
-  border-left: 3px solid var(--ink);
+  inset: 13px 15px;
+  border-right: 4px solid var(--ink);
+  border-left: 4px solid var(--ink);
 }
 
 /* The last tenth of the time. */

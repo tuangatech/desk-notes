@@ -652,7 +652,8 @@ The dots are about 1.2 px in radius, scattered unevenly in one 120 px tile that 
 ### 16.5 Rust
 
 - Making a Focus needs no new command: `new_note_command` takes `focus` from the All notes window, and a note window makes a note of its own kind.
-- `read_clocks` and `write_clocks`, for note windows and their own note only.\n- The three settings are in `settings.json` (`focus: { minutes, chars, tasks }`; absent or not offered means the default). `focus_settings` reads them; `set_focus_settings`, from All notes only, keeps them and sends the `focus-settings` event to every window.
+- `read_clocks` and `write_clocks`, for note windows and their own note only.
+- The three settings are in `settings.json` (`focus: { minutes, chars, tasks }`; absent or not offered means the default). `focus_settings` reads them; `set_focus_settings`, from All notes only, keeps them and sends the `focus-settings` event to every window.
 - A window is on top when its note is pinned or its clock is running. Only the pin is saved.
 - `tray.rs` has **New focus** (functional spec 14.7).
 

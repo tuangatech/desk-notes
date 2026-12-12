@@ -387,7 +387,7 @@ W2 (header), W3 and W11 (pin and colour become per note, and the colour is share
 
 - In **All notes**, **+** shows **New note** and **New focus**. The tray menu has both too (14.7).
 - In a window, **+** (and Ctrl+N, Cmd+N on a Mac) makes the same kind: a Note from a Note, a Focus from a Focus.
-- **All notes** labels the card of a Focus **Focus**. The limit of 20 counts both kinds.
+- In **All notes** the card of a Focus is told apart by its dotted paper, with no label. The limit of 20 counts both kinds.
 
 ### 14.2 Tasks
 
@@ -419,7 +419,7 @@ W2 (header), W3 and W11 (pin and colour become per note, and the colour is share
 | Card | Looks like | A click |
 |---|---|---|
 | Waiting | Text, **play** | Play starts the clock |
-| Running | Larger card with a blue edge; a clock that fills as time passes, the time left under it | The clock pauses |
+| Running | Larger card with a blue edge and text 6 points bigger than the other notes'; a clock that fills as time passes, the time left under it | The clock pauses |
 | Paused | The same, the clock gray with a pause mark | The clock goes on |
 | Stopped part way | Text, the time left, **play** | Play goes on from there |
 | Done | Gray text, a checkmark | The checkmark asks "Run this again?" with **OK** and **Cancel**, inside the card. **OK** removes the tick and starts a new clock |
