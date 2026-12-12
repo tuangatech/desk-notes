@@ -420,7 +420,7 @@ W2 (header), W3 and W11 (pin and colour become per note, and the colour is share
 | Task | Looks like | A click |
 |---|---|---|
 | Waiting | A row: circle, text, **play** | Play starts the clock; the circle marks the task done |
-| Running | At the top: a dial whose ring shortens as time passes, the name in text 6 points bigger than the other notes', the time left under it | The dial pauses |
+| Running | At the top: a dial whose ring fills clockwise from the top as time passes, the name in text 6 points bigger than the other notes', the time left under it | The dial pauses |
 | Paused | The same, the ring gray with a play sign, and **Paused** before the time | The dial goes on |
 | Stopped part way | A row with the time left before **play** | Play goes on from there |
 | Done | A row: filled circle with a checkmark, text struck through | The circle asks "Run this again?" with **OK** and **Cancel**, inside the row. **OK** removes the tick and starts a new clock |

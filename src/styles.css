@@ -989,8 +989,10 @@ textarea::placeholder {
   fill: var(--line);
 }
 
-.hero .ring .rest {
+/* Cut square: round ends would show a dot before any time has gone. */
+.hero .ring .gone {
   stroke: currentColor;
+  stroke-linecap: butt;
 }
 
 /* The pause or play sign, in the middle of the dial. */
@@ -1018,6 +1020,11 @@ textarea::placeholder {
 .hero.running.ending .left {
   color: var(--bad);
   font-weight: 600;
+}
+
+/* A hand over what can be clicked. */
+#cards button:enabled {
+  cursor: pointer;
 }
 
 #cards button:focus-visible {

@@ -1,7 +1,7 @@
 // The tasks of a Focus in its showing view (functional spec 14.3): the one whose clock runs or
 // is paused at the top with a large dial, the others as the rows of a list.
 
-import { type Clock, leftOf, timeText } from "./clock";
+import { type Clock, goneOf, leftOf, timeText } from "./clock";
 import type { Task } from "./tasks";
 
 export type CardActions = {
@@ -64,9 +64,9 @@ export function showTime(hero: Element, clock: Clock, now: number): void {
   const time = hero.querySelector(".left");
   const paused = clock.phase === "paused" ? "Paused, " : "";
   if (time) time.textContent = `${paused}${timeText(left)} left`;
-  // The ring is as long as the time left.
-  const part = clock.total ? left / clock.total : 0;
-  hero.querySelector(".rest")?.setAttribute("stroke-dasharray", `${part * AROUND} ${AROUND}`);
+  // The ring fills clockwise with the time gone, like the hand of a clock.
+  const gone = goneOf(clock, now) * AROUND;
+  hero.querySelector(".gone")?.setAttribute("stroke-dasharray", `${gone} ${AROUND}`);
   hero.classList.toggle("ending", left <= clock.total / 10);
 }
 
@@ -89,7 +89,7 @@ export function heroOf(task: Task, clock: Clock, actions: CardActions, now: numb
   ring.append(
     shape("circle", { ...circle, class: "track" }),
     // From the top, clockwise.
-    shape("circle", { ...circle, class: "rest", transform: `rotate(-90 ${MIDDLE} ${MIDDLE})` }),
+    shape("circle", { ...circle, class: "gone", transform: `rotate(-90 ${MIDDLE} ${MIDDLE})` }),
   );
   dial.append(ring, icon("sign", running ? PAUSE : PLAY));
 

@@ -8,6 +8,7 @@ import {
   type Clock,
   doneEdit,
   followed,
+  goneOf,
   leftOf,
   paused,
   reopenEdit,
@@ -49,6 +50,16 @@ describe("starting and pausing", () => {
     expect(summary(stopped, NOW + 60 * MINUTE)).toEqual([["Reply", "paused", 15]]);
     const again = started(stopped, tasksOf("Reply")[0], TOTAL, NOW + 60 * MINUTE);
     expect(summary(again, NOW + 61 * MINUTE)).toEqual([["Reply", "running", 14]]);
+  });
+
+  it("fills the dial with the time gone, and goes on from there after a pause", () => {
+    const fresh = run("Reply");
+    expect(goneOf(fresh[0], NOW)).toBe(0);
+    const stopped = paused(fresh, NOW + 5 * MINUTE);
+    expect(goneOf(stopped[0], NOW + 60 * MINUTE)).toBe(0.25);
+    const again = started(stopped, tasksOf("Reply")[0], TOTAL, NOW + 60 * MINUTE);
+    expect(goneOf(again[0], NOW + 70 * MINUTE)).toBe(0.75);
+    expect(goneOf(again[0], NOW + 90 * MINUTE)).toBe(1);
   });
 
   it("stops the other clocks of the note, running or paused, with their time", () => {
