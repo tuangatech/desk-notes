@@ -4,7 +4,7 @@
 
 One plain-text note that stays on top of your windows and stays the same on your Windows laptop, Mac and iPhone. The note is stored in [Andy](docs/03-andy-spec.md); this repo is the Windows and Mac app.
 
-> **Status: version 0.2.0 is released** (0.1.0 was published as Sticky Note). The app of 0.1.0 works on Windows; the DeskNotes installer has not been tried yet. The Mac installer is built, but the app has never been run on a Mac, so the Mac steps below are untried.
+> **Status: version 0.2.0 is released** (0.1.0 was published as Sticky Note). The app of 0.1.0 works on Windows; the DeskNotes installer has not been tried yet. A build from source runs on a Mac; the Mac installer has not been tried yet, so the Mac install steps below are untried.
 
 ## What it does
 
