@@ -1,5 +1,23 @@
 # TODO for the Windows Claude session
 
+## Result (Windows, 2026-12-11)
+
+**Reviewed and OK. PR open, not merged yet:** https://github.com/tuangatech/desk-notes/pull/1
+The owner decides on the merge. CI had not reported when this was written.
+
+- Added one commit to the branch, `87fa2ba` (a stray blank line in `CHANGELOG.md`), so run
+  `git pull` on the branch before changing anything there.
+- **"Once" or retry:** agreed, once. The old retry did not fully recover either: note windows are
+  opened only at the start, and Settings reads the saved address only when it opens its page or
+  connects.
+- `connect` after a failed read: checked by hand with a damaged entry. It replaces the entry and
+  opens the main note.
+- Left for later, not blocking: Settings says "Not connected" without saying why or that a restart
+  may be enough; after a failed read, Connect to the same address can still warn that unsent text
+  will be set aside, though it will not be (as before, while the read kept failing).
+- Still to check on the Mac: a really refused keychain prompt (asked once, "Not connected", then
+  Connect or Quit and reopen recovers), and macOS snapping (technical design 15.1).
+
 Written on the Mac on 2026-12-11. The Mac session reviewed the code after the fix `f47a3c3`
 and found two problems to fix. The first (clippy `-D warnings` failing on macOS because `snap.rs`
 was unused there) was solved meanwhile by `8734dd6` (macOS snapping): clippy is clean on the
@@ -40,18 +58,19 @@ so it can be tested. The commit also updates `docs/02-technical-design.md` (sect
   unchanged and intended: with no connection there is nothing to show yet.
 
 **Check on Windows**
-- [ ] `cargo fmt --check` and `cargo test --locked` pass in `src-tauri/` (68 tests pass on the
+- [x] `cargo fmt --check` and `cargo test --locked` pass in `src-tauri/` (68 tests pass on the
       Mac, 5 of them new, named `the_keychain_is_read_once`, `a_refused_keychain_is_not_asked_again`,
       `no_saved_connection_is_remembered_too`,
       `a_saved_address_that_fails_the_rules_is_unusable_not_retried`,
       `a_connection_made_after_a_refusal_replaces_it`).
-- [ ] `cargo clippy --all-targets --locked -- -D warnings` is clean here (clean on the Mac).
-- [ ] By hand, with a debug build and its own keychain entry so the real note is not touched
+- [x] `cargo clippy --all-targets --locked -- -D warnings` is clean here (clean on the Mac).
+- [x] By hand, with a debug build and its own keychain entry so the real note is not touched
       (`DESKNOTES_PROFILE=<name>` and `tauri dev --config '{"identifier":"com.andy.desknotes.<name>"}'`,
       technical design 15.9) against a local Andy on `127.0.0.1:8099`:
-  - [ ] Connected start: the note loads and syncs as before.
-  - [ ] Delete that profile's entry in Credential Manager, start: the All notes window opens on
+  - [x] Connected start: the note loads and syncs as before.
+  - [x] Delete that profile's entry in Credential Manager, start: the All notes window opens on
         Settings, **Connect** works, the main note opens, and syncing resumes.
+        (Done without deleting: the same app data started under a profile that had no entry.)
 
 ## Pull request
 
