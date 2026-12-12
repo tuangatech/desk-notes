@@ -48,8 +48,29 @@ Run on the Mac with `main` at `ec3a7b2` (your size snapping), before items 3 and
 - **Docs, updated on 2026-12-12 (owner agreed):** the CHANGELOG, README, `CLAUDE.md`, the functional spec
   and the design doc now say snapping was tried on a Mac, and what was not reported. The README has a
   short section for the missing-keychain error and the four commands that fix it.
-- **Still to check on the Mac:** item 4 as merged (pin, colour, holding a text size key, and a change
-  followed at once by Quit), after a rebuild of `main`.
+- **Item 4 as merged, tried by hand by the owner on the Mac (`npm run tauri dev` of `main`):**
+  pin on and off work; a colour change works; holding the text size key (Cmd and minus) works; a change
+  followed at once by Quit and a reopen is kept. Not tried: the tray's pin tick and the tray's Quit.
+- **Found on the Mac, two things to look at (neither is from items 3 or 4):**
+  1. **Show all does not bring back an unpinned note.** With a note unpinned and under other windows,
+     tray **Show all** does nothing the owner can see; only All notes, then a click on that note, brings
+     it forward. Cause, by reading: `show_all` in `windows.rs` calls `unminimize()` and `show()` but not
+     `set_focus()`, although its comment says it "brings it forward, and gives it the focus", and
+     `tray_click_action` relies on the same call for an unpinned note. `open_note` does call `set_focus()`,
+     which is why All notes works. A visible window is not raised by `show()` on macOS; I have not
+     checked whether Windows is the same. A fix is a `set_focus()` for each window (or for the last one).
+  2. **Places are not kept across a Quit and a start.** Three notes came back on the screen but not at
+     the places they were left. Not expected: the plugin's file (`.window-state.json`) holds sensible
+     places. The owner has three screens: the Retina built-in one and two 1080p ones, one left and
+     one right of it. I think, but have not proved, that the plugin saves physical pixels and sets them
+     back with the scale of the screen the window is made on (the Retina one, 2x), so a note left on
+     a 1x screen comes back at about half the distance: the saved `x` of -1232 would become -616.
+     To tell: put all notes on the built-in screen only, Quit, start. If they then return exactly, it is
+     the mixed screens. This is the "Retina next to a non-Retina screen" case I listed above as not
+     checked. Not started; saving the places in logical pixels ourselves is one way.
+- **Keychain prompt in `tauri dev`:** a dev run asks for the login keychain password for the item `desk-notes`,
+  because the item was made by the installed app and the dev binary is a different program. Expected on
+  macOS; `DESKNOTES_PROFILE=<name>` (with the matching `--config` identifier) avoids it by using its own item.
 
 ## Result (Windows, 2026-12-11)
 
