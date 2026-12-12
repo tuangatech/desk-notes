@@ -2,9 +2,9 @@
 
 <img src="design/app-icon.png" alt="DeskNotes icon" width="96">
 
-One plain-text note that stays on top of your windows and stays the same on your Windows laptop, Mac and iPhone. The note is stored in [Andy](docs/03-andy-spec.md); this repo is the Windows and Mac app.
+Plain-text notes that stay on top of your windows and stay the same on your Windows laptop, Mac and iPhone. The notes are stored in [Andy](docs/03-andy-spec.md); this repo is the Windows and Mac app.
 
-> **Status: version 0.2.0 is released** (0.1.0 was published as Sticky Note). The app of 0.1.0 works on Windows; the DeskNotes installer has not been tried yet. A build from source runs on a Mac; the Mac installer has not been tried yet, so the Mac install steps below are untried.
+> **Status: version 0.2.0 is released** (0.1.0 was published as Sticky Note). What is listed under Unreleased in the [changelog](CHANGELOG.md), including several notes and checkboxes, is not in the 0.2.0 installers: [build from source](#build-from-source) to get it. The app of 0.1.0 works on Windows; the DeskNotes installer has not been tried yet. A build from source runs on a Mac; the Mac installer has not been tried yet, so the Mac install steps below are untried.
 
 ## What it does
 
@@ -21,10 +21,12 @@ One plain-text note that stays on top of your windows and stays the same on your
 
 ## How to use
 
+- **New note:** **+** or Ctrl+N (Cmd+N on Mac) in a note, or **New note** in the tray (menu bar) menu.
+- **Colour:** **⋯** in a note's header, then pick one. Every computer shows it.
 - **Checkbox:** type `[ ]` and a space at the start of a line (or after `-` or `1.`). Click the box, or press Ctrl+Enter (Cmd+Enter on Mac), to tick or untick it. Enter starts the next one; Enter on an empty one ends the list.
 - **Lists:** Tab and Shift+Tab indent and outdent a list line.
 - **Show all:** right-click the tray (menu bar) icon → **Show all** brings every note to the front. A left click does the same, or hides them all if they are all showing and pinned.
-- **Pin:** the pin button keeps one note on top; **Pin on top** in the tray menu does it for all.
+- **Pin:** the pin button turns staying on top on or off for one note; **Pin on top** in the tray menu does it for all.
 - **Close:** **−** puts a note away without deleting it. Open it again from **All notes**.
 - **Delete:** **⋯** → **Delete…** in the note, or point at its card in **All notes** and click **×**. The first note, labelled **Main**, cannot be deleted. To restore a deleted note, use **Show deleted** on the web page.
 
@@ -58,7 +60,7 @@ security set-keychain-settings ~/Library/Keychains/login.keychain-db
 
 The last line turns off the automatic lock after 5 minutes and on sleep. Then quit the app from the tray menu, open it again and connect. If the password was mistyped, remove the keychain with `security delete-keychain ~/Library/Keychains/login.keychain-db` and create it again.
 
-## Connect it to your note
+## Connect it to your notes
 
 On first run the Settings page opens. Enter:
 
@@ -75,8 +77,6 @@ The app has no disconnect button. To take the token off a computer, delete the `
 
 Open them with the gear button in the **All notes** window or from the tray menu: start at login (off by default), Andy address and token (**Connect** once you have typed one), the version and a link to the releases. The back arrow or Esc returns to the list.
 
-**⋯** in a note's header changes its colour and opens **All notes**. The colour is saved in Andy, so every computer shows it.
-
 ## Shortcuts
 
 | Keys (Windows / Mac) | Does |
@@ -91,7 +91,7 @@ Open them with the gear button in the **All notes** window or from the tray menu
 
 ## Upgrading
 
-The app does not update itself. Open **Releases** from the foot of Settings, download the newest installer, **Quit** the app from the tray and run the installer. Your note, token and settings are kept. The same warnings appear as at the first install.
+The app does not update itself. Open **Releases** from the foot of Settings, download the newest installer, **Quit** the app from the tray and run the installer. Your notes, token and settings are kept. The same warnings appear as at the first install.
 
 Up to version 0.1.0 the app was called Sticky Note. DeskNotes installs beside it instead of replacing it: uninstall Sticky Note, install DeskNotes and connect again.
 
@@ -101,7 +101,7 @@ Versions are `MAJOR.MINOR.PATCH`, set in `package.json` only. A version tag make
 
 ## iPhone
 
-No app to install. Open `https://andy-service-production.up.railway.app/sticky` in Safari, sign in, then use Share → **Add to Home Screen**. You will be asked to sign in again every 7 days, and the page cannot be opened without a signal.
+No app to install. Open `https://andy-service-production.up.railway.app/sticky` in Safari, sign in, then use Share → **Add to Home Screen**. The page lists your notes, and a tap on a `[ ]` box ticks it. You will be asked to sign in again every 7 days, and the page cannot be opened without a signal.
 
 ## Build from source
 
@@ -131,7 +131,7 @@ npm test
 cargo test --manifest-path src-tauri/Cargo.toml
 ```
 
-Each system can only build its own installer. A GitHub Actions check builds and tests on both at each push to `main`; a version tag starts the release workflow, which builds both installers.
+Each system can only build its own installer. A GitHub Actions check builds and tests on both at each pull request and push to `main` that changes more than documents and design files; a version tag starts the release workflow, which builds both installers.
 
 ## Technical solution
 
@@ -140,7 +140,7 @@ Each system can only build its own installer. A GitHub Actions check builds and 
 | App framework | Tauri 2 |
 | UI | TypeScript with plain Vite |
 | Native side | Rust: HTTPS calls, keychain, local files, tray |
-| Server | Andy's `/api/sticky` (already running) |
+| Server | Andy's `/api/sticky/notes` (already running) |
 | Sync | Polls every 30 s; last save wins, with backups |
 
 The UI never talks to the network and never reads the saved token; the Rust side does both.

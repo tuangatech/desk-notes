@@ -41,7 +41,7 @@ One plain-text note, always at hand on the owner's Windows laptop, Mac and iPhon
 
 **Next:** try the rest of the app, and the installer, on a Mac.
 
-**Later, only if wanted:** opacity, automatic three-way merge, ticking a checkbox on the web page.
+**Later, only if wanted:** opacity, automatic three-way merge.
 
 **Not planned:** a title field, markdown or rich text, real-time push, history browsing in the app, a native iOS app.
 
@@ -192,6 +192,8 @@ Nothing is built here.
 
 1. In Safari, open `https://andy-service-production.up.railway.app/sticky` and sign in.
 2. Share → **Add to Home Screen** for a one-tap icon.
+
+A tap on a `[ ]` box ticks or unticks it, without opening the keyboard ([Andy's spec](03-andy-spec.md), section 8).
 
 Limits today:
 - Sign in again every 7 days.
