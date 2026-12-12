@@ -15,7 +15,6 @@ use url::Url;
 
 use crate::notes;
 use crate::secrets::{self, Connection};
-use crate::tray;
 
 const TIMEOUT: Duration = Duration::from_secs(10);
 /// The list of notes, and below it each note by its uid.
@@ -409,7 +408,6 @@ pub async fn connect(
         let after = server.connection.server_url.clone();
         *api.lock() = Saved::Server(Arc::new(server));
         api.rules().connected();
-        tray::set_connected(&app, true);
         crate::notes_list::connection_changed(&app, before.as_deref(), &after);
     }
     Ok(result)
@@ -417,12 +415,10 @@ pub async fn connect(
 
 /// The saved address, never the token.
 #[tauri::command]
-pub async fn connection(app: AppHandle, api: State<'_, Api>) -> Result<Option<String>, String> {
-    let saved = api
+pub async fn connection(api: State<'_, Api>) -> Result<Option<String>, String> {
+    Ok(api
         .server()?
-        .map(|server| server.connection.server_url.clone());
-    tray::set_connected(&app, saved.is_some());
-    Ok(saved)
+        .map(|server| server.connection.server_url.clone()))
 }
 
 #[tauri::command]

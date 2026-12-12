@@ -540,8 +540,34 @@ input:focus-visible {
   background: var(--paper-bar);
 }
 
+/* Stays at the bottom of the page. */
+#foot {
+  margin-top: auto;
+  padding-top: 12px;
+}
+
+#backups {
+  width: 100%;
+  height: 30px;
+  border: 1px solid var(--paper-edge);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink);
+  background: var(--field);
+}
+
+#backups:hover:enabled {
+  background: var(--paper-edge);
+}
+
+#backups:disabled {
+  color: var(--disabled-ink);
+  background: transparent;
+}
+
 #version-row {
-  margin: auto 0 0;
+  margin: 0;
   padding-top: 8px;
   text-align: center;
   font-size: 11px;

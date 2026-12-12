@@ -15,7 +15,7 @@ use crate::api::Api;
 use crate::notes::{self, MAX_NOTES};
 use crate::notes_list::{self, List};
 use crate::settings::{self, View};
-use crate::{color, snapping, state, tray};
+use crate::{color, snapping, state};
 
 /// The window with the list of notes and the Settings.
 pub const NOTES: &str = "notes";
@@ -124,7 +124,6 @@ pub fn apply_view(app: &AppHandle, uid: &str, view: &View) {
     let _ = window.set_always_on_top(view.pinned);
     let _ = window.set_background_color(Some(color::paper(&view.color)));
     let _ = app.emit_to(window.label(), "note-state", view);
-    refresh_tray(app);
 }
 
 /// The window's own settings, for the page to draw itself.
@@ -193,7 +192,6 @@ pub fn open_note(app: &AppHandle, uid: &str) -> Result<(), String> {
     } else {
         create_note(app, uid, false, false, None)?;
     }
-    refresh_tray(app);
     Ok(())
 }
 
@@ -232,7 +230,6 @@ pub fn new_note(app: &AppHandle) -> Result<String, String> {
         });
     settings::store(app).update(app, &uid, |note| note.open = true);
     create_note(app, &uid, false, true, at)?;
-    refresh_tray(app);
     Ok(uid)
 }
 
@@ -256,15 +253,13 @@ pub async fn open_note_command(
     open_note(&app, &uid)
 }
 
-/// Brings the All notes window forward, on the Settings page when asked.
+/// Brings the All notes window forward. A new one opens on the Settings page when asked,
+/// as at a start with no connection.
 pub fn open_notes_window(app: &AppHandle, settings_page: bool) {
     if let Some(window) = app.get_webview_window(NOTES) {
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
-        if settings_page {
-            let _ = app.emit_to(NOTES, "open-settings", ());
-        }
         return;
     }
     let page = if settings_page {
@@ -333,27 +328,6 @@ pub fn toggle_from_tray(app: &AppHandle) {
     }
 }
 
-/// True when every open note is pinned.
-pub fn all_pinned(app: &AppHandle) -> bool {
-    let settings = settings::store(app).get();
-    let open = note_windows(app);
-    !open.is_empty() && open.iter().all(|(uid, _)| settings.note(uid).pinned)
-}
-
-/// Pins every note, or unpins every note when all are pinned.
-pub fn pin_all(app: &AppHandle) {
-    let pinned = !all_pinned(app);
-    for (uid, _) in note_windows(app) {
-        let view = settings::store(app).update(app, &uid, |note| note.pinned = pinned);
-        apply_view(app, &uid, &view);
-    }
-    refresh_tray(app);
-}
-
-pub fn refresh_tray(app: &AppHandle) {
-    tray::show_pinned(app, all_pinned(app));
-}
-
 #[tauri::command]
 pub fn set_pinned(app: AppHandle, window: WebviewWindow, pinned: bool) -> Result<(), String> {
     let uid = notes::uid_of(window.label()).ok_or("this window has no note")?;
@@ -388,7 +362,6 @@ fn put_away(window: &Window) {
     save_place(app);
     let _ = window.hide();
     let _ = app.emit_to(window.label(), "closing", ());
-    refresh_tray(app);
 }
 
 /// A closed note has nothing left to send: its window goes.
@@ -421,7 +394,6 @@ fn forget_note(app: &AppHandle, uid: &str) {
     }
     settings::store(app).forget(app, uid);
     app.state::<notes_list::List>().remove(uid);
-    refresh_tray(app);
     let _ = app.emit_to(NOTES, "list-changed-locally", ());
 }
 
@@ -584,7 +556,6 @@ pub fn start(app: &AppHandle) {
     if !shown {
         let _ = open_note(app, notes::MAIN);
     }
-    refresh_tray(app);
 }
 
 pub fn handle_event(window: &Window, event: &WindowEvent) {

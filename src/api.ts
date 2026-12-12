@@ -95,4 +95,3 @@ export const onFlush = (handler: () => void) => on("flush", handler);
 export const onClosing = (handler: () => void) => on("closing", handler);
 export const onOpened = (handler: () => void) => on("opened", handler);
 export const onDeleteRequest = (handler: () => void) => on("delete-request", handler);
-export const onOpenSettings = (handler: () => void) => on("open-settings", handler);

@@ -57,6 +57,10 @@ describe("which window may call which command", () => {
     }
   });
 
+  it("lets All notes open the backups, from its Settings page", () => {
+    expect(forWindow("notes")).toContain("open_web");
+  });
+
   it("keeps the note's own commands and the autostart calls away from the wrong window", () => {
     const all = forWindow("notes");
     for (const command of ["read_note", "write_note", "sticky_get", "sticky_put", "sticky_delete", "set_pinned", "note_deleted"]) {
