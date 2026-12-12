@@ -52,7 +52,7 @@ describe("which window may call which command", () => {
   it("keeps the All notes commands out of the note windows", () => {
     const note = forWindow("note-*");
     expect(forWindow("main")).toEqual(note);
-    for (const command of ["list_notes", "refresh_list", "delete_note", "connect", "would_set_aside", "open_note_command", "open_releases"]) {
+    for (const command of ["list_notes", "refresh_list", "delete_note", "connect", "would_set_aside", "open_note_command", "open_releases", "set_focus_settings"]) {
       expect(note, command).not.toContain(command);
     }
   });

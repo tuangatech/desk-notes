@@ -9,6 +9,7 @@ import {
   connect,
   connection,
   deleteNote,
+  focusSettings,
   listNotes,
   newNote,
   onList,
@@ -18,6 +19,7 @@ import {
   openWeb,
   refreshList,
   type Row,
+  setFocusSettings,
   wouldSetAside,
 } from "./api";
 import { element } from "./dom";
@@ -48,6 +50,10 @@ const saved = element("#token-saved");
 const autostartBox = element<HTMLInputElement>("#autostart");
 const optionsMessage = element("#options-message");
 const backups = element<HTMLButtonElement>("#backups");
+const minutesBox = element<HTMLSelectElement>("#focus-minutes");
+const charsBox = element<HTMLSelectElement>("#focus-chars");
+const tasksBox = element<HTMLSelectElement>("#focus-tasks");
+const focusMessage = element("#focus-message");
 
 const say = (error: unknown) => {
   status.textContent = error instanceof Error ? error.message : String(error);
@@ -232,10 +238,37 @@ function renderForm(): void {
   back.disabled = connecting;
 }
 
+const sayFocus = (error: unknown) => {
+  focusMessage.textContent = error instanceof Error ? error.message : String(error);
+};
+
+/** Shows the settings of Focus as Rust has them. */
+async function showFocusSettings(): Promise<void> {
+  const chosen = await focusSettings();
+  minutesBox.value = String(chosen.minutes);
+  charsBox.value = String(chosen.chars);
+  tasksBox.value = String(chosen.tasks);
+}
+
+function chooseFocus(): void {
+  focusMessage.textContent = "";
+  const chosen = {
+    minutes: Number(minutesBox.value),
+    chars: Number(charsBox.value),
+    tasks: Number(tasksBox.value),
+  };
+  void setFocusSettings(chosen).catch((error: unknown) => {
+    sayFocus(error);
+    return showFocusSettings().catch(sayFocus);
+  });
+}
+
 function openSettings(): void {
   if (page.hidden) {
     address.value = saveAddress ?? DEFAULT_ADDRESS;
     message.textContent = "";
+    focusMessage.textContent = "";
+    void showFocusSettings().catch(sayFocus);
     void autostart.isEnabled().then((on) => {
       autostartBox.checked = on;
     }, (error: unknown) => {
@@ -313,6 +346,8 @@ autostartBox.addEventListener("change", () => {
     optionsMessage.textContent = error instanceof Error ? error.message : String(error);
   });
 });
+
+for (const box of [minutesBox, charsBox, tasksBox]) box.addEventListener("change", chooseFocus);
 
 gear.addEventListener("click", openSettings);
 back.addEventListener("click", closeSettings);

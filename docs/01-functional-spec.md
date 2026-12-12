@@ -1,6 +1,6 @@
 # DeskNotes: Functional Spec
 
-**Status:** build steps 1 to 7 done, v0.2.0 released on 2026-12-11, tried on a Mac on 2026-12-12 (connect, both kinds of snapping; the rest of the Mac checks are open); several notes, snapping and size snapping built (section 13); Focus: built except its settings (section 14) · **Owner:** Tuan · **Last updated:** 2026-12-12
+**Status:** build steps 1 to 7 done, v0.2.0 released on 2026-12-11, tried on a Mac on 2026-12-12 (connect, both kinds of snapping; the rest of the Mac checks are open); several notes, snapping and size snapping built (section 13); Focus: built (section 14) · **Owner:** Tuan · **Last updated:** 2026-12-12
 
 Related: [technical design](02-technical-design.md) · [Andy sticky spec](03-andy-spec.md) (the server and its API)
 
@@ -36,7 +36,7 @@ One plain-text note, always at hand on the owner's Windows laptop, Mac and iPhon
 - Note colours, including a dark one (charcoal), shared between computers through Andy.
 - Snapping: a note let go near another note or a screen edge moves into place ([13.2](#132-note-window)). Checked on Windows and, by hand, on a Mac.
 - Size snapping: a resized note takes the width or height of a note nearby, or lines its edge up ([13.2](#132-note-window)). Built for both; tried with a real mouse on a Mac, on Windows only with pretend drags.
-- A Settings page: Andy address and token, start at login, version and a link to releases.
+- A Settings page: Andy address and token, start at login, the three settings of Focus (14.5), version and a link to releases.
 - Start at login, one running instance, and upgrades by running a newer installer.
 
 **Focus**, a very short task list with a countdown clock ([section 14](#14-focus)).
@@ -381,7 +381,7 @@ W2 (header), W3 and W11 (pin and colour become per note, and the colour is share
 
 ## 14. Focus
 
-**Designed on 2026-12-12. Built: Andy's part, and in the app making, typing and showing a Focus, its clock and running a done task again. Not built: the settings (14.5).** There are two kinds of note. A **Note** is what sections 1 to 13 describe. A **Focus** is a very short task list with a countdown clock. The kind is chosen when the note is made and never changes. The main note is always a Note.
+**Designed on 2026-12-12 and built: Andy's part and the app's.** There are two kinds of note. A **Note** is what sections 1 to 13 describe. A **Focus** is a very short task list with a countdown clock. The kind is chosen when the note is made and never changes. The main note is always a Note.
 
 ### 14.1 Making one
 
@@ -434,7 +434,7 @@ W2 (header), W3 and W11 (pin and colour become per note, and the colour is share
 
 ### 14.5 Settings
 
-Kept on each computer. A new task time applies to tasks not yet started. Lowering a limit never cuts text.
+In **Settings**, under **Focus**. Kept on each computer, the same for every Focus there, and taken by open windows at once. A new task time applies to tasks not yet started. Lowering a limit never cuts text.
 
 | Setting | Choices | Default |
 |---|---|---|

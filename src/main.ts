@@ -5,6 +5,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   files,
   flushed,
+  focusSettings,
   newNote,
   noteDeleted,
   noteState,
@@ -14,6 +15,7 @@ import {
   onConnectionChanged,
   onDeleteRequest,
   onFlush,
+  onFocusSettings,
   onFontSize,
   onList,
   onNoteState,
@@ -211,6 +213,7 @@ async function start(): Promise<void> {
   await onFontSize((size) => extras.size(size));
   await onList((round) => session.listed(round));
   await onClocks((clocks) => focus.clocks(clocks));
+  await onFocusSettings((chosen) => focus.settings(chosen));
   await onConnectionChanged(() => void session.reconnected());
   await onDeleteRequest(() => void deleteThisNote().catch(say));
   await onOpened(() => {
@@ -229,6 +232,7 @@ async function start(): Promise<void> {
   });
   // Before the note is shown, so that its size does not jump.
   await noteState().then(show, say);
+  await focusSettings().then(focus.settings, say);
   await readClocks().then(focus.clocks, say);
   await session.start();
   focus.loaded();

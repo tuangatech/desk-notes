@@ -1,6 +1,6 @@
 # DeskNotes: Technical Design
 
-**Status:** build steps 1 to 7 done, v0.2.0 released on 2026-12-11 (v0.1.0 working on Windows); tried on a Mac on 2026-12-12 (connect, move and size snapping; the rest of the Mac checks are open); several notes and snapping built (section 15); Focus: built except its settings (F4, section 16) · **Last updated:** 2026-12-12
+**Status:** build steps 1 to 7 done, v0.2.0 released on 2026-12-11 (v0.1.0 working on Windows); tried on a Mac on 2026-12-12 (connect, move and size snapping; the rest of the Mac checks are open); several notes and snapping built (section 15); Focus: built (section 16) · **Last updated:** 2026-12-12
 
 Related: [functional spec](01-functional-spec.md) · [Andy sticky spec](03-andy-spec.md)
 
@@ -471,7 +471,7 @@ One writer for each file.
 |---|---|---|
 | Main note | `buffer.json`, unchanged | its window |
 | Another note | `note-<uid>.json` | its window |
-| Colour (a copy of Andy's), pin, open or closed for each note; text size | `settings.json` | Rust only |
+| Colour (a copy of Andy's), pin, open or closed for each note; text size; the settings of Focus | `settings.json` | Rust only |
 | Last list of notes and its `ETag` (an opaque string) | `notes.json` | Rust only |
 
 - `settings.json` becomes `schema: 2`: `{ schema, font_size, notes: { <uid>: { color, color_pending, pinned, open } } }`. `color_pending` is true until Andy has the colour. `open` is set only by opening or making the note here: an entry made to remember a listed note's colour gets no window. The colour and pin of schema 1 become those of `main`.
@@ -602,7 +602,7 @@ Size snapping: if the size changed, the movement of each outer edge goes to the 
 
 ## 16. Focus
 
-**Built: F0 to F4 (16.7). Not built: the settings.** The behaviour is in [functional spec section 14](01-functional-spec.md#14-focus); the server is [Andy spec 13.8](03-andy-spec.md#138-focus-notes-v14), built and deployed (tried against a local copy only). The sync rules and `sticky-list.js` do not change.
+**Built: F0 to F5 (16.7).** The behaviour is in [functional spec section 14](01-functional-spec.md#14-focus); the server is [Andy spec 13.8](03-andy-spec.md#138-focus-notes-v14), built and deployed (tried against a local copy only). The sync rules and `sticky-list.js` do not change.
 
 ### 16.1 The kind of a note
 
@@ -652,7 +652,7 @@ The dots are about 1.2 px in radius, scattered unevenly in one 120 px tile that 
 ### 16.5 Rust
 
 - Making a Focus needs no new command: `new_note_command` takes `focus` from the All notes window, and a note window makes a note of its own kind.
-- `read_clocks` and `write_clocks`, for note windows and their own note only. Still to come: the three settings.
+- `read_clocks` and `write_clocks`, for note windows and their own note only.\n- The three settings are in `settings.json` (`focus: { minutes, chars, tasks }`; absent or not offered means the default). `focus_settings` reads them; `set_focus_settings`, from All notes only, keeps them and sends the `focus-settings` event to every window.
 - A window is on top when its note is pinned or its clock is running. Only the pin is saved.
 - `tray.rs` has **New focus** (functional spec 14.7).
 
@@ -673,4 +673,4 @@ Each step is its own pull request.
 | F2 (done) | **New note** / **New focus** (tray too), editing with limits, showing view | A Focus can be made, typed and shown as cards on both computers |
 | F3 (done) | Clock: start, pause, one at a time, on top while running, done at zero | The clock items of checklist 14.8 |
 | F4 (done) | Run a done task again | Ticks reach the iPhone and come back |
-| F5 | The three settings | New values apply |
+| F5 (done) | The three settings | New values apply |

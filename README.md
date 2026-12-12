@@ -15,7 +15,7 @@ Plain-text notes that stay on top of your windows and stay the same on your Wind
 - Keeps working offline and sends your text later.
 - If two devices edit at once, the replaced text is kept as a backup you can restore.
 - Bullets, numbered lists and tickable `[ ]` checkboxes continue on Enter.
-- **Focus**, a second kind of note for a very short task list: at most 3 tasks of 30 characters, each shown as a card with a 20-minute countdown clock.
+- **Focus**, a second kind of note for a very short task list: a few short tasks (3 of 30 characters unless changed in Settings), each shown as a card with a countdown clock (20 minutes unless changed).
 - The text size is adjustable.
 - Settings (Andy address and token, start at login) are in the **All notes** window.
 - A note let go near another note or a screen edge snaps into place, and a resized one takes the width or height of a note beside it.

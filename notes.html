@@ -80,6 +80,32 @@
           <button id="connect" type="submit" disabled>Connect</button>
         </div>
       </form>
+      <h2 class="section">Focus</h2>
+      <div class="card">
+        <label class="switch-row">Task time
+          <select id="focus-minutes">
+            <option value="10">10 minutes</option>
+            <option value="15">15 minutes</option>
+            <option value="20" selected>20 minutes</option>
+            <option value="30">30 minutes</option>
+          </select>
+        </label>
+        <label class="switch-row">Characters in a task
+          <select id="focus-chars">
+            <option value="20">20</option>
+            <option value="30" selected>30</option>
+            <option value="40">40</option>
+          </select>
+        </label>
+        <label class="switch-row">Tasks in a Focus
+          <select id="focus-tasks">
+            <option value="3" selected>3</option>
+            <option value="4">4</option>
+            <option value="5">5</option>
+          </select>
+        </label>
+      </div>
+      <p id="focus-message" class="message" role="status"></p>
       <div id="foot">
         <button id="backups" type="button" title="Replaced text, on Andy's web page" disabled>
           Open backups
