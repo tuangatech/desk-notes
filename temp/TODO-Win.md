@@ -2,8 +2,9 @@
 
 ## Result (Windows, 2026-12-12, later)
 
-**Show all: reviewed, good.** PR open, not merged yet (the owner merges):
-https://github.com/tuangatech/desk-notes/pull/5. I merged `main` into `fix/show-all-focus` to clear a
+**Show all: reviewed, good, and merged** as `df8ede1` (squash), CI passed on Windows and macOS:
+https://github.com/tuangatech/desk-notes/pull/5. Run `git pull` on `main`; do not build on the branch.
+Before that I merged `main` into `fix/show-all-focus` to clear a
 `CHANGELOG.md` conflict, and dropped "(on a Mac it stayed hidden)": Windows had the same fault. With
 another program focused, a second start and a tray click brought no unpinned note up without the fix
 (0 of 6), and did with it (10 of 10). The tray click was the tray's message posted to the app, not a
