@@ -1,3 +1,37 @@
+// Every command the UI may call. Without this list Tauri lets every window call every command;
+// with it each command needs an `allow-…` permission in a file of `capabilities/`. Keep it equal
+// to `generate_handler!` in `src/lib.rs` (`tests/capabilities.test.ts` checks).
+const COMMANDS: &[&str] = &[
+    "read_note",
+    "write_note",
+    "set_aside_note",
+    "note_state",
+    "set_pinned",
+    "set_color",
+    "set_font_size",
+    "new_note_command",
+    "open_note_command",
+    "open_all_notes",
+    "release_note",
+    "note_deleted",
+    "delete_note",
+    "flushed",
+    "list_notes",
+    "refresh_list",
+    "would_set_aside",
+    "open_releases",
+    "open_web",
+    "connect",
+    "connection",
+    "sticky_get",
+    "sticky_put",
+    "sticky_delete",
+];
+
 fn main() {
-    tauri_build::build()
+    tauri_build::try_build(
+        tauri_build::Attributes::new()
+            .app_manifest(tauri_build::AppManifest::new().commands(COMMANDS)),
+    )
+    .expect("failed to run the Tauri build script");
 }

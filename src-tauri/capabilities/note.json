@@ -1,0 +1,32 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "note",
+  "description": "A note window may ask Tauri and Rust to do:",
+  "windows": [
+    "main",
+    "note-*"
+  ],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:window:allow-close",
+    "core:window:allow-start-dragging",
+    "core:window:allow-set-title",
+    "allow-read-note",
+    "allow-write-note",
+    "allow-set-aside-note",
+    "allow-note-state",
+    "allow-set-pinned",
+    "allow-set-color",
+    "allow-set-font-size",
+    "allow-new-note-command",
+    "allow-open-all-notes",
+    "allow-release-note",
+    "allow-note-deleted",
+    "allow-flushed",
+    "allow-open-web",
+    "allow-connection",
+    "allow-sticky-get",
+    "allow-sticky-put",
+    "allow-sticky-delete"
+  ]
+}

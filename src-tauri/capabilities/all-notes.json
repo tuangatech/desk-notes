@@ -1,0 +1,26 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "all-notes",
+  "description": "The All notes window (the list and Settings) may ask Tauri and Rust to do:",
+  "windows": [
+    "notes"
+  ],
+  "permissions": [
+    "core:app:allow-version",
+    "core:event:allow-listen",
+    "core:window:allow-close",
+    "core:window:allow-start-dragging",
+    "autostart:allow-enable",
+    "autostart:allow-disable",
+    "autostart:allow-is-enabled",
+    "allow-list-notes",
+    "allow-refresh-list",
+    "allow-would-set-aside",
+    "allow-new-note-command",
+    "allow-open-note-command",
+    "allow-delete-note",
+    "allow-open-releases",
+    "allow-connect",
+    "allow-connection"
+  ]
+}
