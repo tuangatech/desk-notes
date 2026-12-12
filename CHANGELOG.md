@@ -5,6 +5,7 @@
 - Several notes, one window each. A **+** button and Ctrl+N make a new note; **All notes** (tray, or the ⋯ menu) lists them with their colours, opens one, or deletes one. Closing a note's window puts it away; it stays in All notes. Each note has its own colour, pin and place. A note deleted on another computer closes here. Up to 20 notes. A note let go within 12 px of another note or a screen edge snaps into place, and a resized note takes the width or height of a note nearby when it is within 12 px, or lines its dragged side up with an edge (macOS written, not yet tried on a Mac). Settings moved into the All notes window. Needs Andy v1.3.
 - The note's colour is now shared through Andy: a colour picked on one computer shows on the other within about 30 seconds. A computer that has not picked one takes Andy's. Needs Andy v1.3.
 - If the keychain refuses to give the token (macOS asks for permission), the app asks once and shows "Not connected", instead of asking again every 30 seconds. Connect again in Settings, or restart, to recover.
+- Changing the pin, the colour or the text size no longer waits for the disk on the thread that draws the windows, so a slow disk cannot make the windows stutter.
 
 ## 0.2.0 (2026-12-11)
 

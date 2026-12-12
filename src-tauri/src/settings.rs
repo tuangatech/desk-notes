@@ -164,6 +164,10 @@ impl Settings {
 /// The settings in memory, and the file they are written to.
 pub struct Store {
     inner: Mutex<Settings>,
+    /// Held while the file is written, so that writes go one at a time and the last one on
+    /// disk is the newest. `inner` is never held for that: a window asking for its settings
+    /// does not wait for the disk.
+    saving: Mutex<()>,
     /// False when the file was there but could not be read: writing would replace what was
     /// never seen.
     writable: bool,
@@ -182,8 +186,13 @@ impl Store {
                 }
             },
         };
+        Store::new(settings, writable)
+    }
+
+    fn new(settings: Settings, writable: bool) -> Store {
         Store {
             inner: Mutex::new(settings),
+            saving: Mutex::new(()),
             writable,
         }
     }
@@ -204,32 +213,54 @@ impl Store {
         uid: &str,
         change: impl FnOnce(&mut NoteSettings),
     ) -> View {
-        let mut settings = self.lock();
-        change(settings.notes.entry(uid.to_owned()).or_default());
-        self.write(app, &settings);
-        settings.view(uid)
+        let view = {
+            let mut settings = self.lock();
+            change(settings.notes.entry(uid.to_owned()).or_default());
+            settings.view(uid)
+        };
+        self.write(app);
+        view
     }
 
     pub fn set_font_size(&self, app: &AppHandle, size: i64) -> u8 {
-        let mut settings = self.lock();
-        settings.font_size = clamp_size(size);
-        self.write(app, &settings);
-        settings.font_size
+        let size = {
+            let mut settings = self.lock();
+            settings.font_size = clamp_size(size);
+            settings.font_size
+        };
+        self.write(app);
+        size
     }
 
     /// Forgets a note's settings (it was deleted, or its server was left).
     pub fn forget(&self, app: &AppHandle, uid: &str) {
-        let mut settings = self.lock();
-        if settings.notes.remove(uid).is_some() {
-            self.write(app, &settings);
+        let removed = self.lock().notes.remove(uid).is_some();
+        if removed {
+            self.write(app);
         }
     }
 
-    fn write(&self, app: &AppHandle, settings: &Settings) {
+    /// Saves on a worker thread: the write waits for the disk, and the caller is usually the
+    /// thread that draws the windows.
+    fn write(&self, app: &AppHandle) {
+        let app = app.clone();
+        tauri::async_runtime::spawn_blocking(move || store(&app).save(&app));
+    }
+
+    /// Saves before returning. On the way out, so that a write still waiting is not lost.
+    pub fn save(&self, app: &AppHandle) {
+        self.persist(|json| state::write_file(app, FILE, json));
+    }
+
+    /// Hands the settings as they are now to `save`. The settings are read once the turn to
+    /// write has come, so a write that waited saves the changes made meanwhile too.
+    fn persist(&self, save: impl FnOnce(&str) -> Result<(), String>) {
         if !self.writable {
             return;
         }
-        if let Err(error) = state::write_file(app, FILE, &to_json(settings)) {
+        let _turn = self.saving.lock().unwrap_or_else(PoisonError::into_inner);
+        let json = to_json(&self.lock());
+        if let Err(error) = save(&json) {
             eprintln!("could not save the settings: {error}");
         }
     }
@@ -332,5 +363,55 @@ mod tests {
                 font_size: 14
             }
         );
+    }
+
+    fn store_with_font_size(size: u8, writable: bool) -> Store {
+        Store::new(
+            Settings {
+                font_size: size,
+                ..Settings::default()
+            },
+            writable,
+        )
+    }
+
+    #[test]
+    fn the_settings_are_free_while_the_file_is_written() {
+        let store = store_with_font_size(20, true);
+        let mut free = false;
+        store.persist(|_| {
+            free = store.inner.try_lock().is_ok();
+            Ok(())
+        });
+        assert!(
+            free,
+            "a window asking for its settings would wait for the disk"
+        );
+    }
+
+    #[test]
+    fn what_is_saved_is_the_settings_of_that_moment() {
+        let store = store_with_font_size(20, true);
+        let mut saved = String::new();
+        store.persist(|json| {
+            saved = json.to_owned();
+            Ok(())
+        });
+        assert_eq!(parse(&saved).map(|settings| settings.font_size), Some(20));
+        // A change made after that is in the next write, not lost.
+        store.lock().font_size = 12;
+        store.persist(|json| {
+            saved = json.to_owned();
+            Ok(())
+        });
+        assert_eq!(parse(&saved).map(|settings| settings.font_size), Some(12));
+    }
+
+    #[test]
+    fn a_failed_write_is_not_an_error_and_nothing_is_written_when_unwritable() {
+        let store = store_with_font_size(20, true);
+        store.persist(|_| Err("disk full".into()));
+        let store = store_with_font_size(20, false);
+        store.persist(|_| panic!("the file was not read, so it must not be replaced"));
     }
 }
