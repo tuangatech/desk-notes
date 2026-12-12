@@ -110,11 +110,11 @@ function rowOf(row: Row): HTMLElement {
   time.className = "when";
   time.textContent = when(row.updatedAt, new Date());
   // "Main" says why this card has no delete button.
-  if (row.uid === "main" || row.kind === "focus") {
+  if (row.uid === "main") {
     const tag = document.createElement("span");
     tag.className = "tag";
-    tag.textContent = row.uid === "main" ? "Main" : "Focus";
-    if (row.uid === "main") tag.title = "Always first in this list. It can't be deleted.";
+    tag.textContent = "Main";
+    tag.title = "Always first in this list. It can't be deleted.";
     time.prepend(tag);
   }
   const text = document.createElement("span");

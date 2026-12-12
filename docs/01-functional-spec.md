@@ -387,7 +387,7 @@ W2 (header), W3 and W11 (pin and colour become per note, and the colour is share
 
 - In **All notes**, **+** shows **New note** and **New focus**. The tray menu has both too (14.7).
 - In a window, **+** (and Ctrl+N, Cmd+N on a Mac) makes the same kind: a Note from a Note, a Focus from a Focus.
-- **All notes** labels the card of a Focus **Focus**. The limit of 20 counts both kinds.
+- In **All notes** the card of a Focus is told apart by its dotted paper, with no label. The limit of 20 counts both kinds.
 
 ### 14.2 Tasks
 
@@ -401,28 +401,29 @@ W2 (header), W3 and W11 (pin and colour become per note, and the colour is share
 ```
  Showing                            Editing
 +----------------------------+    +----------------------------+
-| +         edit  ...  pin - |    | Editing     done  ...    - |
-| [ Reply to Sam       (o) ] |    | Reply to Sam               |
-| [                  14:20 ] |    | Stretch and refill water   |
-| [ Stretch and refill  >  ] |    | [x] Check email            |
-| [   water                ] |    |                            |
-| [ Check email         v  ] |    | 12 / 30       3 / 3 tasks  |
+| === 1 of 3 done            |    | Editing             v  ... |
+|  ( || )  Finish 3 stories  |    | Finish infra change        |
+|          12:40 left        |    | Finish 3 stories           |
+|----------------------------|    | Reply to Sam               |
+| (v) Finish infra change    |    |                            |
+| ( ) Reply to Sam        >  |    | 12 / 30       3 / 3 tasks  |
 +----------------------------+    +----------------------------+
 ```
 
-- **Showing** (the normal view): one card for each task, with a **play** button on the right. So a Focus shows at most as many play buttons as it has tasks, at most one clock, and a checkmark on the right of each done task.
+- **Showing** (the normal view): the task whose clock runs or is paused is at the top, with a large dial and its name in bigger text. The others are the rows of a list under it, in the order of the text: a circle on the left, **play** on the right. With no clock, the list takes the whole window.
+- The header shows how far the Focus has got (**1 of 3 done**, with a mark for each task). Its buttons appear when the window is in use, as in a Note. There is no status line while nothing is wrong: **Saved** and **Unsaved changes** are not shown.
 - **Editing:** the lines as plain text, with done tasks as `[x]`, the length of the current line and the number of tasks.
 - The **pencil** in the header goes to editing; the **check** there, or Escape, goes back. A new, empty Focus opens in editing. The **+** and **pin** buttons are not shown while editing.
 
-**Colour and dots.** A Focus picks its colour in **⋯** from the same seven as a Note, shared between computers in the same way. What tells it apart is its paper: a light shade of that colour with darker dots scattered unevenly. Its card in **All notes** has the same dots. The header is that of a Note.
+**Colour and dots.** A Focus picks its colour in **⋯** from the same seven as a Note, shared between computers in the same way. What tells it apart is its paper: a light shade of that colour with darker dots scattered unevenly. Its card in **All notes** has the same dots. A Focus window has no header or status bar of a darker shade: the paper and dots run from edge to edge. The clock and the marks take a deep shade of the note's colour.
 
-| Card | Looks like | A click |
+| Task | Looks like | A click |
 |---|---|---|
-| Waiting | Text, **play** | Play starts the clock |
-| Running | Larger card with a blue edge; a clock that fills as time passes, the time left under it | The clock pauses |
-| Paused | The same, the clock gray with a pause mark | The clock goes on |
-| Stopped part way | Text, the time left, **play** | Play goes on from there |
-| Done | Gray text, a checkmark | The checkmark asks "Run this again?" with **OK** and **Cancel**, inside the card. **OK** removes the tick and starts a new clock |
+| Waiting | A row: circle, text, **play** | Play starts the clock; the circle marks the task done |
+| Running | At the top: a dial whose ring fills clockwise from the top as time passes, the name in text 6 points bigger than the other notes', the time left under it | The dial pauses |
+| Paused | The same, the ring gray with a play sign, and **Paused** before the time | The dial goes on |
+| Stopped part way | A row with the time left before **play** | Play goes on from there |
+| Done | A row: filled circle with a checkmark, text struck through | The circle asks "Run this again?" with **OK** and **Cancel**, inside the row. **OK** removes the tick and starts a new clock |
 
 ### 14.4 The clock
 

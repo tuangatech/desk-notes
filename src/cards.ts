@@ -1,14 +1,16 @@
-// The cards of a Focus in its showing view (functional spec 14.3): one for each task, with its
-// play button, its clock or its checkmark.
+// The tasks of a Focus in its showing view (functional spec 14.3): the one whose clock runs or
+// is paused at the top with a large dial, the others as the rows of a list.
 
-import { type Clock, leftOf, timeText } from "./clock";
+import { type Clock, goneOf, leftOf, timeText } from "./clock";
 import type { Task } from "./tasks";
 
 export type CardActions = {
-  /** Null when nothing can be started: the note has not arrived. */
+  /** Null when nothing can be started or ticked: the note has not arrived. */
   start: ((task: Task) => void) | null;
   pause: () => void;
-  /** A checkmark was clicked. Null when nothing can be started. */
+  /** The circle of an open task was clicked. */
+  tick: ((task: Task) => void) | null;
+  /** The checkmark of a done task was clicked. */
   ask: ((task: Task) => void) | null;
   /** The answers to "Run this again?". */
   again: (task: Task) => void;
@@ -17,18 +19,27 @@ export type CardActions = {
 
 const NAMESPACE = "http://www.w3.org/2000/svg";
 
-function icon(path: string): SVGSVGElement {
-  const svg = document.createElementNS(NAMESPACE, "svg");
-  svg.setAttribute("viewBox", "0 0 16 16");
-  svg.setAttribute("aria-hidden", "true");
-  const drawn = document.createElementNS(NAMESPACE, "path");
-  drawn.setAttribute("d", path);
-  svg.append(drawn);
+/** The dial: its size, the middle and radius of its ring, and the ring's length. */
+const DIAL = 72;
+const MIDDLE = DIAL / 2;
+const RADIUS = 32;
+const AROUND = 2 * Math.PI * RADIUS;
+
+function shape(name: string, attributes: Record<string, string | number>): SVGElement {
+  const made = document.createElementNS(NAMESPACE, name);
+  for (const [key, value] of Object.entries(attributes)) made.setAttribute(key, String(value));
+  return made;
+}
+
+function icon(className: string, path: string): SVGElement {
+  const svg = shape("svg", { viewBox: "0 0 16 16", class: className, "aria-hidden": "true" });
+  svg.append(shape("path", { d: path }));
   return svg;
 }
 
 const CHECK = "M3 8.5l3.5 3.5L13 4.5";
-const PLAY = "M5.5 3.5l7 4.5-7 4.5z";
+const PLAY = "M5 3.2l8 4.8-8 4.8z";
+const PAUSE = "M4.5 3h2.4v10H4.5zM9.1 3h2.4v10H9.1z";
 
 function button(kind: string, label: string, pressed: () => void): HTMLButtonElement {
   const made = document.createElement("button");
@@ -40,93 +51,103 @@ function button(kind: string, label: string, pressed: () => void): HTMLButtonEle
   return made;
 }
 
-function timeOf(left: number): HTMLElement {
-  const time = document.createElement("span");
-  time.className = "left";
-  time.textContent = timeText(left);
-  return time;
+function span(className: string, text: string): HTMLSpanElement {
+  const made = document.createElement("span");
+  made.className = className;
+  made.textContent = text;
+  return made;
 }
 
-/** Draws the time gone on a card with a clock; called again as it passes. */
-export function showTime(card: Element, clock: Clock, now: number): void {
+/** Draws the time left of the task at the top; called again as it passes. */
+export function showTime(hero: Element, clock: Clock, now: number): void {
   const left = leftOf(clock, now);
-  const time = card.querySelector(".left");
-  if (time) time.textContent = timeText(left);
-  const face = card.querySelector<HTMLElement>(".face");
-  face?.style.setProperty("--gone", `${clock.total ? 1 - left / clock.total : 1}turn`);
-  card.classList.toggle("ending", left <= clock.total / 10);
+  const time = hero.querySelector(".left");
+  const paused = clock.phase === "paused" ? "Paused, " : "";
+  if (time) time.textContent = `${paused}${timeText(left)} left`;
+  // The ring fills clockwise with the time gone, like the hand of a clock.
+  const gone = goneOf(clock, now) * AROUND;
+  hero.querySelector(".gone")?.setAttribute("stroke-dasharray", `${gone} ${AROUND}`);
+  hero.classList.toggle("ending", left <= clock.total / 10);
 }
 
-/** The question under a done task, part of the card as in All notes: no pop-up of the web view. */
+/** The task whose clock runs or is paused: the dial is the button that pauses it or goes on. */
+export function heroOf(task: Task, clock: Clock, actions: CardActions, now: number): HTMLElement {
+  const hero = document.createElement("div");
+  hero.className = `hero ${clock.phase}`;
+  hero.dataset.line = String(task.line);
+
+  const running = clock.phase === "running";
+  const press = running ? actions.pause : actions.start && (() => actions.start?.(task));
+  const dial = button("dial", running ? "Pause" : "Go on", () => press?.());
+  dial.disabled = !press;
+  const ring = shape("svg", {
+    viewBox: `0 0 ${DIAL} ${DIAL}`,
+    class: "ring",
+    "aria-hidden": "true",
+  });
+  const circle = { cx: MIDDLE, cy: MIDDLE, r: RADIUS };
+  ring.append(
+    shape("circle", { ...circle, class: "track" }),
+    // From the top, clockwise.
+    shape("circle", { ...circle, class: "gone", transform: `rotate(-90 ${MIDDLE} ${MIDDLE})` }),
+  );
+  dial.append(ring, icon("sign", running ? PAUSE : PLAY));
+
+  const words = document.createElement("div");
+  words.className = "words";
+  words.append(span("what", task.text), span("left", ""));
+  hero.append(dial, words);
+  showTime(hero, clock, now);
+  return hero;
+}
+
+/** The question under a done task, part of its row as in All notes: no pop-up of the web view. */
 function questionOf(task: Task, actions: CardActions): HTMLElement {
   const box = document.createElement("div");
   box.className = "again";
-  const question = document.createElement("span");
-  question.textContent = "Run this again?";
   const yes = button("yes", "OK", () => actions.again(task));
   yes.textContent = "OK";
   const no = button("no", "Cancel", actions.cancel);
   no.textContent = "Cancel";
-  box.append(question, yes, no);
+  box.append(span("", "Run this again?"), yes, no);
   return box;
 }
 
-export function cardOf(
+export function rowOf(
   task: Task,
+  /** The clock of a task stopped part way. */
   clock: Clock | undefined,
   actions: CardActions,
   now: number,
-  /** This done task's card is asking whether to run it again. */
+  /** This done task's row is asking whether to run it again. */
   asking = false,
 ): HTMLElement {
-  const card = document.createElement("li");
-  card.className = "task";
-  card.dataset.line = String(task.line);
-  const text = document.createElement("span");
-  text.className = "what";
-  text.textContent = task.text;
-  card.append(text);
+  const row = document.createElement("li");
+  row.className = "task";
+  row.dataset.line = String(task.line);
+  const what = span("what", task.text);
 
   if (task.done) {
-    card.classList.add("done");
-    if (asking) {
-      card.classList.add("asking");
-      card.append(questionOf(task, actions));
-      return card;
-    }
-    const check = button("check", "Run this again?", () => actions.ask?.(task));
+    row.classList.add("done");
+    const check = button("mark", "Run this again?", () => actions.ask?.(task));
     check.disabled = !actions.ask;
-    check.append(icon(CHECK));
-    card.append(check);
-    return card;
+    check.append(icon("", CHECK));
+    row.append(check, what);
+    if (asking) {
+      row.classList.add("asking");
+      row.append(questionOf(task, actions));
+    }
+    return row;
   }
 
-  const side = document.createElement("span");
-  side.className = "side";
-  card.append(side);
-
-  if (clock && clock.phase !== "stopped") {
-    // The larger card: the clock is the button, the time left is under it.
-    card.classList.add(clock.phase);
-    const running = clock.phase === "running";
-    const press = running
-      ? actions.pause
-      : actions.start && (() => actions.start?.(task));
-    const dial = button("clock", running ? "Pause" : "Go on", () => press?.());
-    dial.disabled = !press;
-    const face = document.createElement("span");
-    face.className = "face";
-    dial.append(face);
-    side.append(dial, timeOf(leftOf(clock, now)));
-    showTime(card, clock, now);
-    return card;
-  }
-
-  // Waiting, or stopped part way: the time left, if some of it has gone, and play.
-  if (clock) side.append(timeOf(leftOf(clock, now)));
+  const mark = button("mark", "Mark done", () => actions.tick?.(task));
+  mark.disabled = !actions.tick;
+  row.append(mark, what);
+  // Stopped part way: what is left of its time.
+  if (clock) row.append(span("left", timeText(leftOf(clock, now))));
   const play = button("play", "Start", () => actions.start?.(task));
   play.disabled = !actions.start;
-  play.append(icon(PLAY));
-  side.append(play);
-  return card;
+  play.append(icon("", PLAY));
+  row.append(play);
+  return row;
 }

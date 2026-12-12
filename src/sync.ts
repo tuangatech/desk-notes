@@ -54,6 +54,11 @@ function notNow(status: number): boolean {
   return status === 0 || status === 200 || status === 404 || status === 408 || status >= 500;
 }
 
+const ROUTINE = new Set(["", "Saved", "Saved · just now", "Unsaved changes", "Updated"]);
+
+/** True for a status line that says nothing is wrong: a Focus does not show those. */
+export const isRoutine = (status: string): boolean => ROUTINE.has(status);
+
 /** The status line for a save Andy refused because it has 20 notes. */
 const FULL = "Not saved: 20 notes already";
 

@@ -31,6 +31,10 @@ function halted(clock: Clock, now: number, phase: Phase): Clock {
   return { ...clock, left: leftOf(clock, now), endsAt: null, phase };
 }
 
+/** How much of the time has gone, from 0 to 1: how far round the dial is filled. */
+export const goneOf = (clock: Clock, now: number): number =>
+  clock.total ? 1 - leftOf(clock, now) / clock.total : 1;
+
 /** Runs the task's clock, a new one of `total` if it has none; the others stop. */
 export function started(clocks: Clock[], task: Task, total: number, now: number): Clock[] {
   const own = clocks.find((clock) => clock.line === task.line && clock.text === task.text);
