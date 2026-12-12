@@ -58,16 +58,26 @@ Run on the Mac with `main` at `ec3a7b2` (your size snapping), before items 3 and
      `set_focus()`, although its comment says it "brings it forward, and gives it the focus", and
      `tray_click_action` relies on the same call for an unpinned note. `open_note` does call `set_focus()`,
      which is why All notes works. A visible window is not raised by `show()` on macOS; I have not
-     checked whether Windows is the same. A fix is a `set_focus()` for each window (or for the last one).
+     checked whether Windows is the same.
+     **Fix: branch `fix/show-all-focus`, `7fcf008` (code and a CHANGELOG line) and a second commit that
+     only keeps this file as it is on `main`.** `show_all` now calls `set_focus()` on each window after
+     `show()`. `cargo fmt --check`, clippy and `cargo test` (80) are clean on the Mac. **Tried by hand by
+     the owner on the Mac: Show all now brings unpinned notes up on all three screens.** Not tried on
+     Windows: please check that Show all and a tray click bring an unpinned note forward there, and
+     that one window taking the focus after another is no problem. Please review and open the PR if it
+     is good.
   2. **Places are not kept across a Quit and a start.** Three notes came back on the screen but not at
      the places they were left. Not expected: the plugin's file (`.window-state.json`) holds sensible
      places. The owner has three screens: the Retina built-in one and two 1080p ones, one left and
      one right of it. I think, but have not proved, that the plugin saves physical pixels and sets them
      back with the scale of the screen the window is made on (the Retina one, 2x), so a note left on
      a 1x screen comes back at about half the distance: the saved `x` of -1232 would become -616.
-     To tell: put all notes on the built-in screen only, Quit, start. If they then return exactly, it is
-     the mixed screens. This is the "Retina next to a non-Retina screen" case I listed above as not
-     checked. Not started; saving the places in logical pixels ourselves is one way.
+     **Update from the owner's test: with the notes on the built-in screen only, the places are still not
+     kept after a Quit and a start, so the mixed screens are not the whole cause.** I have not found the
+     cause. The plugin's file holds places in physical pixels (a note on the built-in 2x screen is
+     saved as 640 x 720 for a 320 x 360 window), and `restore_state` in `tauri-plugin-window-state`
+     2.5.1 sets them with `set_position` and `set_size`. Not started; please look at it on Windows
+     too (does a Quit and a start keep the places there? the design says it should) before I dig further.
 - **Keychain prompt in `tauri dev`:** a dev run asks for the login keychain password for the item `desk-notes`,
   because the item was made by the installed app and the dev binary is a different program. Expected on
   macOS; `DESKNOTES_PROFILE=<name>` (with the matching `--config` identifier) avoids it by using its own item.
