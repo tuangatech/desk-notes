@@ -542,7 +542,17 @@ Changes to `sync.ts`:
 
 Whether a hidden web view keeps its timers and receives events on time, above all on macOS. It matters for a closed note that is still retrying. If it does not hold, the engines move into one hidden window and the note windows only show text; that is a different build, so it is settled before any other step. Memory for each extra window is not measured either.
 
-**Result on Windows (2026-12-11, N1).** A throwaway Tauri 2 app (WebView2) with a visible window and a second one created hidden, both hidden from minute 1 to minute 8: a 1 s `setInterval` and a chain of `setTimeout`s ran every 1000 ms (largest gap 1039 ms) for more than 6 minutes, with no throttling after 5 minutes, and `document.visibilityState` stayed `visible`. Events sent from Rust arrived within 38 ms. So every note window keeps its own engine, as designed. **macOS is not measured**: WKWebView may treat a hidden window differently, so repeat the probe on a Mac before the first Mac release with several notes; the fallback is the one above.
+**Result on Windows (2026-12-11, N1).** A throwaway Tauri 2 app (WebView2) with a visible window and a second one created hidden, both hidden from minute 1 to minute 8: a 1 s `setInterval` and a chain of `setTimeout`s ran every 1000 ms (largest gap 1039 ms) for more than 6 minutes, with no throttling after 5 minutes, and `document.visibilityState` stayed `visible`. Events sent from Rust arrived within 38 ms. So every note window keeps its own engine, as designed.
+
+**Result on macOS (2026-12-11, N1).** The same kind of throwaway Tauri 2 app (WKWebView, macOS 27), run for 12 minutes with a 1 s `setInterval`, a chain of 1 s `setTimeout`s and a Rust event every second in each of two windows (`a` visible, `b` created hidden). Phases: `b` hidden (1 min), both hidden (7 min), `a` minimized (1.5 min), the whole app hidden with `app.hide()` (2 min), shown again (30 s). The Mac was kept awake with `caffeinate -d -i`.
+
+- **Timers in a hidden window run every 2 s, not every 1 s.** The median gap was 2000 ms and the largest 2107 ms, in every hidden phase. The clamp is flat: no further slowing after 5 minutes hidden, minimized, or with the app hidden, and no stall. A visible window kept 1004 ms. A timer set for `n` seconds therefore fires up to about 2 s late in a hidden window; none was lost or skipped.
+- **Events sent from Rust arrive on time.** Median 1 ms, largest 7 ms in every phase except one 296 ms outlier when the app was hidden; the gap between two events never passed 1.1 s.
+- `document.visibilityState` was `hidden` in all of these windows.
+
+So the design holds on macOS: every note window keeps its own engine, and no code changes. What changes is only timing for a hidden window: the 1 s idle save, the 10 s longest wait, the 30 s poll and the 5 to 60 s retries each run up to about 2 s later, and Rust's own poll and the quit flush (events) are not affected. A closed note still sends its unsent text. The one-hidden-engine-window fallback is not needed, and neither is an App Nap opt-out.
+
+Not shown by this run: after `a.show()` in the last phase `a` still reported `hidden` (the window was shown by code but the probe could not see whether it was on screen, and `screencapture` is not permitted in this session), so the probe says nothing about a window that is back on screen; the first phase shows a visible one at 1 s. A Mac without `caffeinate`, with the lid closed, or with the display asleep was not tried either.
 
 ### 15.8 Security
 
@@ -555,7 +565,7 @@ After step 7.
 
 | Step | Content | Done when |
 |---|---|---|
-| N1 (done) | Try a second and a hidden window (15.7) | Timers and events measured on Windows; macOS when a Mac is at hand |
+| N1 (done) | Try a second and a hidden window (15.7) | Timers and events measured on Windows and on a Mac (macOS: hidden timers run every 2 s, events on time) |
 | N2 (done) | Rust: files for each note, new calls, list poll, shared rules, shared colour. The list's `if_none_match` is a string (today `Option<u64>` in `api.rs`) and its `ETag` header is read | `cargo test`, with cases for the shared rules, uid check, file per window, a hex `ETag` sent back unchanged and the colour rules of 15.5 |
 | N3 (done) | Sync engine changes. `notNow` in `sync.ts` treats every `404` as retry: `404 no such note` must count as gone, like `410`, in polls and pushes. A `created_here` note has to be sent although its `base_version` is 0 (`pushOnce` returns early on that today) | vitest: listed versions, `410`, both kinds of `404`, `409`, `created_here` including a `version: 0` reply |
 | N4 (done) | Note windows, header, tray, start and quit, move from one note | The existing note keeps its text, place and colour |
