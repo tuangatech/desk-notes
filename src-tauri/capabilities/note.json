@@ -18,6 +18,7 @@
     "allow-set-pinned",
     "allow-set-color",
     "allow-set-font-size",
+    "allow-focus-settings",
     "allow-new-note-command",
     "allow-open-all-notes",
     "allow-release-note",

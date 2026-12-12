@@ -19,8 +19,9 @@ import { lengthAt, type Task, tasksOf } from "./tasks";
 
 export type Kind = "note" | "focus";
 
-/** The time of a task, until there is a setting for it (functional spec 14.5). */
-const TASK_MS = 20 * 60 * 1000;
+/** The settings of Focus, which Rust keeps (functional spec 14.5): a task's time, and the limits. */
+export type FocusSettings = { minutes: number; chars: number; tasks: number };
+
 /** How often a running clock is drawn. */
 const TICK_MS = 250;
 
@@ -31,7 +32,10 @@ export function focusView(
   /** Gives Rust this note's clocks to keep. */
   save: (clocks: Clock[]) => void,
 ) {
+  // The defaults, until Rust has said what was chosen. `limits` is changed in place: the
+  // typing limit reads it.
   const limits = { tasks: window.StickyFocus.MAX_TASKS, chars: window.StickyFocus.MAX_CHARS };
+  let taskMs = 20 * 60 * 1000;
   const cards = element("#cards");
   const editButton = element("#edit");
   const doneButton = element("#done");
@@ -78,7 +82,7 @@ export function focusView(
   }
 
   function start(task: Task): void {
-    keep(started(clocks, task, TASK_MS, Date.now()));
+    keep(started(clocks, task, taskMs, Date.now()));
     redraw();
   }
 
@@ -238,6 +242,13 @@ export function focusView(
     textSet(): void {
       typing.reset();
       if (focus) redraw();
+    },
+    /** A new time is for tasks not yet started; a lower limit cuts no text. */
+    settings(chosen: FocusSettings): void {
+      taskMs = chosen.minutes * 60 * 1000;
+      limits.tasks = chosen.tasks;
+      limits.chars = chosen.chars;
+      if (focus) draw();
     },
     /** The clocks as Rust has them: at the start, and after it stopped one. */
     clocks(kept: Clock[]): void {

@@ -42,9 +42,61 @@ impl Default for NoteSettings {
     }
 }
 
+/// The settings of Focus (functional spec 14.5), the same for every Focus on this computer.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct FocusSettings {
+    /// The time of a task.
+    pub minutes: u8,
+    /// Characters in a task.
+    pub chars: u8,
+    /// Tasks in a Focus.
+    pub tasks: u8,
+}
+
+/// What Settings offers; `notes.html` has the same (tests/focus.test.ts checks).
+const MINUTES: [u8; 4] = [10, 15, 20, 30];
+const CHARS: [u8; 3] = [20, 30, 40];
+const TASKS: [u8; 3] = [3, 4, 5];
+
+impl Default for FocusSettings {
+    fn default() -> Self {
+        FocusSettings {
+            minutes: 20,
+            chars: 30,
+            tasks: 3,
+        }
+    }
+}
+
+impl FocusSettings {
+    fn offered(&self) -> bool {
+        MINUTES.contains(&self.minutes)
+            && CHARS.contains(&self.chars)
+            && TASKS.contains(&self.tasks)
+    }
+}
+
+/// The settings of Focus in the file; a value that is not offered gets its default.
+fn focus_of(value: &Value) -> FocusSettings {
+    let read = |name: &str, offered: &[u8], default: u8| {
+        value["focus"][name]
+            .as_u64()
+            .and_then(|number| u8::try_from(number).ok())
+            .filter(|number| offered.contains(number))
+            .unwrap_or(default)
+    };
+    let default = FocusSettings::default();
+    FocusSettings {
+        minutes: read("minutes", &MINUTES, default.minutes),
+        chars: read("chars", &CHARS, default.chars),
+        tasks: read("tasks", &TASKS, default.tasks),
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
     pub font_size: u8,
+    pub focus: FocusSettings,
     pub notes: BTreeMap<String, NoteSettings>,
 }
 
@@ -52,6 +104,7 @@ impl Default for Settings {
     fn default() -> Self {
         Settings {
             font_size: DEFAULT_SIZE,
+            focus: FocusSettings::default(),
             notes: BTreeMap::new(),
         }
     }
@@ -85,6 +138,7 @@ pub fn parse(json: &str) -> Option<Settings> {
     let value: Value = serde_json::from_str(json).ok()?;
     let mut settings = Settings {
         font_size: size_of(&value),
+        focus: focus_of(&value),
         notes: BTreeMap::new(),
     };
     match value.get("schema")?.as_u64()? {
@@ -143,7 +197,13 @@ pub fn to_json(settings: &Settings) -> String {
             (uid.clone(), entry)
         })
         .collect();
-    json!({ "schema": 2, "font_size": settings.font_size, "notes": notes }).to_string()
+    json!({
+        "schema": 2,
+        "font_size": settings.font_size,
+        "focus": settings.focus,
+        "notes": notes,
+    })
+    .to_string()
 }
 
 /// What a window needs to draw itself.
@@ -243,6 +303,16 @@ impl Store {
         };
         self.write(app);
         size
+    }
+
+    /// Keeps the settings of Focus; a value that Settings does not offer is refused.
+    pub fn set_focus(&self, app: &AppHandle, focus: FocusSettings) -> Result<(), String> {
+        if !focus.offered() {
+            return Err("not a choice of this version".to_string());
+        }
+        self.lock().focus = focus;
+        self.write(app);
+        Ok(())
     }
 
     /// Forgets a note's settings (it was deleted, or its server was left).
@@ -375,6 +445,33 @@ mod tests {
         assert_eq!(settings.note("main").kind, Kind::Note);
         assert_eq!(settings.note("a-1").kind, Kind::Note);
         assert_eq!(settings.note("a-2").kind, Kind::Focus);
+    }
+
+    #[test]
+    fn the_settings_of_focus_are_kept_and_a_value_not_offered_is_not() {
+        // A file from before the settings.
+        let old = parse(r#"{"schema":2,"notes":{}}"#).unwrap();
+        assert_eq!(old.focus, FocusSettings::default());
+        let chosen = FocusSettings {
+            minutes: 10,
+            chars: 40,
+            tasks: 5,
+        };
+        let settings = Settings {
+            focus: chosen,
+            ..Settings::default()
+        };
+        assert_eq!(parse(&to_json(&settings)).unwrap().focus, chosen);
+        let bad = r#"{"schema":2,"notes":{},"focus":{"minutes":0,"chars":"40","tasks":5}}"#;
+        assert_eq!(
+            parse(bad).unwrap().focus,
+            FocusSettings {
+                tasks: 5,
+                ..FocusSettings::default()
+            }
+        );
+        assert!(chosen.offered());
+        assert!(!FocusSettings { tasks: 6, ..chosen }.offered());
     }
 
     #[test]

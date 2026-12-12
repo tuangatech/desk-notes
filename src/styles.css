@@ -424,6 +424,20 @@ h2 {
   border-top: 1px solid var(--paper);
 }
 
+.switch-row select {
+  height: 26px;
+  padding: 0 4px;
+  border: 1px solid var(--paper-edge);
+  border-radius: 6px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--field);
+}
+
+h2.section {
+  margin-top: 16px;
+}
+
 input[role="switch"] {
   appearance: none;
   position: relative;

@@ -9,6 +9,8 @@ const COMMANDS: &[&str] = &[
     "set_pinned",
     "set_color",
     "set_font_size",
+    "focus_settings",
+    "set_focus_settings",
     "new_note_command",
     "open_note_command",
     "open_all_notes",

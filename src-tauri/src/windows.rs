@@ -14,7 +14,7 @@ use tauri_plugin_window_state::{AppHandleExt, StateFlags};
 use crate::api::Api;
 use crate::notes::{self, Kind, MAX_NOTES};
 use crate::notes_list::{self, List};
-use crate::settings::{self, View};
+use crate::settings::{self, FocusSettings, View};
 use crate::{clocks, color, snapping, state};
 
 /// The window with the list of notes and the Settings.
@@ -386,6 +386,19 @@ pub fn set_color(app: AppHandle, window: WebviewWindow, color: String) -> Result
 pub fn set_font_size(app: AppHandle, size: i64) {
     let size = settings::store(&app).set_font_size(&app, size);
     let _ = app.emit("font-size", size);
+}
+
+#[tauri::command]
+pub fn focus_settings(app: AppHandle) -> FocusSettings {
+    settings::store(&app).get().focus
+}
+
+/// From the Settings page. Every window with a Focus takes the new values at once.
+#[tauri::command]
+pub fn set_focus_settings(app: AppHandle, focus: FocusSettings) -> Result<(), String> {
+    settings::store(&app).set_focus(&app, focus)?;
+    let _ = app.emit("focus-settings", focus);
+    Ok(())
 }
 
 /// The window's note was put away: it is hidden now, and destroyed once nothing is unsent.

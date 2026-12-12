@@ -21,6 +21,8 @@
     "allow-delete-note",
     "allow-open-releases",
     "allow-open-web",
+    "allow-focus-settings",
+    "allow-set-focus-settings",
     "allow-connect",
     "allow-connection"
   ]

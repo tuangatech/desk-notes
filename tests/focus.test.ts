@@ -5,6 +5,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 // Read as text and run the way the page runs them: scripts that are given `window`.
 import focusRules from "../public/sticky-focus.js?raw";
 import listRules from "../public/sticky-list.js?raw";
+import settingsPage from "../notes.html?raw";
+import keptByRust from "../src-tauri/src/settings.rs?raw";
 import { limitTyping } from "../src/limits";
 import { lengthAt, tasksOf } from "../src/tasks";
 
@@ -110,6 +112,17 @@ describe("typing in a Focus", () => {
     expect(editor.value).toBe("a\nb\nc\nd\ne");
   });
 
+  it("takes a change of the limits at once, and cuts nothing for a lower one", () => {
+    const limits = { tasks: 3, chars: 30 };
+    const { editor, type } = make("b\nc\na task of some length", true, limits);
+    limits.chars = 10;
+    limits.tasks = 2;
+    type("b\nc\na task of some length!");
+    expect(editor.value).toBe("b\nc\na task of some length");
+    type("b\nc\na task of some");
+    expect(editor.value).toBe("b\nc\na task of some");
+  });
+
   it("leaves a note alone", () => {
     const { editor, type } = make("", false);
     type("a long line, past any limit\nb\nc\nd\ne");
@@ -140,5 +153,21 @@ describe("typing in a Focus", () => {
     expect(editor.value).toBe("text from a computer with higher limit");
     type("text from a computer with higher limits!");
     expect(editor.value).toBe("text from a computer with higher limit");
+  });
+});
+
+describe("the settings of Focus", () => {
+  // Rust refuses a value it does not offer, so the page must offer the same.
+  it.each([
+    ["minutes", "MINUTES"],
+    ["chars", "CHARS"],
+    ["tasks", "TASKS"],
+  ])("offers for %s what Rust accepts, with its default chosen", (name, constant) => {
+    const offered = new RegExp(`const ${constant}: \\[u8; \\d\\] = \\[([\\d, ]+)\\]`).exec(keptByRust)?.[1];
+    const chosen = new RegExp(`FocusSettings \\{[^}]*?\\b${name}: (\\d+),`).exec(keptByRust)?.[1];
+    const box = new RegExp(`<select id="focus-${name}">([\\s\\S]*?)</select>`).exec(settingsPage)?.[1] ?? "";
+    const values = [...box.matchAll(/value="(\d+)"/g)].map((option) => option[1]);
+    expect(values).toEqual(offered?.split(", "));
+    expect(/value="(\d+)" selected/.exec(box)?.[1]).toBe(chosen);
   });
 });

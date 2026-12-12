@@ -51,6 +51,8 @@ pub fn run() {
             windows::set_pinned,
             windows::set_color,
             windows::set_font_size,
+            windows::focus_settings,
+            windows::set_focus_settings,
             windows::new_note_command,
             windows::open_note_command,
             windows::open_all_notes,
