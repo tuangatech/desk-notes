@@ -10,7 +10,14 @@ use tauri::WebviewWindow;
 
 /// Starts watching the window: when it is let go after being moved, not resized, it snaps.
 pub fn attach(window: &WebviewWindow) {
-    #[cfg(any(windows, target_os = "macos"))]
+    #[cfg(windows)]
+    {
+        // Only the thread that owns a window can subclass it. A note made by a command is built
+        // from another one, where the subclass is refused and the note would never snap.
+        let target = window.clone();
+        let _ = window.run_on_main_thread(move || platform::attach(&target));
+    }
+    #[cfg(target_os = "macos")]
     platform::attach(window);
     #[cfg(not(any(windows, target_os = "macos")))]
     let _ = window;
@@ -56,6 +63,7 @@ mod platform {
         // SAFETY: the pointer stays valid until the window is destroyed, where it is freed.
         let installed = unsafe { SetWindowSubclass(hwnd, Some(procedure), SUBCLASS_ID, data) };
         if !installed.as_bool() {
+            eprintln!("snapping is off for the window {}", window.label());
             // SAFETY: not installed, so nothing else holds the pointer.
             drop(unsafe { Box::from_raw(data as *mut Hook) });
         }
