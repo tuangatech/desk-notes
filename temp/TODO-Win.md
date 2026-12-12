@@ -2,7 +2,7 @@
 
 ## Result (Windows, 2026-12-11)
 
-**Both items are merged. Nothing is waiting on Windows.** Run `git pull` on `main`.
+Items 1 and 2 are merged. **Item 3 (docs only) is waiting for your review: see below.** Run `git pull` on `main`.
 
 **Item 2 reviewed and merged into `main`** as `54c3790` (squash):
 https://github.com/tuangatech/desk-notes/pull/2. CI passed on Windows and macOS. The branch
@@ -127,9 +127,42 @@ below matters.
 - [x] If a call is refused, add its `allow-…` line to the right file in `capabilities/` (and tell the
       Mac session in the report), do not widen both files.
 
+## Item 3. Branch: `fix/macos-hidden-windows` (1 commit, `6c9e786`, on top of `15ae66d`)
+
+**Problem.** Design 15.7 said nobody had measured whether a hidden WKWebView keeps its timers and
+receives events on time. It matters because a closed note is only hidden while it retries its
+unsent text, and the sync engine (`sync.ts`, `buffer.ts`) runs on timers inside each window.
+
+**What I did.** A throwaway Tauri 2 app on the Mac (not in the repo) with two windows, `a` visible
+and `b` created hidden. Each window ran a 1 s `setInterval` and a chain of 1 s `setTimeout`s, and
+Rust sent an event every second. 12 minutes in phases: `b` hidden, both hidden (7 min), `a`
+minimized, the whole app hidden (`app.hide()`), shown again. Every line was logged from Rust.
+
+**Result.**
+- A hidden window runs 1 s timers **every 2 s** (median 2000 ms, largest 2107 ms). It stays at 2 s
+  after 5 minutes, minimized and with the app hidden: no stall, nothing lost. A visible window kept
+  1004 ms.
+- Events from Rust arrived in 1 ms (median) and at most 7 ms, except one 296 ms outlier with the
+  app hidden.
+
+**What changed.** Only `docs/02-technical-design.md`: the macOS result in 15.7 and the N1 row. **No
+code, no test, no changelog line.** The engines stay in each note window: the idle save, the poll
+and the retries just run up to about 2 s later in a hidden window.
+
+**Limits (also written in 15.7).** The Mac was kept awake with `caffeinate -d -i`. I could not see
+the screen, and after `show()` the last phase still reported `hidden`, so a window back on screen
+was not measured by this run. A Mac with the display asleep or the lid closed was not tried.
+
+**Check on Windows**
+- [ ] Read the new text in 15.7: does it match the numbers above and the code (`IDLE_MS`,
+      `MAX_WAIT_MS`, `POLL_MS` and `BACKOFF_MS` in `src/sync.ts`; the retry in `src/buffer.ts`)?
+- [ ] CI is green (docs only, nothing to run locally).
+- [ ] If you disagree with "no change needed", say why before merging.
+- [ ] Open a PR if it is good ("Record the macOS measurement of hidden windows"), no AI text.
+
 ## Pull requests
 
-Open each against `main` (`gh pr create`), titled in the style of the repo's history, for example
+Open each (items 1 to 3) against `main` (`gh pr create`), titled in the style of the repo's history, for example
 "Ask the keychain once" and "Limit each window to its own commands". Describe the problem, the fix
 and what you ran. No AI text. Do not bump the version or tag a release (`CLAUDE.md`: only when
 asked).
@@ -138,7 +171,7 @@ asked).
 
 Other findings from the review, left for later: main-thread
 disk writes in `set_pinned`, `set_color` and `set_font_size` (plus `fsync` of `settings.json`),
-a stale timer in `flush_all`, and whether hidden macOS web views keep their timers (design 15.7).
+and a stale timer in `flush_all`.
 
 ## Report back
 
