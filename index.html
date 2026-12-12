@@ -15,6 +15,8 @@
   <body>
     <!-- The drag attribute counts only on the element itself, so the title ignores the mouse. -->
     <header data-tauri-drag-region>
+      <!-- A Focus only: how far it has got. It shows also when the buttons do not. -->
+      <span id="progress" hidden><span id="segments" aria-hidden="true"></span><span id="tally"></span></span>
       <button id="new-note" type="button" title="New note (Ctrl+N)" aria-label="New note">
         <svg viewBox="0 0 16 16" aria-hidden="true">
           <path d="M8 3.5v9M3.5 8h9" />
@@ -81,7 +83,7 @@
       </div>
     </header>
     <main id="note-page">
-      <ul id="cards" aria-label="Tasks" hidden></ul>
+      <div id="cards" hidden></div>
       <textarea
         id="note"
         aria-label="Note"

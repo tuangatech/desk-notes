@@ -40,6 +40,7 @@ import { options } from "./options";
 import { isColor } from "./preferences";
 import { movedCursor } from "./reply";
 import { Session } from "./session";
+import { isRoutine } from "./sync";
 
 const editor = element<HTMLTextAreaElement>("#note");
 const status = element("#status");
@@ -72,14 +73,20 @@ function titled(): void {
   void window_.setTitle(first ? first.trim().slice(0, 60) : none).catch(() => {});
 }
 
+/** `quiet` lets a Focus leave the line out while nothing is wrong. */
+function showStatus(text: string): void {
+  status.textContent = text;
+  status.classList.toggle("quiet", isRoutine(text));
+}
+
 function say(message: unknown): void {
   flash = message instanceof Error ? message.message : String(message);
   clearTimeout(flashTimer);
   flashTimer = setTimeout(() => {
     flash = null;
-    status.textContent = lastStatus;
+    showStatus(lastStatus);
   }, 4_000);
-  status.textContent = flash;
+  showStatus(flash);
 }
 
 let lastStatus = "";
@@ -99,7 +106,7 @@ const session = new Session(
     },
     status: (message) => {
       lastStatus = message;
-      status.textContent = flash ?? message;
+      showStatus(flash ?? message);
       status.classList.toggle("link", session.noticeShown);
       // A note put away goes once it has nothing left to send.
       if (closing && session.settled) void releaseNote().catch(() => {});

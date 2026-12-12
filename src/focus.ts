@@ -2,7 +2,7 @@
 // editing view, the plain text with its limits (functional spec 14.3, 14.4). A note is left as
 // it is.
 
-import { cardOf, showTime } from "./cards";
+import { heroOf, rowOf, showTime } from "./cards";
 import {
   type Clock,
   doneEdit,
@@ -21,6 +21,9 @@ export type Kind = "note" | "focus";
 
 /** The settings of Focus, which Rust keeps (functional spec 14.5): a task's time, and the limits. */
 export type FocusSettings = { minutes: number; chars: number; tasks: number };
+
+/** Past this many tasks, from elsewhere, the header counts them without a mark for each. */
+const MOST_SEGMENTS = 8;
 
 /** How often a running clock is drawn. */
 const TICK_MS = 250;
@@ -45,6 +48,9 @@ export function focusView(
   const counter = element("#limits");
   const length = element("#length");
   const count = element("#count");
+  const progress = element("#progress");
+  const segments = element("#segments");
+  const tally = element("#tally");
   let focus = false;
   let editing = false;
   let clocks: Clock[] = [];
@@ -113,13 +119,39 @@ export function focusView(
     redraw();
   };
 
+  /** "1 of 3 done" in the header, with a mark for each task. */
+  function drawProgress(): void {
+    const tasks = tasksOf(editor.value);
+    const done = tasks.filter((task) => task.done).length;
+    progress.hidden = !focus || editing || tasks.length === 0;
+    tally.textContent = `${done} of ${tasks.length} done`;
+    const marks = tasks.length > MOST_SEGMENTS ? 0 : tasks.length;
+    segments.replaceChildren(
+      ...Array.from({ length: marks }, (_, at) => {
+        const mark = document.createElement("i");
+        mark.classList.toggle("on", at < done);
+        return mark;
+      }),
+    );
+  }
+
+  /** A click on the circle of an open task. */
+  function markDone(task: Task): void {
+    if (editor.readOnly) return;
+    write(doneEdit(editor.value, task));
+  }
+
   function drawCards(): void {
     const tasks = tasksOf(editor.value);
+    const list = document.createElement("ul");
+    list.className = "tasks";
+    list.setAttribute("aria-label", "Tasks");
     if (tasks.length === 0) {
       const none = document.createElement("li");
       none.className = "none";
       none.textContent = "No tasks yet";
-      cards.replaceChildren(none);
+      list.append(none);
+      cards.replaceChildren(list);
       return;
     }
     const own = matched(clocks, tasks, counted);
@@ -128,6 +160,7 @@ export function focusView(
     const actions = {
       start: editor.readOnly ? null : start,
       pause,
+      tick: editor.readOnly ? null : markDone,
       ask: editor.readOnly ? null : ask,
       again,
       cancel: () => ask(null),
@@ -137,9 +170,15 @@ export function focusView(
       (task) => task.done && task.line === asking?.line && task.text === asking.text,
     );
     asking = asked ?? null;
-    cards.replaceChildren(
-      ...tasks.map((task, at) => cardOf(task, own[at], actions, now, task === asked)),
+    // The task whose clock runs or is paused goes to the top; the rest keep their order.
+    const top = own.findIndex((clock) => clock !== undefined && clock.phase !== "stopped");
+    list.append(
+      ...tasks.flatMap((task, at) =>
+        at === top ? [] : [rowOf(task, own[at], actions, now, task === asked)],
+      ),
     );
+    const clock = own[top];
+    cards.replaceChildren(...(clock ? [heroOf(tasks[top], clock, actions, now), list] : [list]));
   }
 
   /** A clock at zero: its task is ticked, the same way as by typing, so that it is saved. */
@@ -161,8 +200,8 @@ export function focusView(
     if (editing) return;
     for (const clock of clocks) {
       if (clock.phase !== "running") continue;
-      const card = cards.querySelector(`li[data-line="${clock.line}"]`);
-      if (card) showTime(card, clock, Date.now());
+      const hero = cards.querySelector(`.hero[data-line="${clock.line}"]`);
+      if (hero) showTime(hero, clock, Date.now());
     }
   }
 
@@ -189,6 +228,7 @@ export function focusView(
     counter.hidden = !writing;
     newButton.hidden = writing;
     pinButton.hidden = writing;
+    drawProgress();
     if (showing) drawCards();
     if (writing) drawCounter();
     watch();

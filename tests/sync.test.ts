@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Note } from "../src/buffer";
 import { type ApiResult, movedCursor } from "../src/reply";
-import { Sync, type SyncServer } from "../src/sync";
+import { isRoutine, Sync, type SyncServer } from "../src/sync";
 
 const reply = (status: number, body: ApiResult["body"] = null, retryAfter: number | null = null) => ({
   status,
@@ -65,6 +65,17 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
+});
+
+describe("what a Focus leaves out of its window", () => {
+  it("is the status line while nothing is wrong", () => {
+    for (const status of ["", "Saved", "Saved · just now", "Unsaved changes", "Updated"]) {
+      expect(isRoutine(status), status).toBe(true);
+    }
+    for (const status of ["Not saved, retrying…", "Can't reach the server", "Signed out, check token"]) {
+      expect(isRoutine(status), status).toBe(false);
+    }
+  });
 });
 
 describe("when to send", () => {

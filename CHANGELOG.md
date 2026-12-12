@@ -2,8 +2,8 @@
 
 ## Unreleased
 
-- **Focus**, a second kind of note for a very short task list: **New focus** in the tray and in All notes, at most 3 tasks of 30 characters, each shown as a card on dotted paper. **+** in a Focus makes another Focus. Needs Andy v1.4.
-- Each task of a Focus has a countdown clock of 20 minutes: press play, click the clock to pause. One clock runs at a time, its window stays on top, and at zero the task is marked done. Click the checkmark of a done task to run it again. The task with the clock has a larger card with bigger text.
+- **Focus**, a second kind of note for a very short task list: **New focus** in the tray and in All notes, at most 3 tasks of 30 characters, on dotted paper. The task with the clock stands at the top with a large dial and bigger text, the others are a list under it. **+** in a Focus makes another Focus. Needs Andy v1.4.
+- Each task of a Focus has a countdown clock of 20 minutes: press play, click the clock to pause. One clock runs at a time, its window stays on top, and at zero the task is marked done. Click the checkmark of a done task to run it again.
 - **Settings** has three choices for Focus: task time (10 to 30 minutes), characters in a task (20 to 40) and tasks in a Focus (3 to 5).
 - The tray menu is shorter: **Show all**, **New note**, **All notes**, **Quit**. Settings is behind the gear in All notes, and **Open backups** is a button at the bottom of Settings. **Pin on top** for every note at once is gone; each note keeps its own pin button.
 - Checkboxes: type `[ ]` at the start of a line (or after a bullet or number), then click the box or press Ctrl+Enter (Cmd+Enter on a Mac) to tick it. Enter starts the next line with an empty box.

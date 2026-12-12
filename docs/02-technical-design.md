@@ -88,7 +88,7 @@ desk-notes/
 │   ├── sticky-focus.d.ts  types for public/sticky-focus.js
 │   ├── focus.ts           the showing and editing views of a Focus
 │   ├── tasks.ts           the tasks of a Focus, one for each card; no DOM
-│   ├── cards.ts           draws the cards, with play, clock or checkmark
+│   ├── cards.ts           draws the task with the clock and the list of the others
 │   ├── clock.ts           starting, pausing and finding a clock's task again; no DOM
 │   ├── limits.ts          the limits of a Focus while it is typed in
 │   └── styles.css
@@ -613,7 +613,7 @@ Size snapping: if the size changed, the movement of each outer edge goes to the 
 
 ### 16.2 Showing view
 
-- The textarea stays the source of the text. In the showing view it is hidden, and `focus.ts` draws one card for each task from its value, with `textContent` only. `tasks.ts` asks `sticky-focus.js` which lines are tasks, so the cards and the limits cannot disagree.
+- The textarea stays the source of the text. In the showing view it is hidden, and `focus.ts` draws each task from its value, with `textContent` only: the one whose clock runs or is paused as `.hero`, the others as rows of `.tasks` (`cards.ts`). The status line is hidden in the showing view while `sync.ts` calls it routine (`isRoutine`). `tasks.ts` asks `sticky-focus.js` which lines are tasks, so the cards and the limits cannot disagree.
 - Marking a task done or not writes the box into the textarea and goes through the same `input` path as typing, so the local copy and sync need nothing new. Boxes follow `sticky-list.js` (`boxes`, `toggleAction`).
 - A change from another device draws the cards again. Until the note has arrived, nothing can be started or ticked.
 
@@ -629,7 +629,7 @@ A Focus takes its note's colour (`data-color`), with its own paper and dot colou
 | gray | `#f7f7f7` | `#c4c4c4` |
 | charcoal | `#4a4a4a` | `#6e6e6e` |
 
-The dots are about 1.2 px in radius, scattered unevenly in one 120 px tile that repeats, so a window looks the same each time it opens. The tile (`public/focus-dots.svg`) is used as a CSS mask and filled with the dot colour, so one file serves all seven. The header and the edge are those of a Note. The window's colour before the page paints (`color.js`) is the Focus paper's, so it needs the kind from `settings.json` (16.1).
+The dots are about 1.2 px in radius, scattered unevenly in one 120 px tile that repeats, so a window looks the same each time it opens. The tile (`public/focus-dots.svg`) is used as a CSS mask and filled with the dot colour, so one file serves all seven. A Focus window has no bar colour: the dots are on the whole page, header included, and each colour sets a deep `--accent` for the clock and the marks. The window's colour before the page paints (`color.js`) is the Focus paper's, so it needs the kind from `settings.json` (16.1).
 
 ### 16.3 Limits
 
