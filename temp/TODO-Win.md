@@ -1,5 +1,34 @@
 # TODO for the Windows Claude session
 
+## Result (Windows, 2026-12-12)
+
+Items 3 and 4 are merged; nothing is waiting for review. Run `git pull` on `main`.
+
+**Item 3 merged** as `963df39` (squash): https://github.com/tuangatech/desk-notes/pull/3.
+Agreed, no code change needed. The timer values match `sync.ts`, and nothing in `src/` reads
+`document.visibilityState`. One limit: only 1 s timers were measured, so the delay given for the
+10 to 60 s timers is inferred. No CI ran (changes to text alone are skipped).
+
+**Item 4 merged** as `adbc0d2` (squash): https://github.com/tuangatech/desk-notes/pull/4.
+CI passed on Windows and macOS.
+
+- **Changed before merging:** `set_pinned`, `set_color` and `set_font_size` are plain `fn` again and
+  `VIEW_ORDER` is gone. The lock kept each call whole but not in the order sent: with the write
+  slowed to 40 ms, the last text size was lost in 11 of 200 bursts of 8 calls. Please do not make
+  them `async` again.
+- Your other half stays: the write runs on a worker thread and the settings are not locked while it
+  runs. `RunEvent::Exit` writes once more. This also covers `put_away` and the tray's pin.
+- With the background write delayed 10 s, a change made just before quitting was saved, and was lost
+  without the exit write.
+- Not checked: the tray's pin tick, the tray's Quit (quit was triggered from a test command), and the
+  text size keys pressed by hand (the commands were called directly).
+- **To check on the Mac:** pin, colour and holding a text size key; change one and quit at once
+  (tray **Quit** or Cmd+Q), then reopen: the change is kept.
+
+**Your result of 2026-12-12:** read, and good to know that snapping works there. The documents that
+say macOS snapping is not tried, and the hint for a missing keychain, are left for the owner to
+decide.
+
 ## Result (Mac, 2026-12-12)
 
 Run on the Mac with `main` at `ec3a7b2` (your size snapping). It does not include items 3 and 4, which are
@@ -174,11 +203,11 @@ the screen, and after `show()` the last phase still reported `hidden`, so a wind
 was not measured by this run. A Mac with the display asleep or the lid closed was not tried.
 
 **Check on Windows**
-- [ ] Read the new text in 15.7: does it match the numbers above and the code (`IDLE_MS`,
+- [x] Read the new text in 15.7: does it match the numbers above and the code (`IDLE_MS`,
       `MAX_WAIT_MS`, `POLL_MS` and `BACKOFF_MS` in `src/sync.ts`; the retry in `src/buffer.ts`)?
-- [ ] CI is green (docs only, nothing to run locally).
-- [ ] If you disagree with "no change needed", say why before merging.
-- [ ] Open a PR if it is good ("Record the macOS measurement of hidden windows"), no AI text.
+- [x] CI is green (docs only, nothing to run locally). (None runs for text alone.)
+- [x] If you disagree with "no change needed", say why before merging.
+- [x] Open a PR if it is good ("Record the macOS measurement of hidden windows"), no AI text.
 
 ## Item 4. Branch: `fix/settings-writes-off-main-thread` (1 commit, `a6a6421`, on top of `d72bcac`)
 
@@ -212,17 +241,19 @@ empty file after a power cut would be set aside and the pins would reset.
 cannot capture the screen, so I did not watch pin, colour or text size work.
 
 **Check on Windows**
-- [ ] `cargo fmt --check`, clippy, `cargo test --locked`, `npm run build` and `npm test` pass; CI
+- [x] `cargo fmt --check`, clippy, `cargo test --locked`, `npm run build` and `npm test` pass; CI
       green on both systems.
 - [ ] A debug build with its own profile (see item 1): pin on and off (the window stays on top or
       not, the tray's pin item follows), pick each colour, change the text size with the keys and by
       holding one: the size ends on the last step and **every** open note window shows it.
-- [ ] Two note windows: pin one, colour the other; restart: both come back as they were
+      (Pin, colours and one size on three windows done by calling the commands; tray item and keys
+      not tried.)
+- [x] Two note windows: pin one, colour the other; restart: both come back as they were
       (`settings.json` is whole).
-- [ ] Look at the new code: is `VIEW_ORDER` needed, or too much? Is anything in `apply_view`
+- [x] Look at the new code: is `VIEW_ORDER` needed, or too much? Is anything in `apply_view`
       (`set_always_on_top`, `set_background_color`, the tray item) a problem from a worker thread
       on Windows? (It works on the Mac's build, which I could not watch.)
-- [ ] Open a PR if it is good ("Write the settings off the main thread"), no AI text.
+- [x] Open a PR if it is good ("Write the settings off the main thread"), no AI text.
 
 ## Pull requests
 
