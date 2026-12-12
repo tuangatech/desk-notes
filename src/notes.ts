@@ -105,7 +105,7 @@ function rowOf(row: Row): HTMLElement {
     const tag = document.createElement("span");
     tag.className = "tag";
     tag.textContent = "Main";
-    tag.title = "The note the iPhone page shows. It can't be deleted.";
+    tag.title = "Always first in this list. It can't be deleted.";
     time.prepend(tag);
   }
   const text = document.createElement("span");

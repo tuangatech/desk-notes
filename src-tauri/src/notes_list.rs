@@ -163,7 +163,14 @@ pub fn local_note(app: &AppHandle, uid: &str) -> Option<(String, bool)> {
     Some((text, dirty))
 }
 
-/// One row for each note, newest change first as Andy lists them, then those only here.
+/// The main note leads; the others keep their order.
+fn main_first(rows: &mut [Row]) {
+    // The sort is stable.
+    rows.sort_by_key(|row| row.uid != notes::MAIN);
+}
+
+/// One row for each note: the main note first, then newest change first as Andy lists them,
+/// then those only here.
 pub fn rows(app: &AppHandle) -> Vec<Row> {
     let settings = settings::store(app).get();
     let listed = app.state::<List>().entries();
@@ -194,6 +201,7 @@ pub fn rows(app: &AppHandle) -> Vec<Row> {
             rows.push(row(uid, title_of(&text), None));
         }
     }
+    main_first(&mut rows);
     rows
 }
 
@@ -450,6 +458,22 @@ mod tests {
             .as_object()
             .unwrap()
             .clone()
+    }
+
+    #[test]
+    fn the_main_note_leads_and_the_others_keep_their_order() {
+        let row = |uid: &str| Row {
+            uid: uid.to_owned(),
+            title: String::new(),
+            color: "blue".to_owned(),
+            unsent: false,
+            open: true,
+            updated_at: None,
+        };
+        let mut rows = vec![row("b"), row("a"), row(notes::MAIN), row("c")];
+        main_first(&mut rows);
+        let uids: Vec<_> = rows.iter().map(|row| row.uid.as_str()).collect();
+        assert_eq!(uids, [notes::MAIN, "b", "a", "c"]);
     }
 
     #[test]
