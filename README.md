@@ -26,7 +26,7 @@ Plain-text notes that stay on top of your windows and stay the same on your Wind
 - **Checkbox:** type `[ ]` and a space at the start of a line (or after `-` or `1.`). Click the box, or press Ctrl+Enter (Cmd+Enter on Mac), to tick or untick it. Enter starts the next one; Enter on an empty one ends the list.
 - **Lists:** Tab and Shift+Tab indent and outdent a list line.
 - **Show all:** right-click the tray (menu bar) icon → **Show all** brings every note to the front. A left click does the same, or hides them all if they are all showing and pinned.
-- **Pin:** the pin button turns staying on top on or off for one note; **Pin on top** in the tray menu does it for all.
+- **Pin:** the pin button turns staying on top on or off for one note.
 - **Close:** **−** puts a note away without deleting it. Open it again from **All notes**.
 - **Delete:** **⋯** → **Delete…** in the note, or point at its card in **All notes** and click **×**. The first note, labelled **Main**, cannot be deleted. To restore a deleted note, use **Show deleted** on the web page.
 
@@ -75,7 +75,7 @@ The app has no disconnect button. To take the token off a computer, delete the `
 
 ## Settings
 
-Open them with the gear button in the **All notes** window or from the tray menu: start at login (off by default), Andy address and token (**Connect** once you have typed one), the version and a link to the releases. The back arrow or Esc returns to the list.
+Open them with the gear button in the **All notes** window: start at login (off by default), Andy address and token (**Connect** once you have typed one), the version and a link to the releases. The back arrow or Esc returns to the list.
 
 ## Shortcuts
 
@@ -87,7 +87,7 @@ Open them with the gear button in the **All notes** window or from the tray menu
 | Ctrl / Cmd with W | Close (put away) the note |
 | Ctrl / Cmd with Enter | Tick or untick the checkbox on the line |
 
-**Open backups** in the tray menu opens the page where replaced text can be restored.
+**Open backups**, at the bottom of Settings, opens the page where replaced text can be restored.
 
 ## Upgrading
 

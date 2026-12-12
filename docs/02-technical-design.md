@@ -106,7 +106,7 @@ desk-notes/
 |---|---|
 | `connect(server_url, token)` | Checks the address, sends a test `GET`; only on `200` with a note in the reply saves both in the keychain. Returns that reply, which the UI makes its local copy from |
 | `connection()` | The saved server address, or none. Never the token |
-| `set_pinned(pinned)` | Sets always-on-top, updates the tray check mark and tells the UI |
+| `set_pinned(pinned)` | Sets always-on-top and tells the UI |
 | `paint_window(color)` | Sets the window's background to the note colour of that name, blue for an unknown one |
 | `sticky_get(if_none_match?)` | `GET /api/sticky` |
 | `sticky_put(content, base_version)` | `PUT /api/sticky`; adds `device`: `mac` or `windows` |
@@ -153,12 +153,12 @@ type ApiResult = { status: number; retryAfter: number | null; body: Record<strin
 - Tray icon: a left click hides the window when it is visible and pinned, and otherwise shows and focuses it (an unpinned window may be covered, so a click must bring it forward). A right click opens the menu. Same on both systems.
 - A second start shows the running window (`single-instance`); this also stops two copies writing the same files. On macOS a click on the Dock icon shows it too.
 - Plugins: `window-state` (position and size only), `single-instance`, `autostart` and `opener`.
-- Tray menu: Show, Pin on top, Open backups (disabled without a connection), Settings, Quit.
+- Tray menu: Show all, New note, All notes, Quit. **Open backups** is a button in Settings (disabled without a connection).
 - At start the UI reads `settings.json` and applies the pin, the text size and the colour; until then the window is pinned, as in `tauri.conf.json`.
 - The colours are CSS variables in `styles.css`, chosen by `data-color` on the root element. `public/color.js` applies the last one before the first paint, from a copy in `localStorage`; `settings.json` is the record. `color.rs` repeats the seven note colours for the window background, and a test keeps the two the same.
 - **Colour names are letters only.** The name is also what Andy stores, and Andy refuses anything but 1 to 20 lowercase letters with `422` ([spec 13.7](03-andy-spec.md#137-colour-per-note-v13)), after which the pick would never be shared. A new colour is `darkblue`, not `dark-blue`. To add one: the name in `COLORS` (`preferences.ts`), a `:root[data-color]` block and a swatch in `styles.css`, and a line in `PAPERS` (`color.rs`). Tests check the name's shape in both lists and that `PAPERS` and `styles.css` agree; `api.rs` also refuses a bad name before sending. An older app shows a colour it does not know as blue and never sends it back.
 - **The colour is shared** (0.3.0): `colorsync.ts` keeps `color_set` (this computer has a colour of its own to give Andy) and `color_pending` (not yet stored in Andy) in `settings.json`, and follows the rules of 15.5 for the main note.
-- Always on top has one owner: the header pin, the tray item and the Settings switch all go through `set_pinned`, and the UI saves the value in `settings.json`.
+- Always on top has one owner: the header pin calls `set_pinned`, and Rust saves the value in `settings.json`.
 - Start at login is read from and written to the `autostart` plugin, not stored in `settings.json`.
 - Icons in `src-tauri/icons/` come from `tauri icon`: `design/app-icon.png` for everything, except `icon.icns`, which comes from `design/app-icon-mac.png` (padded to the macOS grid). The tray uses the app icon.
 
@@ -637,7 +637,7 @@ The dots are about 1.2 px in radius, scattered unevenly in one 120 px tile that 
 
 - New commands, added to the capability files: make a Focus; start, pause and read the clock (the window's own note only); the three settings, and **Open backups**, from the All notes window.
 - A window is on top when its note is pinned or its clock is running. Only the pin is saved.
-- `tray.rs` gets the menu of functional spec 14.7.
+- `tray.rs` gets **New focus** (functional spec 14.7).
 
 ### 16.6 Testing
 
@@ -651,9 +651,9 @@ Each step is its own pull request.
 
 | Step | What | Done when |
 |---|---|---|
-| F0 | The shorter tray menu, **Open backups** in Settings. Needs no Andy change | The five items work |
+| F0 (done) | The shorter tray menu, **Open backups** in Settings. Needs no Andy change | Show all, New note, All notes and Quit work |
 | F1 | Andy stores `kind` (Andy repo) | The list returns it |
-| F2 | **New note** / **New focus**, editing with limits, showing view | A Focus can be made, typed and shown as cards on both computers |
+| F2 | **New note** / **New focus** (tray too), editing with limits, showing view | A Focus can be made, typed and shown as cards on both computers |
 | F3 | Clock: start, pause, one at a time, on top while running | The clock items of checklist 14.8 |
 | F4 | Done and run again | Ticks reach the iPhone and come back |
 | F5 | The three settings | New values apply |

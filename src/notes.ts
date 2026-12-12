@@ -13,9 +13,9 @@ import {
   newNote,
   onList,
   onListChangedLocally,
-  onOpenSettings,
   openNote,
   openReleases,
+  openWeb,
   refreshList,
   type Row,
   wouldSetAside,
@@ -46,6 +46,7 @@ const state = element("#connection-state");
 const saved = element("#token-saved");
 const autostartBox = element<HTMLInputElement>("#autostart");
 const optionsMessage = element("#options-message");
+const backups = element<HTMLButtonElement>("#backups");
 
 const say = (error: unknown) => {
   status.textContent = error instanceof Error ? error.message : String(error);
@@ -202,6 +203,8 @@ function refresh(): void {
   if (state.textContent !== text) state.textContent = text;
   state.dataset.state = saveAddress === null ? "none" : health;
   saved.hidden = saveAddress === null;
+  // The backups are on the server, so they need a connection.
+  backups.disabled = saveAddress === null;
   token.placeholder = saveAddress === null ? "Paste your token" : "Paste a new token to change it";
 }
 
@@ -294,6 +297,11 @@ autostartBox.addEventListener("change", () => {
 gear.addEventListener("click", openSettings);
 back.addEventListener("click", closeSettings);
 element("#hide").addEventListener("click", () => void window_.close());
+backups.addEventListener("click", () => {
+  void openWeb().catch((error: unknown) => {
+    message.textContent = error instanceof Error ? error.message : String(error);
+  });
+});
 element("#releases").addEventListener("click", () => void openReleases().catch(() => {}));
 window.addEventListener("keydown", (event) => {
   if (event.key !== "Escape" || event.isComposing) return;
@@ -314,7 +322,6 @@ async function start(): Promise<void> {
     void showList();
   });
   await onListChangedLocally(() => void showList());
-  await onOpenSettings(openSettings);
   saveAddress = await connection().catch(() => null);
   refresh();
   await showList();

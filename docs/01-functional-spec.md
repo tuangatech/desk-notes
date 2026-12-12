@@ -39,7 +39,7 @@ One plain-text note, always at hand on the owner's Windows laptop, Mac and iPhon
 - A Settings page: Andy address and token, start at login, version and a link to releases.
 - Start at login, one running instance, and upgrades by running a newer installer.
 
-**Planned:** Focus, a very short task list with a countdown clock, and a shorter tray menu ([section 14](#14-focus)).
+**Planned:** Focus, a very short task list with a countdown clock ([section 14](#14-focus)).
 
 **Next:** try the rest of the app, and the installer, on a Mac.
 
@@ -135,7 +135,7 @@ Settings shows the version and a **Releases** link, which opens the repository's
 
 ### 6.4 Settings page
 
-Opens in the same window, from the gear button or the tray menu. From the top: **General**, with switches that take effect as they are changed; **Andy connection**, with the state of the connection (Connected, Can't reach the server, Signed out, Locked for now or Not connected) and the address and token, which take effect with **Connect**; and the version.
+Opens in the same window, from the gear button. From the top: **General**, with switches that take effect as they are changed; **Andy connection**, with the state of the connection (Connected, Can't reach the server, Signed out, Locked for now or Not connected) and the address and token, which take effect with **Connect**; and the version.
 
 | Setting | Default |
 |---|---|
@@ -220,10 +220,10 @@ To be run on both Windows and Mac.
 - [ ] Editing on two devices at once gives the notice and a backup.
 - [ ] A wrong token shows "Token rejected" and does not retry.
 - [ ] Offline, the local copy can be edited.
-- [ ] The pin button, tray menu and Settings always agree on Always on top.
+- [ ] The pin button always shows whether the note is on top.
 - [ ] Text size changes with the keys and is the same after a restart.
 - [ ] A colour picked on one computer shows on the other within 30 seconds; one picked offline arrives later.
-- [ ] **Open backups** opens the page in the browser.
+- [ ] **Open backups**, at the bottom of Settings, opens the page in the browser.
 - [ ] A newer version installed over an older one keeps the note, the token and the settings.
 - [ ] The token is found in the keychain and in no file or log.
 - [ ] Bullets, numbering and Tab behave like the web page; Vietnamese Telex types correctly.
@@ -310,13 +310,13 @@ Opened from **⋯** or the tray. Its header has the title **DeskNotes**, **+**, 
 
 - One card for each note: the main note first, then the others, newest change first. The card looks like a small note in the note's colour, with its first line (up to two rows of it) and **Not saved** when it has unsent text. At its top right is when Andy last stored the text: the time for today, else the date, with the year when it is not this one; nothing for a note Andy does not have yet. With unsent text it is still the time of the last save. The window itself, Settings included, is white with light grey bars, whatever the notes' colours: a gray note would be lost on a grey page.
 - Clicking a card opens the note, or brings it forward. A card under the pointer also shows **Delete** to the right of the time, except the main note's: Andy does not delete that one. That card is labelled **Main**. **Delete** first asks inside the card, with **Delete** and **Cancel** (Escape cancels). The question is part of the page: a web view's own pop-up is cut off in a window this narrow, and macOS shows none. With no answer from the server, the note stays and the window says so.
-- The gear shows the Settings page in this window, with a back arrow. It is the page of 6.4 without **Always on top**.
+- The gear shows the Settings page in this window, with a back arrow. It is the page of 6.4 without **Always on top**, with an **Open backups** button at the bottom (unavailable without a connection).
 - At first run this window opens on Settings, and the main note opens once connected.
 
 ### 13.4 Tray, start and quit
 
 - **Left click:** if every open note is visible and pinned, hides them all; otherwise brings them all forward. This does not close them. With no note open, it opens the one closed last.
-- **Menu:** Show all, New note, All notes, Pin on top, Open backups, Settings, Quit. **Pin on top** is checked when every note is pinned; clicking it pins all, or unpins all when all are pinned.
+- **Menu:** Show all, New note, All notes, Quit. Settings is behind the gear in **All notes**, **Open backups** is at the bottom of Settings, and each note has its own pin button.
 - **Start:** the open notes come back. Starting the app a second time brings them all forward.
 - **Quit:** every note is saved on the laptop and tries to send, waiting about 2 seconds at most in total.
 
@@ -329,7 +329,7 @@ Opened from **⋯** or the tray. Its header has the title **DeskNotes**, **+**, 
 - "Signed out" and "Locked" apply to every note at once.
 - A note never opened on this computer cannot be opened while offline.
 - If a 21st note is made (offline, say), it stays on the laptop with "Not saved: 20 notes already" and is sent after one is deleted.
-- **Open backups** opens the web page's list of notes.
+- **Open backups** (in Settings) opens the web page's list of notes.
 
 ### 13.6 Delete
 
@@ -451,7 +451,7 @@ Kept on each computer. A new task time applies to tasks not yet started. Lowerin
 
 ### 14.7 Tray menu
 
-This replaces the menu of 13.4 when built, whether or not Focus is there yet: **Show all, New note, New focus, All notes, Quit**.
+**Show all, New note, New focus, All notes, Quit.** All but **New focus** is built (13.4); **New focus** comes with Focus.
 
 - **Settings** is reached with the gear in **All notes**.
 - **Open backups** becomes a button at the bottom of Settings.

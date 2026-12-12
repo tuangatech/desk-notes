@@ -20,6 +20,7 @@
     "allow-open-note-command",
     "allow-delete-note",
     "allow-open-releases",
+    "allow-open-web",
     "allow-connect",
     "allow-connection"
   ]
