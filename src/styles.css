@@ -567,16 +567,30 @@ textarea {
   flex: 1;
   min-height: 0;
   width: 100%;
-  padding: 4px 10px;
   border: 0;
   outline: none;
   resize: none;
-  font: inherit;
-  font-size: var(--note-size, 14px);
-  line-height: 1.45;
   color: var(--ink);
   background: transparent;
   user-select: text;
+}
+
+/* The note's text is laid out the same in its hidden copy, where checkbox.ts finds the boxes. */
+textarea,
+.note-copy {
+  padding: 4px 10px;
+  font: inherit;
+  font-size: var(--note-size, 14px);
+  line-height: 1.45;
+}
+
+.note-copy {
+  position: fixed;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
 }
 
 textarea::placeholder {

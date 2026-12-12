@@ -82,7 +82,8 @@ desk-notes/
 │   ├── color.ts           the ⋯ button and the strip of note colours
 │   ├── colorsync.ts       shares the colour through Andy (15.5), no DOM or Tauri imports
 │   ├── dom.ts             finds the page's elements
-│   ├── editor.ts          keydown handling for the list helpers
+│   ├── editor.ts          keydown handling for the list helpers, and ticking a checkbox
+│   ├── checkbox.ts        finds the checkbox under the pointer
 │   ├── sticky-list.d.ts   types for public/sticky-list.js
 │   └── styles.css
 ├── public/
@@ -273,6 +274,8 @@ A poll that fails only marks the server unreachable; waits and retries belong to
 
 - `public/sticky-list.js` is loaded by a script tag in `index.html`, as on Andy's page, and sets `window.StickyList`. Keeping it identical to Andy's copy keeps the two behaving alike. It must not be imported: the production build would treat it as a Node module and never set `window.StickyList`, while the dev server would still work.
 - `editor.ts` ports the `keydown` handler from Andy's page: `execCommand('insertText')` so undo works, `setRangeText` as the fallback, and no action during IME composition or while the note is read only (`setRangeText` would change it). As on the web page, undoing a Tab leaves the line selected.
+- Checkboxes: the rules (`boxes`, `toggleAction`) are in `sticky-list.js`. A tick replaces the one character between the brackets through `execCommand`, so undo works, then puts the cursor and scroll position back. `Ctrl`/`Cmd`+`Enter` ticks the cursor's line.
+- A textarea cannot say which characters are under the pointer, so `checkbox.ts` lays the text out in a hidden copy (`.note-copy`, styled with the textarea's rules) and measures where each box is drawn. It measures again only when the text, width or text size changes. A click ticks; a press that moves more than 4 px is left to the browser as a selection.
 - Text size: `Ctrl`/`Cmd` with `+`, `-` or `0` sets a CSS variable (10 to 28 px), saved in `settings.json`.
 
 ## 8. API in brief

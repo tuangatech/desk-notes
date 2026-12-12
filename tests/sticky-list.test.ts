@@ -50,6 +50,28 @@ const ENTER: [string, number, [number, number, string] | null][] = [
   ["1.5 liters", 10, null],
   ["2024. Plan", 10, null],
   ["1.", 2, null],
+  // Checkboxes: the next item starts unticked.
+  ["[ ] milk", 8, [8, 8, "\n[ ] "]],
+  ["[x] milk", 8, [8, 8, "\n[ ] "]],
+  ["- [X] milk", 10, [10, 10, "\n- [ ] "]],
+  ["  2. [x] c", 10, [10, 10, "\n  3. [ ] "]],
+  ["[ ] ", 4, [0, 4, ""]],
+  ["- [ ] ", 6, [0, 6, ""]],
+  ["[ ]milk", 7, null],
+  ["see [ ] this", 12, null],
+];
+
+/** [text, caret, the tick: [from, to, what goes between the brackets], or null] */
+const TICK: [string, number, [number, number, string] | null][] = [
+  ["[ ] milk", 0, [1, 2, "x"]],
+  ["[x] milk", 8, [1, 2, " "]],
+  ["- [X] milk", 3, [3, 4, " "]],
+  ["a\n  1. [ ] b", 4, [8, 9, "x"]],
+  ["[ ]", 3, [1, 2, "x"]],
+  ["\n[ ] b", 0, null],
+  ["[] milk", 0, null],
+  ["[ ]milk", 0, null],
+  ["see [ ] this", 5, null],
 ];
 
 /** [from, to, insert, new selection start, new selection end] */
@@ -80,6 +102,17 @@ describe("Enter", () => {
   it.each(ENTER)("on %j at %i", (text, caret, wanted) => {
     const edit = page.StickyList.enterAction(text, caret);
     expect(edit && [edit.from, edit.to, edit.insert]).toEqual(wanted);
+  });
+});
+
+describe("ticking", () => {
+  it.each(TICK)("on %j at %i", (text, caret, wanted) => {
+    const edit = page.StickyList.toggleAction(text, caret);
+    expect(edit && [edit.from, edit.to, edit.insert]).toEqual(wanted);
+  });
+
+  it("finds every box", () => {
+    expect(page.StickyList.boxes("[ ] a\nb [ ]\n- [x] c\n[ ]")).toEqual([0, 14, 20]);
   });
 });
 
@@ -135,6 +168,28 @@ describe("the key handler", () => {
     expect(press("Enter").preventDefault).toHaveBeenCalled();
     expect(editor.value).toBe("- milk\n- ");
     expect(editor.dispatchEvent).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["Ctrl", { ctrlKey: true }],
+    ["Cmd", { metaKey: true }],
+  ])("ticks and unticks with %s+Enter, leaving the cursor", (_, held) => {
+    const { editor, press } = setup("- [ ] milk");
+    expect(press("Enter", held).preventDefault).toHaveBeenCalled();
+    expect(editor.value).toBe("- [x] milk");
+    expect(editor.selectionStart).toBe(10);
+    press("Enter", held);
+    expect(editor.value).toBe("- [ ] milk");
+  });
+
+  it.each([
+    ["a note that is read only", true, {}],
+    ["Shift also held", false, { shiftKey: true }],
+    ["Alt also held", false, { altKey: true }],
+  ])("does not tick with %s", (_, readOnly, held) => {
+    const { editor, press } = setup("[ ] milk", readOnly);
+    expect(press("Enter", { ctrlKey: true, ...held }).preventDefault).not.toHaveBeenCalled();
+    expect(editor.value).toBe("[ ] milk");
   });
 
   it.each([
