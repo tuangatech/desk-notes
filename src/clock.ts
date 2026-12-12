@@ -107,6 +107,18 @@ export function timeText(left: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
+/** The edit that makes a done task open again: its ticked box goes, with the space after it. */
+export function reopenEdit(text: string, task: Task): ListEdit {
+  const lines = text.split("\n");
+  const start = lines.slice(0, task.line).reduce((at, line) => at + line.length + 1, 0);
+  const line = lines[task.line] ?? "";
+  const [box] = window.StickyList.boxes(line);
+  if (box === undefined) return { from: start, to: start, insert: "" };
+  // The box is the three characters "[x]".
+  const to = box + (line[box + 3] === " " ? 4 : 3);
+  return { from: start + box, to: start + to, insert: "" };
+}
+
 /** The edit that ticks the task on a line: its box filled, or one put before its text. */
 export function doneEdit(text: string, task: Task): ListEdit {
   const lines = text.split("\n");
