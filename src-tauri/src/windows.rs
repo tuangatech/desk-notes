@@ -258,6 +258,9 @@ pub fn show_all(app: &AppHandle) {
     for (_, window) in open {
         let _ = window.unminimize();
         let _ = window.show();
+        // `show` does not raise a window that is already visible, so an unpinned note under
+        // other windows stayed there.
+        let _ = window.set_focus();
     }
 }
 
