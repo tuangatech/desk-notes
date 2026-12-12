@@ -31,8 +31,7 @@ decide.
 
 ## Result (Mac, 2026-12-12)
 
-Run on the Mac with `main` at `ec3a7b2` (your size snapping). It does not include items 3 and 4, which are
-still waiting for your review (below).
+Run on the Mac with `main` at `ec3a7b2` (your size snapping), before items 3 and 4 were merged.
 
 - **Build:** `cargo fmt --check`, `clippy --all-targets --locked -D warnings` and `cargo test --locked`
   (77 pass) are clean on macOS; `npm run tauri build -- --bundles app` makes `DeskNotes.app` and it runs.
@@ -46,8 +45,11 @@ still waiting for your review (below).
   in the app: creating `login.keychain-db` and making it the default fixed it, and the token was saved.
   The app shows that raw message. A short hint (what to run) would help a new Mac user; not started.
   What item 1 asked to check on the Mac (a keychain prompt that is refused) is still not checked.
-- **Docs:** the CHANGELOG, the functional spec and the design doc still say macOS snapping is not tried
-  on a Mac. They are not updated yet; the owner decides.
+- **Docs, updated on 2026-12-12 (owner agreed):** the CHANGELOG, README, `CLAUDE.md`, the functional spec
+  and the design doc now say snapping was tried on a Mac, and what was not reported. The README has a
+  short section for the missing-keychain error and the four commands that fix it.
+- **Still to check on the Mac:** item 4 as merged (pin, colour, holding a text size key, and a change
+  followed at once by Quit), after a rebuild of `main`.
 
 ## Result (Windows, 2026-12-11)
 

@@ -1,6 +1,6 @@
 # DeskNotes: Functional Spec
 
-**Status:** build steps 1 to 7 done, v0.2.0 released on 2026-12-11, not yet tried on macOS; several notes, snapping and size snapping built (section 13), neither snapping yet tried on a Mac · **Owner:** Tuan · **Last updated:** 2026-12-11
+**Status:** build steps 1 to 7 done, v0.2.0 released on 2026-12-11, tried on a Mac on 2026-12-12 (connect, both kinds of snapping; the rest of the Mac checks are open); several notes, snapping and size snapping built (section 13) · **Owner:** Tuan · **Last updated:** 2026-12-12
 
 Related: [technical design](02-technical-design.md) · [Andy sticky spec](03-andy-spec.md) (the server and its API)
 
@@ -34,8 +34,8 @@ One plain-text note, always at hand on the owner's Windows laptop, Mac and iPhon
 - Autosave, sync with Andy about every 30 seconds, offline use, and a conflict notice with backups.
 - Several notes, each in its own window, up to 20, with an **All notes** window to list, open and delete them ([section 13](#13-multiple-notes)).
 - Note colours, including a dark one (charcoal), shared between computers through Andy.
-- Snapping: a note let go near another note or a screen edge moves into place ([13.2](#132-note-window)). Checked on Windows; built for macOS but not yet tried on a Mac.
-- Size snapping: a resized note takes the width or height of a note nearby, or lines its edge up ([13.2](#132-note-window)). Built for both; not yet tried with a real mouse.
+- Snapping: a note let go near another note or a screen edge moves into place ([13.2](#132-note-window)). Checked on Windows and, by hand, on a Mac.
+- Size snapping: a resized note takes the width or height of a note nearby, or lines its edge up ([13.2](#132-note-window)). Built for both; tried with a real mouse on a Mac, on Windows only with pretend drags.
 - A Settings page: Andy address and token, start at login, version and a link to releases.
 - Start at login, one running instance, and upgrades by running a newer installer.
 

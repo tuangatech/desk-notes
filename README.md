@@ -17,7 +17,7 @@ One plain-text note that stays on top of your windows and stays the same on your
 - Bullets and numbered lists continue on Enter.
 - The text size is adjustable.
 - Settings (Andy address and token, start at login) are in the **All notes** window.
-- A note let go near another note or a screen edge snaps into place, and a resized one takes the width or height of a note beside it (written for the Mac too, but not yet tried there).
+- A note let go near another note or a screen edge snaps into place, and a resized one takes the width or height of a note beside it.
 
 ## Install on Windows
 
@@ -37,6 +37,17 @@ No Node or Rust needed here either.
 4. If the Keychain asks for permission, choose **Always Allow**.
 
 The warnings appear because the app is not signed with a paid certificate. Only install builds from this repository's releases.
+
+**Mac: "keychain: Platform failure: A default keychain could not be found".** The Mac has no login keychain, so the token cannot be saved. Check with `security default-keychain`: if it prints the same error, create one in Terminal. Type your Mac login password in the dialog, so the keychain unlocks by itself when you log in:
+
+```bash
+security create-keychain -P ~/Library/Keychains/login.keychain-db
+security default-keychain -s ~/Library/Keychains/login.keychain-db
+security login-keychain -s ~/Library/Keychains/login.keychain-db
+security set-keychain-settings ~/Library/Keychains/login.keychain-db
+```
+
+The last line turns off the automatic lock after 5 minutes and on sleep. Then quit the app from the tray menu, open it again and connect. If the password was mistyped, remove the keychain with `security delete-keychain ~/Library/Keychains/login.keychain-db` and create it again.
 
 ## Connect it to your note
 
