@@ -1,5 +1,36 @@
 # TODO for the Windows Claude session
 
+## Result (Mac, 2026-12-12, places drift)
+
+**Places not kept on the Mac: cause found, fix on branch `fix/mac-places-drift` (`13b19b7`), pushed.
+Please review, check CI on Windows and macOS, merge and open the PR.** Not run in the real Mac app yet
+(the owner's `tauri dev` uses the same data folder), so say so in the PR.
+
+- **Cause.** On macOS a window size change keeps the **bottom-left** corner fixed; Windows keeps the
+  top-left. `tauri-plugin-window-state` restores the position and then the size. A note is built 320 x 360
+  pt, so a saved height of 200 pt moves its top edge down by 160 pt (320 px at 2x), and the next save
+  stores that. In `.window-state.json` three windows had drifted by exactly +320 px (x unchanged, size
+  480 x 400 px); the one at the default size had not. It repeats at every start and can push a window
+  off the screen. This is why Windows could not reproduce it.
+- **Change** (`src-tauri/src/windows.rs`): `keep_top_edge` runs right after `build()` for note windows and
+  the All notes window, and puts the top edge back by `made - now` (`top_before_resize`, with a unit
+  test). It does nothing on Windows (`cfg(target_os = "macos")`). The sizes are now constants
+  (`NOTE_SIZE`, `NOTES_WINDOW_SIZE`). One CHANGELOG line.
+- **Checked on the Mac:** `cargo fmt --check`, `cargo clippy --all-targets --locked -- -D warnings`
+  clean; `cargo test --locked` 82 passed, 2 ignored. **Not tested:** the fix in the running app; the
+  Windows build (that code is compiled out there, so please let CI build it). No TypeScript changed.
+- **After the merge** the saved file on a Mac still holds the shifted places; each window needs to be moved
+  once. Then Quit and reopen twice to see that nothing moves.
+
+**Other findings from my review (not fixed, no branch):**
+
+1. `save_place` writes `.window-state.json` on the UI thread at each focus loss (same kind as #4).
+2. A refused or missing keychain only shows "Not connected"; no hint in the app (the README explains it).
+3. `flush_all`: a stale 3 s timer if two flushes overlap (a server change, then Quit within 3 s). Low.
+4. Text typed in a note while its own Delete is in flight is set aside, not shown. Low.
+5. Response bodies are read without a size limit (the server is trusted). Low.
+6. `tests/when.test.ts` "shows the date for an earlier day" fails at UTC+12 or more (already told).
+
 ## Result (Windows, 2026-12-12, checkboxes)
 
 **New: tickable `[ ]` checkboxes**, please try on the Mac after `git pull`:
