@@ -2,7 +2,7 @@
 
 ## Result (Windows, 2026-12-11)
 
-Items 1 and 2 are merged. **Item 3 (docs only) is waiting for your review: see below.** Run `git pull` on `main`.
+Items 1 and 2 are merged. **Items 3 (docs only) and 4 (code) are waiting for your review: see below.** Run `git pull` on `main`.
 
 **Item 2 reviewed and merged into `main`** as `54c3790` (squash):
 https://github.com/tuangatech/desk-notes/pull/2. CI passed on Windows and macOS. The branch
@@ -160,18 +160,61 @@ was not measured by this run. A Mac with the display asleep or the lid closed wa
 - [ ] If you disagree with "no change needed", say why before merging.
 - [ ] Open a PR if it is good ("Record the macOS measurement of hidden windows"), no AI text.
 
+## Item 4. Branch: `fix/settings-writes-off-main-thread` (1 commit, `a6a6421`, on top of `d72bcac`)
+
+**Problem.** `set_pinned`, `set_color` and `set_font_size` in `src-tauri/src/windows.rs` were plain
+`fn` commands, which Tauri runs on the main thread. Each one calls `Store::update`, which wrote
+`settings.json` (with `sync_all`, a full flush; on a Mac that can take tens of milliseconds) while
+holding the settings mutex. So a click on pin or colour, or holding the text size key, stopped
+every window from drawing for the length of the write. `note_state` (also on the main thread) and
+the list poll wait for the same mutex.
+
+**Fix.**
+- The three commands are `async fn`, like `write_note` already is. They take a `VIEW_ORDER` mutex
+  for their whole body (no `await` inside), so two quick clicks cannot apply out of order: without
+  it, two workers could update the store in one order and emit the events in the other.
+- `settings.rs`: `Store` has a second mutex, `saving`. `update`, `set_font_size` and `forget`
+  change the memory under `inner`, **drop it**, then call `persist`, which takes `saving`, reads
+  the settings **as they are then** and writes. Writes go one at a time and the last on disk is
+  the newest; nobody asking for the settings waits for the disk.
+- 3 new tests in `settings.rs` (`persist` takes the writer as a closure, so no `AppHandle`): the
+  settings are free while the file is written; a write after a change saves the change; a failed
+  write is not an error and an unwritable store writes nothing.
+- `docs/02-technical-design.md` 15.2 and a `CHANGELOG.md` line.
+
+**Not changed (on purpose).** `put_away` (a window event, main thread), the tray's `pin_all`, and
+the writes to `notes.json` still write where they are called. They are one write each, not
+repeated by a held key. Dropping `sync_all` for `settings.json` was considered and not done: an
+empty file after a power cut would be set aside and the pins would reset.
+
+**Checked on the Mac:** `cargo fmt --check`, `cargo clippy --all-targets --locked -- -D warnings`,
+`cargo test --locked` (71 pass), `npm test` (177 pass). **Not seen:** the windows. This session
+cannot capture the screen, so I did not watch pin, colour or text size work.
+
+**Check on Windows**
+- [ ] `cargo fmt --check`, clippy, `cargo test --locked`, `npm run build` and `npm test` pass; CI
+      green on both systems.
+- [ ] A debug build with its own profile (see item 1): pin on and off (the window stays on top or
+      not, the tray's pin item follows), pick each colour, change the text size with the keys and by
+      holding one: the size ends on the last step and **every** open note window shows it.
+- [ ] Two note windows: pin one, colour the other; restart: both come back as they were
+      (`settings.json` is whole).
+- [ ] Look at the new code: is `VIEW_ORDER` needed, or too much? Is anything in `apply_view`
+      (`set_always_on_top`, `set_background_color`, the tray item) a problem from a worker thread
+      on Windows? (It works on the Mac's build, which I could not watch.)
+- [ ] Open a PR if it is good ("Write the settings off the main thread"), no AI text.
+
 ## Pull requests
 
-Open each (items 1 to 3) against `main` (`gh pr create`), titled in the style of the repo's history, for example
+Open each (items 1 to 4) against `main` (`gh pr create`), titled in the style of the repo's history, for example
 "Ask the keychain once" and "Limit each window to its own commands". Describe the problem, the fix
 and what you ran. No AI text. Do not bump the version or tag a release (`CLAUDE.md`: only when
 asked).
 
 ## Not part of these branches (do not fix here)
 
-Other findings from the review, left for later: main-thread
-disk writes in `set_pinned`, `set_color` and `set_font_size` (plus `fsync` of `settings.json`),
-and a stale timer in `flush_all`.
+Other findings from the review, left for later: a stale timer in `flush_all`
+(`windows.rs`), and the writes still on the calling thread listed under item 4.
 
 ## Report back
 
