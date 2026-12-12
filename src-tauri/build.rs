@@ -26,6 +26,8 @@ const COMMANDS: &[&str] = &[
     "sticky_get",
     "sticky_put",
     "sticky_delete",
+    "read_clocks",
+    "write_clocks",
 ];
 
 fn main() {

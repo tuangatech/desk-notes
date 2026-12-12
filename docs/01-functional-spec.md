@@ -1,6 +1,6 @@
 # DeskNotes: Functional Spec
 
-**Status:** build steps 1 to 7 done, v0.2.0 released on 2026-12-11, tried on a Mac on 2026-12-12 (connect, both kinds of snapping; the rest of the Mac checks are open); several notes, snapping and size snapping built (section 13); Focus: making, typing and showing built, the clock not (section 14) · **Owner:** Tuan · **Last updated:** 2026-12-12
+**Status:** build steps 1 to 7 done, v0.2.0 released on 2026-12-11, tried on a Mac on 2026-12-12 (connect, both kinds of snapping; the rest of the Mac checks are open); several notes, snapping and size snapping built (section 13); Focus: its cards and clock built (section 14) · **Owner:** Tuan · **Last updated:** 2026-12-12
 
 Related: [technical design](02-technical-design.md) · [Andy sticky spec](03-andy-spec.md) (the server and its API)
 
@@ -39,7 +39,7 @@ One plain-text note, always at hand on the owner's Windows laptop, Mac and iPhon
 - A Settings page: Andy address and token, start at login, version and a link to releases.
 - Start at login, one running instance, and upgrades by running a newer installer.
 
-**Focus**, a very short task list ([section 14](#14-focus)); its countdown clock is planned.
+**Focus**, a very short task list with a countdown clock ([section 14](#14-focus)).
 
 **Next:** try the rest of the app, and the installer, on a Mac.
 
@@ -381,7 +381,7 @@ W2 (header), W3 and W11 (pin and colour become per note, and the colour is share
 
 ## 14. Focus
 
-**Designed on 2026-12-12. Built: Andy's part, and in the app making, typing and showing a Focus. Not built: the clock (14.4), running a done task again, and the settings (14.5).** There are two kinds of note. A **Note** is what sections 1 to 13 describe. A **Focus** is a very short task list with a countdown clock. The kind is chosen when the note is made and never changes. The main note is always a Note.
+**Designed on 2026-12-12. Built: Andy's part, and in the app making, typing and showing a Focus and its clock. Not built: running a done task again, and the settings (14.5).** There are two kinds of note. A **Note** is what sections 1 to 13 describe. A **Focus** is a very short task list with a countdown clock. The kind is chosen when the note is made and never changes. The main note is always a Note.
 
 ### 14.1 Making one
 
@@ -413,7 +413,7 @@ W2 (header), W3 and W11 (pin and colour become per note, and the colour is share
 - **Showing** (the normal view): one card for each task, with a **play** button on the right. So a Focus shows at most as many play buttons as it has tasks, at most one clock, and a checkmark on the right of each done task.
 - **Editing:** the lines as plain text, with done tasks as `[x]`, the length of the current line and the number of tasks.
 - The **pencil** in the header goes to editing; the **check** there, or Escape, goes back. A new, empty Focus opens in editing. The **+** and **pin** buttons are not shown while editing.
-- Until the clock is built, a waiting card has no **play** button and a click on a checkmark does nothing: a task is ticked or unticked in editing.
+- A click on a checkmark does nothing yet: a done task is unticked in editing.
 
 **Colour and dots.** A Focus picks its colour in **⋯** from the same seven as a Note, shared between computers in the same way. What tells it apart is its paper: a light shade of that colour with darker dots scattered unevenly. Its card in **All notes** has the same dots. The header is that of a Note.
 

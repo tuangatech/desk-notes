@@ -734,17 +734,107 @@ textarea::placeholder {
   line-height: 1.45;
 }
 
-.task span {
+.task .what {
   flex: 1;
   min-width: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
-.task svg {
+.task > svg {
   flex: none;
   color: var(--ok);
   stroke-width: 2;
+}
+
+/* At the right of a card: play and, part way through, the time left; or the clock with the
+   time left under it. */
+.task .side {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+
+.task .left {
+  font-size: 11px;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.task .play {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: var(--accent);
+  background: var(--paper);
+}
+
+.task .play svg {
+  fill: currentColor;
+}
+
+.task .play:disabled {
+  color: var(--disabled-ink);
+  background: transparent;
+}
+
+/* The task whose clock runs or is paused has a larger card with a blue edge. */
+.task.running,
+.task.paused {
+  min-height: 72px;
+  border: 2px solid var(--accent);
+}
+
+.task.running .side,
+.task.paused .side {
+  flex-direction: column;
+  gap: 2px;
+}
+
+.task .clock {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+
+.task .clock:hover {
+  background: var(--paper);
+}
+
+/* A dial that fills as the time passes. */
+.face {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: conic-gradient(var(--accent) var(--gone, 0turn), transparent 0);
+}
+
+.task.paused .face {
+  border-color: var(--disabled-ink);
+  background: conic-gradient(var(--disabled-ink) var(--gone, 0turn), transparent 0);
+}
+
+/* The pause mark, two bars in the middle. */
+.task.paused .face::after {
+  content: "";
+  position: absolute;
+  inset: 9px 10px;
+  border-right: 3px solid var(--ink);
+  border-left: 3px solid var(--ink);
+}
+
+/* The last tenth of the time. */
+.task.running.ending .face {
+  border-color: var(--bad);
+  background: conic-gradient(var(--bad) var(--gone, 0turn), transparent 0);
+}
+
+.task.running.ending .left {
+  color: var(--bad);
+  font-weight: 600;
 }
 
 .task.done {
