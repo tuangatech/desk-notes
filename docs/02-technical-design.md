@@ -592,36 +592,68 @@ Size snapping: if the size changed, the movement of each outer edge goes to the 
 
 ## 16. Focus
 
-**Not built.** The behaviour is in [functional spec section 14](01-functional-spec.md#14-focus). Andy, the sync engine and `sticky-list.js` do not change: a Focus is another way of showing a note's text on this computer.
+**Not built.** The behaviour is in [functional spec section 14](01-functional-spec.md#14-focus). The sync rules and `sticky-list.js` do not change.
 
-### 16.1 Showing view
+### 16.1 The kind of a note
+
+- Andy keeps `kind` (`note` or `focus`) for each note. It is set by the save that creates the note and is ignored after that.
+- The app sends `kind` with every save, so a note made offline arrives with the right kind. It reads `kind` from the list and from a note; a missing one means `note`.
+- The kind is also kept in `settings.json`, so a window knows it before Andy has answered, and offline.
+
+### 16.2 Showing view
 
 - The textarea stays the source of the text. In the showing view it is hidden, and `focus.ts` draws one card for each task from its value, with `textContent` only.
 - Marking a task done or not writes the box into the textarea and goes through the same `input` path as typing, so the local copy and sync need nothing new. Boxes follow `sticky-list.js` (`boxes`, `toggleAction`).
 - A change from another device draws the cards again. Until the note has arrived, nothing can be started or ticked.
 
-### 16.2 Local data
+A Focus takes its note's colour (`data-color`), with its own paper and dot colour for each:
 
-- `settings.json`: each note gets `focus` (true or false), and there is one `focus_minutes` for the computer (10, 15, 20 or 30).
+| Colour | Paper | Dots |
+|---|---|---|
+| blue (default) | `#e8f5ff` | `#9ecbf2` |
+| yellow | `#fffbe0` | `#ecd65c` |
+| green | `#eefaea` | `#a3d395` |
+| pink | `#fff0f7` | `#f2a8cf` |
+| purple | `#f7f1ff` | `#c8aef2` |
+| gray | `#f7f7f7` | `#c4c4c4` |
+| charcoal | `#4a4a4a` | `#6e6e6e` |
+
+The dots are about 1.2 px in radius, scattered unevenly in one 120 px tile that repeats, so a window looks the same each time it opens. The tile (`public/focus-dots.svg`) is used as a CSS mask and filled with the dot colour, so one file serves all seven. The header and the edge are those of a Note. The window's colour before the page paints (`color.js`) is the Focus paper's, so it needs the kind from `settings.json` (16.1).
+
+### 16.3 Limits
+
+- `focus.ts` counts tasks and the length of a line without its marker, as pure functions.
+- The editor refuses typing past a limit and cuts a paste there. During an IME composition (Vietnamese Telex) nothing is changed; the check runs when it ends.
+- Text from disk or from Andy is never cut.
+
+### 16.4 Local data
+
+- `settings.json`: each note gets `kind`; the computer gets `focus_minutes`, `focus_chars` and `focus_tasks`.
 - Clocks: Rust holds them, because only one may run across all windows, and writes them to `focus.json` when one starts, pauses or ends. For each: the note, the line's text, the whole time, and either the end time (running) or the time left (paused).
 - The time left is worked out from the end time, not by counting ticks: a hidden window's timers run late (15.7), and the computer may sleep.
 - Lines have no id. A clock is matched to its line by text, then by position, so it stays with its task when lines are added above it or its text is edited.
 
-### 16.3 Rust
+### 16.5 Rust
 
-- New commands, for the window's own note only, added to `capabilities/note.json`: show as Focus or Note, start, pause, and read the clock. The task time is set from the All notes window.
+- New commands, added to the capability files: make a Focus; start, pause and read the clock (the window's own note only); the three settings, and **Open backups**, from the All notes window.
 - A window is on top when its note is pinned or its clock is running. Only the pin is saved.
+- `tray.rs` gets the menu of functional spec 14.7.
 
-### 16.4 Testing
+### 16.6 Testing
 
-- vitest: lines to tasks, done and not done, matching a clock to an edited text, the time left.
-- `cargo test`: `settings.json` with and without the new fields, one running clock, a clock that ended while the app was closed.
+- vitest: lines to tasks, done and not done, the limits, matching a clock to an edited text, the time left.
+- `cargo test`: `settings.json` with and without the new fields, `kind` in the list and in a save, one running clock, a clock that ended while the app was closed.
+- A local Andy that stores `kind`.
 
-### 16.5 Build order
+### 16.7 Build order
+
+Each step is its own pull request.
 
 | Step | What | Done when |
 |---|---|---|
-| F1 | The kind of note, **New focus**, showing and editing views | A list can be typed, shown as cards and edited again |
-| F2 | Clock: start, pause, one at a time, on top while running | Checklist 14.6, the clock items |
-| F3 | Done and run again | Ticks reach the iPhone and come back |
-| F4 | Task time in Settings | The new time applies to tasks not yet started |
+| F0 | The shorter tray menu, **Open backups** in Settings. Needs no Andy change | The five items work |
+| F1 | Andy stores `kind` (Andy repo) | The list returns it |
+| F2 | **New note** / **New focus**, editing with limits, showing view | A Focus can be made, typed and shown as cards on both computers |
+| F3 | Clock: start, pause, one at a time, on top while running | The clock items of checklist 14.8 |
+| F4 | Done and run again | Ticks reach the iPhone and come back |
+| F5 | The three settings | New values apply |
