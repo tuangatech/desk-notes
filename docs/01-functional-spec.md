@@ -1,6 +1,6 @@
 # DeskNotes: Functional Spec
 
-**Status:** build steps 1 to 7 done, v0.2.0 released on 2026-12-11, tried on a Mac on 2026-12-12 (connect, both kinds of snapping; the rest of the Mac checks are open); several notes, snapping and size snapping built (section 13) · **Owner:** Tuan · **Last updated:** 2026-12-12
+**Status:** build steps 1 to 7 done, v0.2.0 released on 2026-12-11, tried on a Mac on 2026-12-12 (connect, both kinds of snapping; the rest of the Mac checks are open); several notes, snapping and size snapping built (section 13); Focus designed, not built (section 14) · **Owner:** Tuan · **Last updated:** 2026-12-12
 
 Related: [technical design](02-technical-design.md) · [Andy sticky spec](03-andy-spec.md) (the server and its API)
 
@@ -38,6 +38,8 @@ One plain-text note, always at hand on the owner's Windows laptop, Mac and iPhon
 - Size snapping: a resized note takes the width or height of a note nearby, or lines its edge up ([13.2](#132-note-window)). Built for both; tried with a real mouse on a Mac, on Windows only with pretend drags.
 - A Settings page: Andy address and token, start at login, version and a link to releases.
 - Start at login, one running instance, and upgrades by running a newer installer.
+
+**Planned:** Focus, a task list with a countdown clock ([section 14](#14-focus)).
 
 **Next:** try the rest of the app, and the installer, on a Mac.
 
@@ -376,3 +378,72 @@ W2 (header), W3 and W11 (pin and colour become per note, and the colour is share
 - A note never opened on this computer cannot be opened offline (13.5).
 - A note's first line names its window (13.10).
 - Local copies of notes deleted elsewhere are kept, not erased (13.10).
+
+## 14. Focus
+
+**Designed on 2026-12-12, not built.** There are two kinds of note. A **Note** is what sections 1 to 13 describe. A **Focus** is a short task list with a countdown clock. It was checked against a clickable drawing before it was written here.
+
+### 14.1 Tasks
+
+- Each line that is not blank is one task, shown as one card. A leading bullet, number or checkbox is not shown on the card.
+- A task is at most 80 characters. Typing stops there; longer text that came from somewhere else (another device, a Note shown as a Focus) is shown in full and never cut.
+- A task that is **done** has a ticked box at the start of its line, after its bullet or number if it has one (`[x] Stretch`).
+
+### 14.2 Two views
+
+```
+ Showing                              Editing
++------------------------------+    +------------------------------+
+| +            edit  ...  pin -|    | Editing        done  ...    -|
+| [ Reply to Sam about     (o) ]|    | Reply to Sam about the       |
+| [ the invoice          14:20 ]|    |   invoice                    |
+| [ Stretch and refill      >  ]|    | Stretch and refill water     |
+| [ Outline the update      >  ]|    | [x] Check the morning email  |
+| [ Check the morning email v  ]|    | One task per line    24 / 80 |
++------------------------------+    +------------------------------+
+```
+
+- **Showing** (the normal view): one card for each task, with a **play** button at its end.
+- **Editing:** the lines as plain text, one task on each, with the length of the current line out of 80.
+- The **pencil** in the header goes to editing; the **check** there, or Escape, goes back. A new, empty Focus opens in editing.
+
+| Card | Looks like | A click |
+|---|---|---|
+| Waiting | Text, **play** | Play starts the clock |
+| Running | Larger card with a blue edge; a clock that fills as time passes, the time left under it | The clock pauses |
+| Paused | The same, the clock gray with a pause mark | The clock goes on |
+| Stopped part way | Text, the time left, **play** | Play goes on from there |
+| Done | Gray text, a checkmark | The checkmark asks "Run this again?" with **OK** and **Cancel**, inside the card. **OK** removes the tick and starts a new clock |
+
+### 14.3 The clock
+
+- It counts down from the **task time**: 10, 15, 20 or 30 minutes, set in Settings, 20 by default. A change applies to tasks not yet started.
+- **One clock at a time.** Starting another task stops the running one, which keeps the time it has left.
+- In the last tenth of the time the clock turns red. At zero the task is marked done.
+- While a clock is running the window is always on top. When it is paused, done or stopped, the pin setting applies again. The pin setting itself is not changed.
+
+### 14.4 Across devices
+
+- The tasks are the note's text, so they sync like any note, and so does **done**: the iPhone page shows `[x]`, and a tap there unticks it.
+- Which view a note has, and its clocks, are kept on each computer only. On another computer the same note opens as a Note until it is switched (14.5).
+- No change to Andy.
+
+### 14.5 Chosen while writing, confirmed on 2026-12-12
+
+- **Making one:** **New focus** in the tray menu, beside **New note**. **+** makes the same kind as the window it is in.
+- **Switching:** **⋯** has **Show as Focus** or **Show as Note**. Nothing in the text changes.
+- **All notes** labels the card of a Focus **Focus**.
+- One clock across all Focus notes, not one in each.
+- Closing the window or quitting pauses the clock. While the computer sleeps the time keeps running.
+- No sound when a clock ends.
+
+### 14.6 Acceptance checklist
+
+- [ ] Each line is one card; bullets and numbers are not shown on it.
+- [ ] Play, pause by clicking the clock, and go on: the time left is right.
+- [ ] Starting a second task stops the first, which keeps its time.
+- [ ] At zero the card turns gray with a checkmark, and the text on the iPhone shows `[x]`.
+- [ ] The checkmark asks first; **Cancel** changes nothing, **OK** starts again.
+- [ ] A new task time applies to tasks not yet started.
+- [ ] An unpinned Focus stays on top only while its clock runs.
+- [ ] Text typed in editing is never cut or lost, also when a change arrives from another device.

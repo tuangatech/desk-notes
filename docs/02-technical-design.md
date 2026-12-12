@@ -1,6 +1,6 @@
 # DeskNotes: Technical Design
 
-**Status:** build steps 1 to 7 done, v0.2.0 released on 2026-12-11 (v0.1.0 working on Windows); tried on a Mac on 2026-12-12 (connect, move and size snapping; the rest of the Mac checks are open); several notes and snapping built (section 15) · **Last updated:** 2026-12-12
+**Status:** build steps 1 to 7 done, v0.2.0 released on 2026-12-11 (v0.1.0 working on Windows); tried on a Mac on 2026-12-12 (connect, move and size snapping; the rest of the Mac checks are open); several notes and snapping built (section 15); Focus designed, not built (section 16) · **Last updated:** 2026-12-12
 
 Related: [functional spec](01-functional-spec.md) · [Andy sticky spec](03-andy-spec.md)
 
@@ -589,3 +589,39 @@ The stand-in server needs the new routes for N5. N6 needs a local Andy at v1.3 (
 Size snapping: if the size changed, the movement of each outer edge goes to the task, which takes it back from the visible bounds to get the rectangle before the resize, calls `snap_size`, and applies the result with `set_size` (less the few pixels the visible bounds have over the inner size) and, for a dragged left or top side, `set_position`. 9 unit tests; checked with pretend drags (the size/move messages sent to the window), not yet with a real mouse.
 
 **Snapping as built (macOS).** Tried on a Mac on 2026-12-12 with a real mouse: moving and resizing both snap well, and a frameless note can be resized. Not reported: a second screen, a Retina screen next to another, the menu bar and Dock edges, and places and sizes after Quit. `drag.rs` holds the rules (7 tests); `snapping.rs` listens to each note's `Moved` and `Resized` events and, when one comes with the left button down, keeps the frame from before it and spawns a task that looks at the button every 40 ms (`CGEventSourceButtonState`, declared by hand against CoreGraphics). When it is up, it waits 60 ms for the last event, then does the same as Windows (place after a move, size after a resize, from the frames the events gave) but in points: each window's outer rectangle is its physical size divided by its own scale factor, the screen's free area is `work_area()` (menu bar and Dock left out) divided by the monitor's scale, the threshold is 12 points, and the move is `set_position` with a `LogicalPosition`. The type-checking was done by compiling the same module on Windows with a stub for the button call; the macOS build itself is only checked by CI. To check on a Mac: two notes side by side and stacked, a screen edge below the menu bar and above the Dock, a drag that is let go far away (nothing moves), a resize by each side and by a corner next to another note (the dragged side snaps, the opposite one stays), a resize far from any note (nothing changes), a second screen, and that nothing snaps while the button is held.
+
+## 16. Focus
+
+**Not built.** The behaviour is in [functional spec section 14](01-functional-spec.md#14-focus). Andy, the sync engine and `sticky-list.js` do not change: a Focus is another way of showing a note's text on this computer.
+
+### 16.1 Showing view
+
+- The textarea stays the source of the text. In the showing view it is hidden, and `focus.ts` draws one card for each task from its value, with `textContent` only.
+- Marking a task done or not writes the box into the textarea and goes through the same `input` path as typing, so the local copy and sync need nothing new. Boxes follow `sticky-list.js` (`boxes`, `toggleAction`).
+- A change from another device draws the cards again. Until the note has arrived, nothing can be started or ticked.
+
+### 16.2 Local data
+
+- `settings.json`: each note gets `focus` (true or false), and there is one `focus_minutes` for the computer (10, 15, 20 or 30).
+- Clocks: Rust holds them, because only one may run across all windows, and writes them to `focus.json` when one starts, pauses or ends. For each: the note, the line's text, the whole time, and either the end time (running) or the time left (paused).
+- The time left is worked out from the end time, not by counting ticks: a hidden window's timers run late (15.7), and the computer may sleep.
+- Lines have no id. A clock is matched to its line by text, then by position, so it stays with its task when lines are added above it or its text is edited.
+
+### 16.3 Rust
+
+- New commands, for the window's own note only, added to `capabilities/note.json`: show as Focus or Note, start, pause, and read the clock. The task time is set from the All notes window.
+- A window is on top when its note is pinned or its clock is running. Only the pin is saved.
+
+### 16.4 Testing
+
+- vitest: lines to tasks, done and not done, matching a clock to an edited text, the time left.
+- `cargo test`: `settings.json` with and without the new fields, one running clock, a clock that ended while the app was closed.
+
+### 16.5 Build order
+
+| Step | What | Done when |
+|---|---|---|
+| F1 | The kind of note, **New focus**, showing and editing views | A list can be typed, shown as cards and edited again |
+| F2 | Clock: start, pause, one at a time, on top while running | Checklist 14.6, the clock items |
+| F3 | Done and run again | Ticks reach the iPhone and come back |
+| F4 | Task time in Settings | The new time applies to tasks not yet started |
