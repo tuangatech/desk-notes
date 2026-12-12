@@ -12,7 +12,7 @@ use tauri::{
 use tauri_plugin_window_state::{AppHandleExt, StateFlags};
 
 use crate::api::Api;
-use crate::notes::{self, MAX_NOTES};
+use crate::notes::{self, Kind, MAX_NOTES};
 use crate::notes_list::{self, List};
 use crate::settings::{self, View};
 use crate::{color, snapping, state};
@@ -122,15 +122,18 @@ pub fn apply_view(app: &AppHandle, uid: &str, view: &View) {
         return;
     };
     let _ = window.set_always_on_top(view.pinned);
-    let _ = window.set_background_color(Some(color::paper(&view.color)));
+    let _ = window.set_background_color(Some(color::paper(&view.color, view.kind)));
     let _ = app.emit_to(window.label(), "note-state", view);
 }
 
 /// The window's own settings, for the page to draw itself.
 #[tauri::command]
 pub fn note_state(window: WebviewWindow) -> Result<View, String> {
+    let app = window.app_handle();
     let uid = notes::uid_of(window.label()).ok_or("this window has no note")?;
-    Ok(settings::store(window.app_handle()).get().view(uid))
+    let mut view = settings::store(app).get().view(uid);
+    view.kind = notes_list::kind_of(app, uid);
+    Ok(view)
 }
 
 fn builder<'a>(
@@ -156,14 +159,18 @@ fn create_note(
     is_new: bool,
     at: Option<LogicalPosition<f64>>,
 ) -> Result<WebviewWindow, String> {
-    let view = settings::store(app).get().view(uid);
-    // The page reads this before its first paint, so it never shows the wrong colour.
-    let start = serde_json::json!({ "color": view.color, "isNew": is_new });
+    let mut view = settings::store(app).get().view(uid);
+    view.kind = notes_list::kind_of(app, uid);
+    // The page reads this before its first paint, so it never shows the wrong colour or paper.
+    let start = serde_json::json!({ "color": view.color, "kind": view.kind, "isNew": is_new });
     let mut window = builder(app, &notes::label_of(uid), "index.html")
-        .title("New note")
+        .title(match view.kind {
+            Kind::Note => "New note",
+            Kind::Focus => "New focus",
+        })
         .inner_size(NOTE_SIZE.0, NOTE_SIZE.1)
         .always_on_top(view.pinned)
-        .background_color(color::paper(&view.color))
+        .background_color(color::paper(&view.color, view.kind))
         .initialization_script(format!("window.__DESKNOTES__ = {start};"));
     if let Some(at) = at {
         window = window.position(at.x, at.y);
@@ -183,7 +190,14 @@ pub fn open_note(app: &AppHandle, uid: &str) -> Result<(), String> {
     if !notes::is_uid(uid) {
         return Err("not a note".to_string());
     }
-    settings::store(app).update(app, uid, |note| note.open = true);
+    let listed = notes_list::listed_kind(app, uid);
+    settings::store(app).update(app, uid, |note| {
+        note.open = true;
+        // A note opened here for the first time takes what Andy says it is.
+        if let Some(kind) = listed {
+            note.kind = kind;
+        }
+    });
     if let Some(window) = window_of(app, uid) {
         let _ = window.unminimize();
         let _ = window.show();
@@ -211,7 +225,7 @@ fn live_notes(app: &AppHandle) -> usize {
 }
 
 /// Makes a note beside the one in use. Nothing is sent until something is typed.
-pub fn new_note(app: &AppHandle) -> Result<String, String> {
+pub fn new_note(app: &AppHandle, kind: Kind) -> Result<String, String> {
     if live_notes(app) >= MAX_NOTES {
         return Err(format!("{MAX_NOTES} notes already"));
     }
@@ -228,16 +242,29 @@ pub fn new_note(app: &AppHandle) -> Result<String, String> {
                 f64::from(place.y) / scale + CASCADE,
             ))
         });
-    settings::store(app).update(app, &uid, |note| note.open = true);
+    settings::store(app).update(app, &uid, |note| {
+        note.open = true;
+        note.kind = kind;
+    });
     create_note(app, &uid, false, true, at)?;
     Ok(uid)
 }
 
 // A command that makes a window is async: on Windows a synchronous one waits for the window on
 // the very thread that has to make it, and the new window never loads.
+/// A note window makes a note of its own kind. All notes says which kind it wants.
 #[tauri::command]
-pub async fn new_note_command(app: AppHandle) -> Result<String, String> {
-    new_note(&app)
+pub async fn new_note_command(
+    app: AppHandle,
+    window: WebviewWindow,
+    focus: Option<bool>,
+) -> Result<String, String> {
+    let kind = match notes::uid_of(window.label()) {
+        Some(uid) => notes_list::kind_of(&app, uid),
+        None if focus == Some(true) => Kind::Focus,
+        None => Kind::Note,
+    };
+    new_note(&app, kind)
 }
 
 #[tauri::command]

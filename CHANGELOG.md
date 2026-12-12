@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Focus**, a second kind of note for a very short task list: **New focus** in the tray and in All notes, at most 3 tasks of 30 characters, each shown as a card on dotted paper. **+** in a Focus makes another Focus. The countdown clock comes later. Needs Andy v1.4.
 - The tray menu is shorter: **Show all**, **New note**, **All notes**, **Quit**. Settings is behind the gear in All notes, and **Open backups** is a button at the bottom of Settings. **Pin on top** for every note at once is gone; each note keeps its own pin button.
 - Checkboxes: type `[ ]` at the start of a line (or after a bullet or number), then click the box or press Ctrl+Enter (Cmd+Enter on a Mac) to tick it. Enter starts the next line with an empty box.
 - Several notes, one window each. A **+** button and Ctrl+N make a new note; **All notes** (tray, or the ⋯ menu) lists them with their colours, opens one, or deletes one. Closing a note's window puts it away; it stays in All notes. Each note has its own colour, pin and place. A note deleted on another computer closes here. Up to 20 notes. A note let go within 12 px of another note or a screen edge snaps into place, and a resized note takes the width or height of a note nearby when it is within 12 px, or lines its dragged side up with an edge. Settings moved into the All notes window. Needs Andy v1.3.

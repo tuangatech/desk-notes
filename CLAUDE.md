@@ -28,7 +28,7 @@ For the desktop app, 02 wins over section 12 of 03.
 - Every change goes to `buffer.json` first, atomically, one write at a time. Typed text is never lost.
 - `sync.ts` has no DOM or Tauri imports. Drop a poll reply that a save has overtaken; polled text never replaces unsent typing.
 - The editor is read only until a connection is set up and its note has arrived. Offline or a rejected token stays editable.
-- `public/sticky-list.js` is copied unchanged from Andy. Fix list behaviour there, then copy again. It is loaded by a script tag: do not import it.
+- `public/sticky-list.js` and `public/sticky-focus.js` are copied unchanged from Andy. Fix list or limit behaviour there, then copy again. They are loaded by script tags: do not import them.
 - The note is plain text: only `textarea` / `textContent`, never HTML. No remote code.
 - App icon: `design/app-icon.svg` (Windows), `design/app-icon-mac.png` (macOS padding).
 - No updater in the app: a version tag publishes installers in this private repo, and the owner runs them by hand.

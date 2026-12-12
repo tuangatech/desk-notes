@@ -10,10 +10,11 @@ use reqwest::{Client, RequestBuilder};
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 use tauri::async_runtime::Mutex as AsyncMutex;
-use tauri::{AppHandle, State, WebviewWindow};
+use tauri::{AppHandle, Manager, State, WebviewWindow};
 use url::Url;
 
-use crate::notes;
+use crate::notes::{self, Kind};
+use crate::notes_list;
 use crate::secrets::{self, Connection};
 
 const TIMEOUT: Duration = Duration::from_secs(10);
@@ -133,13 +134,19 @@ impl Server {
         self.send(request).await
     }
 
-    async fn put(&self, uid: &str, content: &str, base_version: u64) -> ApiResult {
+    /// `kind` counts only when this save creates the note (Andy spec 13.8).
+    async fn put(&self, uid: &str, content: &str, base_version: u64, kind: Kind) -> ApiResult {
         let device = if cfg!(target_os = "macos") {
             "mac"
         } else {
             "windows"
         };
-        let body = json!({ "content": content, "base_version": base_version, "device": device });
+        let body = json!({
+            "content": content,
+            "base_version": base_version,
+            "device": device,
+            "kind": kind.name(),
+        });
         self.send(self.http.put(self.note_url(uid)).json(&body))
             .await
     }
@@ -359,8 +366,14 @@ impl Api {
             .await
     }
 
-    pub async fn put(&self, uid: &str, content: &str, base: u64) -> Result<ApiResult, String> {
-        self.call(|server| async move { server.put(uid, content, base).await })
+    pub async fn put(
+        &self,
+        uid: &str,
+        content: &str,
+        base: u64,
+        kind: Kind,
+    ) -> Result<ApiResult, String> {
+        self.call(|server| async move { server.put(uid, content, base, kind).await })
             .await
     }
 
@@ -437,7 +450,9 @@ pub async fn sticky_put(
     content: String,
     base_version: u64,
 ) -> Result<ApiResult, String> {
-    api.put(uid_of(&window)?, &content, base_version).await
+    let uid = uid_of(&window)?;
+    let kind = notes_list::kind_of(window.app_handle(), uid);
+    api.put(uid, &content, base_version, kind).await
 }
 
 /// Deletes the window's own note, except the main one.
@@ -601,7 +616,7 @@ mod tests {
     fn a_save_sends_the_text_its_base_and_the_device() {
         let (address, received) = answer(reply("429 Too Many Requests", "Retry-After: 90\r\n", ""));
         let server = Server::new(&address, TOKEN).unwrap();
-        let result = block_on(server.put("abc-1", "Tiếng Việt\nline 2", 3));
+        let result = block_on(server.put("abc-1", "Tiếng Việt\nline 2", 3, Kind::Focus));
         assert_eq!((result.status, result.retry_after), (429, Some(90)));
         let request = received.join().unwrap();
         assert!(request.starts_with("PUT /api/sticky/notes/abc-1 HTTP/1.1"));
@@ -609,6 +624,7 @@ mod tests {
         assert_eq!(body["content"], "Tiếng Việt\nline 2");
         assert_eq!(body["base_version"], 3);
         assert!(body["device"] == "windows" || body["device"] == "mac");
+        assert_eq!(body["kind"], "focus");
     }
 
     #[test]
@@ -701,14 +717,16 @@ mod tests {
         assert_eq!(block_on(server.get("main", Some(version))).status, 304);
 
         let text = format!("from the desktop app, after version {version}\r\nTiếng Việt 📝");
-        let saved = block_on(server.put("main", &text, version)).body.unwrap();
+        let saved = block_on(server.put("main", &text, version, Kind::Note))
+            .body
+            .unwrap();
         assert_eq!(saved["conflict"], false);
         let note = block_on(server.get("main", Some(version))).body.unwrap();
         assert_eq!(note["content"], text.replace("\r\n", "\n"));
         assert_eq!(note["version"], version + 1);
 
         // The same base again is now out of date.
-        let stale = block_on(server.put("main", "written over it", version))
+        let stale = block_on(server.put("main", "written over it", version, Kind::Note))
             .body
             .unwrap();
         assert_eq!(stale["conflict"], true);
@@ -747,7 +765,9 @@ mod tests {
 
         // Another note: made by its first save, deleted, and then gone.
         let uid = "desknotes-test-note";
-        let made = block_on(server.put(uid, "a second note", 0)).body.unwrap();
+        let made = block_on(server.put(uid, "a second note", 0, Kind::Note))
+            .body
+            .unwrap();
         assert_eq!(made["version"], 1);
         assert_eq!(block_on(server.set_color(uid, "green")).status, 200);
         assert_eq!(block_on(server.delete(uid)).status, 200);

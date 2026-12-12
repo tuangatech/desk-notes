@@ -30,6 +30,7 @@ import { checkboxes } from "./checkbox";
 import { colorPicker } from "./color";
 import { element } from "./dom";
 import { listKeys } from "./editor";
+import { focusView, type Kind } from "./focus";
 import { options } from "./options";
 import { isColor } from "./preferences";
 import { movedCursor } from "./reply";
@@ -55,13 +56,15 @@ function showText(text: string): void {
     movedCursor(value, text, selectionEnd),
   );
   editor.scrollTop = scrollTop;
+  focus.textSet();
   titled();
 }
 
 /** The window's name, in the taskbar and Alt+Tab, is the note's first line. */
 function titled(): void {
   const first = editor.value.split("\n").find((line) => line.trim() !== "");
-  void window_.setTitle(first ? first.trim().slice(0, 60) : "New note").catch(() => {});
+  const none = focus.isFocus ? "New focus" : "New note";
+  void window_.setTitle(first ? first.trim().slice(0, 60) : none).catch(() => {});
 }
 
 function say(message: unknown): void {
@@ -105,7 +108,8 @@ const colors = colorPicker(
   () => editor.focus(),
 );
 
-const menu = element("#note-menu");
+// Before the listener that saves: what a Focus cuts off is not saved.
+const focus = focusView(editor, colors.isOpen);
 const deleteRow = element("#delete-row");
 const confirmRow = element("#confirm-row");
 if (uid === "main") deleteRow.hidden = true;
@@ -187,7 +191,8 @@ window.addEventListener("blur", () => {
 });
 window.addEventListener("online", () => session.wake());
 
-function show(view: { color: string; pinned: boolean; font_size: number }): void {
+function show(view: { kind: Kind; color: string; pinned: boolean; font_size: number }): void {
+  focus.show(view.kind);
   extras.show(view);
   colors.show(isColor(view.color) ? view.color : "blue");
 }
@@ -220,10 +225,11 @@ async function start(): Promise<void> {
   await noteState().then(show, say);
   await session.start();
   titled();
+  // A new, empty Focus is there to be written.
+  if (startOptions().isNew || session.isBlankNew) focus.edit();
   editor.focus();
 }
 
-void menu;
 start().catch(() => {
   status.textContent = "The app did not start properly. Quit it and start it again.";
 });

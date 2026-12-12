@@ -7,6 +7,8 @@
     <link rel="stylesheet" href="/src/styles.css" />
     <!-- Andy's list rules, served as written: bundled, they would not set window.StickyList. -->
     <script src="/sticky-list.js"></script>
+    <!-- Andy's limits of a Focus, the same way. -->
+    <script src="/sticky-focus.js"></script>
     <!-- Before the first paint, so that the window does not start in the wrong color. -->
     <script src="/color.js"></script>
   </head>
@@ -18,7 +20,19 @@
           <path d="M8 3.5v9M3.5 8h9" />
         </svg>
       </button>
+      <span id="editing-title" class="title" hidden>Editing</span>
       <div class="buttons">
+        <!-- A Focus only: to the editing view and back. -->
+        <button id="edit" type="button" title="Edit" aria-label="Edit" hidden>
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M3 13l.8-3L11 2.8a1.4 1.4 0 0 1 2 2L5.8 12zM9.5 4.3l2 2" />
+          </svg>
+        </button>
+        <button id="done" type="button" title="Done editing (Esc)" aria-label="Done editing" hidden>
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M3 8.5l3.5 3.5L13 4.5" />
+          </svg>
+        </button>
         <button
           id="colors"
           type="button"
@@ -67,6 +81,7 @@
       </div>
     </header>
     <main id="note-page">
+      <ul id="cards" aria-label="Tasks" hidden></ul>
       <textarea
         id="note"
         aria-label="Note"
@@ -76,6 +91,7 @@
         autocapitalize="off"
         readonly
       ></textarea>
+      <p id="limits" hidden><span id="length"></span><span id="count"></span></p>
       <p id="status" role="status"></p>
     </main>
     <script type="module" src="/src/main.ts"></script>
