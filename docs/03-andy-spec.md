@@ -1,13 +1,13 @@
 # Sticky Note — Spec
 
-**Status:** v1.3 — built, including note history (marked v1.1 below), multiple notes (section 13) and a shared colour per note (section 13.7); the page's save, poll, conflict, offline-draft and signed-out paths were checked in a real browser  
+**Status:** v1.4 — built, including note history (marked v1.1 below), multiple notes (section 13), a shared colour per note (section 13.7) and a second kind of note, Focus (section 13.8); the page's save, poll, conflict, offline-draft and signed-out paths were checked in a real browser  
 **Owner:** Tuan · **Last updated:** 2026-12-11
 
 ---
 
 ## 1. Purpose and decisions
 
-Plain-text notes (up to 20, v1.2, each with a shared colour, v1.3) that live in Andy and are shown in sticky-note windows on the owner's Windows and Mac laptops (a separate desktop app, in its own repo) and on a web page in the web viewer (including the iPhone). Andy is only the storage and the API.
+Plain-text notes (up to 20, v1.2, each with a shared colour, v1.3, and a kind, Note or Focus, v1.4) that live in Andy and are shown in sticky-note windows on the owner's Windows and Mac laptops (a separate desktop app, in its own repo) and on a web page in the web viewer (including the iPhone). Andy is only the storage and the API.
 
 | Decision | Choice |
 |---|---|
@@ -72,7 +72,7 @@ Both endpoints accept the bearer token **or** the session cookie. Both are JSON;
 
 ### `GET /api/sticky`
 
-`200 {"content": "...", "version": 7, "updated_at": "2026-11-30 14:02:11", "device": "mac"}` with `ETag: "7"`.
+`200 {"content": "...", "version": 7, "updated_at": "2026-11-30 14:02:11", "device": "mac", "kind": "note"}` with `ETag: "7"` (`kind` since v1.4, section 13.8; always `"note"` here).
 With `If-None-Match: "7"` and an unchanged note: `304` with no body (what the 30 s poll normally gets).
 
 ### `PUT /api/sticky`
@@ -225,6 +225,7 @@ Limits to know: iOS may discard a suspended tab from memory, which is why the dr
 | Scope | The token is accepted **only** on exactly `/api/sticky`, `/api/sticky/notes` and `/api/sticky/notes/{uid}` (section 13.3), for any method there. On any other path (or a look-alike such as `/api/sticky/x`) the middleware ignores it and the normal login redirect applies |
 | Unset or short token | Bearer auth is off when `STICKY_API_TOKEN` is missing, empty or **shorter than 32 characters** (nothing matches, not even an empty header); a short value logs a warning at startup. Cookie login still works. Andy still starts |
 | Comparison | `hmac.compare_digest` |
+| Access log | A `GET` under `/api/sticky` answered `304` (a poll that found nothing new) leaves no line in the web server's access log; every client polls every 30 s. `200` reads, so also reads with a stolen token, writes, `401`, `429` and `5xx` are logged. The cost: an idle computer no longer shows there |
 | Brute force | 5 wrong tokens from one address lock the **API** for that address for 15 minutes (`429` with `Retry-After`). It is a **separate counter** from `/login`: a laptop with an old token must never lock the owner out of the website, and password failures never block the sticky app. Only a *wrong* `Authorization` header counts, not a signed-out request without one, and a valid login session is never blocked |
 | History (v1.1) | Reading, restoring and deleting copies need the web login. The token reaches only the `/api/sticky` calls, which serve current text, so a token holder cannot read or destroy history |
 | Web page | Same cookie session as the rest of the web viewer; `SameSite=Strict` plus the JSON content type on `PUT` |
@@ -236,7 +237,7 @@ Middleware change in `webapp/main.py`: for the exact API paths above, allow the 
 ## 8. Web viewer page
 
 - Nav item **Sticky** (after Net Worth, before Gallery) opening `/sticky`, the list of notes (section 13.6). The editor below is the page of one note, `/sticky/notes/{uid}`.
-- The note page: one large textarea (plain text), a status label ("Saved · just now", same style as the other autosave forms), "Last saved by mac · Sun, Nov 29 07:24 PM", and a collapsed **Backups (N)** section (time, device, size, first 60 characters; see below).
+- The note page: one large textarea (plain text), a status label ("Saved · just now", same style as the other autosave forms; no "last saved by" line), and a collapsed **Backups (N)** section (time, device, size, first 60 characters; see below).
 - Uses the cadence and offline rules of section 6 through `/api/sticky/notes/{uid}` and polls every 30 s while the tab is visible.
 - `GET /sticky/backups/{id}`: the backup text, read-only, with a **Restore** button. `POST /sticky/backups/{id}/restore`: backs up the note's current text, then makes the backup current and redirects to the note page.
 - Not a list screen, so the list-screen layout rules do not apply; the page reuses the form button styles.
@@ -266,7 +267,7 @@ The rules live in `webapp/static/sticky-list.js` as pure functions (no DOM), so 
 
 **Ticking on the page.** A tap (iPhone) or a mouse click on a box toggles `[ ]` / `[x]` and saves like typing (section 6).
 
-- A tap on a box does not focus the textarea, so the keyboard stays closed, or stays as it is when already open, and the cursor does not move. A tap anywhere else behaves as before.
+- A tap on a box does not focus the textarea, so the keyboard stays closed, or stays as it is when already open, and the cursor does not move. Ticking does not scroll the page. A tap anywhere else behaves as before.
 - A textarea cannot report what is under a finger, so a hidden copy of the text, laid out the same way, gives the position of each box (as in the desktop app). The extra inset iOS Safari gives a textarea's text is measured, not assumed.
 - A box is small for a finger: a tap also counts on the line's full height and 8 px either side of the box. A mouse click must be on the box itself.
 - Not a tap: a finger that moves over 10 px (scrolling), stays over 500 ms (long press, text selection), or stops a page that is still scrolling. A read-only (deleted) note does not tick.
@@ -334,6 +335,8 @@ Also: after a large secret is removed from the note and the copies are deleted, 
 
 **v1.3 colour:** `tests/test_features.py` (`test_sticky_color`): `PATCH` stores the colour and the list shows it with a new `ETag`; version, `updated_at`, device, list order and backup count stay; the single-note reply has no colour; the same colour again writes nothing; every case in 13.7 (bad names including a trailing newline, wrong content type, invalid JSON, 413, bad uid, `404` creating nothing, `410`); restore, edit and restore from a backup keep it; a never-coloured note lists `"color": null`; migration 023 runs repeatedly with the colour kept. `tests/test_security.py`: anonymous `PATCH` is JSON `401` and sets nothing; the token can `PATCH` its exact path and no look-alike.
 
+**v1.4 Focus:** `tests/test_features.py` (`test_sticky_focus`): `kind` set on creation only, `422` for other values, ignored for `main`, no server-side limit, kept through delete, revival, restore and backup restore, taken again after delete forever; web labels; the limit and counting rules of `sticky-focus.js` under node; migration 024 runs repeatedly with the kind kept. Typing, pasting and IME behaviour on the page are checked by hand in a browser.
+
 ## 10. Rollout
 
 1. Migration 021, `webapp/routers/sticky.py`, middleware change, nav item, tests, docs: done.
@@ -342,6 +345,7 @@ Also: after a large secret is removed from the note and the copies are deleted, 
 4. v1.1 note history: the rule (section 5), the page and delete routes (section 8), the tests (section 9), and the hard-delete exception for sticky backups in `CLAUDE.md`: done. No migration, API change or new variable; the desktop app needs no change.
 5. v1.2 multiple notes (section 13): migration 022, API, middleware, web pages, tests: done. Deploy Andy **before** a desktop app that uses it (that app refuses an older Andy).
 6. v1.3 colour per note (section 13.7): migration 023, `color` in the list, `PATCH`, tests: done. Deploy Andy before the desktop app starts sending colours.
+7. v1.4 Focus (section 13.8): migration 024, `kind` in the list, the note and the creating save, web labels and limits, tests: done. Andy goes live before the desktop app's Focus is built.
 
 ## 11. Guide: connecting a desktop app
 
@@ -369,7 +373,7 @@ curl -si -H "Authorization: Bearer $T" -H 'If-None-Match: "3"' $B         # HTTP
 
 | Call | Send | Success |
 |---|---|---|
-| `GET /api/sticky` | optional `If-None-Match: "<version>"` | `200 {content, version, updated_at, device}` with `ETag`, or `304` and no body when still at that version |
+| `GET /api/sticky` | optional `If-None-Match: "<version>"` | `200 {content, version, updated_at, device, kind}` with `ETag`, or `304` and no body when still at that version |
 | `PUT /api/sticky` | `Content-Type: application/json`, `{content, base_version, device}` | `200 {version, updated_at, conflict, backup_id}` |
 
 `base_version` is the server `version` your text was based on (`0` if the app never synced). The save always succeeds: if the base was stale, the text it replaced is kept as backup `backup_id` and `conflict` is `true` (section 5). Times are UTC (`YYYY-MM-DD HH:MM:SS`). Backups are read and restored (and from v1.1 deleted) on the web page (`/sticky`), not through the API.
@@ -658,6 +662,7 @@ STICKY_API_TOKEN=dev-sticky-token-0123456789abcdefghij python -m uvicorn webapp.
 | Conflicts, history | Sections 4 and 5, applied to **each note on its own** |
 | Delete | Soft (`archived = 1`). **Delete forever** is a web-only button that removes the note and its backups |
 | Colour (v1.3) | A colour name per note, shared by every computer; `null` until one is picked. Changing it is **not an edit** (section 13.7) |
+| Kind (v1.4) | `note`, or `focus` (a very short task list). Chosen when the note is made and **never changed**; `main` is always a `note` (section 13.8) |
 | `/api/sticky` | Stays, permanently, as the `main` note, so an app that knows one note keeps working. `main` cannot be deleted |
 
 ### 13.2 Database
@@ -683,6 +688,7 @@ VALUES (22, 'sticky_multiple_notes');
 - `entrypoint.sh` runs **every** migration on every start. The three `ALTER`s then fail with "duplicate column" and the `sqlite3` shell carries on, so every later statement must be safe to repeat. Python's `executescript` stops at the first error, so the test of re-running this file runs it one statement at a time.
 - Migration 021 no longer builds `idx_sticky_one_current`. Left in, each start would try to build it again (and fail once there are two notes).
 - Migration `023_sticky_note_color.sql` (v1.3) adds `color TEXT` the same way: one `ALTER` that fails harmlessly after the first start, then `INSERT OR IGNORE INTO schema_migrations (version, name) VALUES (23, 'sticky_note_color')`. Backup rows never use the column. Older code does not read it, so rolling back to this version or to `4183fd0` needs nothing.
+- Migration `024_sticky_note_kind.sql` (v1.4) adds `kind TEXT NOT NULL DEFAULT 'note'` the same way, so every existing note is a `note`; it records itself as version 24. Older code does not read the column (a note it creates gets the default), so rolling back needs nothing.
 - **Rolling back to a one-note version** is safe only if that version reads the oldest `current` row (`ORDER BY id LIMIT 1`), which is `main`. Commit `7786c04` and earlier do not: with two notes they serve, and save over, the newest one. So deploy that one-line change on the one-note code first, then this section. The other notes are untouched and come back on the next roll forward. While rolled back, the backup list mixes the copies of all notes, so do not use Restore or Delete all there.
 
 ### 13.3 API
@@ -691,9 +697,9 @@ Same credentials, headers and body rules as section 4. All errors are JSON `{"er
 
 | Call | Does |
 |---|---|
-| `GET /api/sticky/notes` | `200 {"notes": [{uid, title, version, updated_at, device, color}]}` (`color` is a string or `null`, present on every entry): the notes not deleted, newest change first, with one `ETag` for the whole list (`304` when nothing changed). The `ETag` is an opaque string: send it back as it came |
-| `GET /api/sticky/notes/{uid}` | One note, as `GET /api/sticky` |
-| `PUT /api/sticky/notes/{uid}` | Save, as `PUT /api/sticky`. The first non-blank save to an unknown uid creates the note, so creating works offline and a retry cannot make a duplicate |
+| `GET /api/sticky/notes` | `200 {"notes": [{uid, title, version, updated_at, device, color, kind}]}` (`color` is a string or `null`, `kind` is `"note"` or `"focus"`; both are present on every entry): the notes not deleted, newest change first, with one `ETag` for the whole list (`304` when nothing changed). The `ETag` is an opaque string: send it back as it came |
+| `GET /api/sticky/notes/{uid}` | One note, as `GET /api/sticky`, with its `kind` |
+| `PUT /api/sticky/notes/{uid}` | Save, as `PUT /api/sticky`, with an optional `kind` that counts only when the save creates the note (v1.4, section 13.8). The first non-blank save to an unknown uid creates the note, so creating works offline and a retry cannot make a duplicate |
 | `PATCH /api/sticky/notes/{uid}` | Set the colour, `{"color": "yellow"}` (v1.3, section 13.7) |
 | `DELETE /api/sticky/notes/{uid}` | Soft delete |
 
@@ -743,6 +749,7 @@ Same credentials, headers and body rules as section 4. All errors are JSON `{"er
 - A **deleted** note's page is read-only, with **Restore** (refused while 20 notes exist) and **Delete forever**.
 - **Delete** sends unsent text first and does nothing if that fails. **Delete** and **Delete forever** remove this browser's draft, so the list cannot send it back.
 - Backup pages keep `/sticky/backups/{id}`; **Delete all** is `POST /sticky/notes/{uid}/backups/delete-all`.
+- A Focus is labelled **Focus** in the list and on its page, which applies its limits (section 13.8). **+ New** makes a Note.
 - The web pages do not show or change the colour (they could later). A colour change does change the list's `ETag`, so an open web list reloads once; harmless.
 
 ### 13.7 Colour per note (v1.3)
@@ -769,4 +776,28 @@ Why: with several notes the colour is how the owner tells them apart, so it is t
 - Last change wins. A **restored** note, an edit and a restore from a backup all keep the colour.
 - Colour is sent after the note exists: a `PATCH` for a note not yet saved is `404`, and the client waits for the list. Taking `color` on the creating `PUT` was considered and left out (it would show blue for up to 30 s on the other computer).
 - Deploy Andy before a desktop app that sends `PATCH`.
+
+### 13.8 Focus notes (v1.4)
+
+There are two kinds of note. A **Note** is what the rest of this spec describes. A **Focus** is a very short task list, one task per line, at most **3 tasks of 30 characters**; the desktop app shows each line as a card with a countdown clock. A done task has a ticked box, `[x]`, at the start of its line (section 8). Andy stores the kind so that every computer and the web page agree; clocks and the app's limit settings stay on each computer.
+
+**API**
+
+- `kind` is `"note"` or `"focus"`, in every list entry and in each note's `GET`. The list's `ETag` covers it.
+- `PUT /api/sticky/notes/{uid}` takes an optional `kind`. It counts **only when this save creates the note** (also one that was deleted forever and is saved again) and is ignored for a note that exists, so the kind cannot change. Missing means `note`.
+- Any other value, `null` included, is `422` and nothing is saved, also for an existing note.
+- `main` is always a `note`: `kind` is ignored there, whatever it holds, on both `/api/sticky` and `/api/sticky/notes/main`.
+- Soft delete, restore, backups and restoring a backup keep the kind.
+- **The server does not apply the limits.** It never cuts or rejects a Focus for its length, so typed or offline text is never lost. The editors apply them.
+- An older desktop app ignores the field and sends none.
+
+**Web page** (`webapp/static/sticky-focus.js`, pure functions so the rules are tested under node). The desktop app copies this file unchanged: `allowed()` and `limit()` take each computer's own limits as an optional last argument, `{tasks, chars}`, defaulting to 3 and 30.
+
+- Shows **Focus** and "Up to 3 tasks of 30 characters each". The text stays plain; ticking and unticking work as in any note.
+- **A task** is a line with something left after its indentation, bullet or number, and checkbox. A line holding only a marker (such as the empty `[ ] ` that Enter adds) is not a task.
+- **Length** is counted after those, in characters: text is normalised to NFC and counted by code point, so an accented Vietnamese letter or a simple emoji counts as 1.
+- Typing past a limit is undone and a paste is cut where the limit is reached. During an IME composition (Vietnamese Telex) nothing is changed until it ends.
+- Text already over a limit (typed with higher limits on a computer) is shown in full and never cut: it can be shortened or ticked, but a long line cannot grow and no task can be added. Undo is not blocked, though after a refused or cut edit the browser may have nothing left to undo.
+- A draft remembers its kind, and both the note page and the list page send it, so text that brings back a note deleted forever keeps its kind.
+- The web page has fixed limits (3 and 30) and no way to make a Focus.
 - Other web actions: `POST /sticky/notes/{uid}/delete`, `/restore`, `/purge` (only for a deleted note).

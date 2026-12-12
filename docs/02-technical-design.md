@@ -1,6 +1,6 @@
 # DeskNotes: Technical Design
 
-**Status:** build steps 1 to 7 done, v0.2.0 released on 2026-12-11 (v0.1.0 working on Windows); tried on a Mac on 2026-12-12 (connect, move and size snapping; the rest of the Mac checks are open); several notes and snapping built (section 15); Focus designed, not built (section 16) · **Last updated:** 2026-12-12
+**Status:** build steps 1 to 7 done, v0.2.0 released on 2026-12-11 (v0.1.0 working on Windows); tried on a Mac on 2026-12-12 (connect, move and size snapping; the rest of the Mac checks are open); several notes and snapping built (section 15); Focus designed, with Andy's part built and the app's not (section 16) · **Last updated:** 2026-12-12
 
 Related: [functional spec](01-functional-spec.md) · [Andy sticky spec](03-andy-spec.md)
 
@@ -309,6 +309,8 @@ $env:HERMES_DATA_DIR="devdata"; $env:WEB_APP_PASSWORD="pw"; $env:WEB_SESSION_SEC
 
 Connect the app to `http://127.0.0.1:8099` with that token. Development never writes to the real note.
 
+Starting `uvicorn` does not run Andy's migrations. A throwaway database made before a newer one needs it run by hand, for Focus `scripts/migrations/024_sticky_note_kind.sql`.
+
 The Rust test against that server (it saves, so it refuses any other host): set `STICKY_TEST_URL` and `STICKY_TEST_TOKEN`, then `cargo test against_a_local_andy -- --ignored` in `src-tauri/`. With the same two variables, `npm test` also runs `tests/andy.test.ts`: two copies of the sync engine sharing one note, with a clash.
 
 ## 10. Versions, build and release
@@ -592,11 +594,11 @@ Size snapping: if the size changed, the movement of each outer edge goes to the 
 
 ## 16. Focus
 
-**Not built.** The behaviour is in [functional spec section 14](01-functional-spec.md#14-focus). The sync rules and `sticky-list.js` do not change.
+**The app's part is not built.** The behaviour is in [functional spec section 14](01-functional-spec.md#14-focus); the server is [Andy spec 13.8](03-andy-spec.md#138-focus-notes-v14), built and deployed (tried against a local copy only). The sync rules and `sticky-list.js` do not change.
 
 ### 16.1 The kind of a note
 
-- Andy keeps `kind` (`note` or `focus`) for each note. It is set by the save that creates the note and is ignored after that.
+- Andy keeps `kind` (`note` or `focus`) for each note. It is set by the save that creates the note (also one that brings back a note deleted forever) and is ignored after that. Any other value, `null` included, is `422` and nothing is saved. The main note is always a `note`. Delete, restore and backups keep the kind.
 - The app sends `kind` with every save, so a note made offline arrives with the right kind. It reads `kind` from the list and from a note; a missing one means `note`.
 - The kind is also kept in `settings.json`, so a window knows it before Andy has answered, and offline.
 
@@ -622,9 +624,11 @@ The dots are about 1.2 px in radius, scattered unevenly in one 120 px tile that 
 
 ### 16.3 Limits
 
-- `focus.ts` counts tasks and the length of a line without its marker, as pure functions.
-- The editor refuses typing past a limit and cuts a paste there. During an IME composition (Vietnamese Telex) nothing is changed; the check runs when it ends.
-- Text from disk or from Andy is never cut.
+- Counting and limiting come from `public/sticky-focus.js`, copied unchanged from Andy, so the app and the iPhone page count the same. Like `sticky-list.js` it is loaded by a script tag, not imported. It sets `window.StickyFocus`; fix a rule in Andy, then copy again.
+- A task is a line with something left after its indentation, bullet or number (which needs a space after it) and checkbox (which needs a space or the end of the line). Length is what is left, normalised to NFC and counted by code point, trailing spaces included.
+- `allowed(before, after, limits)` and `limit(before, after, caret, limits)` take this computer's limits as `{tasks, chars}`; without them they use 3 and 30.
+- After each edit the editor calls `limit`, which undoes typing past a limit and cuts a paste there. It does not during an IME composition (Vietnamese Telex), where the check runs when the composition ends, nor for undo and redo.
+- Text from disk or from Andy is never cut. Text already over a limit can be shortened or ticked; a long line cannot grow and no task can be added.
 
 ### 16.4 Local data
 
@@ -641,9 +645,9 @@ The dots are about 1.2 px in radius, scattered unevenly in one 120 px tile that 
 
 ### 16.6 Testing
 
-- vitest: lines to tasks, done and not done, the limits, matching a clock to an edited text, the time left.
+- vitest: lines to tasks (the same lines `taskLengths` counts), done and not done, the limits with each setting, matching a clock to an edited text, the time left.
 - `cargo test`: `settings.json` with and without the new fields, `kind` in the list and in a save, one running clock, a clock that ended while the app was closed.
-- A local Andy that stores `kind`.
+- A local Andy that stores `kind` (section 9).
 
 ### 16.7 Build order
 
@@ -652,7 +656,7 @@ Each step is its own pull request.
 | Step | What | Done when |
 |---|---|---|
 | F0 (done) | The shorter tray menu, **Open backups** in Settings. Needs no Andy change | Show all, New note, All notes and Quit work |
-| F1 | Andy stores `kind` (Andy repo) | The list returns it |
+| F1 (done) | Andy stores `kind`, and its web page applies the limits (Andy repo) | The list returns it |
 | F2 | **New note** / **New focus** (tray too), editing with limits, showing view | A Focus can be made, typed and shown as cards on both computers |
 | F3 | Clock: start, pause, one at a time, on top while running | The clock items of checklist 14.8 |
 | F4 | Done and run again | Ticks reach the iPhone and come back |
