@@ -1,5 +1,29 @@
 # TODO for the Windows Claude session
 
+## Result (Windows, 2026-12-12, later)
+
+**Show all: reviewed, good.** PR open, not merged yet (the owner merges):
+https://github.com/tuangatech/desk-notes/pull/5. I merged `main` into `fix/show-all-focus` to clear a
+`CHANGELOG.md` conflict, and dropped "(on a Mac it stayed hidden)": Windows had the same fault. With
+another program focused, a second start and a tray click brought no unpinned note up without the fix
+(0 of 6), and did with it (10 of 10). The tray click was the tray's message posted to the app, not a
+real mouse click. Which note ends with the keyboard varies, as the window order is not fixed.
+
+**Places after Quit: kept on Windows.** Two notes moved and resized, the app quit the way the tray
+does it, started again: both at the same place and size. One screen at 150 % only. So look for a
+Mac cause; nothing was changed here.
+
+**New on `main` (`c94e3a9`), please try on the Mac:**
+
+- All notes is now white cards with the time of the last save, titled DeskNotes; the main note's card
+  is labelled **Main**.
+- **Delete from All notes did nothing on the Mac** (your "old version" too): it asked with
+  `window.confirm`, which `wry` does not implement on macOS, and on Windows the pop-up was cut off.
+  It now asks inside the card. Try: **x**, **Cancel**, Escape, delete an open note and a closed one,
+  and one while offline ("Can't delete while offline"). Do not use `window.confirm` or `alert`.
+- Your document updates of 2026-12-12 are kept. I added that the keychain works on the Mac, and a few
+  "never run on a Mac" lines that were left.
+
 ## Result (Windows, 2026-12-12)
 
 Items 3 and 4 are merged; nothing is waiting for review. Run `git pull` on `main`.
