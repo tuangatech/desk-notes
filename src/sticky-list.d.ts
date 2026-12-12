@@ -17,6 +17,10 @@ declare global {
         selEnd: number,
         outdent: boolean,
       ): null | { unchanged: true } | (ListEdit & { selStart: number; selEnd: number });
+      /** Where the "[" of each checkbox is. */
+      boxes(text: string): number[];
+      /** The tick or untick of the box on the line at `pos`; null when it has none. */
+      toggleAction(text: string, pos: number): ListEdit | null;
     };
   }
 }

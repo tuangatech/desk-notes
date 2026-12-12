@@ -30,7 +30,7 @@ One plain-text note, always at hand on the owner's Windows laptop, Mac and iPhon
 **Implemented:**
 
 - A small frameless note window, always on top (pin on or off), with a tray / menu-bar icon.
-- Plain-text editing with list helpers (bullets, numbers, Tab), and adjustable text size.
+- Plain-text editing with list helpers (bullets, numbers, checkboxes, Tab), and adjustable text size.
 - Autosave, sync with Andy about every 30 seconds, offline use, and a conflict notice with backups.
 - Several notes, each in its own window, up to 20, with an **All notes** window to list, open and delete them ([section 13](#13-multiple-notes)).
 - Note colours, including a dark one (charcoal), shared between computers through Andy.
@@ -41,7 +41,7 @@ One plain-text note, always at hand on the owner's Windows laptop, Mac and iPhon
 
 **Next:** try the rest of the app, and the installer, on a Mac.
 
-**Later, only if wanted:** opacity, automatic three-way merge, tickable `[ ]` checkboxes.
+**Later, only if wanted:** opacity, automatic three-way merge, ticking a checkbox on the web page.
 
 **Not planned:** a title field, markdown or rich text, real-time push, history browsing in the app, a native iOS app.
 
@@ -115,6 +115,7 @@ Settings shows the version and a **Releases** link, which opens the repository's
 | E1 | Plain text only. Any Unicode, including emoji and Vietnamese |
 | E2 | Lists continue on Enter, end on an empty item, and indent with Tab / Shift+Tab, with the same rules as the web page ([section 8](03-andy-spec.md)) |
 | E3 | Vietnamese Telex and other input methods are not disturbed |
+| E7 | Checkboxes: a line that starts with `[ ]` or `[x]` (alone, or after a bullet or number) can be ticked and unticked with a click on the box, or Ctrl (Cmd on Mac) with Enter. The note stays plain text: ticking writes `x` between the brackets. The cursor does not move, undo takes a tick back, and nothing is ticked in a note that cannot be edited |
 | E4 | Undo works step by step, including after a list helper |
 | E5 | Limit of 100 000 characters. Over it, the app says so and keeps the text on the laptop |
 | E6 | Text size: Ctrl (Cmd on Mac) with + or − changes it, 0 resets it. From 10 to 28 px, default 14, remembered on each laptop |
@@ -222,6 +223,7 @@ To be run on both Windows and Mac.
 - [ ] A newer version installed over an older one keeps the note, the token and the settings.
 - [ ] The token is found in the keychain and in no file or log.
 - [ ] Bullets, numbering and Tab behave like the web page; Vietnamese Telex types correctly.
+- [ ] A click on `[ ]` ticks it and a second click unticks it, also in a long, scrolled note and after changing the text size; Enter after a checkbox line starts an unticked one.
 
 ## 12. Decisions
 

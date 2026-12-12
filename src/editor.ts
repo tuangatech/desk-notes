@@ -1,5 +1,5 @@
-// The list keys: a port of the handler on Andy's `/sticky` page. The rules are in
-// public/sticky-list.js, which index.html loads before this.
+// The list keys: a port of the handler on Andy's `/sticky` page, and ticking a
+// checkbox. The rules are in public/sticky-list.js, which index.html loads before this.
 
 /** Replaces the selection through the browser, so that undo still works. */
 function replaceSelection(editor: HTMLTextAreaElement, text: string): void {
@@ -35,13 +35,33 @@ function enter(editor: HTMLTextAreaElement, event: KeyboardEvent): void {
   replaceSelection(editor, edit.insert);
 }
 
+/** Ticks or unticks the checkbox on the line at `pos`, if it has one. The cursor stays put. */
+export function tick(editor: HTMLTextAreaElement, pos: number): boolean {
+  if (editor.readOnly) return false;
+  const edit = window.StickyList.toggleAction(editor.value, pos);
+  if (!edit) return false;
+  const { selectionStart, selectionEnd, selectionDirection, scrollTop } = editor;
+  editor.setSelectionRange(edit.from, edit.to);
+  replaceSelection(editor, edit.insert);
+  editor.setSelectionRange(selectionStart, selectionEnd, selectionDirection);
+  editor.scrollTop = scrollTop;
+  return true;
+}
+
 export function listKeys(editor: HTMLTextAreaElement): void {
   editor.addEventListener("keydown", (event) => {
     // `setRangeText` would change a read-only note.
     if (editor.readOnly) return;
-    if (event.ctrlKey || event.metaKey || event.altKey) return;
     // Vietnamese Telex and other input methods use these keys while composing.
     if (event.isComposing || event.keyCode === 229) return;
+    if (event.altKey) return;
+    if (event.ctrlKey || event.metaKey) {
+      // Ctrl/Cmd+Enter ticks the box on the cursor's line.
+      if (event.key === "Enter" && !event.shiftKey && tick(editor, editor.selectionStart)) {
+        event.preventDefault();
+      }
+      return;
+    }
     if (event.key === "Tab") indent(editor, event);
     else if (event.key === "Enter") enter(editor, event);
   });

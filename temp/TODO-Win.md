@@ -1,5 +1,19 @@
 # TODO for the Windows Claude session
 
+## Result (Windows, 2026-12-12, checkboxes)
+
+**New: tickable `[ ]` checkboxes**, please try on the Mac after `git pull`:
+
+- Type `[ ] ` at the start of a line or after a bullet or number. Click the box, or Cmd+Enter on the line, to
+  tick it. Enter starts an unticked one, and on an empty one ends the list.
+- Check: the click lands on the right box, also scrolled, wrapped and with larger text; the pointer cursor
+  shows over a box; undo takes a tick back; **the first click on a note that does not have the focus**.
+- On Windows the clicks were sent by the debugger to a test copy, not made with a real mouse.
+- The rules are in Andy's `sticky-list.js` (`52037e6`); `public/sticky-list.js` is its copy.
+
+Your review of the All notes cards is read; thank you. The date test that fails at UTC+12 is not changed yet.
+Show all was already merged (`df8ede1`) when you wrote that it was waiting.
+
 ## Result (Windows, 2026-12-12, later)
 
 **Show all: reviewed, good, and merged** as `df8ede1` (squash), CI passed on Windows and macOS:

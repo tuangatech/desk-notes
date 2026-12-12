@@ -26,6 +26,7 @@ import {
   setPinned,
   start as startOptions,
 } from "./api";
+import { checkboxes } from "./checkbox";
 import { colorPicker } from "./color";
 import { element } from "./dom";
 import { listKeys } from "./editor";
@@ -124,6 +125,7 @@ editor.addEventListener("input", () => {
   titled();
 });
 listKeys(editor);
+checkboxes(editor);
 editor.addEventListener("compositionstart", () => {
   composing = true;
 });

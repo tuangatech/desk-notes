@@ -257,13 +257,14 @@ The rules live in `webapp/static/sticky-list.js` as pure functions (no DOM), so 
 
 - **Lists continue.** Pressing Enter on a line that starts with optional indentation (spaces or tabs), then a marker, then a space, starts the next line with the same indentation and the next marker. Markers: `-`, `*`, `•` (repeated) and a number of 1 to 3 digits followed by `.` or `)` (counted up). `- milk` becomes `- milk` + `- `; ` - milk` becomes ` - milk` + ` - `; `1. milk` becomes `1. milk` + `2. `; `9. x` continues as `10. `.
 - **Enter on an empty item ends the list** (the marker is removed), so you are never trapped in a list.
+- **Checkboxes.** `[ ]` or `[x]` followed by a space is a list marker too, alone or after a bullet or number (`- [ ] milk`). Enter starts the next line with an unticked box. A box is ticked only at the start of a line or after its marker: ticking swaps the space between the brackets for `x`, so the note stays plain text. The desktop app ticks on a click on the box, or `Ctrl`/`Cmd`+`Enter` on its line; the page does not tick yet.
 - **Not lists:** `-5 degrees`, `---`, `1.5 liters`, `2024. Plan` (no space after the marker, or a year of 4 digits), plain text, and a caret inside or before the marker; those keep the normal newline. With the caret in the middle of an item, the rest of the text moves to the new item.
 - **Numbers are not renumbered.** Enter in the middle of `1. a` / `2. b` gives `1. a` / `2. ` / `2. b`; the owner fixes the duplicate. An indented sub-list continues the count instead of restarting at 1.
 - **Tab / Shift+Tab** (desktop keyboards; phones have no Tab key) indent or outdent by two spaces, only when the first selected line is a list line; the key then applies to every line the selection touches (blank lines are skipped, and a selection that ends right after a line break leaves the next line alone). Shift+Tab also removes one tab character. On any other line Tab keeps its normal job of moving focus, so keyboard users are never trapped in the textarea.
 - Shift+Enter, Ctrl/Alt/Cmd+Enter or Tab, a text selection on Enter, and an IME composition (Vietnamese Telex and similar) keep the plain key behaviour.
 - The edit goes through `document.execCommand('insertText')`, so the browser's undo (Ctrl+Z) still works step by step; `setRangeText` is the fallback.
 
-Ideas not built yet: `[ ]` checkboxes you can tick, renumbering after an insert, a Copy-all button.
+Ideas not built yet: tapping a checkbox to tick it on the page, renumbering after an insert, a Copy-all button.
 
 ### Emoji and other characters
 
