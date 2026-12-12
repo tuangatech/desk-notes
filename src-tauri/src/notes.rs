@@ -9,6 +9,34 @@ pub const MAIN: &str = "main";
 /// How many notes Andy allows that are not deleted.
 pub const MAX_NOTES: usize = 20;
 
+/// What a note is (functional spec 14): chosen when it is made, and never changed.
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Kind {
+    #[default]
+    Note,
+    /// A very short task list.
+    Focus,
+}
+
+impl Kind {
+    /// The name Andy uses.
+    pub fn name(self) -> &'static str {
+        match self {
+            Kind::Note => "note",
+            Kind::Focus => "focus",
+        }
+    }
+
+    /// A missing name, or one this version does not have, is a note.
+    pub fn named(name: Option<&str>) -> Kind {
+        match name {
+            Some("focus") => Kind::Focus,
+            _ => Kind::Note,
+        }
+    }
+}
+
 /// A note's public id, as Andy takes it: 1 to 36 of lowercase letters, digits and dashes. It
 /// is lowercase only because Windows and macOS do not tell `Main` from `main` in file names.
 pub fn is_uid(text: &str) -> bool {
@@ -124,6 +152,16 @@ mod tests {
         Shade {
             name: Some(name.to_owned()),
             pending,
+        }
+    }
+
+    #[test]
+    fn a_kind_goes_by_andys_name_and_anything_else_is_a_note() {
+        for kind in [Kind::Note, Kind::Focus] {
+            assert_eq!(Kind::named(Some(kind.name())), kind);
+        }
+        for name in [None, Some("Focus"), Some("list"), Some("")] {
+            assert_eq!(Kind::named(name), Kind::Note, "{name:?}");
         }
     }
 

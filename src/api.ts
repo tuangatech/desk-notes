@@ -8,15 +8,17 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
 
 import type { Files } from "./buffer";
+import type { Kind } from "./focus";
 import type { ApiResult, ListRound } from "./reply";
 import type { Server } from "./session";
 
 /** What a note window needs to draw itself, from Rust. */
-export type NoteView = { color: string; pinned: boolean; font_size: number };
+export type NoteView = { kind: Kind; color: string; pinned: boolean; font_size: number };
 
 /** A row of the All notes window. */
 export type Row = {
   uid: string;
+  kind: Kind;
   title: string;
   color: string;
   /** Text that has not reached Andy. */
@@ -50,7 +52,9 @@ export const noteState = (): Promise<NoteView> => invoke<NoteView>("note_state")
 export const setPinned = (pinned: boolean): Promise<void> => invoke("set_pinned", { pinned });
 export const setColor = (color: string): Promise<void> => invoke("set_color", { color });
 export const setFontSize = (size: number): Promise<void> => invoke("set_font_size", { size });
-export const newNote = (): Promise<string> => invoke<string>("new_note_command");
+/** `focus` counts from All notes only: a note window makes a note of its own kind. */
+export const newNote = (focus = false): Promise<string> =>
+  invoke<string>("new_note_command", { focus });
 export const openNote = (uid: string): Promise<void> => invoke("open_note_command", { uid });
 export const openAllNotes = (): Promise<void> => invoke("open_all_notes");
 export const releaseNote = (): Promise<void> => invoke("release_note");

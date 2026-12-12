@@ -89,6 +89,49 @@
   --disabled-ink: #767676;
 }
 
+/* A Focus has a lighter paper of its color, with dots. The papers are in color.rs too. */
+.row[data-kind="focus"],
+:root[data-kind="focus"] {
+  --paper: #e8f5ff;
+  --dots: #9ecbf2;
+}
+
+.row[data-kind="focus"][data-color="yellow"],
+:root[data-kind="focus"][data-color="yellow"] {
+  --paper: #fffbe0;
+  --dots: #ecd65c;
+}
+
+.row[data-kind="focus"][data-color="green"],
+:root[data-kind="focus"][data-color="green"] {
+  --paper: #eefaea;
+  --dots: #a3d395;
+}
+
+.row[data-kind="focus"][data-color="pink"],
+:root[data-kind="focus"][data-color="pink"] {
+  --paper: #fff0f7;
+  --dots: #f2a8cf;
+}
+
+.row[data-kind="focus"][data-color="purple"],
+:root[data-kind="focus"][data-color="purple"] {
+  --paper: #f7f1ff;
+  --dots: #c8aef2;
+}
+
+.row[data-kind="focus"][data-color="gray"],
+:root[data-kind="focus"][data-color="gray"] {
+  --paper: #f7f7f7;
+  --dots: #c4c4c4;
+}
+
+.row[data-kind="focus"][data-color="charcoal"],
+:root[data-kind="focus"][data-color="charcoal"] {
+  --paper: #4a4a4a;
+  --dots: #6e6e6e;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -188,8 +231,9 @@ svg {
   stroke-linejoin: round;
 }
 
-/* The menu lies over the note, so the text does not move. */
-#palette {
+/* The menus lie over the page, so nothing under them moves. */
+#palette,
+#add-menu {
   position: absolute;
   z-index: 1;
   top: 100%;
@@ -210,6 +254,10 @@ svg {
   height: auto;
   border-radius: 0;
   color: #1f2d3d;
+}
+
+#add-menu button:hover {
+  background: var(--paper-edge);
 }
 
 .menu-row {
@@ -640,6 +688,89 @@ textarea::placeholder {
 #status.link {
   cursor: pointer;
   text-decoration: underline;
+}
+
+/* A Focus. The dots are one tile, used as a stencil, so that it serves every color. */
+:root[data-kind="focus"] #note-page,
+.row[data-kind="focus"] {
+  position: relative;
+  isolation: isolate;
+}
+
+:root[data-kind="focus"] #note-page::before,
+.row[data-kind="focus"]::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: var(--dots);
+  mask: url("/focus-dots.svg") repeat;
+}
+
+/* The showing view: one card for each task. */
+#cards {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  margin: 0;
+  padding: 10px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.task {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--paper-edge);
+  border-radius: 8px;
+  background: var(--field);
+  font-size: var(--note-size, 14px);
+  line-height: 1.45;
+}
+
+.task span {
+  flex: 1;
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.task svg {
+  flex: none;
+  color: var(--ok);
+  stroke-width: 2;
+}
+
+.task.done {
+  color: var(--disabled-ink);
+}
+
+#cards .none {
+  margin: 8px 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+/* The editing view: the length of the cursor's line and the number of tasks. */
+#limits {
+  display: flex;
+  justify-content: space-between;
+  flex: none;
+  margin: 0;
+  padding: 2px 10px 4px;
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+
+#limits .over {
+  color: var(--bad);
 }
 
 /* The All notes window: each note is a small note of its own. */
