@@ -230,7 +230,7 @@ pub fn kind_of(app: &AppHandle, uid: &str) -> Kind {
 
 /// Keeps the listed kind of each note that has settings here. Andy has the last word: a note
 /// whose kind was not known when its window opened is redrawn. No settings are made for a
-/// note that has none, so that one made elsewhere does not get a window by itself.
+/// note that has none: until it has some, `kind_of` takes the kind from the list.
 fn take_kinds(app: &AppHandle, entries: &[Entry]) {
     let store = settings::store(app);
     for entry in entries {

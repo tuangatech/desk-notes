@@ -447,10 +447,13 @@ mod tests {
         // A listed note that was never opened here, with a colour picked on another computer.
         settings.change("a-1", |note| note.color = Some("pink".into()));
         assert!(!settings.note("a-1").open);
+        // It is a Focus: the listed kind goes on the entry just made.
+        settings.change("a-1", |note| note.kind = Kind::Focus);
         // Nor at the next start.
         let saved = parse(&to_json(&settings)).unwrap();
         assert!(!saved.note("a-1").open);
         assert_eq!(saved.note("a-1").color.as_deref(), Some("pink"));
+        assert_eq!(saved.note("a-1").kind, Kind::Focus);
         // A note opened here comes back, also after its colour changes.
         settings.change("a-2", |note| note.open = true);
         settings.change("a-2", |note| note.color = Some("green".into()));
