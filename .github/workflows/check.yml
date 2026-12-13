@@ -1,12 +1,12 @@
 # Builds and tests on both systems the app ships for. Releases are a separate workflow.
+# Pull requests do not run it, to save the account's included minutes. Run it by hand on a
+# branch with Actions > Check > Run workflow.
 name: Check
 
 on:
   push:
     branches: [main]
     # Mac minutes are costly on a private repo, so changes to text alone are skipped.
-    paths-ignore: ["**.md", "docs/**", "design/**"]
-  pull_request:
     paths-ignore: ["**.md", "docs/**", "design/**"]
   workflow_dispatch:
 
