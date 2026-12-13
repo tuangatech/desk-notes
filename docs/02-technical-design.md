@@ -356,7 +356,7 @@ The first release, v0.1.0, had nothing to bump and was tagged by hand. v0.2.0 (t
 ### 10.3 Build
 
 - Source in the private repo `tuangatech/desk-notes`.
-- `check.yml` runs on each push to `main` and on pull requests, on a Windows and a macOS runner: UI type check and build, `rustfmt`, `clippy` and the tests. It makes no installers and uses no secrets. Changes to text and design files alone are skipped, as macOS minutes are costly on a private repo.
+- `check.yml` runs on each push to `main`, and by hand on any branch (`workflow_dispatch`), on a Windows and a macOS runner: UI type check and build, `rustfmt`, `clippy` and the tests. It makes no installers and uses no secrets. Changes to text and design files alone are skipped, as macOS minutes are costly on a private repo. For the same reason pull requests do not run it: run the tests locally before a merge.
 - `release.yml` (`tauri-apps/tauri-action`) runs on `v*` tags, with two runners, one after the other so that both add to the same release:
   - Windows: NSIS `-setup.exe`, installed per user (no administrator rights needed).
   - macOS: a universal `.dmg` (Apple Silicon and Intel), ad-hoc signed (`bundle.macOS.signingIdentity: "-"`).
