@@ -119,6 +119,7 @@ Settings shows the version and a **Releases** link, which opens the repository's
 | E3 | Vietnamese Telex and other input methods are not disturbed |
 | E7 | Checkboxes: a line that starts with `[ ]` or `[x]` (alone, or after a bullet or number) can be ticked and unticked with a click on the box, or Ctrl (Cmd on Mac) with Enter. The note stays plain text: ticking writes `x` between the brackets. The cursor does not move, undo takes a tick back, and nothing is ticked in a note that cannot be edited |
 | E4 | Undo works step by step, including after a list helper |
+| E8 | The first line of a Note is its heading: bold, and 6 px bigger than the rest, on every row it wraps to. It is a look, not a mark in the text: the note stays one plain text, which is selected, copied, undone and saved as before, and whichever line is first has the heading. A Focus has none. The web page on the iPhone shows plain text |
 | E5 | Limit of 100 000 characters. Over it, the app says so and keeps the text on the laptop |
 | E6 | Text size: Ctrl (Cmd on Mac) with + or − changes it, 0 resets it. From 10 to 28 px, default 14, remembered on each laptop |
 
@@ -226,7 +227,8 @@ To be run on both Windows and Mac.
 - [ ] **Open backups**, at the bottom of Settings, opens the page in the browser.
 - [ ] A newer version installed over an older one keeps the note, the token and the settings.
 - [ ] The token is found in the keychain and in no file or log.
-- [ ] Bullets, numbering and Tab behave like the web page; Vietnamese Telex types correctly.
+- [ ] Bullets, numbering and Tab behave like the web page; Vietnamese Telex types correctly, in the first line too.
+- [ ] The first line of a Note is a heading; a line put above it takes the heading over.
 - [ ] A click on `[ ]` ticks it and a second click unticks it, also in a long, scrolled note and after changing the text size; Enter after a checkbox line starts an unticked one.
 
 ## 12. Decisions
@@ -262,7 +264,7 @@ Sections 1 to 12 describe the app with one note. This section says what changes.
 
 ### 13.2 Note window
 
-The header has **+**, **⋯**, **pin** and **−** on the right. It has no title and no gear. The buttons show only on the window in use (focused, or under the pointer); a pinned note keeps a faint pin otherwise. The window's name in the taskbar and Alt+Tab is the note's first line, or "New note" while it is empty.
+The header has **+**, **⋯**, **pin** and **−** on the right. It has no title and no gear. The first line of a Note is its heading (E8). The buttons show only on the window in use (focused, or under the pointer); a pinned note keeps a faint pin otherwise. The window's name in the taskbar and Alt+Tab is the note's first line, or "New note" while it is empty.
 
 | Control | Does |
 |---|---|

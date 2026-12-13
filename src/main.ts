@@ -31,18 +31,25 @@ import {
   start as startOptions,
   writeClocks,
 } from "./api";
-import { checkboxes } from "./checkbox";
+import { checkboxes, textareaBoxes } from "./checkbox";
 import { colorPicker } from "./color";
 import { element } from "./dom";
-import { listKeys } from "./editor";
+import { listKeys, type TextBox } from "./editor";
 import { focusView, type Kind } from "./focus";
+import { noteEditor } from "./note-editor";
 import { options } from "./options";
 import { isColor } from "./preferences";
 import { movedCursor } from "./reply";
 import { Session } from "./session";
 import { isRoutine } from "./sync";
 
-const editor = element<HTMLTextAreaElement>("#note");
+// A Note is typed in CodeMirror, which gives its first line a heading; a Focus in a textarea.
+const plain = element<HTMLTextAreaElement>("#note");
+const richHost = element("#rich");
+const rich = noteEditor(richHost, element<HTMLStyleElement>("#editor-style").nonce ?? "");
+/** The box in use, which holds the note. */
+let editor: TextBox = startOptions().kind === "focus" ? plain : rich.box;
+richHost.hidden = editor !== rich.box;
 const status = element("#status");
 const window_ = getCurrentWindow();
 const uid = noteUid();
@@ -100,8 +107,10 @@ const session = new Session(
     composing: () => composing,
     setEditable: (editable) => {
       const changed = editor.readOnly === editable;
-      editor.readOnly = !editable;
-      editor.placeholder = editable ? "Type your note" : "";
+      for (const box of [plain, rich.box]) {
+        box.readOnly = !editable;
+        box.placeholder = editable ? "Type your note" : "";
+      }
       if (changed) focus.editableChanged();
     },
     status: (message) => {
@@ -123,7 +132,7 @@ const colors = colorPicker(
 );
 
 // Before the listener that saves: what a Focus cuts off is not saved.
-const focus = focusView(editor, colors.isOpen, (clocks) => void writeClocks(clocks).catch(say));
+const focus = focusView(plain, colors.isOpen, (clocks) => void writeClocks(clocks).catch(say));
 const deleteRow = element("#delete-row");
 const confirmRow = element("#confirm-row");
 if (uid === "main") deleteRow.hidden = true;
@@ -138,18 +147,21 @@ async function deleteThisNote(): Promise<void> {
   await noteDeleted();
 }
 
-editor.addEventListener("input", () => {
-  session.edit();
-  titled();
-});
-listKeys(editor);
-checkboxes(editor);
-editor.addEventListener("compositionstart", () => {
-  composing = true;
-});
-editor.addEventListener("compositionend", () => {
-  composing = false;
-});
+for (const box of [plain, rich.box]) {
+  box.addEventListener("input", () => {
+    session.edit();
+    titled();
+  });
+  listKeys(box);
+  box.addEventListener("compositionstart", () => {
+    composing = true;
+  });
+  box.addEventListener("compositionend", () => {
+    composing = false;
+  });
+}
+checkboxes(plain, textareaBoxes(plain), plain);
+checkboxes(rich.box, rich.boxAt, rich.surface);
 status.addEventListener("click", () => {
   const backup = session.dismissNotice();
   if (backup !== null) void openWeb(backup).catch(() => {});
@@ -206,8 +218,15 @@ window.addEventListener("blur", () => {
 window.addEventListener("online", () => session.wake());
 
 function show(view: { kind: Kind; color: string; pinned: boolean; font_size: number }): void {
+  const next: TextBox = view.kind === "focus" ? plain : rich.box;
+  if (next !== editor) {
+    next.value = editor.value;
+    editor = next;
+  }
+  richHost.hidden = editor !== rich.box;
   focus.show(view.kind);
   extras.show(view);
+  rich.measure();
   colors.show(isColor(view.color) ? view.color : "blue");
 }
 
@@ -217,7 +236,10 @@ async function start(): Promise<void> {
     void session.quit().finally(() => void flushed());
   });
   await onNoteState(show);
-  await onFontSize((size) => extras.size(size));
+  await onFontSize((size) => {
+    extras.size(size);
+    rich.measure();
+  });
   await onList((round) => session.listed(round));
   await onClocks((clocks) => focus.clocks(clocks));
   await onFocusSettings((chosen) => focus.settings(chosen));

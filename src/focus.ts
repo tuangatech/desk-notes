@@ -220,7 +220,8 @@ export function focusView(
   function draw(): void {
     const showing = focus && !editing;
     const writing = focus && editing;
-    editor.hidden = showing;
+    // A Note has its own box.
+    editor.hidden = !writing;
     cards.hidden = !showing;
     editButton.hidden = !showing;
     doneButton.hidden = !writing;

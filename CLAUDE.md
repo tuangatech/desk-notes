@@ -29,7 +29,8 @@ For the desktop app, 02 wins over section 12 of 03.
 - `sync.ts` has no DOM or Tauri imports. Drop a poll reply that a save has overtaken; polled text never replaces unsent typing.
 - The editor is read only until a connection is set up and its note has arrived. Offline or a rejected token stays editable.
 - `public/sticky-list.js` and `public/sticky-focus.js` are copied unchanged from Andy. Fix list or limit behaviour there, then copy again. They are loaded by script tags: do not import them.
-- The note is plain text: only `textarea` / `textContent`, never HTML. No remote code.
+- The note is plain text: a `textarea` (Focus), CodeMirror (Note) or `textContent`, never HTML. No remote code.
+- A Note is typed in CodeMirror (`src/note-editor.ts`), which gives the first line its heading size. Its commands do not all look at read only: check any new key binding.
 - App icon: `design/app-icon.svg` (Windows), `design/app-icon-mac.png` (macOS padding).
 - No updater in the app: a version tag publishes installers in this private repo, and the owner runs them by hand.
 - Several notes, one window each (functional spec section 13, technical design section 15): built after 0.2.0, not released; snapping (15.1, N7) is checked on Windows and, by hand, on a Mac. Andy's side is built and live (spec v1.3: section 13, with a shared colour per note in 13.7; v1.4 adds the Focus kind, 13.8).

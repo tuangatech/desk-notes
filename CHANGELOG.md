@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The first line of a note is a heading, bold and bigger, as in Notes on a Mac. The text itself is unchanged.
 - **Focus**, a second kind of note for a very short task list: **New focus** in the tray and in All notes, at most 3 tasks of 30 characters, on dotted paper. The task with the clock stands at the top with a large dial and bigger text, the others are a list under it. **+** in a Focus makes another Focus. Needs Andy v1.4.
 - Each task of a Focus has a countdown clock of 20 minutes: press play, click the clock to pause. One clock runs at a time, its window stays on top, and at zero the task is marked done. Click the checkmark of a done task to run it again.
 - **Settings** has three choices for Focus: task time (10 to 30 minutes), characters in a task (20 to 40) and tasks in a Focus (3 to 5).
