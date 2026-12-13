@@ -1,9 +1,13 @@
 # Builds and tests on both systems the app ships for. Releases are a separate workflow.
-# Nothing runs it automatically, to save the account's included Actions usage. Run it by hand
-# with Actions > Check > Run workflow, or `gh workflow run check.yml --ref <branch>`.
 name: Check
 
 on:
+  push:
+    branches: [main]
+    # Changes to text alone are skipped.
+    paths-ignore: ["**.md", "docs/**", "design/**"]
+  pull_request:
+    paths-ignore: ["**.md", "docs/**", "design/**"]
   workflow_dispatch:
 
 permissions:

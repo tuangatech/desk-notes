@@ -105,7 +105,7 @@ desk-notes/
 │   ├── src/               main.rs, lib.rs, window.rs, tray.rs, api.rs, secrets.rs, state.rs, web.rs, color.rs, clocks.rs
 │   └── icons/
 ├── tests/                 sync, session, buffer, preferences and andy tests; sticky-list.test.ts, focus.test.ts, clock.test.ts
-└── .github/workflows/     check.yml (by hand), release.yml (tags)
+└── .github/workflows/     check.yml (pushes, pull requests), release.yml (tags)
 ```
 
 ## 4. Rust side
@@ -355,12 +355,12 @@ The first release, v0.1.0, had nothing to bump and was tagged by hand. v0.2.0 (t
 
 ### 10.3 Build
 
-- Source in the private repo `tuangatech/desk-notes`.
-- `check.yml` runs only by hand, on any branch (`workflow_dispatch`), on a Windows and a macOS runner: UI type check and build, `rustfmt`, `clippy` and the tests. It makes no installers and uses no secrets. No push or pull request starts it, as macOS minutes are costly on a private repo: run the tests locally before a merge.
+- Source in the public repo `tuangatech/desk-notes`.
+- `check.yml` runs on each push to `main` and on pull requests (and by hand, `workflow_dispatch`), on a Windows and a macOS runner: UI type check and build, `rustfmt`, `clippy` and the tests. It makes no installers and uses no secrets. Changes to text and design files alone are skipped. Standard runners cost nothing on a public repo.
 - `release.yml` (`tauri-apps/tauri-action`) runs on `v*` tags, with two runners, one after the other so that both add to the same release:
   - Windows: NSIS `-setup.exe`, installed per user (no administrator rights needed).
   - macOS: a universal `.dmg` (Apple Silicon and Intel), ad-hoc signed (`bundle.macOS.signingIdentity: "-"`).
-- The releases are in the source repository, which is private. The workflow needs no secrets of its own, and its third-party actions are pinned to a commit, as it can write to the repository.
+- The releases are in the source repository, so anyone can download them. The workflow needs no secrets of its own, and its third-party actions are pinned to a commit, as it can write to the repository.
 - Users install neither Node nor Rust: the app is a compiled program. It uses the system web view (WebView2 on Windows, which Windows 11 includes and the installer fetches if missing; WebKit on macOS).
 - No paid certificates. Each system warns on first open; the steps are in the [README](../README.md).
 
@@ -394,7 +394,7 @@ The steps for multiple notes, which come after step 7, are in section 15.9.
 | `sticky-list.js` copied unchanged, not converted to TypeScript | Avoids the two copies drifting |
 | `connect` tests before saving; separate `sticky_get` / `sticky_put` | A bad token is never stored; simpler checks |
 | Text size in version 1 | Wanted by the owner |
-| No updater in the app | One user and rare releases. The app could not read a private repository without carrying a token, and the owner wants no second repository |
+| No updater in the app | One user and rare releases: the owner runs the new installer by hand |
 | Windows virtual desktops not covered | Tauri does not support it there |
 | macOS first open uses **Open Anyway** in System Settings | Apple's current instructions; the older right-click method is not listed |
 
