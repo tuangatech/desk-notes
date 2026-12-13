@@ -47,8 +47,8 @@
             <path d="M3.5 8h.01M8 8h.01M12.5 8h.01" />
           </svg>
         </button>
-        <!-- Under the header, and next after its button for the keyboard. -->
-        <div id="palette" role="group" aria-label="Note menu" hidden>
+        <!-- Under its button, and next after it for the keyboard. -->
+        <div id="palette" class="menu" role="group" aria-label="Note menu" hidden>
           <div class="swatches" role="group" aria-label="Note color">
 <button type="button" data-color="yellow" title="Yellow" aria-label="Yellow"></button>
             <button type="button" data-color="green" title="Green" aria-label="Green"></button>
@@ -59,10 +59,20 @@
             <button type="button" data-color="charcoal" title="Charcoal" aria-label="Charcoal"></button>
           </div>
           <div id="note-menu">
-            <button id="all-notes" type="button" class="menu-row">All notes</button>
-            <button id="delete-row" type="button" class="menu-row">Delete…</button>
+            <button id="all-notes" type="button" class="menu-row">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" />
+              </svg>
+              All notes
+            </button>
+            <button id="delete-row" type="button" class="menu-row">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M5 7h14M10 7V5h4v2M7 7l1 12.5h8L17 7" />
+              </svg>
+              Delete…
+            </button>
             <div id="confirm-row" class="menu-row confirm" hidden>
-              <span>Delete this note?</span>
+              <span>Delete note?</span>
               <button id="delete-yes" type="button">Delete</button>
               <button id="keep" type="button">Keep</button>
             </div>

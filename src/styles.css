@@ -233,52 +233,123 @@ svg {
   stroke-linejoin: round;
 }
 
-/* The menus lie over the page, so nothing under them moves. */
-#palette,
-#add-menu {
+/* The menus are small cards under their buttons; they lie over the page. */
+.menu {
   position: absolute;
   z-index: 1;
-  top: 100%;
-  right: 0;
-  left: 0;
-  border-bottom: 1px solid var(--paper-edge);
-  background: var(--paper-bar);
-  box-shadow: 0 4px 10px rgb(0 0 0 / 8%);
+  padding: 5px;
+  border-radius: 12px;
+  background: var(--field);
+  box-shadow:
+    0 0 0 1px rgb(20 16 40 / 8%),
+    0 10px 28px rgb(20 16 40 / 20%),
+    0 2px 6px rgb(20 16 40 / 8%);
+}
+
+#palette {
+  top: calc(100% + 2px);
+  right: 34px;
+  width: 204px;
+  padding: 6px;
+}
+
+#add-menu {
+  top: 46px;
+  right: 58px;
+  width: 164px;
 }
 
 #palette .swatches {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  height: 36px;
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 7px;
+}
+
+#note-menu {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
 }
 
 #palette .swatches button {
-  width: auto;
-  height: auto;
-  border-radius: 0;
-  color: #1f2d3d;
-}
-
-#add-menu button:hover {
-  background: var(--paper-edge);
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 10%);
 }
 
 .menu-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  justify-content: flex-start;
+  gap: 10px;
   width: 100%;
-  height: 30px;
-  padding: 0 12px;
-  border-radius: 0;
-  font-size: 13px;
+  height: 33px;
+  padding: 0 8px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  white-space: nowrap;
   color: var(--ink);
   text-align: left;
-  justify-content: flex-start;
+}
+
+.menu-row svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  stroke-width: 1.8;
+}
+
+.menu-row:hover {
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+}
+
+#delete-row,
+#delete-row:hover {
+  color: var(--bad);
+}
+
+#add-menu .menu-row {
+  height: 38px;
+  padding: 0 7px;
+}
+
+/* The icon of a new note or Focus, on a square of its own colour. */
+.chip {
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  border-radius: 7px;
+}
+
+.chip.note {
+  background: #dcefff;
+  color: #1f6fbd;
+}
+
+.chip.focus {
+  background: #ede4fd;
+  color: #6b42c8;
+}
+
+.chip svg {
+  width: 14px;
+  height: 14px;
+}
+
+.chip .solid {
+  fill: currentColor;
 }
 
 .menu-row.confirm {
+  gap: 4px;
+  padding: 0 0 0 8px;
   font-size: 12px;
+}
+
+.menu-row.confirm:hover {
+  background: transparent;
 }
 
 .menu-row.confirm span {
@@ -287,13 +358,19 @@ svg {
 
 .menu-row.confirm button {
   width: auto;
+  height: 24px;
   padding: 0 8px;
+  border: 1px solid color-mix(in srgb, var(--ink) 18%, transparent);
+  border-radius: 6px;
   font-size: 12px;
   color: var(--ink);
 }
 
-#delete-yes {
-  background: var(--paper-edge);
+.menu-row.confirm #delete-yes {
+  border-color: #a32d2d;
+  background: #a32d2d;
+  color: #fff;
+  font-weight: 600;
 }
 
 /* The buttons show only on the note in use: focused, or under the pointer. */
@@ -340,55 +417,55 @@ header:hover .buttons > button,
 }
 
 #palette [data-color="green"] {
-  background: #c0deba;
+  background: #b4d8ac;
 }
 
 #palette [data-color="pink"] {
-  background: #f1b4d3;
+  background: #f1a9ce;
 }
 
 #palette [data-color="purple"] {
-  background: #d5c0eb;
+  background: #ccaeee;
 }
 
 #palette [data-color="blue"] {
-  background: #bfd9f4;
+  background: #a9cdf2;
 }
 
 #palette [data-color="gray"] {
-  background: #cccccc;
+  background: #c6c6c9;
 }
 
 #palette [data-color="charcoal"] {
-  background: #7e7e7e;
-}
-
-#palette [data-color="charcoal"] {
-  color: #fff;
+  background: #6e6e74;
 }
 
 #palette .swatches button:hover {
-  box-shadow: inset 0 0 0 2px rgb(0 0 0 / 30%);
+  box-shadow:
+    0 0 0 2px var(--field),
+    0 0 0 3.5px color-mix(in srgb, var(--ink) 35%, transparent);
 }
 
-/* A tick on the color in use. */
-#palette .swatches button[aria-pressed="true"]::after {
-  content: "";
-  width: 6px;
-  height: 11px;
-  border: solid currentColor;
-  border-width: 0 2px 2px 0;
-  rotate: 45deg;
+/* A ring around the color in use. */
+#palette .swatches button[aria-pressed="true"] {
+  box-shadow:
+    inset 0 0 0 1px rgb(0 0 0 / 10%),
+    0 0 0 2px var(--field),
+    0 0 0 3.5px var(--ink);
+}
+
+#palette .swatches button:focus-visible {
+  outline-offset: 4px;
 }
 
 #colors svg {
   stroke-width: 2.5;
 }
 
-/* Pressed in while the strip is open. */
+/* Pressed in while the menu is open. */
 #colors[aria-expanded="true"] {
-  background: var(--paper-edge);
-  color: var(--ink);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
 }
 
 /* Drawn on a 24-unit grid, not 16. */
@@ -1157,9 +1234,9 @@ textarea::placeholder {
   display: -webkit-box;
   overflow: hidden;
   overflow-wrap: anywhere;
-  font-size: 13.5px;
+  font-size: 15.5px;
   font-weight: 600;
-  line-height: 18px;
+  line-height: 21px;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
