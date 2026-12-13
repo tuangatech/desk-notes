@@ -1,5 +1,48 @@
 # TODO for the Windows Claude session
 
+## Result (Mac, 2026-12-12, main at 0.3.0 tried on the Mac)
+
+**Places: confirmed on the Mac.** With the fix (PR #7), in `tauri dev` on `a8f22a0`: moved and resized
+windows, Quit from the tray, reopened twice; 11 of 12 windows were identical in x, y, width and height
+across the second reopen. The 12th was All notes, which the owner resized in that run. A window that
+shrank (`note-4ff9c9bf`, 788 x 442 to 502 x 400 px) kept its top edge. The installed **v0.3.0** `.dmg`
+also keeps the place of every window, by the owner's check.
+
+**Also tried on the Mac (by hand, the owner):**
+
+- Editor (CodeMirror, #22): `Title`, Enter, `[ ] a`, Cmd+Enter ticks, undo unticks; typing with an input
+  method works.
+- Focus: opens from the tray, the dial and the list look right, the clock plays and pauses.
+- All notes at the start: placed once in the bottom right above the Dock (`list_placed` was written, 16 px
+  in from the right edge), and kept after that.
+- On the Mac: `cargo fmt`, `clippy -D warnings`, `cargo test` (96), `npm test` (243), `npm run build`
+  pass on `a8f22a0`. After a pull the build needs `npm ci` first (CodeMirror is new): without it `tsc`
+  and `tests/note-editor.test.ts` fail with "Cannot find module '@codemirror/state'".
+- By me, in a browser, the module on its own: the first line is a heading (20 px bold against 14 px),
+  the text stays one string, CRLF becomes LF, read only holds, typing sends one `input` and a text set by
+  the app sends none, the click on a `[ ]` finds the box (and misses elsewhere on the line).
+
+**Not tried yet:** a done task of a Focus asking to run again; the three Focus settings in Settings
+and an open Focus following them; the tap on a checkbox on the iPhone.
+
+**Found, not changed:**
+
+1. **The keychain is read on the main thread at the start.** Until the owner answers the macOS dialog
+   (a rebuilt debug binary asks again) the whole app has no window at all: `sample` shows the main thread
+   in `SecKeychainFindGenericPassword` under `keyring`. The README explains the dialog, not this. A fix
+   would read the keychain off the main thread, or show All notes first with "Not connected" until it
+   answers.
+2. `.window-state.json` can still hold a place from before the fix: one note was at y 1964, at the bottom
+   edge of the built-in screen. Show all brings it back; nothing moves it by itself. A saved place that
+   no screen shows could be pulled back on screen at the start.
+3. All notes saves a different height whenever it is resized; nothing wrong, just noting that it is the
+   one window that moved in my compare.
+4. Earlier list (`save_place` on the UI thread, `flush_all` timer, text typed during a Delete, no body size
+   limit, `when.test.ts` at UTC+12) is unchanged.
+
+**Gatekeeper:** the unsigned 0.3.0 `.dmg` is blocked on first open ("Apple could not verify..."). Open
+Anyway in System Settings, Privacy & Security, lets it run (README line 49); that works.
+
 ## Result (Windows, 2026-12-12, places drift reviewed)
 
 **Good, merged** as `8e87bb1` (PR https://github.com/tuangatech/desk-notes/pull/7). `git pull` on `main`.
