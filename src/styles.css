@@ -1208,18 +1208,25 @@ textarea::placeholder {
   color: var(--ink);
 }
 
+/* A soft pill with its name, as quiet as the icons beside it. */
 #add {
-  width: 30px;
-  height: 30px;
-  margin-right: 6px;
-  border-radius: 50%;
-  background: #24242b;
-  color: #fff;
+  display: flex;
+  gap: 4px;
+  width: auto;
+  height: 28px;
+  margin-right: 4px;
+  padding: 0 11px 0 8px;
+  border-radius: 14px;
+  background: var(--paper-bar);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
 }
 
-#add:hover:enabled {
-  background: #000;
-  color: #fff;
+#add:hover:enabled,
+#add[aria-expanded="true"] {
+  background: var(--paper-edge);
+  color: var(--ink);
 }
 
 #add:disabled {
@@ -1298,6 +1305,7 @@ textarea::placeholder {
 
 .row .meta {
   display: flex;
+  align-self: stretch;
   align-items: center;
   gap: 7px;
   font-size: 11px;
@@ -1306,7 +1314,9 @@ textarea::placeholder {
   font-variant-numeric: tabular-nums;
 }
 
+/* In the bottom right corner, out of the title's way. */
 .row .tag {
+  margin-left: auto;
   padding: 0 6px;
   border-radius: 5px;
   background: color-mix(in srgb, var(--accent) 15%, transparent);
