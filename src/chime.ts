@@ -10,18 +10,17 @@ export type Note = {
   ring: number;
 };
 
-/** Two rising notes, G5 then C6: the second rings longer. */
+/** Two rising notes, G5 then C6, short and dry: the second rings a little longer. */
 export const CHIME: Note[] = [
-  { hz: 783.99, at: 0, ring: 0.3 },
-  { hz: 1046.5, at: 0.16, ring: 0.65 },
+  { hz: 783.99, at: 0, ring: 0.12 },
+  { hz: 1046.5, at: 0.14, ring: 0.24 },
 ];
 
-/** A bell's overtones: [times the pitch, loudness, share of the ring]. */
+/** A wooden bar's overtones, as on a marimba: [times the pitch, loudness, share of the ring]. */
 const OVERTONES = [
   [1, 1, 1],
-  [2, 0.28, 0.55],
-  [3, 0.1, 0.35],
-  [4.2, 0.04, 0.2],
+  [4, 0.22, 0.14],
+  [9.2, 0.05, 0.06],
 ];
 
 /** Quiet enough to be pleasant over other sounds. */

@@ -471,7 +471,7 @@ W2 (header), W3 and W11 (pin and colour become per note, and the colour is share
 - It counts down from the task time (14.5).
 - **One clock at a time, across all Focus notes.** Starting another task stops the running one, which keeps the time it has left.
 - In the last tenth of the time the clock turns red. At zero the task is marked done.
-- **Chime:** a short chime of two rising notes sounds when a task is marked done here, by the clock reaching zero or by a click on its circle. A tick typed in editing, or one that arrives from another device, is silent. There is no setting for it: the computer's volume, or its mute for the app, is what quiets it.
+- **Chime:** a short, wooden-sounding chime of two rising notes (about a second) sounds when a task is marked done here, by the clock reaching zero or by a click on its circle. A tick typed in editing, or one that arrives from another device, is silent. There is no setting for it: the computer's volume, or its mute for the app, is what quiets it.
 - While a clock is running its window is always on top. When it is paused, done or stopped, the pin setting applies again. The pin setting itself is not changed.
 - Closing the window or quitting pauses the clock. While the computer sleeps the time keeps running.
 

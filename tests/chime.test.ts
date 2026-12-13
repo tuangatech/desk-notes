@@ -16,9 +16,9 @@ describe("the chime", () => {
     expect(Math.abs(samples[samples.length - 1])).toBe(0);
   });
 
-  it("is short, and long enough for its last note to ring", () => {
+  it("is short and dry, and long enough for its last note to ring", () => {
     const seconds = samples.length / rate;
-    expect(seconds).toBeGreaterThan(CHIME[CHIME.length - 1].at + 1);
-    expect(seconds).toBeLessThan(3);
+    expect(seconds).toBeGreaterThan(CHIME[CHIME.length - 1].at + 0.5);
+    expect(seconds).toBeLessThan(1.5);
   });
 });
