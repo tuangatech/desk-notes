@@ -470,7 +470,8 @@ W2 (header), W3 and W11 (pin and colour become per note, and the colour is share
 
 - It counts down from the task time (14.5).
 - **One clock at a time, across all Focus notes.** Starting another task stops the running one, which keeps the time it has left.
-- In the last tenth of the time the clock turns red. At zero the task is marked done. There is no sound.
+- In the last tenth of the time the clock turns red. At zero the task is marked done.
+- **Chime:** a short chime of two rising notes sounds when a task is marked done here, by the clock reaching zero or by a click on its circle. A tick typed in editing, or one that arrives from another device, is silent. There is no setting for it: the computer's volume, or its mute for the app, is what quiets it.
 - While a clock is running its window is always on top. When it is paused, done or stopped, the pin setting applies again. The pin setting itself is not changed.
 - Closing the window or quitting pauses the clock. While the computer sleeps the time keeps running.
 
@@ -507,6 +508,7 @@ In **Settings**, under **Focus**. Kept on each computer, the same for every Focu
 - [ ] Each line is one card; bullets and numbers are not shown on it.
 - [ ] Play, pause by clicking the clock, and go on: the time left is right.
 - [ ] Starting a second task, also in another Focus, stops the first, which keeps its time.
+- [ ] A chime sounds at zero, and on a click that marks a task done.
 - [ ] At zero the card turns gray with a checkmark, and the text on the iPhone shows `[x]`.
 - [ ] The checkmark asks first; **Cancel** changes nothing, **OK** starts again.
 - [ ] A new task time applies to tasks not yet started.

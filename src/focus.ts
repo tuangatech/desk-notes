@@ -2,6 +2,7 @@
 // editing view, the plain text with its limits (functional spec 14.3, 14.4). A note is left as
 // it is.
 
+import { chime, readyChime } from "./chime";
 import { heroOf, rowOf, showTime } from "./cards";
 import {
   type Clock,
@@ -88,6 +89,8 @@ export function focusView(
   }
 
   function start(task: Task): void {
+    // The click that starts a clock is what lets it sound at zero.
+    readyChime();
     keep(started(clocks, task, taskMs, Date.now()));
     redraw();
   }
@@ -139,6 +142,7 @@ export function focusView(
   function markDone(task: Task): void {
     if (editor.readOnly) return;
     write(doneEdit(editor.value, task));
+    chime();
   }
 
   function drawCards(): void {
@@ -190,6 +194,7 @@ export function focusView(
     const at = own.findIndex((clock) => clock !== undefined && leftOf(clock, now) === 0);
     if (at < 0) return false;
     write(doneEdit(editor.value, tasks[at]));
+    chime();
     return true;
   }
 
