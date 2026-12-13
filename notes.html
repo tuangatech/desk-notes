@@ -13,7 +13,7 @@
           <path d="M13 8H3.5M7.5 4l-4 4 4 4" />
         </svg>
       </button>
-      <span id="title" class="title">DeskNotes</span>
+      <span id="title" class="title">Notes</span>
       <div class="buttons">
         <button
           id="add"
@@ -53,6 +53,12 @@
       <p id="empty" hidden>No notes yet.</p>
       <p id="status" role="status"></p>
     </main>
+    <!-- The delete button of a card. -->
+    <template id="trash-icon">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" />
+      </svg>
+    </template>
     <section id="settings" aria-label="Settings" hidden>
       <h2>General</h2>
       <div class="card">

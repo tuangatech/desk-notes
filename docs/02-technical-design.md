@@ -442,11 +442,13 @@ All created from Rust.
 |---|---|---|
 | `main` | `index.html` | The main note, while open or with unsent text |
 | `note-<uid>` | `index.html` | Any other note, the same |
-| `notes` | `notes.html` | **All notes** and Settings, created when asked for |
+| `notes` | `notes.html` | **All notes** and Settings, created at the start and kept |
 
 - Keeping the label `main` keeps that window's saved place.
 - Closing a note hides its window and destroys it once nothing is unsent. Hiding from the tray only hides.
-- At start: a window for each open note, and a hidden one for each local copy with unsent text.
+- At start: **All notes**, then a window for each open note, and a hidden one for each local copy with unsent text.
+- The first time **All notes** is made on a computer it is put in the bottom right of the main screen's work area, and `list_placed` in `settings.json` records it. From then on the window-state plugin keeps its place.
+- Opening, making, putting away and deleting a note send `list-changed-locally` to **All notes**, which marks the open ones.
 - Rust gives a window its colour before the first paint. `color.js` can no longer use `localStorage`, which all windows share.
 
 #### Snapping
@@ -474,7 +476,7 @@ One writer for each file.
 | Colour (a copy of Andy's), pin, open or closed for each note; text size; the settings of Focus | `settings.json` | Rust only |
 | Last list of notes and its `ETag` (an opaque string) | `notes.json` | Rust only |
 
-- `settings.json` becomes `schema: 2`: `{ schema, font_size, notes: { <uid>: { color, color_pending, pinned, open } } }`. `color_pending` is true until Andy has the colour. `open` is set only by opening or making the note here: an entry made to remember a listed note's colour gets no window. The colour and pin of schema 1 become those of `main`.
+- `settings.json` becomes `schema: 2`: `{ schema, font_size, list_placed, notes: { <uid>: { color, color_pending, pinned, open } } }`. `color_pending` is true until Andy has the colour. `open` is set only by opening or making the note here: an entry made to remember a listed note's colour gets no window. The colour and pin of schema 1 become those of `main`.
 - Set-aside files get a name starting with `old-`, so they are never read as notes.
 - **`settings.json` is written off the main thread.** Each write waits for the disk (a full sync, which can take tens of milliseconds on a Mac), and on the main thread that would freeze every window. `Store` changes the settings in memory on the calling thread and hands the write to a worker thread. The settings are never locked while the file is written, and writes go one at a time, each saving the settings as they are by then. On the way out (`RunEvent::Exit`) they are written once more before the app ends, so a write still waiting is not lost. `set_pinned`, `set_color` and `set_font_size` stay plain commands: Tauri runs them on the main thread in the order they were sent. As `async` commands they did not keep that order, even with a lock around each: with a 40 ms write, the last text size was lost in 11 of 200 bursts of 8 calls.
 - A note's copy gains `created_here` (absent means false; `schema` stays 1). It is true from **+** until the server first stores the note, that is, answers a save with a `version` above 0. The note is editable when connected, `server_url` matches, and `base_version > 0` **or** `created_here`. Without this, a new note (`base_version` 0) would be read only and never sent. A `created_here` note is not fetched.
@@ -613,7 +615,7 @@ Size snapping: if the size changed, the movement of each outer edge goes to the 
 
 ### 16.2 Showing view
 
-- The textarea stays the source of the text. In the showing view it is hidden, and `focus.ts` draws each task from its value, with `textContent` only: the one whose clock runs or is paused as `.hero`, the others as rows of `.tasks` (`cards.ts`). The status line is hidden in the showing view while `sync.ts` calls it routine (`isRoutine`). `tasks.ts` asks `sticky-focus.js` which lines are tasks, so the cards and the limits cannot disagree.
+- The textarea stays the source of the text. In the showing view it is hidden, and `focus.ts` draws each task from its value, with `textContent` only: the one whose clock runs or is paused as `.hero`, the others as rows of `.tasks` (`cards.ts`). The status line of every note is hidden while `sync.ts` calls it routine (`isRoutine`). `tasks.ts` asks `sticky-focus.js` which lines are tasks, so the cards and the limits cannot disagree.
 - Marking a task done or not writes the box into the textarea and goes through the same `input` path as typing, so the local copy and sync need nothing new. Boxes follow `sticky-list.js` (`boxes`, `toggleAction`).
 - A change from another device draws the cards again. Until the note has arrived, nothing can be started or ticked.
 

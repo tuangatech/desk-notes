@@ -29,8 +29,8 @@ Plain-text notes that stay on top of your windows and stay the same on your Wind
 - **Lists:** Tab and Shift+Tab indent and outdent a list line.
 - **Show all:** right-click the tray (menu bar) icon → **Show all** brings every note to the front. A left click does the same, or hides them all if they are all showing and pinned.
 - **Pin:** the pin button turns staying on top on or off for one note.
-- **Close:** **−** puts a note away without deleting it. Open it again from **All notes**.
-- **Delete:** **⋯** → **Delete…** in the note, or point at its card in **All notes** and click **×**. The first note, labelled **Main**, cannot be deleted. To restore a deleted note, use **Show deleted** on the web page.
+- **Close:** **−** puts a note away without deleting it. Open it again from **All notes**, which opens with the app; hide it with its **−** and bring it back from the tray.
+- **Delete:** **⋯** → **Delete…** in the note, or point at its card in **All notes** and click the bin. The first note, labelled **Main**, cannot be deleted. To restore a deleted note, use **Show deleted** on the web page.
 
 ## Install on Windows
 

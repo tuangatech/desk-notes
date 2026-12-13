@@ -32,6 +32,7 @@
   --paper: #fff7c6;
   --paper-bar: #ffee96;
   --paper-edge: #f4e173;
+  --accent: #8a5d00;
 }
 
 .row[data-color="green"],
@@ -39,6 +40,7 @@
   --paper: #e2f6dc;
   --paper-bar: #ccebc3;
   --paper-edge: #b4dca9;
+  --accent: #24703c;
 }
 
 .row[data-color="pink"],
@@ -46,6 +48,7 @@
   --paper: #ffe6f2;
   --paper-bar: #ffd0e7;
   --paper-edge: #f7bbda;
+  --accent: #a92f66;
 }
 
 .row[data-color="purple"],
@@ -53,6 +56,7 @@
   --paper: #f1e7ff;
   --paper-bar: #e7d9fc;
   --paper-edge: #d6c3f6;
+  --accent: #6b42c8;
 }
 
 .row[data-color="gray"],
@@ -60,6 +64,7 @@
   --paper: #f1f1f1;
   --paper-bar: #e2e2e2;
   --paper-edge: #d2d2d2;
+  --accent: #4b525e;
 }
 
 .row[data-color="charcoal"],
@@ -74,6 +79,8 @@
   --ok: #8fe0a8;
   --warn: #ffc46b;
   --bad: #ffa3a3;
+  --accent: #b7a0ff;
+  --on-accent: #221a3d;
   /* Scrollbars too. */
   color-scheme: dark;
 }
@@ -100,43 +107,36 @@
 :root[data-kind="focus"][data-color="yellow"] {
   --paper: #fffbe0;
   --dots: #ecd65c;
-  --accent: #8a5d00;
 }
 
 .row[data-kind="focus"][data-color="green"],
 :root[data-kind="focus"][data-color="green"] {
   --paper: #eefaea;
   --dots: #a3d395;
-  --accent: #24703c;
 }
 
 .row[data-kind="focus"][data-color="pink"],
 :root[data-kind="focus"][data-color="pink"] {
   --paper: #fff0f7;
   --dots: #f2a8cf;
-  --accent: #a92f66;
 }
 
 .row[data-kind="focus"][data-color="purple"],
 :root[data-kind="focus"][data-color="purple"] {
   --paper: #f7f1ff;
   --dots: #c8aef2;
-  --accent: #6b42c8;
 }
 
 .row[data-kind="focus"][data-color="gray"],
 :root[data-kind="focus"][data-color="gray"] {
   --paper: #f7f7f7;
   --dots: #c4c4c4;
-  --accent: #4b525e;
 }
 
 .row[data-kind="focus"][data-color="charcoal"],
 :root[data-kind="focus"][data-color="charcoal"] {
   --paper: #4a4a4a;
   --dots: #6e6e6e;
-  --accent: #b7a0ff;
-  --on-accent: #221a3d;
 }
 
 * {
@@ -157,15 +157,14 @@ body {
   user-select: none;
 }
 
+/* No bar: the paper runs from edge to edge. */
 header {
   position: relative;
   display: flex;
   align-items: center;
-  height: 28px;
-  padding: 0 2px 0 10px;
+  height: 32px;
+  padding: 0 4px 0 14px;
   flex: none;
-  border-bottom: 1px solid var(--paper-edge);
-  background: var(--paper-bar);
 }
 
 .title {
@@ -181,18 +180,13 @@ header {
   color: var(--ink);
 }
 
-#back:not([hidden]) + .title {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--ink);
-}
-
 [hidden] {
   display: none !important;
 }
 
 .buttons {
   display: flex;
+  align-items: center;
   margin-left: auto;
 }
 
@@ -200,12 +194,13 @@ button {
   display: grid;
   place-items: center;
   width: 28px;
-  height: 24px;
+  height: 26px;
   padding: 0;
   border: 0;
-  border-radius: 4px;
+  border-radius: 7px;
   background: transparent;
   color: var(--ink-soft);
+  font-family: inherit;
 }
 
 button:hover {
@@ -220,8 +215,8 @@ button:focus-visible {
 
 /* Pinned: the button is pressed in and the pin's head is solid. */
 #pin[aria-pressed="true"] {
-  background: var(--paper-edge);
-  color: var(--ink);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
 }
 
 #pin[aria-pressed="true"] .head {
@@ -248,6 +243,7 @@ svg {
   left: 0;
   border-bottom: 1px solid var(--paper-edge);
   background: var(--paper-bar);
+  box-shadow: 0 4px 10px rgb(0 0 0 / 8%);
 }
 
 #palette .swatches {
@@ -302,23 +298,41 @@ svg {
 
 /* The buttons show only on the note in use: focused, or under the pointer. */
 header > button,
-.buttons {
+.buttons > button {
   opacity: 0;
   transition: opacity 0.12s;
 }
 
 body.always header > button,
-body.always .buttons,
+body.always .buttons > button,
 body.focused header > button,
-body.focused .buttons,
+body.focused .buttons > button,
 header:hover > button,
-header:hover .buttons,
-.buttons:has(#colors[aria-expanded="true"]) {
+header:hover .buttons > button,
+.buttons:has(#colors[aria-expanded="true"]) > button {
   opacity: 1;
 }
 
+/* A pinned note keeps a faint pin while it is not in use. */
+:root:not([data-kind="focus"]) body:not(.focused) header:not(:hover) #pin[aria-pressed="true"] {
+  background: transparent;
+  opacity: 0.55;
+}
+
+/* "+" joins the other buttons on the right, which leaves the left to a Focus's progress. */
 #new-note {
-  margin-left: -8px;
+  order: 1;
+  margin-left: auto;
+}
+
+#new-note ~ .buttons {
+  order: 2;
+  margin-left: 0;
+}
+
+/* Editing a Focus has no "+", so the other buttons take the right themselves. */
+#new-note[hidden] ~ .buttons {
+  margin-left: auto;
 }
 
 #palette [data-color="yellow"] {
@@ -673,10 +687,10 @@ textarea {
 /* The note's text is laid out the same in its hidden copy, where checkbox.ts finds the boxes. */
 textarea,
 .note-copy {
-  padding: 4px 10px;
+  padding: 4px 16px 6px;
   font: inherit;
   font-size: var(--note-size, 14px);
-  line-height: 1.45;
+  line-height: 1.6;
 }
 
 .note-copy {
@@ -692,17 +706,30 @@ textarea::placeholder {
   color: var(--ink-soft);
 }
 
-/* Always there, so the text above does not move when a message comes or goes. */
 #status {
   flex: none;
-  min-height: 23px;
   margin: 0;
-  padding: 3px 10px;
-  border-top: 1px solid var(--paper-edge);
-  background: var(--paper-bar);
+  padding: 3px 16px 6px;
   font-size: 11px;
   line-height: 16px;
   color: var(--ink-soft);
+}
+
+/* The line is there only when something is wrong or has just happened. */
+#status:empty,
+#status.quiet {
+  display: none;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--ink) 26%, transparent) padding-box;
 }
 
 /* The conflict notice opens the backup. */
@@ -722,18 +749,12 @@ textarea::placeholder {
   position: absolute;
   z-index: -1;
   inset: 0;
+  border-radius: inherit;
   background: var(--dots);
   mask: url("/focus-dots.svg") repeat;
 }
 
-/* A Focus window has no bars: the paper and its dots run from edge to edge. */
-:root[data-kind="focus"] header {
-  height: 32px;
-  padding-left: 14px;
-  border-bottom: 0;
-  background: transparent;
-}
-
+/* In a Focus window the dots run from edge to edge. */
 :root[data-kind="focus"] body::before {
   content: "";
   position: absolute;
@@ -747,22 +768,6 @@ textarea::placeholder {
 :root[data-kind="focus"] body {
   position: relative;
   isolation: isolate;
-}
-
-/* "+" joins the other buttons on the right, which leaves the left to the progress. */
-:root[data-kind="focus"] #new-note {
-  order: 1;
-  margin-left: auto;
-}
-
-:root[data-kind="focus"] .buttons {
-  order: 2;
-  margin-left: 0;
-}
-
-/* Editing has no "+", so the other buttons take the right themselves. */
-:root[data-kind="focus"] #new-note[hidden] ~ .buttons {
-  margin-left: auto;
 }
 
 #progress {
@@ -788,11 +793,6 @@ textarea::placeholder {
 
 #segments i.on {
   background: var(--accent);
-}
-
-/* Nothing to say: a Focus leaves the status line out of its showing view. */
-#cards:not([hidden]) ~ #status.quiet {
-  display: none;
 }
 
 /* The showing view: the task with the clock at the top, the others on a sheet under it. */
@@ -1066,7 +1066,7 @@ textarea::placeholder {
   justify-content: space-between;
   flex: none;
   margin: 0;
-  padding: 2px 10px 4px;
+  padding: 2px 16px 4px;
   font-size: 11px;
   color: var(--ink-soft);
 }
@@ -1075,14 +1075,45 @@ textarea::placeholder {
   color: var(--bad);
 }
 
-/* The All notes window: each note is a small note of its own. */
+/* The All notes window: each note is a card in its own color. */
+:root[data-window="notes"] header {
+  height: 52px;
+  padding: 0 8px 0 16px;
+}
+
+:root[data-window="notes"] .title {
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+#add {
+  width: 30px;
+  height: 30px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: #24242b;
+  color: #fff;
+}
+
+#add:hover:enabled {
+  background: #000;
+  color: #fff;
+}
+
+#add:disabled {
+  background: var(--paper-edge);
+  color: var(--disabled-ink);
+}
+
 #rows {
   display: flex;
   flex: 1;
   flex-direction: column;
   gap: 8px;
   margin: 0;
-  padding: 10px;
+  padding: 2px 10px 10px;
   overflow-y: auto;
   list-style: none;
   user-select: none;
@@ -1092,17 +1123,13 @@ textarea::placeholder {
   position: relative;
   display: flex;
   flex: none;
-  min-height: 48px;
-  border: 1px solid var(--paper-edge);
-  /* The strip a note's header makes. */
-  border-top: 8px solid var(--paper-bar);
-  border-radius: 4px;
+  border-radius: 12px;
   color: var(--ink);
   background: var(--paper);
 }
 
 .row:hover {
-  box-shadow: 0 2px 8px rgb(0 0 0 / 18%);
+  box-shadow: 0 3px 10px rgb(30 20 50 / 16%);
 }
 
 .row .open {
@@ -1111,75 +1138,96 @@ textarea::placeholder {
   flex-direction: column;
   align-items: flex-start;
   justify-content: flex-start;
-  gap: 0;
+  gap: 5px;
   width: auto;
   min-width: 0;
   height: auto;
-  padding: 1px 4px 8px 12px;
-  border-radius: 0 0 3px 3px;
-  font-size: 13px;
+  padding: 10px 14px 9px;
+  border-radius: 12px;
   color: var(--ink);
   text-align: left;
 }
 
 .row .open:hover {
   background: transparent;
-}
-
-.row .when {
-  align-self: stretch;
-  text-align: right;
-  height: 12px;
-  /* Room for the delete button, on every card so that the times line up. */
-  margin-right: 16px;
-  font-size: 10px;
-  line-height: 12px;
-  color: var(--ink-soft);
-}
-
-/* At the far end of the time's line, so the card is no taller. */
-.row .tag {
-  float: left;
-  padding: 0 5px;
-  border-radius: 6px;
-  background: var(--paper-edge);
+  color: var(--ink);
 }
 
 .row .title-text {
-  padding-right: 8px;
   display: -webkit-box;
   overflow: hidden;
   overflow-wrap: anywhere;
+  font-size: 13.5px;
+  font-weight: 600;
   line-height: 18px;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
 }
 
+/* The delete button lies over this corner. */
+.row:has(.remove) .title-text {
+  padding-right: 24px;
+}
+
 .row .title-text.empty {
   color: var(--ink-soft);
   font-style: italic;
+  font-weight: 400;
+}
+
+.row .meta {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.row .tag {
+  padding: 0 6px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  color: var(--accent);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+/* The note is open on screen. */
+.row .on-screen {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
 }
 
 .badge {
-  flex: none;
-  margin-top: 4px;
-  padding: 1px 6px;
-  border-radius: 8px;
-  font-size: 11px;
-  background: var(--paper-edge);
   color: var(--warn);
+  font-weight: 600;
 }
 
 .row .remove {
   position: absolute;
-  top: 0;
-  right: 3px;
-  width: 16px;
-  height: 14px;
-  font-size: 14px;
-  line-height: 1;
+  top: 8px;
+  right: 8px;
+  height: 26px;
+  width: 26px;
+  background: #fff;
+  color: #a32d2d;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 18%);
   opacity: 0;
+}
+
+.row .remove:hover {
+  background: #fdecec;
+  color: #a32d2d;
+}
+
+.row .remove svg {
+  width: 14px;
+  height: 14px;
 }
 
 .row:hover .remove,
@@ -1192,9 +1240,9 @@ textarea::placeholder {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
-  padding: 6px 8px 8px 12px;
+  padding: 10px 12px 10px 14px;
   overflow-wrap: anywhere;
   font-size: 12px;
 }

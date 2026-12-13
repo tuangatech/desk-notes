@@ -250,5 +250,5 @@ async function start(): Promise<void> {
 }
 
 start().catch(() => {
-  status.textContent = "The app did not start properly. Quit it and start it again.";
+  showStatus("The app did not start properly. Quit it and start it again.");
 });
