@@ -825,12 +825,16 @@ desk-notes/
 │   ├── public/            styles, page scripts, icons, manifest
 │   └── tests/
 ├── shared/                list.js, focus.js: used by the app and the web pages
-└── docs/
+├── docs/
+├── .github/               pull_request_template.md, if contributions are taken (20.2)
+├── CONTRIBUTING.md        if contributions are taken (20.2)
+└── LICENSE                section 20.1
 ```
 
 Before making it public:
 
 - [ ] The licence below, and the credit for Tabler Icons.
+- [ ] Contributions decided (section 20.2). If taken: `CONTRIBUTING.md` and the pull request template in place, the owner's name filled in, and private vulnerability reporting turned on in the repository's settings.
 - [ ] No private server address, account id or database id in files.
 - [ ] Docs about the private server removed or rewritten, and `temp/`. Start a fresh git history.
 - [ ] Privacy policy and terms published; a contact address for abuse and data requests.
@@ -843,10 +847,66 @@ Before making it public:
 
 - It is **source available**, not "open source": the Open Source Initiative does not approve licences that forbid commercial use. The homepage and README say "source available".
 - People using the hosted service may use the app for anything, at work too. The terms of the service say so **(proposed)**; the licence alone would not allow it.
-- The author owns the code and can offer a paid plan. A contribution from someone else arrives under the same non-commercial licence, so ask contributors to agree that the author may use their code commercially before merging it.
+- The author owns the code and can offer a paid plan. Code from other people needs the terms of section 20.2.
 - Libraries and Tabler Icons keep their own licences.
 
 The alternative, if it should be open source, is AGPL-3.0: commercial use is allowed, but whoever runs a changed server must publish the changes. Have a lawyer check the choice before money is involved.
+
+### 20.2 Contributions **(proposed)**
+
+To consider when the public repository is opened. Without separate terms, [GitHub's terms](https://docs.github.com/en/site-policy/github-terms/github-terms-of-service) (D.6) put a contribution under the repository's licence. That licence is non-commercial, so the owner could not sell what contains it. The idea:
+
+- **Terms** in `CONTRIBUTING.md`: the contributor keeps the copyright, and gives the owner a licence to use the work under any licence, commercial ones included, plus a patent licence and a promise that the work is theirs to give.
+- **Acceptance** by a box ticked in the pull request, from a pull request template. No signature and no bot. The owner does not merge without the tick, and asks for code sent any other way to come as a pull request, which is then the record.
+- This is lighter proof than a signed agreement. Before there is a paid plan, have a lawyer read the terms. If contributions become regular, a bot that records each person's agreement is the next step.
+- A change to the terms covers only what is contributed after it.
+- With AGPL-3.0 instead (20.1), the terms still work, but `CONTRIBUTING.md` must no longer say "source available".
+
+Draft of `CONTRIBUTING.md`:
+
+```markdown
+# Contributing to DeskNotes
+
+Thank you for helping. Please read this first, because the terms differ from a usual open-source project.
+
+DeskNotes is **source available**, not open source: the [LICENSE](LICENSE) allows non-commercial use only. The owner may later sell DeskNotes or a paid plan, and your contribution may be part of it, without payment to you. If that does not suit you, please don't send code. Bug reports and ideas are still welcome.
+
+## Before you write code
+
+- For anything bigger than a small fix, open an issue first, so no work is wasted.
+- Run the tests, and add one for what you change.
+- Never put tokens, passwords or text from real notes in code, issues or screenshots.
+- Report a security problem privately, with **Report a vulnerability** on the repository's Security tab, not in a public issue.
+
+## Contributor terms
+
+These terms cover everything you submit to be part of this project: code, documents, designs and images, in a pull request or any other way.
+
+**The owner** means [OWNER'S NAME], and anyone the owner transfers this project to, such as a company.
+
+1. **You keep your copyright.**
+2. **Copyright licence.** You grant the owner a perpetual, worldwide, non-exclusive, irrevocable, royalty-free licence to use, copy, modify, make derivative works of, display, sublicense, sell and distribute your contribution under any licence, including proprietary and commercial ones.
+3. **Patent licence.** You grant the owner, and everyone who receives the software from the owner or under the owner's licence, a perpetual, worldwide, non-exclusive, irrevocable, royalty-free patent licence to make, use, sell, offer for sale, import and otherwise transfer your contribution. It covers the patent claims you can license that your contribution infringes, alone or combined with the project.
+4. **It is yours to give.** You wrote it, or you have the right to submit it under these terms. If your employer or a client owns what you write, you have their permission.
+5. **Other people's work.** If part of it is not yours, say so in the pull request, and give its source and licence.
+6. **No obligations.** The owner does not have to use your contribution. You give it as it is, without warranty.
+
+## How you agree
+
+Tick the agreement box in the pull request description. There is nothing to sign. A pull request without the tick is not merged.
+```
+
+Draft of `.github/pull_request_template.md`:
+
+```markdown
+## What this changes
+
+
+
+## Agreement
+
+- [ ] I have read [CONTRIBUTING.md](../blob/main/CONTRIBUTING.md) and agree to its contributor terms for this contribution.
+```
 
 ## 21. Open questions
 
@@ -857,3 +917,4 @@ The alternative, if it should be open source, is AGPL-3.0: commercial use is all
 | 3 | Are the limits right (10 notes, 20 000 characters, 20 backups, deleted notes for 7 days, 100 accounts)? | Yes |
 | 4 | Weekly export: worth a Cloudflare API token and perhaps a card for R2? | Build it, optional to set up |
 | 5 | Licence: non-commercial (PolyForm) or open source (AGPL-3.0)? | PolyForm Noncommercial |
+| 6 | Take code from others, and on the terms of section 20.2? | Yes, with a tick box |
