@@ -1,6 +1,6 @@
 # DeskNotes: Functional Spec
 
-**Status:** build steps 1 to 7 done, v0.2.0 released on 2026-12-11, tried on a Mac on 2026-12-12 (connect, both kinds of snapping; the rest of the Mac checks are open); several notes, snapping and size snapping built (section 13); Focus: built (section 14); the two-speed timer (6.3) designed, not built · **Owner:** Tuan · **Last updated:** 2026-12-12
+**Status:** build steps 1 to 7 done, v0.3.0 released on 2026-12-12, installed and tried on a Mac (connect, snapping, window places, the editor, Focus, All notes; a few Mac checks are open, technical design section 13); several notes, snapping and size snapping built (section 13); Focus: built (section 14); the two-speed timer (6.3) designed, not built · **Owner:** Tuan · **Last updated:** 2026-12-12
 
 Related: [technical design](02-technical-design.md) · [Andy sticky spec](03-andy-spec.md) (the server and its API)
 
@@ -41,7 +41,7 @@ One plain-text note, always at hand on the owner's Windows laptop, Mac and iPhon
 
 **Focus**, a very short task list with a countdown clock ([section 14](#14-focus)).
 
-**Next:** try the rest of the app, and the installer, on a Mac.
+**Next:** the Mac checks still open ([technical design, section 13](02-technical-design.md#13-not-yet-verified)).
 
 **Later, only if wanted:** opacity, automatic three-way merge.
 
@@ -347,7 +347,7 @@ The header has **+**, **⋯**, **pin** and **−** on the right. It has no title
 
 ### 13.3 All notes window
 
-Open from the start, and from **⋯** or the tray once hidden. Its header has the title **Notes**, **+**, the gear and **hide**. **+** opens a small menu under it, **New note** and **New focus**, each with an icon; the menu entries that open it keep the name **All notes**. It stays above the notes while open. The first time, it stands in the bottom right of the main screen, just above the taskbar or the Dock; after that, where it was last left.
+Open from the start, and from **⋯** or the tray once hidden. It does not wait for the keychain: if macOS asks first whether the app may use it, All notes is there with its cards, and the notes open after the answer. Its header has the title **Notes**, **+**, the gear and **hide**. **+** opens a small menu under it, **New note** and **New focus**, each with an icon; the menu entries that open it keep the name **All notes**. It stays above the notes while open. The first time, it stands in the bottom right of the main screen, just above the taskbar or the Dock; after that, where it was last left.
 
 - One card for each note: the main note first, then the others, newest change first. The card is in the note's colour, with its first line (up to two rows of it) and under it: a dot when the note is open on screen, when Andy last stored the text, and **Not saved** when it has unsent text. The time is the time for today, else the date, with the year when it is not this one; nothing for a note Andy does not have yet. With unsent text it is still the time of the last save. The window itself, Settings included, is white, whatever the notes' colours: a gray note would be lost on a grey page.
 - Clicking a card opens the note, or brings it forward. A card under the pointer also shows **Delete** (a bin) in its top right corner, except the main note's: Andy does not delete that one. That card is labelled **Main**. **Delete** first asks inside the card, with **Delete** and **Cancel** (Escape cancels). The question is part of the page: a web view's own pop-up is cut off in a window this narrow, and macOS shows none. With no answer from the server, the note stays and the window says so.

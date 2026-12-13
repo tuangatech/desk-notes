@@ -387,14 +387,15 @@ async function start(): Promise<void> {
     void showList();
   });
   await onListChangedLocally(() => void showList());
-  saveAddress = await connection().catch(() => null);
-  refresh();
+  // The cards first: the next line waits while macOS asks about the keychain.
   await showList();
+  saveAddress = await connection().catch(() => null);
+  // Settings may have been opened while that was waiting.
+  if (!page.hidden && saveAddress !== null) address.value = saveAddress;
+  refresh();
   // The state of the connection is what the list's last answer said: ask for one now.
   if (saveAddress !== null) void refreshList().catch(() => {});
-  if (new URLSearchParams(window.location.search).has("settings") || saveAddress === null) {
-    openSettings();
-  }
+  if (saveAddress === null) openSettings();
 }
 
 start().catch(say);

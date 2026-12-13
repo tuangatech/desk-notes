@@ -80,7 +80,6 @@ pub fn run() {
             app.manage(clocks::load(handle));
             tray::create(app)?;
             windows::start(handle);
-            notes_list::start(handle);
             Ok(())
         })
         .build(tauri::generate_context!())
