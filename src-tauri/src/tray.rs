@@ -39,7 +39,7 @@ pub fn create(app: &App) -> tauri::Result<()> {
             SHOW => windows::show_all(app),
             NEW => make(app, Kind::Note),
             FOCUS => make(app, Kind::Focus),
-            ALL => windows::open_notes_window(app, false),
+            ALL => windows::open_notes_window(app),
             QUIT => windows::request_quit(app),
             _ => {}
         })

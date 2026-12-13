@@ -466,12 +466,13 @@ pub fn start(app: &AppHandle) {
 
 /// True when connecting to this address would set aside text that was never sent: another
 /// server than the saved one, and a note with unsent text.
+// Async, as it may read the keychain: a plain command would do that on the main thread.
 #[tauri::command]
-pub fn would_set_aside(app: AppHandle, api: tauri::State<'_, Api>, address: String) -> bool {
+pub async fn would_set_aside(app: AppHandle, address: String) -> bool {
     let Ok(address) = crate::api::check_address(&address) else {
         return false;
     };
-    if api.server_url().ok().as_deref() == Some(address.as_str()) {
+    if app.state::<Api>().server_url().ok().as_deref() == Some(address.as_str()) {
         return false;
     }
     settings::store(&app).get().notes.keys().any(|uid| {

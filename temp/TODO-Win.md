@@ -1,5 +1,17 @@
 # TODO for the Windows Claude session
 
+## Result (Windows, 2026-12-12, keychain wait at the start)
+
+**Your finding 1 is fixed** on `fix/keychain-off-main-thread`. `windows::start` opens All notes, then
+reads the keychain on another thread and opens the notes after it. `would_set_aside` is `async` now,
+for the same reason. Tried on Windows with a 25 s sleep put into `secrets::load` for the test.
+
+**To try on the Mac**, with a build that makes macOS ask (a rebuilt debug binary does): All notes shows
+with its cards while the dialog is up, the tray menu answers, and after **Allow** the notes open. Also
+**Deny**: All notes should turn to Settings, "Not connected".
+
+Your finding 2 (a saved place at the bottom edge) is not changed.
+
 ## Result (Mac, 2026-12-12, main at 0.3.0 tried on the Mac)
 
 **Places: confirmed on the Mac.** With the fix (PR #7), in `tauri dev` on `a8f22a0`: moved and resized

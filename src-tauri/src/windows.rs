@@ -328,19 +328,14 @@ pub async fn open_note_command(
 
 /// Brings the All notes window forward. A new one opens on the Settings page when asked,
 /// as at a start with no connection.
-pub fn open_notes_window(app: &AppHandle, settings_page: bool) {
+pub fn open_notes_window(app: &AppHandle) {
     if let Some(window) = app.get_webview_window(NOTES) {
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
         return;
     }
-    let page = if settings_page {
-        "notes.html?settings=1"
-    } else {
-        "notes.html"
-    };
-    let created = builder(app, NOTES, page)
+    let created = builder(app, NOTES, "notes.html")
         .title("DeskNotes")
         .inner_size(NOTES_WINDOW_SIZE.0, NOTES_WINDOW_SIZE.1)
         .always_on_top(true)
@@ -361,7 +356,7 @@ pub fn open_notes_window(app: &AppHandle, settings_page: bool) {
 
 #[tauri::command]
 pub async fn open_all_notes(app: AppHandle) {
-    open_notes_window(&app, false);
+    open_notes_window(&app);
 }
 
 /// Shows every open note, brings it forward, and gives it the focus one at a time.
@@ -622,17 +617,26 @@ pub fn reset_for_new_server(app: &AppHandle) {
     });
 }
 
-/// At the start: All notes opens, the open notes come back, and a note put away with unsent
-/// text gets a hidden window, so that it is still sent. With no connection only All notes
-/// opens, on the Settings page.
+/// At the start: All notes opens, then the open notes come back, and the list's rounds begin.
 pub fn start(app: &AppHandle) {
-    let connected = app.state::<Api>().server_url().is_ok();
-    if !connected {
-        open_notes_window(app, true);
-        return;
-    }
-    // All notes first, so that a note ends up with the keyboard.
-    open_notes_window(app, false);
+    // All notes first: it is there while the keychain is read, and a note ends up with the
+    // keyboard.
+    open_notes_window(app);
+    let app = app.clone();
+    // macOS asks the owner before it gives the token, and the read lasts until the answer. On
+    // the main thread no window would be drawn until then.
+    tauri::async_runtime::spawn_blocking(move || {
+        // With no connection only All notes is open, and it shows the Settings page itself.
+        if app.state::<Api>().server_url().is_ok() {
+            open_kept_notes(&app);
+        }
+        notes_list::start(&app);
+    });
+}
+
+/// The open notes come back, and a note put away with unsent text gets a hidden window, so
+/// that it is still sent.
+fn open_kept_notes(app: &AppHandle) {
     let settings = settings::store(app).get();
     let mut shown = false;
     for (uid, note) in &settings.notes {
@@ -641,6 +645,11 @@ pub fn start(app: &AppHandle) {
             && !notes_list::local_note(app, uid)
                 .is_some_and(|(text, dirty)| dirty && !text.trim().is_empty())
         {
+            continue;
+        }
+        // Opened meanwhile, from All notes or the tray.
+        if window_of(app, uid).is_some() {
+            shown |= !hidden;
             continue;
         }
         if let Err(error) = create_note(app, uid, hidden, false, None) {

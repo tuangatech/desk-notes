@@ -1,6 +1,6 @@
 # DeskNotes: Technical Design
 
-**Status:** build steps 1 to 7 done, v0.2.0 released on 2026-12-11 (v0.1.0 working on Windows); tried on a Mac on 2026-12-12 (connect, move and size snapping; the rest of the Mac checks are open); several notes and snapping built (section 15); Focus: built (section 16) · **Last updated:** 2026-12-12
+**Status:** build steps 1 to 7 done, v0.3.0 released on 2026-12-12; installed and tried on a Mac (a few Mac checks are open, section 13); several notes and snapping built (section 15); Focus: built (section 16) · **Last updated:** 2026-12-12
 
 Related: [functional spec](01-functional-spec.md) · [Andy sticky spec](03-andy-spec.md)
 
@@ -145,6 +145,7 @@ type ApiResult = { status: number; retryAfter: number | null; body: Record<strin
 - Timeout 10 seconds; certificate checks always on. A request to `127.0.0.1` never goes through a system proxy, which would see the token in clear.
 - The token is trimmed and must be printable ASCII without spaces.
 - Rust keeps the connection in memory after reading it once, so the keychain is not opened at every poll (on macOS that can prompt). A refused or unreadable keychain, and an empty one, are remembered too (`Saved` in `api.rs`): the editor stays read only with "Not connected" until a successful `connect` or the next start, instead of asking again at every poll of every window. Windows asking together wait for the one read.
+- That read can last as long as the owner takes: macOS asks first, and after an update of the unsigned app asks again. So it never runs on the main thread, where no window would be drawn until the answer. At the start, All notes opens, then `windows::start` reads on another thread and opens the notes after it; the list's rounds start then too. A command that may read it is `async`.
 
 ### 4.3 Files
 
@@ -401,7 +402,7 @@ The steps for multiple notes, which come after step 7, are in section 15.9.
 
 On Windows the owner has confirmed in the real app (2026-12-10 and 11): the window and tray, the local copy, connecting, syncing both ways with the phone, the list keys with undo and Vietnamese Telex, pin, text size, start at login, **Open backups**, and the installed v0.1.0. Still open:
 
-- **Most of macOS.** A build from source has run on a Mac (2026-12-12): the token was saved to the keychain, and notes snapped when moved and resized. Not reported, so still open: the installer, a refused keychain prompt, how often the unsigned build asks for access again after an update, frameless always-on-top windows, and undo and Vietnamese Telex in the macOS web engine.
+- **Parts of macOS.** On a Mac (2026-12-12) the owner has confirmed: the 0.3.0 `.dmg` installs (**Open Anyway** on first open), connecting and saving the token, snapping, window places after Quit, All notes placed above the Dock, and in the editor the heading, ticking with Cmd+Enter, undo and typing with an input method; in a Focus, opening it from the tray, the dial and the list, and play and pause. Still open: running a done Focus task again, the three Focus settings, a refused keychain prompt, how often the app asks for the keychain again after an update, and that All notes shows while it asks (tried on Windows with a read made slow on purpose).
 - **In the real app on Windows:** going offline, a clash between two devices, and a wrong token. Each has tests.
 - **The 0.2.0 installer on Windows:** the first one named DeskNotes, with a new identifier, so it installs beside Sticky Note and starts with no saved note or token.
 - **Upgrading:** installing a newer version over an older one with the same name, and whether Windows or macOS warns again.

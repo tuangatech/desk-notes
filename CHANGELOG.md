@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- On a Mac, **All notes** now shows at once while macOS asks whether the app may use the keychain, and the notes open when it is answered. Before, no window showed until then.
+
 ## 0.3.0 (2026-12-12)
 
 - The first line of a note is a heading, bold and bigger, as in Notes on a Mac. The text itself is unchanged.
