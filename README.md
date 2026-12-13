@@ -133,7 +133,7 @@ npm test
 cargo test --manifest-path src-tauri/Cargo.toml
 ```
 
-Each system can only build its own installer. A GitHub Actions check builds and tests on both at each push to `main` that changes more than documents and design files (not on pull requests; it can also be run by hand); a version tag starts the release workflow, which builds both installers.
+Each system can only build its own installer. A GitHub Actions check can build and test on both, but it only runs when started by hand, so run the tests locally before a merge. A version tag starts the release workflow, which builds both installers.
 
 ## Technical solution
 

@@ -1,13 +1,13 @@
 # Builds and tests on both systems the app ships for. Releases are a separate workflow.
-# Pull requests do not run it, to save the account's included minutes. Run it by hand on a
-# branch with Actions > Check > Run workflow.
+# Nothing starts it automatically since 2026-12-13 (GitHub billing): neither a pull request nor
+# a push to main. Run the same commands locally before a merge, or start it by hand with
+# Actions > Check > Run workflow. To turn it back on for main, add under `on`:
+#   push:
+#     branches: [main]
+#     paths-ignore: ["**.md", "docs/**", "design/**"]
 name: Check
 
 on:
-  push:
-    branches: [main]
-    # Mac minutes are costly on a private repo, so changes to text alone are skipped.
-    paths-ignore: ["**.md", "docs/**", "design/**"]
   workflow_dispatch:
 
 permissions:
