@@ -32,7 +32,7 @@ For the desktop app, 02 wins over section 12 of 03.
 - The note is plain text: a `textarea` (Focus), CodeMirror (Note) or `textContent`, never HTML. No remote code.
 - A Note is typed in CodeMirror (`src/note-editor.ts`), which gives the first line its heading size. Its commands do not all look at read only: check any new key binding.
 - App icon: `design/app-icon.svg` (Windows), `design/app-icon-mac.png` (macOS padding).
-- No updater in the app: a version tag publishes installers in this private repo, and the owner runs them by hand.
+- No updater in the app: a version tag publishes installers in this repo, and the owner runs them by hand.
 - Several notes, one window each (functional spec section 13, technical design section 15): released in 0.3.0; snapping (15.1, N7) is checked on Windows and, by hand, on a Mac. Andy's side is built and live (spec v1.3: section 13, with a shared colour per note in 13.7; v1.4 adds the Focus kind, 13.8).
 - Not building: markdown, real-time push, a native iOS app.
 
@@ -58,7 +58,7 @@ For the desktop app, 02 wins over section 12 of 03.
 - For non-trivial tasks: discuss impact → plan affected code → update specs → implement.
 - Push back with evidence when appropriate.
 - Never mark a task complete without proving it works. Say what was not tested, such as anything on macOS from a Windows machine.
-- After touching token handling, a Rust command, the sync engine, the local buffer or the list helpers, run the matching tests (`tests/` with vitest, `cargo test` in `src-tauri/`) and add a check for the new case. `.github/workflows/check.yml` builds and tests on Windows and macOS only when run by hand, so run the tests locally before a merge; add new test commands there too.
+- After touching token handling, a Rust command, the sync engine, the local buffer or the list helpers, run the matching tests (`tests/` with vitest, `cargo test` in `src-tauri/`) and add a check for the new case. `.github/workflows/check.yml` builds and tests on Windows and macOS on each pull request and push to `main`; add new test commands there too.
 - `docs/03-andy-spec.md` describes the server. A change to the API belongs in the Andy repo first.
 - Do not add AI contribution text to commits, PRs, code or docs.
 - User instructions always override this file.
