@@ -1,13 +1,9 @@
 # Builds and tests on both systems the app ships for. Releases are a separate workflow.
-# Pull requests do not run it, to save the account's included minutes. Run it by hand on a
-# branch with Actions > Check > Run workflow.
+# Nothing runs it automatically, to save the account's included Actions usage. Run it by hand
+# with Actions > Check > Run workflow, or `gh workflow run check.yml --ref <branch>`.
 name: Check
 
 on:
-  push:
-    branches: [main]
-    # Mac minutes are costly on a private repo, so changes to text alone are skipped.
-    paths-ignore: ["**.md", "docs/**", "design/**"]
   workflow_dispatch:
 
 permissions:
