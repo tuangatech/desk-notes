@@ -4,7 +4,7 @@
 
 DeskNotes: one plain-text note in a small always-on-top window on Windows and Mac. The note is stored in Andy (separate repo, `../andy`, on Railway); this repo is only the desktop client. The iPhone uses Andy's `/sticky` page, so nothing is built for it here.
 
-**Status:** v0.2.0 released on 2026-12-11 (v0.1.0 went out as Sticky Note; the app was then renamed). Steps 1 to 7 of the technical design's section 11 (window and tray, local buffer, connection and Settings, sync, list helpers, pin, text size, start at login, Open backups, release workflow) are done; the installed app works on Windows; on a Mac (2026-12-12) connecting and snapping were checked by hand, and the rest of the Mac checks are open. What is below and not yet built is the plan.
+**Status:** v0.3.0 released on 2026-12-12 (v0.1.0 went out as Sticky Note; the app was then renamed). Steps 1 to 7 of the technical design's section 11 (window and tray, local buffer, connection and Settings, sync, list helpers, pin, text size, start at login, Open backups, release workflow) are done; the installed app works on Windows; on a Mac (2026-12-12) connecting and snapping were checked by hand, and the rest of the Mac checks are open. What is below and not yet built is the plan.
 
 | Document | Content |
 |---|---|
@@ -33,7 +33,7 @@ For the desktop app, 02 wins over section 12 of 03.
 - A Note is typed in CodeMirror (`src/note-editor.ts`), which gives the first line its heading size. Its commands do not all look at read only: check any new key binding.
 - App icon: `design/app-icon.svg` (Windows), `design/app-icon-mac.png` (macOS padding).
 - No updater in the app: a version tag publishes installers in this private repo, and the owner runs them by hand.
-- Several notes, one window each (functional spec section 13, technical design section 15): built after 0.2.0, not released; snapping (15.1, N7) is checked on Windows and, by hand, on a Mac. Andy's side is built and live (spec v1.3: section 13, with a shared colour per note in 13.7; v1.4 adds the Focus kind, 13.8).
+- Several notes, one window each (functional spec section 13, technical design section 15): released in 0.3.0; snapping (15.1, N7) is checked on Windows and, by hand, on a Mac. Andy's side is built and live (spec v1.3: section 13, with a shared colour per note in 13.7; v1.4 adds the Focus kind, 13.8).
 - Not building: markdown, real-time push, a native iOS app.
 
 ## Coding standard
