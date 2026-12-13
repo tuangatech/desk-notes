@@ -58,7 +58,7 @@ For the desktop app, 02 wins over section 12 of 03.
 - For non-trivial tasks: discuss impact → plan affected code → update specs → implement.
 - Push back with evidence when appropriate.
 - Never mark a task complete without proving it works. Say what was not tested, such as anything on macOS from a Windows machine.
-- After touching token handling, a Rust command, the sync engine, the local buffer or the list helpers, run the matching tests (`tests/` with vitest, `cargo test` in `src-tauri/`) and add a check for the new case. No CI runs automatically, so before a merge run locally: `npm audit`, `npm run build`, `npm test`, and in `src-tauri/` `cargo fmt --check`, `cargo clippy --all-targets --locked -- -D warnings`, `cargo test --locked`. `.github/workflows/check.yml` runs the same on Windows and macOS, by hand only; add new test commands there too.
+- After touching token handling, a Rust command, the sync engine, the local buffer or the list helpers, run the matching tests (`tests/` with vitest, `cargo test` in `src-tauri/`) and add a check for the new case. `.github/workflows/check.yml` builds and tests on Windows and macOS on each push to `main`; add new test commands there too.
 - `docs/03-andy-spec.md` describes the server. A change to the API belongs in the Andy repo first.
 - Do not add AI contribution text to commits, PRs, code or docs.
 - User instructions always override this file.

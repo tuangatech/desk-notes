@@ -36,14 +36,14 @@ Versions, latest stable on 2026-12-10:
 | `@tauri-apps/cli`, `@tauri-apps/api` | 2.13 | |
 | `vite`, `vitest`, `typescript` | 8.4, 5.1, 7.0 | |
 
-These resolved together, and the Rust set passed `cargo check` on Windows with Rust 1.94.1. The code also built on macOS in CI. The keychain works on Windows, and on macOS a token was saved to it (2026-12-12). A Mac with no login keychain cannot save it ("A default keychain could not be found") until one is created and made the default.
+These resolved together, and the Rust set passed `cargo check` on Windows with Rust 1.94.1. The code also builds on macOS in CI. The keychain works on Windows, and on macOS a token was saved to it (2026-12-12). A Mac with no login keychain cannot save it ("A default keychain could not be found") until one is created and made the default.
 
 Memory, measured on Windows at step 1 (empty window): about 150 MB private memory over seven processes. The app's own process is 6 MB; the rest is the WebView2 system web view.
 
 Keeping them current:
 - Commit `Cargo.lock` and `package-lock.json`.
 - `package.json` declares `"engines": { "node": "^24 || >=26" }`, and `.nvmrc` says `26`.
-- The check runs `npm audit`; `cargo audit` is not run yet.
+- CI runs `npm audit` on every check; `cargo audit` is not run yet.
 
 ## 2. Architecture
 
@@ -105,7 +105,7 @@ desk-notes/
 │   ├── src/               main.rs, lib.rs, window.rs, tray.rs, api.rs, secrets.rs, state.rs, web.rs, color.rs, clocks.rs
 │   └── icons/
 ├── tests/                 sync, session, buffer, preferences and andy tests; sticky-list.test.ts, focus.test.ts, clock.test.ts
-└── .github/workflows/     check.yml (by hand), release.yml (tags)
+└── .github/workflows/     check.yml (every push), release.yml (tags)
 ```
 
 ## 4. Rust side
@@ -356,7 +356,7 @@ The first release, v0.1.0, had nothing to bump and was tagged by hand. v0.2.0 (t
 ### 10.3 Build
 
 - Source in the private repo `tuangatech/desk-notes`.
-- `check.yml` runs only by hand, on any branch (`workflow_dispatch`), on a Windows and a macOS runner: UI type check and build, `rustfmt`, `clippy` and the tests. It makes no installers and uses no secrets. Since 2026-12-13 neither a pull request nor a push to `main` starts it (GitHub billing): run the same commands locally before a merge. A Mac build is then checked only when someone builds on a Mac.
+- `check.yml` runs on each push to `main`, and by hand on any branch (`workflow_dispatch`), on a Windows and a macOS runner: UI type check and build, `rustfmt`, `clippy` and the tests. It makes no installers and uses no secrets. Changes to text and design files alone are skipped, as macOS minutes are costly on a private repo. For the same reason pull requests do not run it: run the tests locally before a merge.
 - `release.yml` (`tauri-apps/tauri-action`) runs on `v*` tags, with two runners, one after the other so that both add to the same release:
   - Windows: NSIS `-setup.exe`, installed per user (no administrator rights needed).
   - macOS: a universal `.dmg` (Apple Silicon and Intel), ad-hoc signed (`bundle.macOS.signingIdentity: "-"`).
