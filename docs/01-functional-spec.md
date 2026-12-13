@@ -1,6 +1,6 @@
 # DeskNotes: Functional Spec
 
-**Status:** build steps 1 to 7 done, v0.2.0 released on 2026-12-11, tried on a Mac on 2026-12-12 (connect, both kinds of snapping; the rest of the Mac checks are open); several notes, snapping and size snapping built (section 13); Focus: built (section 14) · **Owner:** Tuan · **Last updated:** 2026-12-12
+**Status:** build steps 1 to 7 done, v0.2.0 released on 2026-12-11, tried on a Mac on 2026-12-12 (connect, both kinds of snapping; the rest of the Mac checks are open); several notes, snapping and size snapping built (section 13); Focus: built (section 14); the two-speed timer (6.3) designed, not built · **Owner:** Tuan · **Last updated:** 2026-12-12
 
 Related: [technical design](02-technical-design.md) · [Andy sticky spec](03-andy-spec.md) (the server and its API)
 
@@ -13,7 +13,7 @@ One plain-text note, always at hand on the owner's Windows laptop, Mac and iPhon
 ## 2. Goals
 
 1. The note stays visible on top of other windows while working.
-2. Typing is saved without a Save button, and appears on the other devices within about 30 seconds.
+2. Typing is saved without a Save button, and appears on the other devices within about 30 seconds while more than one is in use, otherwise within 5 minutes or at a click (6.3).
 3. Typed text is never lost: not when offline, during an Andy deploy, on a crash, or when two devices edit at once.
 4. The access token is never stored in a file, a log or the repo.
 
@@ -31,7 +31,7 @@ One plain-text note, always at hand on the owner's Windows laptop, Mac and iPhon
 
 - A small frameless note window, always on top (pin on or off), with a tray / menu-bar icon.
 - Plain-text editing with list helpers (bullets, numbers, checkboxes, Tab), and adjustable text size.
-- Autosave, sync with Andy about every 30 seconds, offline use, and a conflict notice with backups.
+- Autosave, sync with Andy (6.3), offline use, and a conflict notice with backups.
 - Several notes, each in its own window, up to 20, with an **All notes** window to list, open and delete them ([section 13](#13-multiple-notes)).
 - Note colours, including a dark one (charcoal), shared between computers through Andy.
 - Snapping: a note let go near another note or a screen edge moves into place ([13.2](#132-note-window)). Checked on Windows and, by hand, on a Mac.
@@ -62,7 +62,7 @@ One plain-text note, always at hand on the owner's Windows laptop, Mac and iPhon
 The note cannot be edited until the first connection has succeeded, so an empty app can never replace the existing note (see 5.7).
 
 ### 5.2 Daily use
-Type in the window. It is saved by itself; nothing is said while that works. Changes made elsewhere appear by themselves within 30 seconds, or as soon as the window is clicked.
+Type in the window. It is saved by itself; nothing is said while that works. Changes made elsewhere appear by themselves (6.3), or as soon as the window is clicked.
 
 ### 5.3 Offline, or Andy is restarting
 The app keeps working. The status line shows "Not saved, retrying…". The text is saved on the laptop and sent when the server answers again, including after the app or laptop has been restarted.
@@ -102,7 +102,7 @@ Settings shows the version and a **Releases** link, which opens the repository's
 |---|---|
 | W1 | Small frameless window, about 320 × 360, resizable, minimum 240 × 200, paper look (pale blue unless another colour is chosen), system font at 14 px |
 | W2 | The top of the window drags it, and holds the buttons (13.2). There is no bar: the note's colour runs from edge to edge. The text is under it. A status line shows at the bottom only when there is something to say: not for **Saved**, **Unsaved changes** or **Updated**. A long note has a thin scrollbar. On the Settings page the header shows a back arrow and the title **Settings**, with only **hide** on the right |
-| W11 | **⋯** opens a small menu under it, with seven round colours in a row: yellow, green, pink, purple, blue (default), gray and charcoal. Picking one colours the note; charcoal has light text. The choice is saved in Andy, so every computer shows the same colour: a pick shows on the other computer within about 30 seconds. Offline, it is kept and sent later; the last pick to reach Andy wins. A computer that has never picked one shows Andy's colour, and if Andy has none yet, the first computer's colour is sent. An older Andy that cannot store colours leaves each computer with its own. A ring marks the one in use. The menu closes after a pick, on Esc or on a click elsewhere |
+| W11 | **⋯** opens a small menu under it, with seven round colours in a row: yellow, green, pink, purple, blue (default), gray and charcoal. Picking one colours the note; charcoal has light text. The choice is saved in Andy, so every computer shows the same colour: a pick shows on the other computer at its next check (6.3). Offline, it is kept and sent later; the last pick to reach Andy wins. A computer that has never picked one shows Andy's colour, and if Andy has none yet, the first computer's colour is sent. An older Andy that cannot store colours leaves each computer with its own. A ring marks the one in use. The menu closes after a pick, on Esc or on a click elsewhere |
 | W3 | Stays on top of normal windows. The pin button turns this off and on; the choice is remembered |
 | W4 | Position and size are remembered across restarts |
 | W5 | Tray / menu-bar icon: click shows or hides (with pin off it only brings the note to the front); menu has Show, Pin on top, Open backups, Settings, Quit |
@@ -128,11 +128,50 @@ Settings shows the version and a **Releases** link, which opens the repository's
 |---|---|
 | S1 | Every change is written to the laptop immediately |
 | S2 | Sent to Andy after 1 second without typing, at least every 10 seconds while typing, and at once when the window loses focus, is hidden or closes |
-| S3 | Checks for changes every 30 seconds and when the window is focused or shown |
+| S3 | Fetches changes at start, when a window is clicked, and on a timer: every 30 seconds if another device is in use, otherwise every 5 minutes (below) |
 | S4 | Text arriving from the server never replaces unsent typing |
 | S5 | The cursor stays in place when a newer text is shown |
 | S6 | A late reply from the server never puts older text back on screen |
 | S7 | A change made on another device is not skipped when local typing is undone |
+
+**When the app fetches**
+
+| When | What is asked for |
+|---|---|
+| The app starts | The list of notes, and each open note |
+| A note window becomes active (a click, Alt+Tab) | That note, and the list |
+| **All notes** becomes active | The list, then every open note that changed |
+| A closed note is opened | That note |
+| The network comes back | Each open note |
+| The timer, below | The list, then every open note that changed |
+
+- The list carries every note's title and time, not its text. The text of a closed note is fetched when it is opened.
+- Only what changed is downloaded: otherwise the server answers "not changed".
+- A list asked for less than 5 seconds ago is not asked for again.
+- A note with unsent typing sends it first, and nothing that arrives replaces it. The text it replaces on the server is kept as a backup.
+- The timer runs while the app runs, with every window hidden too.
+- Nothing is asked while the app is quit, the computer sleeps, no connection is set up, the token is rejected, or a lockout is running.
+
+**How often the timer runs**
+
+*Designed on 2026-12-12, not built.* It needs Andy to send `X-Poll-Seconds` and the app to follow it. Until both are done, the timer runs every 30 seconds.
+
+A change can only come from another device, and only while someone is using it. So the server, not the app, decides the interval, and says it in `X-Poll-Seconds`:
+
+| Another device was in use in the last 10 minutes | The timer runs |
+|---|---|
+| yes | every **30 seconds** |
+| no | every **5 minutes** |
+
+**In use** means that a window has just become active, or a note was saved. A computer that only runs, or sits locked with a window in front, does not count.
+
+- The app sends `X-Client`, a random id it made once, and `X-Active: 1` with the first request after one of its windows becomes active. A save, colour change or delete counts by itself.
+- "Another device" is any other `X-Client`: a second computer, or the web page on a phone.
+- One computer used alone therefore asks every 5 minutes, and at once on a start or a click.
+- The first change from a device that was quiet can take up to 5 minutes to show on another, unless you click a window there.
+- The app holds any value between 15 and 3600 seconds, and uses **30** when the header is missing or wrong, so a server without this feature behaves as before.
+
+The community version uses the same rules ([server spec, 9.1 and 9.2](10-server-specs.md#91-when-the-app-fetches)).
 
 ### 6.4 Settings page
 
@@ -217,13 +256,13 @@ To be run on both Windows and Mac.
 - [ ] Stays above a normal window; comes back in the same place after a restart.
 - [ ] Killing the app while typing loses nothing.
 - [ ] With the server stopped: type, restart the app, start the server; the text arrives.
-- [ ] A change made on the web page appears within 30 seconds.
+- [ ] A change made on the web page appears at once on a click, and by itself within 5 minutes (30 seconds while the web page stays in use).
 - [ ] Editing on two devices at once gives the notice and a backup.
 - [ ] A wrong token shows "Token rejected" and does not retry.
 - [ ] Offline, the local copy can be edited.
 - [ ] The pin button always shows whether the note is on top.
 - [ ] Text size changes with the keys and is the same after a restart.
-- [ ] A colour picked on one computer shows on the other within 30 seconds; one picked offline arrives later.
+- [ ] A colour picked on one computer shows on the other at its next check, or at a click; one picked offline arrives later.
 - [ ] **Open backups**, at the bottom of Settings, opens the page in the browser.
 - [ ] A newer version installed over an older one keeps the note, the token and the settings.
 - [ ] The token is found in the keychain and in no file or log.
@@ -325,7 +364,7 @@ Open from the start, and from **⋯** or the tray once hidden. Its header has th
 ### 13.5 Notes across devices
 
 - A note made on another device appears in **All notes**. No window opens by itself.
-- A colour picked on one computer shows on the others within about 30 seconds. Offline, it is kept and sent later, and the last colour to reach Andy wins. Recolouring does not move a note up the list or cause a conflict notice.
+- A colour picked on one computer shows on the others at their next check (6.3). Offline, it is kept and sent later, and the last colour to reach Andy wins. Recolouring does not move a note up the list or cause a conflict notice.
 - A note deleted on another device closes here and leaves the list. If it has unsent text here, the text is sent and the note comes back. It stays deleted if that text is what the server already had, or if the note was deleted forever and all that is unsent is clearing it.
 - The conflict notice belongs to the note it happened in.
 - "Signed out" and "Locked" apply to every note at once.
@@ -363,8 +402,8 @@ W2 (header), W3 and W11 (pin and colour become per note, and the colour is share
 - [ ] A note closed right after typing still sends its text.
 - [ ] With the server stopped: type in two notes, quit, start the server and the app; both arrive.
 - [ ] A rejected token with several notes open is tried once, with no lockout.
-- [ ] A note made on the web appears in **All notes** within 30 seconds, and no window opens.
-- [ ] A colour picked on one computer shows on the other within 30 seconds; one picked offline arrives later.
+- [ ] A note made on the web appears in **All notes** within 5 minutes, at once on a click there, and no window opens.
+- [ ] A colour picked on one computer shows on the other at its next check, or at a click; one picked offline arrives later.
 - [ ] A note deleted on the web closes here; one with unsent text comes back.
 - [ ] A note deleted here can be restored on the web.
 - [ ] The existing note survives the update with its text, place and colour.
