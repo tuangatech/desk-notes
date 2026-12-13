@@ -1,7 +1,6 @@
-// Ticking with the pointer: a click on a "[ ]" in the note. The textarea cannot say
-// what is under the pointer, so a hidden copy of its text shows where the boxes are.
+// Ticking with the pointer: a click on a "[ ]" in the note.
 
-import { tick } from "./editor";
+import { type TextBox, tick } from "./editor";
 
 /** A box is the three characters "[ ]" or "[x]". */
 const BOX_LENGTH = 3;
@@ -16,7 +15,8 @@ type Press = {
   selection: [number, number, "forward" | "backward" | "none"];
 };
 
-export function checkboxes(editor: HTMLTextAreaElement): void {
+/** A textarea cannot say what is under the pointer, so a hidden copy of its text shows it. */
+export function textareaBoxes(editor: HTMLTextAreaElement): (event: MouseEvent) => number | null {
   const copy = document.createElement("div");
   copy.className = "note-copy";
   editor.after(copy);
@@ -24,7 +24,6 @@ export function checkboxes(editor: HTMLTextAreaElement): void {
   /** What the copy was last laid out for. */
   let laidOut = "";
   let starts: number[] = [];
-  let press: Press | null = null;
 
   /** Fills the copy again when the text, the width or the text size has changed. */
   function layOut(): void {
@@ -46,8 +45,7 @@ export function checkboxes(editor: HTMLTextAreaElement): void {
     );
   }
 
-  /** The position of the box under the pointer, or null. */
-  function boxAt(event: MouseEvent): number | null {
+  return (event) => {
     if (editor.readOnly) return null;
     layOut();
     const bounds = editor.getBoundingClientRect();
@@ -67,7 +65,17 @@ export function checkboxes(editor: HTMLTextAreaElement): void {
       }
     }
     return null;
-  }
+  };
+}
+
+export function checkboxes(
+  editor: TextBox,
+  /** The position of the box under the pointer, or null. */
+  boxAt: (event: MouseEvent) => number | null,
+  /** What the pointer is over, to show a hand on a box. */
+  surface: HTMLElement,
+): void {
+  let press: Press | null = null;
 
   editor.addEventListener("mousedown", (event) => {
     press = null;
@@ -95,6 +103,6 @@ export function checkboxes(editor: HTMLTextAreaElement): void {
   });
 
   editor.addEventListener("mousemove", (event) => {
-    editor.style.cursor = boxAt(event) === null ? "" : "pointer";
+    surface.style.cursor = boxAt(event) === null ? "" : "pointer";
   });
 }

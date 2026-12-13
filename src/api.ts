@@ -85,10 +85,15 @@ export const appVersion = (): Promise<string> => getVersion();
 export const autostart = { isEnabled, enable, disable };
 
 /** What Rust sets in the window before the page loads. */
-export function start(): { color: string; isNew: boolean } {
-  const given = (window as unknown as { __DESKNOTES__?: { color?: string; isNew?: boolean } })
-    .__DESKNOTES__;
-  return { color: given?.color ?? "blue", isNew: given?.isNew === true };
+export function start(): { color: string; kind: "note" | "focus"; isNew: boolean } {
+  const given = (
+    window as unknown as { __DESKNOTES__?: { color?: string; kind?: string; isNew?: boolean } }
+  ).__DESKNOTES__;
+  return {
+    color: given?.color ?? "blue",
+    kind: given?.kind === "focus" ? "focus" : "note",
+    isNew: given?.isNew === true,
+  };
 }
 
 type Unlisten = () => void;

@@ -11,6 +11,8 @@
     <script src="/sticky-focus.js"></script>
     <!-- Before the first paint, so that the window does not start in the wrong color. -->
     <script src="/color.js"></script>
+    <!-- For the note editor's styles: Tauri gives this element the number the page's rules ask. -->
+    <style id="editor-style"></style>
   </head>
   <body>
     <!-- The drag attribute counts only on the element itself, so the title ignores the mouse. -->
@@ -94,7 +96,10 @@
     </header>
     <main id="note-page">
       <div id="cards" hidden></div>
+      <!-- A Note's editor goes here; the textarea is a Focus's. -->
+      <div id="rich" hidden></div>
       <textarea
+        hidden
         id="note"
         aria-label="Note"
         spellcheck="false"
