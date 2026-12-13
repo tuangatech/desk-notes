@@ -79,7 +79,7 @@ desk-notes/
 │   ├── settings.ts        Settings page: the connection
 │   ├── options.ts         pin, text size, start at login
 │   ├── preferences.ts     settings.json
-│   ├── color.ts           the ⋯ button and the strip of note colours
+│   ├── color.ts           the ⋯ button, its menu and the note colours
 │   ├── colorsync.ts       shares the colour through Andy (15.5), no DOM or Tauri imports
 │   ├── dom.ts             finds the page's elements
 │   ├── editor.ts          keydown handling for the list helpers, and ticking a checkbox
