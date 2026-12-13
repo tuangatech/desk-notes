@@ -109,23 +109,16 @@ function rowOf(row: Row): HTMLElement {
   open.className = "open";
   const meta = document.createElement("span");
   meta.className = "meta";
-  // "Main" says why this card has no delete button.
-  if (row.uid === "main") {
-    const tag = document.createElement("span");
-    tag.className = "tag";
-    tag.textContent = "Main";
-    tag.title = "Always first in this list. It can't be deleted.";
-    meta.append(tag);
-  }
+  // The time comes first, so that it stands at the same place on every card.
+  const time = document.createElement("span");
+  time.textContent = when(row.updatedAt, new Date());
+  meta.append(time);
   if (row.open) {
     const dot = document.createElement("span");
     dot.className = "on-screen";
     dot.title = "Open on screen";
     meta.append(dot);
   }
-  const time = document.createElement("span");
-  time.textContent = when(row.updatedAt, new Date());
-  meta.append(time);
   const text = document.createElement("span");
   text.className = row.title ? "title-text" : "title-text empty";
   text.textContent = row.title || (row.kind === "focus" ? "Empty focus" : "Empty note");
@@ -135,6 +128,14 @@ function rowOf(row: Row): HTMLElement {
     badge.className = "badge";
     badge.textContent = "Not saved";
     meta.append(badge);
+  }
+  // "Main" says why this card has no delete button.
+  if (row.uid === "main") {
+    const tag = document.createElement("span");
+    tag.className = "tag";
+    tag.textContent = "Main";
+    tag.title = "Always first in this list. It can't be deleted.";
+    meta.append(tag);
   }
   open.addEventListener("click", () => void openNote(row.uid).catch(say));
   item.append(open);
