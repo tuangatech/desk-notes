@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- On Windows, the list of installed apps names **Tuan Tran** as the publisher, not **andy**.
 - **All notes**: the card of a Focus names the task you are on, with how many are done, not the first line with its `[x]`.
 - A note's **⋯** button is now a **palette**; its menu is the same.
 - Deleting an empty note no longer asks first.

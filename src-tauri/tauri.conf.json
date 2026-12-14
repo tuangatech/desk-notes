@@ -17,6 +17,7 @@
   },
   "bundle": {
     "active": true,
+    "publisher": "Tuan Tran",
     "targets": [
       "nsis",
       "dmg"
