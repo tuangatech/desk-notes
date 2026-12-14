@@ -137,7 +137,7 @@ const deleteRow = element("#delete-row");
 const confirmRow = element("#confirm-row");
 if (uid === "main") deleteRow.hidden = true;
 
-/** Asks, then deletes: the unsent text goes first, and nothing is deleted if that fails. */
+/** Deletes this note: the unsent text goes first, and nothing is deleted if that fails. */
 async function deleteThisNote(): Promise<void> {
   const problem = await session.remove();
   if (problem !== null) {
@@ -173,6 +173,12 @@ element("#all-notes").addEventListener("click", () => {
   void openAllNotes().catch(say);
 });
 deleteRow.addEventListener("click", () => {
+  // Nothing to lose, so no question.
+  if (session.isEmpty) {
+    colors.close();
+    void deleteThisNote().catch(say);
+    return;
+  }
   deleteRow.hidden = true;
   confirmRow.hidden = false;
 });
