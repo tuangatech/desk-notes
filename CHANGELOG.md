@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Deleting an empty note no longer asks first.
 - **Settings**: **Andy connection** moved to the bottom. While connected it shows only its heading and **Connected**; click it for the address and token.
 - **Focus** plays a short chime when a task is done: when its clock reaches zero, or when you click its circle.
 - **All notes**: the **+** button is now a soft **+ New** pill, the date stands at the same place on every card, and **Main** moved to the card's bottom right corner.

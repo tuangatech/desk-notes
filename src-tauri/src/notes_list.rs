@@ -143,6 +143,8 @@ pub struct Row {
     pub title: String,
     pub color: String,
     pub unsent: bool,
+    /// It has no text that this computer knows of, so it is deleted without a question.
+    pub blank: bool,
     pub open: bool,
     /// When Andy last stored the text (UTC); none for a note it does not have.
     pub updated_at: Option<String>,
@@ -172,6 +174,11 @@ fn main_first(rows: &mut [Row]) {
     rows.sort_by_key(|row| row.uid != notes::MAIN);
 }
 
+/// No title, and nothing written in the copy here, if there is one.
+fn is_blank(title: &str, copy: Option<&str>) -> bool {
+    title.is_empty() && copy.is_none_or(|text| text.trim().is_empty())
+}
+
 /// One row for each note: the main note first, then newest change first as Andy lists them,
 /// then those only here.
 pub fn rows(app: &AppHandle) -> Vec<Row> {
@@ -180,13 +187,15 @@ pub fn rows(app: &AppHandle) -> Vec<Row> {
     let row = |uid: &str, title: String, updated_at: Option<String>| {
         let local = local_note(app, uid);
         let note = settings.note(uid);
+        let title = match &local {
+            Some((text, true)) if !text.trim().is_empty() => title_of(text),
+            _ => title,
+        };
         Row {
             uid: uid.to_owned(),
             kind: kind_of(app, uid),
-            title: match &local {
-                Some((text, true)) if !text.trim().is_empty() => title_of(text),
-                _ => title,
-            },
+            blank: is_blank(&title, local.as_ref().map(|(text, _)| text.as_str())),
+            title,
             color: settings.view(uid).color,
             unsent: local.is_some_and(|(text, dirty)| dirty && !text.trim().is_empty()),
             open: note.open,
@@ -512,6 +521,7 @@ mod tests {
             title: String::new(),
             color: "blue".to_owned(),
             unsent: false,
+            blank: true,
             open: true,
             updated_at: None,
         };
@@ -519,6 +529,17 @@ mod tests {
         main_first(&mut rows);
         let uids: Vec<_> = rows.iter().map(|row| row.uid.as_str()).collect();
         assert_eq!(uids, [notes::MAIN, "b", "a", "c"]);
+    }
+
+    #[test]
+    fn a_note_is_blank_only_with_no_title_and_no_text_here() {
+        assert!(is_blank("", None));
+        assert!(is_blank("", Some(" \n\t ")));
+        // Typed and sent here, before Andy's list says so.
+        assert!(!is_blank("", Some("milk")));
+        // Cleared here, but Andy still lists the old title.
+        assert!(!is_blank("milk", Some("")));
+        assert!(!is_blank("milk", None));
     }
 
     #[test]

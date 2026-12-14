@@ -333,6 +333,31 @@ describe("a note made here", () => {
 });
 
 describe("a note opened from the list", () => {
+  it("is not taken for empty before its text has arrived", async () => {
+    const t = setup({ url: URL_A, uid: "abc" });
+    t.server.get.mockResolvedValueOnce(reply(0));
+    await t.start();
+    expect(t.session.isEmpty).toBe(false);
+  });
+
+  it("is empty when Andy's text is blank", async () => {
+    const t = setup({ url: URL_A, uid: "abc" });
+    t.server.get.mockResolvedValue(reply(200, { content: "\n ", version: 3 }));
+    await t.start();
+    await settle();
+    expect(t.session.isEmpty).toBe(true);
+  });
+
+  it("is not empty once something is typed, and is again once it is cleared", async () => {
+    const t = setup({ url: URL_A, uid: "abc", isNew: true });
+    await t.start();
+    expect(t.session.isEmpty).toBe(true);
+    t.type("milk");
+    expect(t.session.isEmpty).toBe(false);
+    t.type("");
+    expect(t.session.isEmpty).toBe(true);
+  });
+
   it("is read only until its text has arrived", async () => {
     const t = setup({ url: URL_A, uid: "abc" });
     t.server.get.mockResolvedValueOnce(reply(0));

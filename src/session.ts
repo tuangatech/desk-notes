@@ -75,6 +75,13 @@ export class Session {
     return this.note?.created_here === true && this.note.text.trim() === "";
   }
 
+  /** True when the note is known to hold no text, so that deleting it loses nothing. Until
+   * its text has arrived, an empty box says nothing. */
+  get isEmpty(): boolean {
+    const blank = (text: string) => text.trim() === "";
+    return this.editable && blank(this.note?.text ?? "") && blank(this.screen.text());
+  }
+
   /** True when the text has reached Andy, or there is nothing to send. */
   get settled(): boolean {
     return !(this.note?.dirty ?? false);

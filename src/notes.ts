@@ -149,7 +149,7 @@ function rowOf(row: Row): HTMLElement {
     remove.title = "Delete";
     remove.setAttribute("aria-label", "Delete");
     remove.append(trashIcon.content.cloneNode(true));
-    remove.addEventListener("click", () => void ask(row.uid));
+    remove.addEventListener("click", () => void wantRemove(row.uid));
     item.append(remove);
   }
   return item;
@@ -161,6 +161,21 @@ async function ask(uid: string | null): Promise<void> {
   await showList();
   // Enter should not delete.
   rows.querySelector<HTMLButtonElement>(".ask .no")?.focus();
+}
+
+/**
+ * The bin of a card: an empty note goes at once, any other asks first. The list is read
+ * again, as the note may have been typed in since its card was drawn.
+ */
+async function wantRemove(uid: string): Promise<void> {
+  let row: Row | undefined;
+  try {
+    row = (await listNotes()).find((one) => one.uid === uid);
+  } catch (error) {
+    say(error);
+    return;
+  }
+  await (row?.blank ? remove_(row) : ask(uid));
 }
 
 /** A note with a window sends its own unsent text first. */

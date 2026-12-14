@@ -24,6 +24,8 @@ export type Row = {
   color: string;
   /** Text that has not reached Andy. */
   unsent: boolean;
+  /** It has no text that this computer knows of. */
+  blank: boolean;
   open: boolean;
   /** When Andy last stored the text, in UTC; null for a note it does not have. */
   updatedAt: string | null;
