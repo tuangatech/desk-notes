@@ -47,6 +47,9 @@ const token = element<HTMLInputElement>("#token");
 const message = element("#settings-message");
 const connectButton = element<HTMLButtonElement>("#connect");
 const state = element("#connection-state");
+const heading = element("#connection-state").parentElement as HTMLElement;
+const toggle = element<HTMLButtonElement>("#connection-toggle");
+const backupsMessage = element("#backups-message");
 const saved = element("#token-saved");
 const autostartBox = element<HTMLInputElement>("#autostart");
 const optionsMessage = element("#options-message");
@@ -216,6 +219,8 @@ let saveAddress: string | null = null;
 let connecting = false;
 /** The address the owner was warned about; a second Connect goes ahead. */
 let warned: string | null = null;
+/** Whether the fields of the connection show. */
+let unfolded = false;
 
 const HEALTH: Record<Health, string> = {
   none: "Not connected",
@@ -241,11 +246,27 @@ function refresh(): void {
   // The backups are on the server, so they need a connection.
   backups.disabled = saveAddress === null;
   token.placeholder = saveAddress === null ? "Paste your token" : "Paste a new token to change it";
+  showConnection();
+}
+
+/**
+ * The fields are folded away while there is nothing to type in them. Without a token that
+ * works they show, and they stay until Settings is left: a later answer does not fold them
+ * under the owner's hands.
+ */
+function showConnection(): void {
+  const needed = saveAddress === null || health === "signed-out";
+  if (needed) unfolded = true;
+  form.hidden = !unfolded;
+  toggle.disabled = needed || connecting;
+  toggle.setAttribute("aria-expanded", String(unfolded));
+  heading.classList.toggle("folds", !toggle.disabled);
 }
 
 function renderForm(): void {
   connectButton.disabled = connecting || token.value.trim() === "";
   back.disabled = connecting;
+  showConnection();
 }
 
 const sayFocus = (error: unknown) => {
@@ -278,6 +299,8 @@ function openSettings(): void {
     address.value = saveAddress ?? DEFAULT_ADDRESS;
     message.textContent = "";
     focusMessage.textContent = "";
+    backupsMessage.textContent = "";
+    unfolded = false;
     void showFocusSettings().catch(sayFocus);
     void autostart.isEnabled().then((on) => {
       autostartBox.checked = on;
@@ -292,9 +315,11 @@ function openSettings(): void {
   add.hidden = true;
   gear.hidden = true;
   title.textContent = "Settings";
-  renderForm();
   refresh();
+  renderForm();
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  // At the bottom of the page, fields that are asked for could be out of sight.
+  if (unfolded) form.scrollIntoView({ block: "nearest" });
 }
 
 function closeSettings(): void {
@@ -359,12 +384,19 @@ autostartBox.addEventListener("change", () => {
 
 for (const box of [minutesBox, charsBox, tasksBox]) box.addEventListener("change", chooseFocus);
 
+// The whole heading line folds and unfolds; the button in it is for the keyboard.
+heading.addEventListener("click", () => {
+  if (toggle.disabled) return;
+  unfolded = !unfolded;
+  showConnection();
+  if (unfolded) form.scrollIntoView({ block: "nearest" });
+});
 gear.addEventListener("click", openSettings);
 back.addEventListener("click", closeSettings);
 element("#hide").addEventListener("click", () => void window_.close());
 backups.addEventListener("click", () => {
   void openWeb().catch((error: unknown) => {
-    message.textContent = error instanceof Error ? error.message : String(error);
+    backupsMessage.textContent = error instanceof Error ? error.message : String(error);
   });
 });
 element("#releases").addEventListener("click", () => void openReleases().catch(() => {}));
