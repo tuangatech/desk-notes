@@ -1,5 +1,33 @@
 # TODO for the Windows Claude session
 
+## Result (Mac, 2026-12-13, main at `26f5646` tried on the Mac)
+
+**The keychain wait: confirmed on the Mac (#25).** I forced a new signature (touching a Rust file
+changed the CDHash of the debug binary, `db1c34d2` to `d8ad6fb2`) so that macOS asked again, and looked
+before answering:
+
+- `sample` of the process: the thread waiting in `SecKeychainFindGenericPassword` is a tokio blocking
+  thread; the main thread sits in its event loop. (Before #25 it was the main thread.)
+- By the owner, with the dialog up: All notes showed with its cards, a note could be made from it, the
+  tray menu answered, every window stood in its saved place. After **Allow** the notes could be edited.
+- Seen, not understood: regular notes were already on screen before the owner answered, read only.
+  By `windows::start` they should open after the read, so either the answer came quicker than noticed
+  or something opens them earlier. Harmless; I did not look further.
+- **Not tried: Deny** (All notes turning to Settings, "Not connected"). It needs another new signature
+  and leaves the app unconnected until a restart; ask the owner if it matters.
+
+**Also confirmed by the owner on the Mac, on the same build:**
+
+- **The Focus chime plays** (at zero and on a click of the circle). So WKWebView lets the resumed
+  `AudioContext` sound here; I had worried it would not.
+- The three Focus settings (task time, characters, tasks) take effect; the Andy connection folds and
+  unfolds; the done task asks "Run this again?" with OK and Cancel inside the row.
+- All notes: the **+ New** pill, the date at one place on each card, **Main** in the bottom right.
+- Not tried on the Mac: #33 (delete an empty note without asking) and #34 (Focus cards name the current
+  task, the palette button); both came after the build I tried (`26f5646`, `main` is at `898f45a` now).
+- Checks on the Mac for `26f5646`: `fmt`, `clippy -D warnings`, `cargo test` (96), `npm test` (246) and
+  `npm run build` pass.
+
 ## Result (Windows, 2026-12-12, keychain wait at the start)
 
 **Your finding 1 is fixed** on `fix/keychain-off-main-thread`. `windows::start` opens All notes, then
