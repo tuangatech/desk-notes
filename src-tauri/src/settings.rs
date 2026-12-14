@@ -99,6 +99,8 @@ pub struct Settings {
     pub focus: FocusSettings,
     /// All notes has been put in its default place; where it is moved to is kept from then on.
     pub list_placed: bool,
+    /// What Andy knows this computer by (`X-Client`): a random id, made once.
+    pub client: Option<String>,
     pub notes: BTreeMap<String, NoteSettings>,
 }
 
@@ -108,6 +110,7 @@ impl Default for Settings {
             font_size: DEFAULT_SIZE,
             focus: FocusSettings::default(),
             list_placed: false,
+            client: None,
             notes: BTreeMap::new(),
         }
     }
@@ -143,6 +146,11 @@ pub fn parse(json: &str) -> Option<Settings> {
         font_size: size_of(&value),
         focus: focus_of(&value),
         list_placed: flag(value.get("list_placed"), false),
+        client: value
+            .get("client")
+            .and_then(Value::as_str)
+            .filter(|id| notes::is_uid(id))
+            .map(str::to_owned),
         notes: BTreeMap::new(),
     };
     match value.get("schema")?.as_u64()? {
@@ -206,6 +214,7 @@ pub fn to_json(settings: &Settings) -> String {
         "font_size": settings.font_size,
         "focus": settings.focus,
         "list_placed": settings.list_placed,
+        "client": settings.client,
         "notes": notes,
     })
     .to_string()
@@ -221,6 +230,16 @@ pub struct View {
 }
 
 impl Settings {
+    /// The kept id, or a new one that is now kept; true when it is new.
+    fn client_id(&mut self) -> (String, bool) {
+        if let Some(id) = &self.client {
+            return (id.clone(), false);
+        }
+        let id = notes::new_uid();
+        self.client = Some(id.clone());
+        (id, true)
+    }
+
     pub fn note(&self, uid: &str) -> NoteSettings {
         self.notes.get(uid).cloned().unwrap_or_default()
     }
@@ -327,6 +346,15 @@ impl Store {
         self.lock().focus = focus;
         self.write(app);
         Ok(())
+    }
+
+    /// This computer's id, made and written the first time it is asked for.
+    pub fn client_id(&self, app: &AppHandle) -> String {
+        let (id, made) = self.lock().client_id();
+        if made {
+            self.write(app);
+        }
+        id
     }
 
     /// Forgets a note's settings (it was deleted, or its server was left).
@@ -436,6 +464,7 @@ mod tests {
         let mut settings = Settings {
             font_size: 20,
             list_placed: true,
+            client: Some("0f5e-1".into()),
             ..Settings::default()
         };
         settings.notes.insert(
@@ -487,6 +516,19 @@ mod tests {
         );
         assert!(chosen.offered());
         assert!(!FocusSettings { tasks: 6, ..chosen }.offered());
+    }
+
+    #[test]
+    fn the_id_andy_knows_this_computer_by_is_made_once() {
+        let mut settings = Settings::default();
+        let (id, made) = settings.client_id();
+        assert!(made && notes::is_uid(&id));
+        // The next start reads it back.
+        let mut kept = parse(&to_json(&settings)).unwrap();
+        assert_eq!(kept.client_id(), (id, false));
+        // One Andy would ignore is not kept.
+        let bad = parse(r#"{"schema":2,"notes":{},"client":"Not An Id"}"#).unwrap();
+        assert_eq!(bad.client, None);
     }
 
     #[test]

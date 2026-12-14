@@ -6,6 +6,7 @@ mod color;
 mod drag;
 mod notes;
 mod notes_list;
+mod pace;
 mod secrets;
 mod settings;
 mod snap;
@@ -40,7 +41,6 @@ pub fn run() {
                 .open_js_links_on_click(false)
                 .build(),
         )
-        .manage(api::Api::default())
         .manage(windows::Flush::default())
         .on_window_event(windows::handle_event)
         .invoke_handler(tauri::generate_handler![
@@ -75,7 +75,9 @@ pub fn run() {
         ])
         .setup(|app| {
             let handle = app.handle();
-            app.manage(settings::Store::load(handle));
+            let store = settings::Store::load(handle);
+            app.manage(api::Api::new(store.client_id(handle)));
+            app.manage(store);
             app.manage(notes_list::load(handle));
             app.manage(clocks::load(handle));
             tray::create(app)?;

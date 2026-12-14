@@ -10,7 +10,7 @@ DeskNotes: one plain-text note in a small always-on-top window on Windows and Ma
 |---|---|
 | `docs/01-functional-spec.md` | What the app does, acceptance checklist, owner decisions |
 | `docs/02-technical-design.md` | Architecture, Rust commands, sync rules, build order |
-| `docs/03-andy-spec.md` | Copy of Andy's spec: the API contract (sections 4, 5, 11; 13 for several notes, 13.8 for Focus) |
+| `docs/03-andy-spec.md` | Copy of Andy's spec: the API contract (sections 4, 5, 11; 13 for several notes, 13.8 for Focus, 13.9 for how often to check) |
 
 For the desktop app, 02 wins over section 12 of 03.
 
@@ -19,7 +19,7 @@ For the desktop app, 02 wins over section 12 of 03.
 - **Tauri 2**.
 - `src/`: TypeScript + plain Vite, no framework. Editor, list helpers, sync engine, Settings page.
 - `src-tauri/`: Rust. All HTTP, the keychain, local files, tray, window.
-- Andy API: `GET` / `PUT /api/sticky` with a Bearer token. Poll every 30 s; last save wins and the replaced text becomes a backup.
+- Andy API: `GET` / `PUT /api/sticky` with a Bearer token. Poll as often as `X-Poll-Seconds` says (30 s while another device is in use, else 5 min); last save wins and the replaced text becomes a backup.
 
 ## Key design decisions
 

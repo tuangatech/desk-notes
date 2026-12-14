@@ -1,7 +1,7 @@
 # Sticky Note — Spec
 
-**Status:** v1.4 — built, including note history (marked v1.1 below), multiple notes (section 13), a shared colour per note (section 13.7) and a second kind of note, Focus (section 13.8); the page's save, poll, conflict, offline-draft and signed-out paths were checked in a real browser  
-**Owner:** Tuan · **Last updated:** 2026-12-11
+**Status:** v1.5 — built, including note history (marked v1.1 below), multiple notes (section 13), a shared colour per note (section 13.7) and a second kind of note, Focus (section 13.8), and a server-chosen wait between checks (section 13.9); the page's save, poll, conflict, offline-draft and signed-out paths were checked in a real browser  
+**Owner:** Tuan · **Last updated:** 2026-12-12
 
 ---
 
@@ -17,7 +17,7 @@ Plain-text notes (up to 20, v1.2, each with a shared colour, v1.3, and a kind, N
 | Concurrent edits | **Last save wins.** The text it replaces is kept in a new row with `status = 'backup'` (section 5) |
 | History (v1.1) | Replaced text is also kept after a large removal, and about once an hour while text is being changed (section 5), so a wiped note can be restored. Nothing is pruned automatically |
 | Versioning | No full history: not every save is kept, and there are no diffs |
-| Sync | Desktop app and web page **poll every 30 s**; no streaming connection |
+| Sync | Desktop app and web page **poll**: every 30 s while another device is in use, otherwise every 5 minutes (v1.5, section 13.9); no streaming connection |
 | Telegram, briefing, search, dashboard | **Not involved.** The agent never reads or writes this table |
 | Sensitivity | Accepted: the text sits on the server and in the R2 backups. With history, erased text stays too until its copies are deleted (section 8) |
 
@@ -68,12 +68,12 @@ VALUES (21, 'add_sticky_note');
 
 ## 4. API
 
-Both endpoints accept the bearer token **or** the session cookie. Both are JSON; responses carry `Cache-Control: no-store`.
+Both endpoints accept the bearer token **or** the session cookie. Both are JSON; responses carry `Cache-Control: no-store`. Every call may send `X-Client` and `X-Active`, and the list and single-note reads under `/api/sticky/notes` answer with `X-Poll-Seconds` (section 13.9).
 
 ### `GET /api/sticky`
 
 `200 {"content": "...", "version": 7, "updated_at": "2026-11-30 14:02:11", "device": "mac", "kind": "note"}` with `ETag: "7"` (`kind` since v1.4, section 13.8; always `"note"` here).
-With `If-None-Match: "7"` and an unchanged note: `304` with no body (what the 30 s poll normally gets).
+With `If-None-Match: "7"` and an unchanged note: `304` with no body (what a poll normally gets).
 
 ### `PUT /api/sticky`
 
@@ -192,7 +192,7 @@ The text is never held only in memory and never sent per keystroke.
 | 1 s after the last keystroke (a pause in typing) | push if dirty |
 | 10 s of continuous typing | push anyway (maximum wait) |
 | window loses focus, hides, closes, or the tab is hidden (`visibilitychange` and `pagehide` on the web) | push now |
-| every 30 s, and when the window regains focus | `GET /api/sticky` with `If-None-Match` |
+| every `X-Poll-Seconds` (30 s or 5 minutes, section 13.9), and when the window regains focus | `GET /api/sticky` with `If-None-Match` |
 
 Rules:
 - At most **one request in flight**. If the text changed while it was in flight, send once more when it returns.
@@ -200,7 +200,7 @@ Rules:
 - A polled newer version replaces the text only when it is **not dirty** (and the caret is preserved when possible); otherwise the next push settles it (section 5).
 - On a network error or `5xx`: keep `dirty`, keep the local buffer, retry with backoff of 5 s, 10 s, 30 s, then every 60 s. A deploy takes Andy down for a minute or two, so this is normal.
 - On `401` (signed out, or the token was rejected): **stop syncing**, keep the buffer, show "Sign in / check token" and resume only after the user acts or the app restarts. Retrying a rejected token would trip the lockout. On `429` wait for `Retry-After`.
-- Polls use the newest server version seen (not the version the text is based on), so a dirty client does not re-download the same newer text every 30 s.
+- Polls use the newest server version seen (not the version the text is based on), so a dirty client does not re-download the same newer text at every poll.
 - `keepalive` requests are limited to about 64 KiB; a larger body is sent without `keepalive`.
 - On a successful `PUT`: `base_version = response.version`; `dirty` stays set if the text changed meanwhile.
 - **Type a line, then lock the phone or close the app.** The idle timer is only the first line of defence; the hide event pushes immediately, and the text is already in the local buffer. If the push cannot complete (iOS suspends the page first, the app is swiped away without an event, or there is no signal) nothing is lost: the draft stays in `localStorage` and is pushed the next time the page opens or the phone is back online. The cost is that the other laptop sees the text late, not that it disappears.
@@ -225,7 +225,7 @@ Limits to know: iOS may discard a suspended tab from memory, which is why the dr
 | Scope | The token is accepted **only** on exactly `/api/sticky`, `/api/sticky/notes` and `/api/sticky/notes/{uid}` (section 13.3), for any method there. On any other path (or a look-alike such as `/api/sticky/x`) the middleware ignores it and the normal login redirect applies |
 | Unset or short token | Bearer auth is off when `STICKY_API_TOKEN` is missing, empty or **shorter than 32 characters** (nothing matches, not even an empty header); a short value logs a warning at startup. Cookie login still works. Andy still starts |
 | Comparison | `hmac.compare_digest` |
-| Access log | A `GET` under `/api/sticky` answered `304` (a poll that found nothing new) leaves no line in the web server's access log; every client polls every 30 s. `200` reads, so also reads with a stolen token, writes, `401`, `429` and `5xx` are logged. The cost: an idle computer no longer shows there |
+| Access log | A `GET` under `/api/sticky` answered `304` (a poll that found nothing new) leaves no line in the web server's access log; clients poll as often as every 30 s. `200` reads, so also reads with a stolen token, writes, `401`, `429` and `5xx` are logged. The cost: an idle computer no longer shows there |
 | Brute force | 5 wrong tokens from one address lock the **API** for that address for 15 minutes (`429` with `Retry-After`). It is a **separate counter** from `/login`: a laptop with an old token must never lock the owner out of the website, and password failures never block the sticky app. Only a *wrong* `Authorization` header counts, not a signed-out request without one, and a valid login session is never blocked |
 | History (v1.1) | Reading, restoring and deleting copies need the web login. The token reaches only the `/api/sticky` calls, which serve current text, so a token holder cannot read or destroy history |
 | Web page | Same cookie session as the rest of the web viewer; `SameSite=Strict` plus the JSON content type on `PUT` |
@@ -238,7 +238,7 @@ Middleware change in `webapp/main.py`: for the exact API paths above, allow the 
 
 - Nav item **Sticky** (after Net Worth, before Gallery) opening `/sticky`, the list of notes (section 13.6). The editor below is the page of one note, `/sticky/notes/{uid}`.
 - The note page: one large textarea (plain text), a status label ("Saved · just now", same style as the other autosave forms; no "last saved by" line), and a collapsed **Backups (N)** section (time, device, size, first 60 characters; see below).
-- Uses the cadence and offline rules of section 6 through `/api/sticky/notes/{uid}` and polls every 30 s while the tab is visible.
+- Uses the cadence and offline rules of section 6 through `/api/sticky/notes/{uid}` and polls while the tab is visible, as often as `X-Poll-Seconds` says (section 13.9).
 - `GET /sticky/backups/{id}`: the backup text, read-only, with a **Restore** button. `POST /sticky/backups/{id}/restore`: backs up the note's current text, then makes the backup current and redirects to the note page.
 - Not a list screen, so the list-screen layout rules do not apply; the page reuses the form button styles.
 
@@ -337,6 +337,8 @@ Also: after a large secret is removed from the note and the copies are deleted, 
 
 **v1.4 Focus:** `tests/test_features.py` (`test_sticky_focus`): `kind` set on creation only, `422` for other values, ignored for `main`, no server-side limit, kept through delete, revival, restore and backup restore, taken again after delete forever; web labels; the limit and counting rules of `sticky-focus.js` under node; migration 024 runs repeatedly with the kind kept. Typing, pasting and IME behaviour on the page are checked by hand in a browser.
 
+**v1.5 poll interval:** `tests/test_features.py`: `test_sticky_polling` (300 alone; 30 for another client that was active or wrote; never for one's own activity; 300 again after 10 minutes; the header on `304`; writes without `X-Client`; bad headers ignored) and `test_sticky_poll_script` (`sticky-poll.js` under node: header parsing, when a page counts as active, the quiet self-reload, the running wait replaced).
+
 ## 10. Rollout
 
 1. Migration 021, `webapp/routers/sticky.py`, middleware change, nav item, tests, docs: done.
@@ -424,7 +426,7 @@ push(), called by either timer, when the window loses focus / hides, on quit, on
       429 / network error / 5xx: schedule push() again (Retry-After, or the backoff list)
     inflight = false; if again: again = false; push()
 
-poll(), every 30 s and when the window gains focus; skip while inflight or auth_lost:
+poll(), every X-Poll-Seconds (section 13.9) and when the window gains focus; skip while inflight or auth_lost:
     GET with If-None-Match: "<seen_version>"
       304: nothing
       200: seen_version = reply.version
@@ -433,7 +435,7 @@ poll(), every 30 s and when the window gains focus; skip while inflight or auth_
            else: leave the editor alone; the next push settles it (the replaced text becomes a backup)
 ```
 
-Never replace what the user is typing with polled text. A poll never needs to be faster than 30 s.
+Never replace what the user is typing with polled text. A timed poll never needs to be faster than 30 s; how much slower it may be is `X-Poll-Seconds` (section 13.9).
 
 ### 11.7 Startup, quit, offline
 
@@ -636,7 +638,7 @@ STICKY_API_TOKEN=dev-sticky-token-0123456789abcdefghij python -m uvicorn webapp.
 
 1. **Shell:** window, always on top, textarea, hide / show from the tray, remembered position. *Accept:* stays above a normal window on both OSes; survives a restart in the same place.
 2. **Local buffer:** write on every change, restore on start. *Accept:* kill the process mid-typing; nothing typed is lost.
-3. **Sync** (`sync.ts` plus `sticky_request`): 11.6 and 11.7 in full. *Accept:* the checklist of 11.11, and these by hand: stop the server and type, then start it; edit on the web page and see it arrive within 30 s; edit on both at once and get the conflict notice and a backup.
+3. **Sync** (`sync.ts` plus `sticky_request`): 11.6 and 11.7 in full. *Accept:* the checklist of 11.11, and these by hand: stop the server and type, then start it; edit on the web page and see it arrive within 30 s (the web page counts as a device in use); edit on both at once and get the conflict notice and a backup.
 4. **Token and settings:** keychain, first-run panel, `401` flow. *Accept:* the token is in the keychain, in no file or log; a wrong token shows "token rejected" and stops retrying.
 5. **Typing helpers:** bullets, numbering, Tab / Shift+Tab, all cases of the web tests. *Accept:* behaves like the web page.
 6. **Polish:** pin toggle, autostart, single instance, tray menu, icon, installers from CI.
@@ -728,7 +730,7 @@ Same credentials, headers and body rules as section 4. All errors are JSON `{"er
 
 ### 13.5 Sync (every client)
 
-- Poll the list every 30 s; fetch only the notes whose `version` changed.
+- Poll the list every `X-Poll-Seconds` (section 13.9); fetch only the notes whose `version` changed.
 - Each note has its own `base_version`, `seen_version`, `synced_text`, `dirty` flag, local buffer and single request in flight (section 6).
 - A note missing from the list is not closed on that alone: ask for the note. `410` or `404 no such note` means gone, and it is closed only if it has no unsent text; otherwise the next push brings it back.
 - Desktop: one window per note, each with its own saved position.
@@ -774,7 +776,7 @@ Why: with several notes the colour is how the owner tells them apart, so it is t
 - **No way back to "none":** `null` is `422`. A note that has a colour keeps one; a client shows `null` and any name it does not know as blue.
 - The server keeps no list of colours, so a new one needs no change in Andy. Because the name is checked as letters only, a palette must use names such as `darkblue`, not `dark-blue`.
 - Last change wins. A **restored** note, an edit and a restore from a backup all keep the colour.
-- Colour is sent after the note exists: a `PATCH` for a note not yet saved is `404`, and the client waits for the list. Taking `color` on the creating `PUT` was considered and left out (it would show blue for up to 30 s on the other computer).
+- Colour is sent after the note exists: a `PATCH` for a note not yet saved is `404`, and the client waits for the list. Taking `color` on the creating `PUT` was considered and left out (it would show blue on the other computer until its next poll).
 - Deploy Andy before a desktop app that sends `PATCH`.
 
 ### 13.8 Focus notes (v1.4)
@@ -801,3 +803,32 @@ There are two kinds of note. A **Note** is what the rest of this spec describes.
 - A draft remembers its kind, and both the note page and the list page send it, so text that brings back a note deleted forever keeps its kind.
 - The web page has fixed limits (3 and 30) and no way to make a Focus.
 - Other web actions: `POST /sticky/notes/{uid}/delete`, `/restore`, `/purge` (only for a deleted note).
+
+### 13.9 How often to check (v1.5)
+
+A change can only come from another device, and only while someone is using it. Andy sees every device, so it says how long a client should wait before it checks again. A client still asks at once on a start, and when a window of it is clicked, shown or given the focus.
+
+**Sent by clients** (on every sticky API call; a missing or malformed one is ignored, never refused):
+
+| Header | Meaning |
+|---|---|
+| `X-Client` | A random id the client made once, 1 to 36 `[a-z0-9-]`. Sent with **every** call, writes included: a write without it counts as another device, also for the one that sent it |
+| `X-Active: 1` | A window of this client has just become active. Sent until a call carrying it has been answered (not `401`, `429` or `5xx`), so a failed request does not lose it |
+
+**In use.** A client is in use when it sends `X-Active: 1`, or saves, recolours or deletes (a refused write does not count). A write without a usable `X-Client`, from an older app, counts as one more device that every client with an id sees. Andy keeps `client → last time` in memory: it runs one web process, and after a restart the next activity fills it again.
+
+**Sent by Andy:** `X-Poll-Seconds` on `GET /api/sticky/notes` and `GET /api/sticky/notes/{uid}`, on `200` and `304` alike:
+
+| | `X-Poll-Seconds` |
+|---|---|
+| A client **other than the caller** was in use in the last 10 minutes | `30` |
+| Otherwise | `300` |
+| The caller sends no `X-Client` | `30` |
+
+**What a client does with it**
+
+- Wait that long before the next check; hold the value between 15 and 3600, and use 30 when the header is missing or not a number.
+- A reply with a shorter time **cuts the wait already running**: start the wait again from that reply.
+- So the first change from a device that was quiet can take up to 5 minutes to show on another, unless a window there is clicked or shown.
+
+**Web page** (`webapp/static/sticky-poll.js`, tested under node): the id is kept in `localStorage` (`andy_sticky_client`). Opening a page, showing it, and a focus after it had lost the focus count as becoming active. The list page reloads itself when another device changes something; that load does **not** send `X-Active`, or an untouched screen would count as in use. Both pages ask at once when opened, shown or focused. A hidden page asks nothing.

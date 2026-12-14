@@ -680,6 +680,8 @@ pub fn handle_event(window: &Window, event: &WindowEvent) {
         }
         WindowEvent::Focused(false) => save_place(app),
         WindowEvent::Focused(true) => {
+            // Andy is told with the next request (spec 13.9).
+            app.state::<Api>().caller().activated();
             let app = app.clone();
             tauri::async_runtime::spawn(async move { notes_list::poll(&app, false).await });
         }
