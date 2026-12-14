@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 (2026-12-13)
 
 - On Windows, the list of installed apps names **Tuan Tran** as the publisher, not **andy**.
 - **All notes**: the card of a Focus names the task you are on, with how many are done, not the first line with its `[x]`.
