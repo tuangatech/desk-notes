@@ -23,11 +23,14 @@ import {
   wouldSetAside,
 } from "./api";
 import { element } from "./dom";
+import { type FocusCard, focusCard } from "./focus-card";
 import { type ApiResult, deleteProblem, problem } from "./reply";
 import { when } from "./when";
 
 const DEFAULT_ADDRESS = "https://andy-service-production.up.railway.app";
 const MAX_NOTES = 20;
+/** Past this many tasks a card counts them without a mark for each. */
+const MOST_MARKS = 8;
 
 const window_ = getCurrentWindow();
 const rows = element("#rows");
@@ -77,6 +80,35 @@ function answer(kind: string, label: string, chosen: () => void): HTMLButtonElem
   return button;
 }
 
+const cardOf = (row: Row): FocusCard | null =>
+  row.kind === "focus" ? focusCard(row.title, row.focus) : null;
+
+/** What a card is called: a note by its first line, a Focus by the task it is at. */
+const nameOf = (row: Row): string => {
+  const card = cardOf(row);
+  return card ? (card.title ?? "") : row.title;
+};
+
+/** A mark for each task and the count, as far as a Focus has got. */
+function progressOf({ done, of }: { done: number; of: number }): HTMLElement {
+  const steps = document.createElement("span");
+  steps.className = "steps";
+  const marks = document.createElement("span");
+  marks.setAttribute("aria-hidden", "true");
+  marks.append(
+    ...Array.from({ length: of <= MOST_MARKS ? of : 0 }, (_, at) => {
+      const mark = document.createElement("i");
+      mark.classList.toggle("on", at < done);
+      return mark;
+    }),
+  );
+  const count = document.createElement("span");
+  count.textContent = `${done} of ${of}`;
+  count.title = "Tasks done";
+  steps.append(marks, count);
+  return steps;
+}
+
 /**
  * The question takes the card's place. It is part of the page: a web view's own pop-up is
  * cut off in a window this narrow, and macOS shows none at all.
@@ -85,7 +117,7 @@ function questionOf(row: Row): HTMLElement {
   const box = document.createElement("div");
   box.className = "ask";
   const question = document.createElement("span");
-  question.textContent = `Delete "${row.title || "this note"}"? It can be restored on the web page.`;
+  question.textContent = `Delete "${nameOf(row) || "this note"}"? It can be restored on the web page.`;
   const answers = document.createElement("span");
   answers.className = "answers";
   answers.append(
@@ -122,10 +154,14 @@ function rowOf(row: Row): HTMLElement {
     dot.title = "Open on screen";
     meta.append(dot);
   }
+  const card = cardOf(row);
+  const name = nameOf(row);
   const text = document.createElement("span");
-  text.className = row.title ? "title-text" : "title-text empty";
-  text.textContent = row.title || (row.kind === "focus" ? "Empty focus" : "Empty note");
+  text.className = name ? "title-text" : "title-text empty";
+  text.classList.toggle("done", card?.done === true);
+  text.textContent = name || (card ? "Empty focus" : "Empty note");
   open.append(text, meta);
+  if (card?.progress) meta.append(progressOf(card.progress));
   if (row.unsent) {
     const badge = document.createElement("span");
     badge.className = "badge";

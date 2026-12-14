@@ -458,10 +458,6 @@ header:hover .buttons > button,
   outline-offset: 4px;
 }
 
-#colors svg {
-  stroke-width: 2.5;
-}
-
 /* Pressed in while the menu is open. */
 #colors[aria-expanded="true"] {
   background: color-mix(in srgb, var(--accent) 16%, transparent);
@@ -469,6 +465,7 @@ header:hover .buttons > button,
 }
 
 /* Drawn on a 24-unit grid, not 16. */
+#colors svg,
 #pin svg,
 #open-settings svg {
   stroke-width: 2;
@@ -1333,6 +1330,37 @@ textarea::placeholder {
 /* The delete button lies over this corner. */
 .row:has(.remove) .title-text {
   padding-right: 24px;
+}
+
+/* A ticked task, where only the first line of a Focus is known. */
+.row .title-text.done {
+  color: var(--ink-soft);
+  text-decoration: line-through;
+}
+
+.row .steps,
+.row .steps > span {
+  display: flex;
+  align-items: center;
+}
+
+.row .steps {
+  gap: 5px;
+}
+
+.row .steps > span {
+  gap: 2px;
+}
+
+.row .steps i {
+  width: 10px;
+  height: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, currentColor 25%, transparent);
+}
+
+.row .steps i.on {
+  background: currentColor;
 }
 
 .row .title-text.empty {

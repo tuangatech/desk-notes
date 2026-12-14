@@ -31,7 +31,7 @@ const TICK_MS = 250;
 
 export function focusView(
   editor: HTMLTextAreaElement,
-  /** True while the ⋯ menu is open: Escape is for it. */
+  /** True while the palette's menu is open: Escape is for it. */
   menuOpen: () => boolean,
   /** Gives Rust this note's clocks to keep. */
   save: (clocks: Clock[]) => void,

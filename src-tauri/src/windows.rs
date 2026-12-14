@@ -250,7 +250,7 @@ pub fn open_note(app: &AppHandle, uid: &str) -> Result<(), String> {
 }
 
 /// All notes draws itself again.
-fn list_changed(app: &AppHandle) {
+pub fn list_changed(app: &AppHandle) {
     let _ = app.emit_to(NOTES, "list-changed-locally", ());
 }
 
