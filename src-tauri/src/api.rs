@@ -20,13 +20,19 @@ use crate::secrets::{self, Connection};
 const TIMEOUT: Duration = Duration::from_secs(10);
 /// The list of notes, and below it each note by its uid.
 const NOTES: &str = "/api/sticky/notes";
+/// What Andy calls this computer.
+pub const DEVICE: &str = if cfg!(target_os = "macos") {
+    "mac"
+} else {
+    "windows"
+};
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ApiResult {
     /// 0 for a network error or a timeout.
     pub status: u16,
-    retry_after: Option<u64>,
+    pub retry_after: Option<u64>,
     /// The `ETag` header exactly as it came: an opaque string, sent back unchanged.
     pub etag: Option<String>,
     /// `None` when the reply is not a JSON object.
@@ -136,15 +142,10 @@ impl Server {
 
     /// `kind` counts only when this save creates the note (Andy spec 13.8).
     async fn put(&self, uid: &str, content: &str, base_version: u64, kind: Kind) -> ApiResult {
-        let device = if cfg!(target_os = "macos") {
-            "mac"
-        } else {
-            "windows"
-        };
         let body = json!({
             "content": content,
             "base_version": base_version,
-            "device": device,
+            "device": DEVICE,
             "kind": kind.name(),
         });
         self.send(self.http.put(self.note_url(uid)).json(&body))
@@ -451,8 +452,11 @@ pub async fn sticky_put(
     base_version: u64,
 ) -> Result<ApiResult, String> {
     let uid = uid_of(&window)?;
-    let kind = notes_list::kind_of(window.app_handle(), uid);
-    api.put(uid, &content, base_version, kind).await
+    let app = window.app_handle();
+    let kind = notes_list::kind_of(app, uid);
+    let result = api.put(uid, &content, base_version, kind).await?;
+    notes_list::saved(app, uid, &content, kind, &result);
+    Ok(result)
 }
 
 /// Deletes the window's own note, except the main one.

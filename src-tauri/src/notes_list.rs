@@ -56,9 +56,26 @@ struct Known {
     sending: HashSet<String>,
 }
 
+impl Known {
+    /// Puts a note Andy has just stored at the head of the list, where Andy has it. Without
+    /// this a new note is on no list until the next round, as its copy is no longer unsent.
+    /// The next answer still has the last word.
+    fn stored(&mut self, entry: Entry) {
+        self.notes.retain(|known| known.uid != entry.uid);
+        self.notes.insert(0, entry);
+        // The next question gets the whole list. A note deleted elsewhere can leave Andy's
+        // list as this ETag has it, and a `304` would keep the note here.
+        self.etag = None;
+        // A list asked for before this save does not have it.
+        self.epoch += 1;
+    }
+}
+
 #[derive(Default)]
 pub struct List {
     inner: Mutex<Known>,
+    /// Held while notes.json is written, which happens one write at a time.
+    writing: Mutex<()>,
 }
 
 impl List {
@@ -157,6 +174,50 @@ pub struct Row {
 pub struct Focused {
     pub text: String,
     pub clocks: Vec<Clock>,
+}
+
+/// The entry for a save Andy answered; `None` when the reply says nothing was stored, as for
+/// blank text of a note it does not have (`version` 0).
+fn stored_entry(uid: &str, content: &str, kind: Kind, reply: &ApiResult) -> Option<Entry> {
+    let body = reply.body.as_ref().filter(|_| reply.status == 200)?;
+    Some(Entry {
+        uid: uid.to_owned(),
+        title: title_of(content),
+        version: body.get("version")?.as_u64().filter(|&v| v > 0)?,
+        updated_at: body
+            .get("updated_at")
+            .and_then(Value::as_str)
+            .map(str::to_owned),
+        device: Some(crate::api::DEVICE.to_owned()),
+        kind,
+    })
+}
+
+/// Takes in the reply to a save, so that the note keeps its card until the next round.
+pub fn saved(app: &AppHandle, uid: &str, content: &str, kind: Kind, reply: &ApiResult) {
+    let Some(entry) = stored_entry(uid, content, kind, reply) else {
+        return;
+    };
+    app.state::<List>().lock().stored(entry);
+    store_list(app);
+}
+
+/// True when this write of a note's copy changes its card in All notes, for a note made here
+/// that Andy is about to get: the card comes with the first text, its title follows the first
+/// line, and "Not saved" goes once it is sent.
+pub fn card_changed(before: Option<&str>, after: &str) -> bool {
+    let card = |json: &str| {
+        let value: Value = serde_json::from_str(json).ok()?;
+        let text = value.get("text")?.as_str()?;
+        let unsent = value.get("dirty")?.as_bool()? && !text.trim().is_empty();
+        let new = value.get("created_here") == Some(&json!(true));
+        Some((new, unsent, title_of(text)))
+    };
+    let before = before.and_then(card);
+    let after = card(after);
+    let new = |card: &Option<(bool, bool, String)>| card.as_ref().is_some_and(|card| card.0);
+    // The write that records the first save no longer says the note is new.
+    (new(&before) || new(&after)) && before != after
 }
 
 /// The first non-blank line, cut to 60 characters, as Andy makes its titles.
@@ -294,8 +355,15 @@ fn take_kinds(app: &AppHandle, entries: &[Entry]) {
     }
 }
 
-fn store_list(app: &AppHandle, etag: &Option<String>, entries: &[Entry]) {
-    let json = json!({ "schema": 1, "etag": etag, "notes": entries }).to_string();
+/// Writes the list as it is now. A round and a save can both ask at once: the one that goes
+/// second reads the list again, so an older list never lands last.
+fn store_list(app: &AppHandle) {
+    let list = app.state::<List>();
+    let _writing = list.writing.lock().unwrap_or_else(PoisonError::into_inner);
+    let json = {
+        let known = list.lock();
+        json!({ "schema": 1, "etag": known.etag, "notes": known.notes }).to_string()
+    };
     if let Err(error) = state::write_file(app, FILE, &json) {
         eprintln!("could not save the list of notes: {error}");
     }
@@ -375,7 +443,7 @@ async fn settle(app: &AppHandle, epoch: u64, result: &ApiResult) -> u16 {
         current
     };
     if current {
-        store_list(app, &result.etag, &entries);
+        store_list(app);
         if colors {
             take_colors(app, body, &entries);
         }
@@ -569,6 +637,102 @@ mod tests {
         main_first(&mut rows);
         let uids: Vec<_> = rows.iter().map(|row| row.uid.as_str()).collect();
         assert_eq!(uids, [notes::MAIN, "b", "a", "c"]);
+    }
+
+    fn reply(status: u16, json: &str) -> ApiResult {
+        ApiResult {
+            status,
+            retry_after: None,
+            etag: None,
+            body: Some(body(json)),
+        }
+    }
+
+    #[test]
+    fn a_stored_save_is_what_the_list_will_say() {
+        let answer = reply(200, r#"{"version":1,"updated_at":"2026-12-13 10:00:00"}"#);
+        let entry = stored_entry("a-1", "\n milk \neggs", Kind::Focus, &answer).unwrap();
+        assert_eq!(entry.uid, "a-1");
+        assert_eq!(entry.title, "milk");
+        assert_eq!(entry.version, 1);
+        assert_eq!(entry.updated_at.as_deref(), Some("2026-12-13 10:00:00"));
+        assert_eq!(entry.kind, Kind::Focus);
+        for (status, json) in [
+            // Blank text for a note Andy does not have: nothing is stored.
+            (200, r#"{"version":0,"updated_at":null}"#),
+            (200, r#"{"page":"sign in"}"#),
+            (410, r#"{"error":"note deleted"}"#),
+            (409, r#"{"error":"20 notes already"}"#),
+            (502, r#"{"version":1}"#),
+        ] {
+            let answer = reply(status, json);
+            assert_eq!(
+                stored_entry("a-1", "x", Kind::Note, &answer),
+                None,
+                "{json}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_saved_note_is_listed_until_andy_says_otherwise() {
+        let entry = |uid: &str, version| {
+            let json = format!(r#"{{"version":{version}}}"#);
+            stored_entry(uid, uid, Kind::Note, &reply(200, &json)).unwrap()
+        };
+        let mut known = Known {
+            etag: Some("abc".to_owned()),
+            notes: vec![entry(notes::MAIN, 3), entry("a", 1)],
+            epoch: 4,
+            ..Known::default()
+        };
+        let uids = |known: &Known| -> Vec<String> {
+            known.notes.iter().map(|entry| entry.uid.clone()).collect()
+        };
+        known.stored(entry("b", 1));
+        assert_eq!(uids(&known), ["b", notes::MAIN, "a"]);
+        // A later save of it does not list it twice.
+        known.stored(entry("a", 2));
+        assert_eq!(uids(&known), ["a", "b", notes::MAIN]);
+        assert_eq!(known.notes[0].version, 2);
+        // With no ETag the next answer is the whole list, which drops a note deleted on
+        // another device; one asked for before the save is not taken.
+        assert_eq!(known.etag, None);
+        assert_eq!(known.epoch, 6);
+    }
+
+    #[test]
+    fn all_notes_is_drawn_again_for_a_note_made_here() {
+        let copy = |text: &str, dirty: bool, new: bool| {
+            let mut value = json!({ "text": text, "dirty": dirty });
+            if new {
+                value["created_here"] = json!(true);
+            }
+            value.to_string()
+        };
+        let changed = |before: &str, after: &str| card_changed(Some(before), after);
+        let blank = copy("", false, true);
+        // The card comes with the first text, and its title follows the first line.
+        assert!(changed(&blank, &copy("m", true, true)));
+        assert!(changed(&copy("m", true, true), &copy("mi", true, true)));
+        // Not for each key after that.
+        assert!(!changed(
+            &copy("milk", true, true),
+            &copy("milk\ne", true, true)
+        ));
+        // Sent: "Not saved" goes.
+        assert!(changed(
+            &copy("milk", true, true),
+            &copy("milk", false, false)
+        ));
+        // Emptied before it was sent: the card goes.
+        assert!(changed(&copy("m", true, true), &copy("", true, true)));
+        // A note Andy already had keeps its card as it is until the next round.
+        assert!(!changed(
+            &copy("milk", false, false),
+            &copy("tea", true, false)
+        ));
+        assert!(!card_changed(None, "not json"));
     }
 
     #[test]
