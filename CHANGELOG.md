@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Focus** plays a short chime when a task is done: when its clock reaches zero, or when you click its circle.
 - **All notes**: the **+** button is now a soft **+ New** pill, the date stands at the same place on every card, and **Main** moved to the card's bottom right corner.
 - On a Mac, **All notes** now shows at once while macOS asks whether the app may use the keychain, and the notes open when it is answered. Before, no window showed until then.
 

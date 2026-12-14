@@ -91,6 +91,7 @@ desk-notes/
 │   ├── focus.ts           the showing and editing views of a Focus
 │   ├── tasks.ts           the tasks of a Focus, one for each card; no DOM
 │   ├── cards.ts           draws the task with the clock and the list of the others
+│   ├── chime.ts           the sound for a done task, computed and played (Web Audio); no DOM
 │   ├── clock.ts           starting, pausing and finding a clock's task again; no DOM
 │   ├── limits.ts          the limits of a Focus while it is typed in
 │   └── styles.css
