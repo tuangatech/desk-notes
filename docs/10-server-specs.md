@@ -1,6 +1,6 @@
 # DeskNotes Server: Spec
 
-**Status:** draft for review, nothing built · **Owner:** Tuan · **Last updated:** 2026-12-12
+**Status:** draft for review, nothing built · **Owner:** Tuan · **Last updated:** 2026-12-13
 
 This is the server for the **community edition of DeskNotes**, whose source code will be public: a free, multi-user service built for the community on Cloudflare. It starts as a new repository holding a copy of the app's code and this document. The author's own private setup stays as it is and is not migrated.
 
@@ -10,7 +10,7 @@ Choices marked **(proposed)** are open to change. All limits and default numbers
 
 ## 1. Overview
 
-DeskNotes keeps small notes on your screen. People sign in with Google, install the desktop app on Windows or Mac, and read and edit the same notes on a web page, on a computer or an iPhone.
+DeskNotes keeps small notes on your screen. People are invited, install the desktop app on Windows or Mac, and read and edit the same notes on a web page, on a computer or an iPhone.
 
 | Part | What it does |
 |---|---|
@@ -21,9 +21,9 @@ DeskNotes keeps small notes on your screen. People sign in with Google, install 
 
 | Topic | Choice |
 |---|---|
-| Users | Many. Each account sees only its own notes; no sharing |
-| Sign-in | Google only. The server holds no passwords and sends no email |
-| Connecting the app | **Sign in with browser** in the app (section 5.5); pasting a token from the account page is the fallback |
+| Users | Invited people. Each account sees only its own notes; no sharing |
+| Sign-in | Invite-only: an account key for the web page, a token for each computer. The server holds no passwords and sends no email. Google sign-in is version 2.0 (section 21) |
+| Connecting the app | Paste a token from the account page |
 | Notes | Up to **10** per account that are not deleted (admin setting). The first non-blank line is the title |
 | Kinds | `note`, or `focus` (a very short task list). Set when the note is made, never changed |
 | Colour | One name per note, shared by all of the user's computers |
@@ -32,10 +32,10 @@ DeskNotes keeps small notes on your screen. People sign in with Google, install 
 | Sync | Clients ask at start and on a click (section 9.1), and on a timer the server sets (section 9.2). No live connection |
 | Admin | Sees numbers and account details, never the text of a note |
 | Cost | Free to users. The server starts on Cloudflare's free plan (section 15) |
-| Self-hosting | Anyone can run their own server for non-commercial use, and close registration on it |
+| Self-hosting | Anyone can run their own server for non-commercial use, and invite whom they like |
 | Licence | PolyForm Noncommercial 1.0.0 **(proposed)**, section 20 |
 
-**Not building:** passwords, email, teams or sharing, payments, markdown, real-time push, search, diffs, server-side merge, end-to-end encryption.
+**Not building:** passwords, email, teams or sharing, payments, markdown, real-time push, search, diffs, server-side merge, end-to-end encryption. Google sign-in and self sign-up wait for version 2.0.
 
 ## 2. The app (already built)
 
@@ -54,9 +54,9 @@ The web page is the second client. It is how notes are read and edited on a phon
 ## 3. Architecture
 
 ```
-Windows / Mac app ── Bearer token ──┐                      ┌── Google sign-in
-                                    ├─▶ Cloudflare Worker ─┤
-iPhone / any browser ─ cookie ──────┘      │  /api/v1/…    └── D1 (SQLite): accounts, tokens, notes, backups
+Windows / Mac app ── Bearer token ──┐
+                                    ├─▶ Cloudflare Worker ──── D1 (SQLite): accounts, tokens, notes, backups
+iPhone / any browser ─ cookie ──────┘      │  /api/v1/…
                                            │  /notes, /account, /admin
                                            ├─ daily: clean up
                                            └─ weekly: D1 export ──▶ R2 bucket
@@ -68,8 +68,8 @@ iPhone / any browser ─ cookie ──────┘      │  /api/v1/…    �
 | Routing and HTML | Hono **(proposed)**, with its escaping HTML templates |
 | Database | One D1 database for all accounts. Plain SQL, Wrangler migrations, no ORM |
 | Static files | Workers static assets (free and not counted as requests) |
-| Sign-in | Google OpenID Connect, handled by the Worker |
-| Rate limit | Workers rate limiting binding, keyed by account |
+| Sign-in | Account key, then a session cookie, handled by the Worker |
+| Rate limit | Workers rate limiting binding, keyed by account; by IP address before signing in |
 | Jobs | Cron Triggers: daily clean-up, weekly export (a Workflow) to R2 |
 | Tests | Vitest with Cloudflare's Workers test pool |
 
@@ -90,28 +90,44 @@ No Durable Objects, KV or queues.
 
 ## 5. Accounts
 
-### 5.1 Sign-in with Google
+### 5.1 Invitation
 
-- Server-side authorization code flow with `state`, `nonce` and PKCE. Scopes: `openid email` only.
-- The ID token comes straight from Google's token endpoint over HTTPS; check `iss`, `aud`, `exp`, `nonce` and `email_verified`.
-- An account is identified by Google's `sub`, not by the email address, which can change. The stored email is refreshed at each sign-in.
-- The sign-in button says that continuing accepts the Terms and the Privacy Policy; the time is stored.
-- A first sign-in creates the account and its `main` note, if registration is open and there are fewer than `max_accounts`. Otherwise a "not accepting new accounts" page. Addresses in `ADMIN_EMAILS` can always register.
+There is no self sign-up. An admin makes each account.
 
-Consequences to accept: someone without a Google account cannot register, and someone who loses their Google account loses access here. GitHub sign-in can be added later if people ask.
+1. On `/admin/accounts`, the admin enters the person's email address. The account is `invited`, and the page shows a one-time link once: `https://<domain>/invite#<code>`.
+2. The admin sends the link from their own mail or chat. The server sends nothing.
+3. The person opens it and presses **Accept**, which also accepts the Terms and the Privacy Policy (the time is stored). This makes the account `active`, with its `main` note.
+4. The page shows their **account key** once, to save in a password manager, and signs the browser in.
 
-### 5.2 Tokens
+- A link works once, for 7 days. Only the button uses it up, so a mail scanner that opens the link does not.
+- The code is after the `#`, which browsers do not send, so it stays out of request logs. The page's script puts it in the form that **Accept** sends.
+- **Lost key:** the person asks for a **New link**. Using it replaces the key and signs out every browser. Computer tokens keep working until revoked, and the account's state does not change.
+- No more than `max_accounts` accounts, invited ones included.
+- The first account: `npm run invite -- you@example.com` writes the invitation to the database with `wrangler` and prints the link.
 
-- Made when the app signs in through the browser (section 5.5), or on the account page. Each has a name ("Work laptop"). `dn_` followed by 32 random bytes in base64url. One made on the account page is shown **once**; one made by sign-in is never shown.
-- Only its SHA-256 hash is stored. At most 10 per account. Signing in again on the same computer replaces its token.
-- The page lists each token's name, app version and last use, and revokes it.
-- A token can list, read, save, colour and delete notes. It cannot reach the account page, backups, export or the admin dashboard.
+The email address is for the admin to know who is who. It is stored in lowercase, one account each, and only an admin can set it.
+
+### 5.2 Account key and tokens
+
+| | Account key | Computer token |
+|---|---|---|
+| For | signing in to the web page | the app on one computer |
+| Looks like | `dnk_` and 32 random bytes in base64url | `dn_` and 32 random bytes in base64url |
+| Made | by accepting an invitation, or **New account key** on the account page | on the account page, with a name ("Work laptop") |
+| Shown | once | once |
+| Reaches | everything of the account | list, read, save, colour and delete notes |
+
+- Only SHA-256 hashes are stored.
+- The key is typed only on `/signin`. The API never accepts it as a token. The session lasts 30 days and is renewed when used, so a phone in use stays signed in.
+- At most 10 tokens per account. The account page lists each token's name, app version and last use, and revokes it.
+- A token cannot reach the account page, backups, export or the admin dashboard, so a lost computer is cut off by revoking its token alone.
 
 ### 5.3 States
 
 | State | How | Tokens | Web | Data |
 |---|---|---|---|---|
-| `active` | registration | work | everything | kept |
+| `invited` | by an admin | none yet | the invite link only | kept |
+| `active` | invitation accepted | work | everything | kept |
 | `deactivated` | by the user | refused | signing in turns it back on | kept |
 | `suspended` | by an admin | refused | only export and delete account | kept |
 | `deleting` | by the user or an admin | refused | signing in offers to cancel (not after an admin's delete) | removed after **14 days** |
@@ -135,24 +151,6 @@ Removal takes the account's notes, backups and tokens. It reaches D1's restore h
 
 These are the limits of the free plan, and every account has them. No paid plan is defined yet. The defaults are comfortable for notes and low on purpose: raising a limit later is easy, lowering one is not.
 
-### 5.5 Signing in from the app
-
-The user clicks **Sign in with browser**, signs in with Google and presses **Allow**. Nothing is copied or typed. This is the usual way for a desktop app to sign in: a redirect to the computer itself, protected with PKCE ([RFC 8252](https://www.rfc-editor.org/rfc/rfc8252)).
-
-1. The app asks `GET /api/v1/server`. A server that answers `{"browser_sign_in": true}` gets the button; otherwise the app shows only the token field.
-2. The app makes a random `state` and `code_verifier`, listens on `127.0.0.1` on a free port, and opens the browser at `https://<domain>/connect?port=…&state=…&challenge=…&client=…&system=windows`. `challenge` is the SHA-256 of the verifier; `client` is its `X-Client` id.
-3. Not signed in yet: the page goes through Google first and comes back. A new user gets an account here (5.1).
-4. The page shows which account it is (with **Not you? Sign out**), a name for the computer that can be changed ("Windows computer"), and **Allow** and **Cancel**.
-5. **Allow** makes a one-time code and sends the browser to `http://127.0.0.1:<port>/callback?code=…&state=…`. **Cancel** sends `error=cancelled` there instead.
-6. The app checks `state`, shows "Connected, you can close this tab" in the browser, and sends the code and verifier to `POST /api/v1/connect/token`. The reply holds the token and the account id.
-7. The token goes straight to the keychain.
-
-- The server builds the redirect address itself from the port number. It never takes an address from the request.
-- A code works once, for 5 minutes, and only with its verifier. Only the hashes are stored.
-- The app listens on `127.0.0.1` only, takes one answer, and stops after 5 minutes or **Cancel**.
-- The token it replaces is removed when the new one is first used, so a sign-in that fails leaves the computer connected.
-- With 10 tokens already, the page says to revoke one first.
-
 ## 6. Data model
 
 `migrations/0001_init.sql`:
@@ -160,13 +158,13 @@ The user clicks **Sign in with browser**, signs in with Google and presses **All
 ```sql
 CREATE TABLE accounts (
     id                TEXT    PRIMARY KEY,            -- random, not the email
-    google_sub        TEXT    NOT NULL UNIQUE,
-    email             TEXT    NOT NULL,
-    status            TEXT    NOT NULL DEFAULT 'active'
-                      CHECK (status IN ('active', 'deactivated', 'suspended', 'deleting')),
+    email             TEXT    NOT NULL UNIQUE,        -- lowercase, set by an admin
+    key_hash          TEXT    UNIQUE,                 -- SHA-256 of the account key; NULL while invited
+    status            TEXT    NOT NULL DEFAULT 'invited'
+                      CHECK (status IN ('invited', 'active', 'deactivated', 'suspended', 'deleting')),
     delete_after      TEXT,                           -- set while 'deleting'
     session_version   INTEGER NOT NULL DEFAULT 1,     -- +1 signs out everywhere
-    terms_accepted_at TEXT    NOT NULL,
+    terms_accepted_at TEXT,                           -- NULL while invited
     created_at        TEXT    NOT NULL DEFAULT (datetime('now')),
     last_seen_at      TEXT    NOT NULL DEFAULT (datetime('now'))   -- written at most hourly
 );
@@ -178,19 +176,15 @@ CREATE TABLE tokens (
     name         TEXT NOT NULL,
     app_version  TEXT,
     system       TEXT,                                -- 'windows' or 'mac', from User-Agent
-    client       TEXT,                                -- X-Client, when made by sign-in (5.5)
     created_at   TEXT NOT NULL DEFAULT (datetime('now')),
     last_used_at TEXT                                 -- written at most hourly
 );
 CREATE INDEX tokens_by_account ON tokens (account_id);
 
-CREATE TABLE connects (                               -- app sign-ins under way, section 5.5
+CREATE TABLE invites (                                -- one-time links, section 5.1
     code_hash  TEXT PRIMARY KEY,
-    account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
-    challenge  TEXT NOT NULL,
-    client     TEXT NOT NULL,
-    name       TEXT NOT NULL,
-    system     TEXT NOT NULL,
+    account_id TEXT NOT NULL UNIQUE REFERENCES accounts(id) ON DELETE CASCADE,
+    expires_at TEXT NOT NULL,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -251,7 +245,7 @@ CREATE TABLE admin_log (
 );
 ```
 
-- Every account has a note `main` that cannot be deleted and is always of kind `note`. The app relies on this.
+- Every accepted account has a note `main` that cannot be deleted and is always of kind `note`. The app relies on this.
 - **Every query on notes and backups is scoped by `account_id`.** The data functions take it as their first argument.
 - Times are UTC text, `YYYY-MM-DD HH:MM:SS`. The app reads this form.
 - A backup is never changed, only removed: by its owner, by pruning, or with its note.
@@ -261,7 +255,7 @@ CREATE TABLE admin_log (
 
 ### 7.1 Rules for every call
 
-- Credential: `Authorization: Bearer <token>`, or the web session cookie. It decides the account; no request names one. `/api/v1/server` and `/api/v1/connect/token` need none.
+- Credential: `Authorization: Bearer <token>`, or the web session cookie. It decides the account; no request names one.
 - Missing, wrong, revoked, or an account that is not active: `401 {"error": "unauthorized"}`. The API never redirects.
 - Replies are JSON with `Cache-Control: no-store`. Errors are `{"error": "..."}`.
 - Writes need `Content-Type: application/json`, otherwise `415`. With a session cookie they also need the server's own `Origin`. A body over 1 MB is `413` before parsing.
@@ -274,8 +268,6 @@ CREATE TABLE admin_log (
 
 | Call | Send | Success |
 |---|---|---|
-| `GET /api/v1/server` | nothing | `200 {"browser_sign_in": true}` |
-| `POST /api/v1/connect/token` | `{code, code_verifier}` | `200 {token, account}`; a used, old or wrong code is `400 {"error": "sign-in failed"}` |
 | `GET /api/v1/notes` | optional `If-None-Match` | `200 {account, client, notes: [{uid, title, version, updated_at, device, color, kind}]}` with `ETag`, or `304` |
 | `GET /api/v1/notes/{uid}` | optional `If-None-Match: "<version>"` | `200 {content, version, updated_at, device, kind}` with `ETag: "<version>"`, or `304` |
 | `PUT /api/v1/notes/{uid}` | `{content, base_version, device, kind?}` | `200 {version, updated_at, conflict, backup_id}` |
@@ -493,19 +485,18 @@ Server-rendered pages with a little script, usable at 320 px wide and on a deskt
 | `/download` | Windows and Mac installers (latest GitHub release), what the unsigned-app warnings look like and how to get past them |
 | `/guide` | How to start, using notes, using the phone, questions and fixes |
 | `/privacy`, `/terms` | Plain-language pages |
-| `/auth/google`, `/auth/callback`, `POST /logout` | Sign-in and sign-out |
+| `/invite` | Accept an invitation (section 5.1) |
+| `/signin`, `POST /logout` | Paste the account key; sign out |
 
 **Homepage**, from the top:
 
-1. One sentence on what it is, a screenshot, **Sign in with Google** (this is also how to register) and **Download**.
-2. Three steps: download the app, click **Sign in with browser**, press **Allow**.
+1. One sentence on what it is, a screenshot, **Sign in** and **Download**. It says that accounts are by invitation, with the contact address.
+2. Three steps: download the app, make a token on the account page, paste it into the app.
 3. What it does: notes that stay on top, the same on every computer and the phone, lists and checkboxes, Focus, replaced text kept.
 4. What it is not: not end-to-end encrypted; free and best effort.
 5. Links: guide, source code on GitHub, report a problem, privacy, terms.
 
-When registration is closed or full, the sign-in button says so before the user goes to Google.
-
-**Guide** topics: connect a computer (and with a token, if the browser way fails); add the web page to an iPhone home screen; lists and checkboxes; Focus; get back replaced text; "my note did not update" and "token refused"; download or delete your data; run your own server.
+**Guide** topics: connect a computer with a token; a lost account key; add the web page to an iPhone home screen; lists and checkboxes; Focus; get back replaced text; "my note did not update" and "token refused"; download or delete your data; run your own server.
 
 ### 10.2 Signed in
 
@@ -513,14 +504,13 @@ After the first sign-in, `/notes` shows a **Get started** panel with the three s
 
 | Page or action | Shows / does |
 |---|---|
-| `GET /connect`, `POST /connect` | **Allow this computer?** (section 5.5) |
 | `GET /notes` | Notes, newest change first: title, time, device, **Focus** label. **+ New** (hidden at the note limit), **Show deleted** |
 | `GET /notes/new` | Redirects to a new uid. Nothing is stored until something is typed |
 | `GET /notes/{uid}` | Editor, status line, **Delete** (not on `main`), backups |
 | `POST /notes/{uid}/delete`, `/restore`, `/purge` | Delete, restore (refused at the note limit), delete forever (deleted notes only) |
 | `POST /notes/{uid}/backups/delete-all` | Delete that note's backups |
 | `GET /backups/{id}`, `POST /backups/{id}/restore`, `/delete` | Read one backup; make it the note's text; delete it. Another account's id is `404` |
-| `GET /account` | computers with **Revoke**, **Make a token** (if signing in from the app does not work), storage used, **Download my data**, **Sign out everywhere**, **Deactivate**, **Delete account** |
+| `GET /account` | computers with **Revoke**, **Make a token**, **New account key**, storage used, **Download my data**, **Sign out everywhere**, **Deactivate**, **Delete account** |
 
 **Download my data** is put together in the browser from several small requests, to stay within the CPU limit, and saved as one JSON file.
 
@@ -548,7 +538,7 @@ Times are shown in the viewer's own time zone. Not on the web page in version 1:
 
 ## 11. Admin pages
 
-Under `/admin`, for signed-in accounts whose Google email is in `ADMIN_EMAILS`. Everyone else gets `404`. **No admin page shows the text or title of a note.**
+Under `/admin`, for signed-in accounts whose email is in `ADMIN_EMAILS`. Everyone else gets `404`. **No admin page shows the text or title of a note.**
 
 | Page | For |
 |---|---|
@@ -581,8 +571,9 @@ Requests, errors and CPU time come from Cloudflare's [GraphQL Analytics API](htt
 
 ### 11.2 Accounts
 
+- **Invite:** an email address gives a one-time link (section 5.1), shown once, to copy.
 - **List:** email, created, last seen, state, notes, storage, computers. Search by email, filter by state, sort by last seen or storage.
-- **One account:** the same, plus its computers (name, system, app version, last use). Actions: **Suspend**, **Reactivate**, **Revoke all tokens**, **Delete**. Each asks for confirmation and is logged.
+- **One account:** the same, plus its computers (name, system, app version, last use). Actions: **New link**, **Suspend**, **Reactivate**, **Revoke all tokens**, **Delete**. Each asks for confirmation and is logged.
 
 ### 11.3 Settings
 
@@ -590,8 +581,7 @@ Each shows its value, default and allowed range.
 
 | Group | Setting | Default |
 |---|---|---|
-| Sign-ups | Registration open | yes |
-| | `max_accounts` | 100 |
+| Accounts | `max_accounts` | 100 |
 | Sync (section 9.2) | `poll_busy_seconds` (15 to 300) | 30 |
 | | `poll_quiet_seconds` (30 to 3600) | 300 |
 | App (section 9.3) | `latest_app`, `min_app` | none |
@@ -611,24 +601,23 @@ The free plan limits can be changed here at any time and apply to every account.
 
 Lowering a limit never cuts a note's text or deletes a note that is not deleted: a long note can be shortened but not grown, and no note can be added over the count. Fewer backups or days take effect at the next save or daily job, and remove old copies for good.
 
-**Not settings:** secrets (Google, session, API tokens) and `ADMIN_EMAILS` are set with `wrangler`, never on a page. Tokens per account and requests a minute are fixed.
+**Not settings:** secrets (session, API tokens) and `ADMIN_EMAILS` are set with `wrangler`, never on a page. Tokens per account and requests a minute are fixed.
 
 ## 12. Security and privacy
 
 | Concern | Measure |
 |---|---|
 | Account isolation | Account id comes only from the credential. Every query is scoped by it. Tested with two accounts on every route |
-| App tokens | 256 random bits, stored hashed, revocable. Guessing is hopeless, so there is no lockout |
-| App sign-in | The code goes only to the computer the browser runs on, needs the verifier only the app holds, and works once. **Allow** is a click on the server's own page, so a link alone connects nothing. The two calls without a credential are rate limited by IP address, which is not stored |
-| Web session | Signed cookie (`SESSION_SECRET`) with account id and `session_version`; `HttpOnly`, `Secure`, `SameSite=Lax` (`Strict` would not survive the return from Google); 30 days. The account's state is checked on every request |
-| Forged requests | State-changing requests with a cookie must carry the server's own `Origin` |
-| Abuse | Per-account rate limit and storage limits, registration cap, suspend. Google keeps most bots out at sign-up |
-| Headers | `Content-Security-Policy: default-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'` (on `/connect`, `form-action` also allows `http://127.0.0.1:*`, or the browser blocks the redirect), `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` |
+| App tokens and account keys | 256 random bits, stored hashed, replaceable. Guessing is hopeless, so there is no lockout |
+| Invitations | A link works once, for 7 days. Whoever opens it first gets the account, so send it only to that person. `/invite` and `/signin` are rate limited by IP address, which is not stored |
+| Web session | Signed cookie (`SESSION_SECRET`) with account id and `session_version`; `HttpOnly`, `Secure`, `SameSite=Lax`; 30 days, renewed when used. The account's state is checked on every request |
+| Forged requests | State-changing requests with a cookie, and the forms on `/signin` and `/invite`, must carry the server's own `Origin` |
+| Abuse | Only invited people have accounts. Per-account rate limit and storage limits, account cap, suspend |
+| Headers | `Content-Security-Policy: default-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'`, `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` |
 | Output | Text only goes into a `<textarea>` or through escaping. No inline scripts |
-| Logs | Never a token, cookie or note text |
+| Logs | Never a token, account key, invite code, cookie or note text |
 | Secrets | `wrangler secret put`; locally in `.dev.vars` (ignored by git). None in the repository |
-| Stored personal data | Email address and Google `sub`. No name, no photo, no IP address |
-| Local sign-in for development | `DEV_SIGN_IN` works only when the request's host is `127.0.0.1` or `localhost` |
+| Stored personal data | Email address only. No name, no photo, no IP address |
 
 **Not protected**, and said plainly on the privacy page:
 
@@ -645,7 +634,7 @@ Lowering a limit never cuts a note's text or deletes a note that is not deleted:
 
 Time Travel rewinds **every account** to the same minute, so use it only for damage to everyone's data.
 
-**Daily job** (SQL, and one analytics request): write the `daily_stats` row; remove accounts past `delete_after`; notes deleted over `deleted_days` ago; backups past the age rule; accounts with no note text that have not been seen for 90 days; `presence` rows older than a day; `connects` rows older than 5 minutes.
+**Daily job** (SQL, and one analytics request): write the `daily_stats` row; remove accounts past `delete_after`; notes deleted over `deleted_days` ago; backups past the age rule; accounts with no note text that have not been seen for 90 days; `presence` rows older than a day; expired invitations.
 
 **Weekly export**
 
@@ -658,13 +647,7 @@ Time Travel rewinds **every account** to the same minute, so use it only for dam
 
 ## 14. Deployment on Cloudflare
 
-Needs a Cloudflare account, a Google account, Node, and a domain (section 16).
-
-**Google, once**
-
-1. In Google Cloud Console, create a project and set up the OAuth consent screen: external, scopes `openid` and `email`, with the home page, privacy and terms links.
-2. Create a web OAuth client with redirect URIs `https://<domain>/auth/callback` and `http://127.0.0.1:8099/auth/callback`.
-3. **Publish the app** (in testing mode only listed users can sign in). Submit brand verification so that the app's name and logo are shown.
+Needs a Cloudflare account, Node, and a domain (section 16).
 
 **Cloudflare**
 
@@ -674,11 +657,10 @@ npx wrangler login
 npx wrangler d1 create desknotes                 # put the database_id in wrangler.jsonc
 npx wrangler r2 bucket create desknotes-exports
 npx wrangler d1 migrations apply desknotes --remote
-npx wrangler secret put GOOGLE_CLIENT_ID
-npx wrangler secret put GOOGLE_CLIENT_SECRET
 npx wrangler secret put SESSION_SECRET           # python -c "import secrets; print(secrets.token_urlsafe(32))"
 npx wrangler secret put ADMIN_EMAILS
 npx wrangler deploy
+npm run invite -- you@example.com                # your own account (5.1)
 ```
 
 ```jsonc
@@ -699,9 +681,9 @@ npx wrangler deploy
 - Cloudflare may ask for a payment card before R2 can be turned on (not confirmed). Without R2, leave out the weekly export.
 - Keep bot protection off for `/api/`: the app is not a browser.
 - **Updating:** `git pull`, apply migrations, `wrangler deploy`. Going back: `wrangler rollback`.
-- **Local development:** `npx wrangler dev --port 8099`, secrets in `.dev.vars`, `DEV_SIGN_IN=1` to skip Google. The app accepts `http://127.0.0.1:8099`.
+- **Local development:** `npx wrangler dev --port 8099`, secrets in `.dev.vars`, `npm run invite -- --local you@example.com` for an account. The app accepts `http://127.0.0.1:8099`.
 - **CI:** GitHub Actions runs the type check and tests on each push. Deploying stays a manual command.
-- **Self-hosting:** the same steps with your own domain and Google client, then close registration on `/admin`.
+- **Self-hosting:** the same steps with your own domain, then invite people on `/admin`.
 
 ## 15. Free plan budget
 
@@ -739,10 +721,11 @@ Limits as read from Cloudflare's pages on 2026-12-12; check them again before re
 
 | Practice | Why |
 |---|---|
-| Own a domain from the first day (about $10 a year) | The app stores the server address. Moving from a free `workers.dev` address later would break every user's setup. Google's branding check also needs a domain you own |
+| Own a domain from the first day (about $10 a year) | The app stores the server address. Moving from a free `workers.dev` address later would break every user's setup. Google sign-in (section 21) also needs one to show the app's name |
 | No passwords, email or payments | Nothing to reset, bounce or refund |
+| Invite people yourself | No mail service and no sign-up abuse. A lost key is the one thing that needs you |
 | Everything self-service: tokens, restore, export, delete | No support requests for routine things |
-| Settings the server sends, registration cap, banner | Handle load and news without releasing the app |
+| Settings the server sends, account cap, banner | Handle load and news without releasing the app |
 | App offers the new version (`latest_app`) | Otherwise old versions have to be supported for ever |
 | Support through GitHub Issues and Discussions | Free, public, and users answer each other |
 | GitHub Actions and Releases for builds and downloads | Free for public repositories |
@@ -750,38 +733,37 @@ Limits as read from Cloudflare's pages on 2026-12-12; check them again before re
 | A free uptime checker on a health address (`/health`) | You hear about an outage before users tell you |
 | Say what the service is: free, best effort | Put it in the terms, with how to export everything |
 
-**Email later, if ever.** It would be needed to warn people before removing an unused account, or to announce something. Candidates: [Resend](https://resend.com/pricing) (free for 3 000 a month, 100 a day, needs your own domain) or Cloudflare Email Sending (needs Workers Paid). Keep it behind one `send_email` function.
+**Email later, if ever.** It would be needed to send invitations, warn people before removing an unused account, or announce something. Candidates: [Resend](https://resend.com/pricing) (free for 3 000 a month, 100 a day, needs your own domain) or Cloudflare Email Sending (needs Workers Paid). Keep it behind one `send_email` function.
 
 ## 17. Tests
 
 | Area | Cases |
 |---|---|
 | Isolation | two accounts: same uid, other account's backup id, export, tokens; nothing crosses |
-| Accounts | first sign-in; closed and full registration; admin bypass; each state and its effect on tokens and pages; delete, cancel, removal; sign out everywhere |
-| Sign-in | wrong `state`, `nonce`, audience, expired or unverified token; `DEV_SIGN_IN` refused on a public host |
-| App sign-in | wrong verifier or `state`; used and expired code; a port that is not a number; **Allow** without the server's `Origin`; **Cancel**; signing in again replaces the token only once the new one is used; 10 tokens |
+| Accounts | invite and accept; a used, expired or replaced link; opening a link without **Accept**; the account cap; each state and its effect on tokens and pages; delete, cancel, removal; sign out everywhere |
+| Sign-in | wrong key; a key used as a token, and a token used as a key; a new key signs out other browsers; rate limit |
 | Save | create and repeated create; `ETag`/`304`; stale base makes one backup; identical text does nothing; blank unknown uid; the note and length limits, lowered limits, and revival; `404` and `410`; line endings; 413, 415, 422 |
 | History and pruning | every rule of 8.1 and its opposite; count, size and age; a flood of saves keeps each day's protected backup; newest never removed |
 | Concurrency | parallel saves to one note keep every replaced text; parallel creates never exceed `max_notes` |
-| Security | every route without a credential; token on no web page; `Origin` check; hostile text is escaped; admin routes for a non-admin |
+| Security | every route without a credential; no token or key shown a second time; `Origin` check; hostile text is escaped; admin routes for a non-admin |
 | Polling | alone: 300; another client active: 30; its own activity never makes it busy; 10 minutes later: 300 again; header on `304`; a missing or absurd value falls back |
 | Settings | bounds on the server; a change alters the list `ETag` |
 | Jobs | clean-up removes only what is due; export writes and prunes; missing export token does nothing |
 | Scripts | list and Focus rules under Vitest |
-| By hand | sleep and wake, offline then reconnect, two computers at once, iPhone Safari with Telex, ticking by tap, Google sign-in on the real domain, **Sign in with browser** on Windows and Mac |
+| By hand | sleep and wake, offline then reconnect, two computers at once, iPhone Safari with Telex, ticking by tap, accepting an invitation on an iPhone |
 
 ## 18. Build plan
 
 | Step | Content | Done when |
 |---|---|---|
-| S0 | Spike on a free Worker: a 100 000-character save and read; the app's `ETag` round trip; the reply when a limit is hit; the rate limit binding; a trial export Workflow; a redirect to `127.0.0.1` from the browser to the app, on Windows and Mac | CPU stays within 10 ms or the design is changed; nothing surprises the app's status handling (it reads `429` as a wait) |
+| S0 | Spike on a free Worker: a 100 000-character save and read; the app's `ETag` round trip; the reply when a limit is hit; the rate limit binding; a trial export Workflow | CPU stays within 10 ms or the design is changed; nothing surprises the app's status handling (it reads `429` as a wait) |
 | S1 | Schema, notes API, saving rules, limits, pruning, with test accounts | Save, history, concurrency and isolation tests pass |
-| S2 | Google sign-in, sessions, app sign-in (5.5), account page, tokens, export, deactivate and delete | Account and security tests pass |
+| S2 | Invitations, account key, sessions, account page, tokens, export, deactivate and delete | Account and security tests pass |
 | S3 | Homepage, download, guide, note pages and scripts | Checked by hand on a desktop browser and an iPhone |
 | S4 | Admin pages | An admin can suspend an account, and a changed interval reaches a running app |
 | S5 | Daily job, weekly export, restore | One export restored into a new database |
 | S6 | App changes (section 19) | The app's checklists pass against a local server |
-| S7 | Release: domain, privacy and terms, Google app published, a few invited users first | The checklist of section 20 |
+| S7 | Release: domain, privacy and terms, a few invited users first | The checklist of section 20 |
 
 ## 19. Changes to the desktop app
 
@@ -792,9 +774,8 @@ Limits as read from Cloudflare's pages on 2026-12-12; check them again before re
 | `api.rs`, `notes_list.rs`, `windows.rs` | Switching accounts (below) |
 | `src/sync.ts`, and wherever 20 notes or 100 000 characters is written | Take `max_notes` and `max_note_chars` from the server; treat `note limit reached` like `20 notes already` |
 | `src/sync.ts` | Show **Account storage full** for that reply; today it would say "Can't save: app problem" |
-| new `src-tauri/src/sign_in.rs`, `Cargo.toml` | Section 5.5: ask `/api/v1/server`, listen on `127.0.0.1`, open the browser, exchange the code, hand the token to the connect code used today. Needs SHA-256 (`sha2`) |
 | `src-tauri/src/web.rs` | `/sticky` becomes `/notes`; `/sticky/backups/{id}` becomes `/backups/{id}`; a **Get a token** link to `/account` |
-| `src/notes.ts`, `notes.html` | **Sign in with browser** first, with the token field under **Use a token instead**; the service's address as the default, editable for self-hosters; replace "Andy" in the wording; show the notice and the update offer |
+| `src/notes.ts`, `notes.html` | The service's address as the default, editable for self-hosters; replace "Andy" in the wording; show the notice and the update offer |
 | Tests and docs | Point the stand-in and contract tests at the new paths |
 
 **Switching accounts.** Today, a new token for the same server address keeps the local copies: only a new address sets them aside (`connection_changed`). On a multi-user server that would mix two people's notes. The fix:
@@ -805,11 +786,9 @@ Limits as read from Cloudflare's pages on 2026-12-12; check them again before re
 
 Step 3 also matters for the order: today the new connection is put in use before the windows are asked to send what they have. This was found by reading the code, not by running it.
 
-Switching accounts applies to both ways of signing in.
-
 Unchanged: saving, offline copy, the keychain, and window behaviour.
 
-**Sharing code with the private app.** One app can serve both, because each new thing falls back to today's behaviour when the server does not send it: the timer (30 s), the limits (20 notes, 100 000 characters), `account` (no account check) and browser sign-in (no `/api/v1/server`, so only the token field). What really differs is the API and web paths and the wording; keep those in `api.rs`, `web.rs` and one place for text.
+**Sharing code with the private app.** One app can serve both, because each new thing falls back to today's behaviour when the server does not send it: the timer (30 s), the limits (20 notes, 100 000 characters) and `account` (no account check). What really differs is the API and web paths and the wording; keep those in `api.rs`, `web.rs` and one place for text.
 
 ## 20. Repository, licence and public release
 
@@ -908,7 +887,54 @@ Draft of `.github/pull_request_template.md`:
 - [ ] I have read [CONTRIBUTING.md](../blob/main/CONTRIBUTING.md) and agree to its contributor terms for this contribution.
 ```
 
-## 21. Open questions
+## 21. Version 2.0: Google sign-in
+
+Not built in version 1. It is for when there are many more users and inviting by hand is too much work. It adds self sign-up and a button that connects the app without copying a token.
+
+### 21.1 Signing in with Google
+
+- Server-side authorization code flow with `state`, `nonce` and PKCE. Scopes: `openid email` only.
+- The ID token comes straight from Google's token endpoint over HTTPS; check `iss`, `aud`, `exp`, `nonce` and `email_verified`.
+- An account is identified by Google's `sub`, not by the email address, which can change.
+- With self sign-up, a first sign-in creates the account if registration is open and there are fewer than `max_accounts`.
+
+### 21.2 Accounts made before
+
+The user signs in with Google, then pastes their account key once; the two are linked. Any Google account works, whatever address was invited, so version 1 asks for no Gmail address. Do not link by matching email addresses: for addresses outside Gmail and Google Workspace, [Google does not vouch for who holds them now](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token). Account keys keep working.
+
+### 21.3 Signing in from the app
+
+The user clicks **Sign in with browser**, signs in with Google and presses **Allow**. Nothing is copied or typed. This is the usual way for a desktop app to sign in: a redirect to the computer itself, protected with PKCE ([RFC 8252](https://www.rfc-editor.org/rfc/rfc8252)).
+
+1. The app asks `GET /api/v1/server`. A server that answers `{"browser_sign_in": true}` gets the button; otherwise the app shows only the token field.
+2. The app makes a random `state` and `code_verifier`, listens on `127.0.0.1` on a free port, and opens the browser at `https://<domain>/connect?port=…&state=…&challenge=…&client=…&system=windows`. `challenge` is the SHA-256 of the verifier; `client` is its `X-Client` id.
+3. Not signed in yet: the page goes through Google first and comes back. A new user gets an account here (21.1).
+4. The page shows which account it is (with **Not you? Sign out**), a name for the computer that can be changed ("Windows computer"), and **Allow** and **Cancel**.
+5. **Allow** makes a one-time code and sends the browser to `http://127.0.0.1:<port>/callback?code=…&state=…`. **Cancel** sends `error=cancelled` there instead.
+6. The app checks `state`, shows "Connected, you can close this tab" in the browser, and sends the code and verifier to `POST /api/v1/connect/token`. The reply holds the token and the account id.
+7. The token goes straight to the keychain.
+
+- The server builds the redirect address itself from the port number. It never takes an address from the request.
+- A code works once, for 5 minutes, and only with its verifier. Only the hashes are stored.
+- The app listens on `127.0.0.1` only, takes one answer, and stops after 5 minutes or **Cancel**.
+- The token it replaces is removed when the new one is first used, so a sign-in that fails leaves the computer connected.
+- With 10 tokens already, the page says to revoke one first.
+
+### 21.4 What it adds
+
+| Where | Addition |
+|---|---|
+| Database (additive) | `accounts.google_sub TEXT UNIQUE`; `tokens.client` (the `X-Client` of a token made by sign-in); a `connects` table (`code_hash`, `account_id`, `challenge`, `client`, `name`, `system`, `created_at`), rows removed after 5 minutes |
+| API | `GET /api/v1/server` and `POST /api/v1/connect/token` (`{code, code_verifier}` gives `{token, account}`; a used, old or wrong code is `400`). Neither needs a credential |
+| Web | `/auth/google`, `/auth/callback`, `/connect`. On `/connect`, `form-action` in the security policy also allows `http://127.0.0.1:*`, or the browser blocks the redirect |
+| Admin | **Registration open** |
+| App | new `src-tauri/src/sign_in.rs` (needs `sha2`): ask `/api/v1/server`, listen, open the browser, exchange the code. **Sign in with browser** first, the token field under **Use a token instead**. A server without it shows only the token field |
+| Secrets | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` |
+| Tests | wrong `state`, `nonce`, audience, expired or unverified token; wrong verifier; used and expired code; **Allow** without the server's `Origin`; a redirect to `127.0.0.1` tried on Windows and Mac |
+
+**Google setup:** a project with an external OAuth consent screen (scopes `openid`, `email`), a web OAuth client, and the app set to **Published**. Showing the app's name and logo needs [brand verification](https://developers.google.com/identity/protocols/oauth2/production-readiness/brand-verification) and a domain you have verified. Check at the time whether an app asking only for the email address shows an "unverified app" warning or has a user cap without it; this was not confirmed.
+
+## 22. Open questions
 
 | # | Question | Assumed here |
 |---|---|---|
