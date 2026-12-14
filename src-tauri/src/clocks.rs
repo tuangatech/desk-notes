@@ -206,6 +206,11 @@ pub fn load(app: &AppHandle) -> Clocks {
     }
 }
 
+/// A note's clocks, as they are now.
+pub fn of(app: &AppHandle, uid: &str) -> Vec<Clock> {
+    app.state::<Clocks>().lock().of(uid)
+}
+
 pub fn running(app: &AppHandle, uid: &str) -> bool {
     app.state::<Clocks>().lock().running(uid)
 }
@@ -256,6 +261,8 @@ pub async fn write_clocks(window: WebviewWindow, clocks: Vec<Clock>) -> Result<(
     save(app);
     windows::keep_on_top(app, uid);
     tell(app, &stopped);
+    // The card in All notes names the task whose clock this is.
+    windows::list_changed(app);
     Ok(())
 }
 

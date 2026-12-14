@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **All notes**: the card of a Focus names the task you are on, with how many are done, not the first line with its `[x]`.
+- A note's **⋯** button is now a **palette**; its menu is the same.
 - Deleting an empty note no longer asks first.
 - **Settings**: **Andy connection** moved to the bottom. While connected it shows only its heading and **Connected**; click it for the address and token.
 - **Focus** plays a short chime when a task is done: when its clock reaches zero, or when you click its circle.

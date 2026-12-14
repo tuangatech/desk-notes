@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::api::{Api, ApiResult};
+use crate::clocks::{self, Clock};
 use crate::notes::{self, Colour, Kind, Listed, Shade};
 use crate::settings;
 use crate::{color, state, windows};
@@ -148,6 +149,14 @@ pub struct Row {
     pub open: bool,
     /// When Andy last stored the text (UTC); none for a note it does not have.
     pub updated_at: Option<String>,
+    /// A Focus whose whole text is here; the page names the task it is at.
+    pub focus: Option<Focused>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Focused {
+    pub text: String,
+    pub clocks: Vec<Clock>,
 }
 
 /// The first non-blank line, cut to 60 characters, as Andy makes its titles.
@@ -161,11 +170,25 @@ pub fn title_of(text: &str) -> String {
 
 /// What a note's local file says: its text and whether it is waiting to be sent.
 pub fn local_note(app: &AppHandle, uid: &str) -> Option<(String, bool)> {
+    local_copy(app, uid).map(|(text, dirty, _)| (text, dirty))
+}
+
+/// As `local_note`, with the version of Andy's that the text goes on from.
+fn local_copy(app: &AppHandle, uid: &str) -> Option<(String, bool, u64)> {
     let json = state::saved(app, &notes::file_of(uid)?)?;
     let value: Value = serde_json::from_str(&json).ok()?;
     let text = value.get("text")?.as_str()?.to_owned();
     let dirty = value.get("dirty")?.as_bool()?;
-    Some((text, dirty))
+    let base_version = value
+        .get("base_version")
+        .and_then(Value::as_u64)
+        .unwrap_or(0);
+    Some((text, dirty, base_version))
+}
+
+/// The copy here is Andy's text or newer, not one from before a change made elsewhere.
+fn is_current(dirty: bool, base_version: u64, listed: Option<u64>) -> bool {
+    dirty || listed.is_none_or(|version| base_version >= version)
 }
 
 /// The main note leads; the others keep their order.
@@ -184,8 +207,20 @@ fn is_blank(title: &str, copy: Option<&str>) -> bool {
 pub fn rows(app: &AppHandle) -> Vec<Row> {
     let settings = settings::store(app).get();
     let listed = app.state::<List>().entries();
-    let row = |uid: &str, title: String, updated_at: Option<String>| {
-        let local = local_note(app, uid);
+    let row = |uid: &str, title: String, updated_at: Option<String>, version: Option<u64>| {
+        let copy = local_copy(app, uid);
+        let focus = match &copy {
+            Some((text, dirty, base))
+                if kind_of(app, uid) == Kind::Focus && is_current(*dirty, *base, version) =>
+            {
+                Some(Focused {
+                    text: text.clone(),
+                    clocks: clocks::of(app, uid),
+                })
+            }
+            _ => None,
+        };
+        let local = copy.map(|(text, dirty, _)| (text, dirty));
         let note = settings.note(uid);
         let title = match &local {
             Some((text, true)) if !text.trim().is_empty() => title_of(text),
@@ -200,18 +235,22 @@ pub fn rows(app: &AppHandle) -> Vec<Row> {
             unsent: local.is_some_and(|(text, dirty)| dirty && !text.trim().is_empty()),
             open: note.open,
             updated_at,
+            focus,
         }
     };
     let mut rows: Vec<Row> = listed
         .iter()
-        .map(|entry| row(&entry.uid, entry.title.clone(), entry.updated_at.clone()))
+        .map(|entry| {
+            let (title, at) = (entry.title.clone(), entry.updated_at.clone());
+            row(&entry.uid, title, at, Some(entry.version))
+        })
         .collect();
     for uid in settings.notes.keys() {
         if !listed.iter().any(|entry| &entry.uid == uid)
             && let Some((text, true)) = local_note(app, uid)
             && !text.trim().is_empty()
         {
-            rows.push(row(uid, title_of(&text), None));
+            rows.push(row(uid, title_of(&text), None, None));
         }
     }
     main_first(&mut rows);
@@ -524,6 +563,7 @@ mod tests {
             blank: true,
             open: true,
             updated_at: None,
+            focus: None,
         };
         let mut rows = vec![row("b"), row("a"), row(notes::MAIN), row("c")];
         main_first(&mut rows);
@@ -540,6 +580,17 @@ mod tests {
         // Cleared here, but Andy still lists the old title.
         assert!(!is_blank("milk", Some("")));
         assert!(!is_blank("milk", None));
+    }
+
+    #[test]
+    fn a_copy_from_before_a_change_elsewhere_is_not_current() {
+        assert!(is_current(false, 3, Some(3)));
+        // Sent, and the list not asked for since.
+        assert!(is_current(false, 4, Some(3)));
+        assert!(!is_current(false, 3, Some(4)));
+        assert!(is_current(true, 3, Some(4)));
+        // Andy does not list it.
+        assert!(is_current(true, 0, None));
     }
 
     #[test]

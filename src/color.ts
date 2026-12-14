@@ -1,4 +1,4 @@
-// The note's color: the ⋯ button in the header and the strip of swatches under it. Picking one
+// The note's color: the palette button in the header and the strip of swatches under it. Picking one
 // asks Rust, which keeps it, paints the window and shares it through Andy.
 
 import { element } from "./dom";

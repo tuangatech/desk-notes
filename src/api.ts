@@ -26,6 +26,8 @@ export type Row = {
   unsent: boolean;
   /** It has no text that this computer knows of. */
   blank: boolean;
+  /** A Focus whose whole text is here. */
+  focus: { text: string; clocks: Clock[] } | null;
   open: boolean;
   /** When Andy last stored the text, in UTC; null for a note it does not have. */
   updatedAt: string | null;

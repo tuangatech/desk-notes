@@ -102,7 +102,7 @@ Settings shows the version and a **Releases** link, which opens the repository's
 |---|---|
 | W1 | Small frameless window, about 320 × 360, resizable, minimum 240 × 200, paper look (pale blue unless another colour is chosen), system font at 14 px |
 | W2 | The top of the window drags it, and holds the buttons (13.2). There is no bar: the note's colour runs from edge to edge. The text is under it. A status line shows at the bottom only when there is something to say: not for **Saved**, **Unsaved changes** or **Updated**. A long note has a thin scrollbar. On the Settings page the header shows a back arrow and the title **Settings**, with only **hide** on the right |
-| W11 | **⋯** opens a small menu under it, with seven round colours in a row: yellow, green, pink, purple, blue (default), gray and charcoal. Picking one colours the note; charcoal has light text. The choice is saved in Andy, so every computer shows the same colour: a pick shows on the other computer at its next check (6.3). Offline, it is kept and sent later; the last pick to reach Andy wins. A computer that has never picked one shows Andy's colour, and if Andy has none yet, the first computer's colour is sent. An older Andy that cannot store colours leaves each computer with its own. A ring marks the one in use. The menu closes after a pick, on Esc or on a click elsewhere |
+| W11 | The **palette** button opens a small menu under it, with seven round colours in a row: yellow, green, pink, purple, blue (default), gray and charcoal. Picking one colours the note; charcoal has light text. The choice is saved in Andy, so every computer shows the same colour: a pick shows on the other computer at its next check (6.3). Offline, it is kept and sent later; the last pick to reach Andy wins. A computer that has never picked one shows Andy's colour, and if Andy has none yet, the first computer's colour is sent. An older Andy that cannot store colours leaves each computer with its own. A ring marks the one in use. The menu closes after a pick, on Esc or on a click elsewhere |
 | W3 | Stays on top of normal windows. The pin button turns this off and on; the choice is remembered |
 | W4 | Position and size are remembered across restarts |
 | W5 | Tray / menu-bar icon: click shows or hides (with pin off it only brings the note to the front); menu has Show, Pin on top, Open backups, Settings, Quit |
@@ -304,12 +304,12 @@ Sections 1 to 12 describe the app with one note. This section says what changes.
 
 ### 13.2 Note window
 
-The header has **+**, **⋯**, **pin** and **−** on the right. It has no title and no gear. The first line of a Note is its heading (E8). The buttons show only on the window in use (focused, or under the pointer); a pinned note keeps a faint pin otherwise. The window's name in the taskbar and Alt+Tab is the note's first line, or "New note" while it is empty.
+The header has **+**, **palette**, **pin** and **−** on the right. It has no title and no gear. The first line of a Note is its heading (E8). The buttons show only on the window in use (focused, or under the pointer); a pinned note keeps a faint pin otherwise. The window's name in the taskbar and Alt+Tab is the note's first line, or "New note" while it is empty.
 
 | Control | Does |
 |---|---|
 | **+** | Opens a new note beside this one, blue and pinned |
-| **⋯** | A small menu: the seven colours, then **All notes** and **Delete…** (not on the main note), each with an icon. **Delete…** asks in its own row, with **Delete** and **Keep**; an empty note is deleted without asking |
+| **Palette** | A small menu: the seven colours, then **All notes** and **Delete…** (not on the main note), each with an icon. **Delete…** asks in its own row, with **Delete** and **Keep**; an empty note is deleted without asking |
 | **Pin** | Keeps this note on top |
 | **−** | Closes this note |
 
@@ -348,9 +348,10 @@ The header has **+**, **⋯**, **pin** and **−** on the right. It has no title
 
 ### 13.3 All notes window
 
-Open from the start, and from **⋯** or the tray once hidden. It does not wait for the keychain: if macOS asks first whether the app may use it, All notes is there with its cards, and the notes open after the answer. Its header has the title **Notes**, a soft **+ New** pill, the gear and **hide**. **+** opens a small menu under it, **New note** and **New focus**, each with an icon; the menu entries that open it keep the name **All notes**. It stays above the notes while open. The first time, it stands in the bottom right of the main screen, just above the taskbar or the Dock; after that, where it was last left.
+Open from the start, and from the palette's menu or the tray once hidden. It does not wait for the keychain: if macOS asks first whether the app may use it, All notes is there with its cards, and the notes open after the answer. Its header has the title **Notes**, a soft **+ New** pill, the gear and **hide**. **+** opens a small menu under it, **New note** and **New focus**, each with an icon; the menu entries that open it keep the name **All notes**. It stays above the notes while open. The first time, it stands in the bottom right of the main screen, just above the taskbar or the Dock; after that, where it was last left.
 
 - One card for each note: the main note first, then the others, newest change first. The card is in the note's colour, with its first line (up to two rows of it) and under it: when Andy last stored the text, a dot when the note is open on screen, and **Not saved** when it has unsent text. The time comes first, so it stands at the same place on every card. The time is the time for today, else the date, with the year when it is not this one; nothing for a note Andy does not have yet. With unsent text it is still the time of the last save. The window itself, Settings included, is white, whatever the notes' colours: a gray note would be lost on a grey page.
+- A note's card is headed by its first line. A **Focus** card names the task the Focus is at, without its box: the one whose clock runs or is paused, else the first not done, else **All done**. Under it are a mark for each task and **1 of 3**. This needs the whole text on this computer: a Focus never opened here, or changed elsewhere since, shows its first task instead, struck through if ticked, with no count.
 - Clicking a card opens the note, or brings it forward. A card under the pointer also shows **Delete** (a bin) in its top right corner, except the main note's: Andy does not delete that one. That card is labelled **Main**, in its bottom right corner, where it takes no room from the title. **Delete** first asks inside the card, with **Delete** and **Cancel** (Escape cancels); an empty note is deleted at once. The question is part of the page: a web view's own pop-up is cut off in a window this narrow, and macOS shows none. With no answer from the server, the note stays and the window says so.
 - The gear shows the Settings page in this window, with a back arrow. It is the page of 6.4 without **Always on top**, with an **Open backups** button at the bottom (unavailable without a connection).
 - At first run this window opens on Settings, and the main note opens once connected.
@@ -457,7 +458,7 @@ W2 (header), W3 and W11 (pin and colour become per note, and the colour is share
 - **Editing:** the lines as plain text, with done tasks as `[x]`, the length of the current line and the number of tasks.
 - The **pencil** in the header goes to editing; the **check** there, or Escape, goes back. A new, empty Focus opens in editing. The **+** and **pin** buttons are not shown while editing.
 
-**Colour and dots.** A Focus picks its colour in **⋯** from the same seven as a Note, shared between computers in the same way. What tells it apart is its paper: a light shade of that colour with darker dots scattered unevenly. Its card in **All notes** has the same dots. A Focus window has no header or status bar of a darker shade: the paper and dots run from edge to edge. The clock and the marks take a deep shade of the note's colour.
+**Colour and dots.** A Focus picks its colour with the palette button from the same seven as a Note, shared between computers in the same way. What tells it apart is its paper: a light shade of that colour with darker dots scattered unevenly. Its card in **All notes** has the same dots. A Focus window has no header or status bar of a darker shade: the paper and dots run from edge to edge. The clock and the marks take a deep shade of the note's colour.
 
 | Task | Looks like | A click |
 |---|---|---|

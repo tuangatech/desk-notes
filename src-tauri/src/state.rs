@@ -8,7 +8,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use tauri::{AppHandle, Manager, WebviewWindow};
 
-use crate::notes;
+use crate::notes::{self, Kind};
+use crate::{notes_list, windows};
 
 /// The files that are not a note's.
 const FIXED: [&str; 3] = ["settings.json", "notes.json", "focus.json"];
@@ -107,7 +108,15 @@ pub async fn read_note(window: WebviewWindow) -> Result<Option<String>, String> 
 #[tauri::command]
 pub async fn write_note(window: WebviewWindow, text: String) -> Result<(), String> {
     let name = file_of_window(&window)?;
-    write(&folder(window.app_handle())?, &name, &text).map_err(|error| error.to_string())
+    let app = window.app_handle();
+    write(&folder(app)?, &name, &text).map_err(|error| error.to_string())?;
+    // The card of a Focus in All notes follows its ticks.
+    let focus = notes::uid_of(window.label())
+        .is_some_and(|uid| notes_list::kind_of(app, uid) == Kind::Focus);
+    if focus {
+        windows::list_changed(app);
+    }
+    Ok(())
 }
 
 #[tauri::command]
