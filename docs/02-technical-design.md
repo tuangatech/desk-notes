@@ -536,6 +536,8 @@ The backoff for an unreachable server stays in each engine.
 
 Rust polls `GET /api/sticky/notes` every 30 s and when a window gets the focus, sends the `ETag` back as it came (a string), and tells every window the outcome. Rust's timer is not slowed in a hidden window.
 
+A save that Andy answers with a version above 0 puts the note at the head of the cached list at once; else a new note would be on no list until the next round, its copy being no longer unsent. The `ETag` is then dropped, so the next round gets the whole list: a note deleted elsewhere in between can leave Andy's list as the old `ETag` has it. A list asked for before the save is not taken in. **All notes** is also told when a write of the copy of a note made here changes its card.
+
 Changes to `sync.ts`:
 
 - No 30 s poll of its own. A listed version that differs from `seen_version` starts today's `poll()`, with its rules unchanged.

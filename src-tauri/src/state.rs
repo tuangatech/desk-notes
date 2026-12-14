@@ -109,11 +109,13 @@ pub async fn read_note(window: WebviewWindow) -> Result<Option<String>, String> 
 pub async fn write_note(window: WebviewWindow, text: String) -> Result<(), String> {
     let name = file_of_window(&window)?;
     let app = window.app_handle();
-    write(&folder(app)?, &name, &text).map_err(|error| error.to_string())?;
+    let folder = folder(app)?;
+    let before = read(&folder, &name).ok().flatten();
+    write(&folder, &name, &text).map_err(|error| error.to_string())?;
     // The card of a Focus in All notes follows its ticks.
     let focus = notes::uid_of(window.label())
         .is_some_and(|uid| notes_list::kind_of(app, uid) == Kind::Focus);
-    if focus {
+    if focus || notes_list::card_changed(before.as_deref(), &text) {
         windows::list_changed(app);
     }
     Ok(())
