@@ -175,7 +175,7 @@ The community version uses the same rules ([server spec, 9.1 and 9.2](10-server-
 
 ### 6.4 Settings page
 
-Opens in the same window, from the gear button. From the top: **General**, with switches that take effect as they are changed; **Andy connection**, with the state of the connection (Connected, Can't reach the server, Signed out, Locked for now or Not connected) and the address and token, which take effect with **Connect**; and the version.
+Opens in the same window, from the gear button. From the top: **General**, with switches that take effect as they are changed; **Focus** ([14.5](#145-settings)); **Andy connection**; then **Open backups** and the version. **Andy connection** always shows the state of the connection (Connected, Can't reach the server, Signed out, Locked for now or Not connected). Its address and token, which take effect with **Connect**, are folded away while a token is saved and not rejected: a click on the heading shows or hides them. When the state is Not connected for want of a token, or Signed out, they show by themselves. Each time Settings is opened they start folded again.
 
 | Setting | Default |
 |---|---|
@@ -264,6 +264,7 @@ To be run on both Windows and Mac.
 - [ ] Text size changes with the keys and is the same after a restart.
 - [ ] A colour picked on one computer shows on the other at its next check, or at a click; one picked offline arrives later.
 - [ ] **Open backups**, at the bottom of Settings, opens the page in the browser.
+- [ ] In Settings, **Andy connection** is the last section. Connected, it shows only its heading and **Connected** until clicked; without a token, or signed out, its fields show by themselves.
 - [ ] A newer version installed over an older one keeps the note, the token and the settings.
 - [ ] The token is found in the keychain and in no file or log.
 - [ ] Bullets, numbering and Tab behave like the web page; Vietnamese Telex types correctly, in the first line too.

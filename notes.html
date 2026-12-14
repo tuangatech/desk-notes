@@ -80,27 +80,6 @@
         <label class="switch-row">Start at login <input id="autostart" type="checkbox" role="switch" /></label>
       </div>
       <p id="options-message" class="message" role="status"></p>
-      <div class="heading-row">
-        <h2>Andy connection</h2>
-        <span id="connection-state" role="status"></span>
-      </div>
-      <form id="connect-form">
-        <label for="server-url">Address</label>
-        <input id="server-url" type="text" inputmode="url" spellcheck="false" required />
-        <label for="token">Token</label>
-        <input id="token" type="password" autocomplete="off" />
-        <p id="settings-message" class="message" role="status"></p>
-        <div class="submit-row">
-          <span id="token-saved" hidden>
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <rect x="3.5" y="7" width="9" height="6.5" rx="1.5" />
-              <path d="M5.5 7V5.5a2.5 2.5 0 0 1 5 0V7" />
-            </svg>
-            Token saved in your keychain
-          </span>
-          <button id="connect" type="submit" disabled>Connect</button>
-        </div>
-      </form>
       <h2 class="section">Focus</h2>
       <div class="card">
         <label class="switch-row">Task time
@@ -127,7 +106,36 @@
         </label>
       </div>
       <p id="focus-message" class="message" role="status"></p>
+      <div class="heading-row">
+        <h2>
+          <button id="connection-toggle" type="button" aria-controls="connect-form" aria-expanded="false">
+            Andy connection
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M4.5 6.5 8 10l3.5-3.5" />
+            </svg>
+          </button>
+        </h2>
+        <span id="connection-state" role="status"></span>
+      </div>
+      <form id="connect-form" hidden>
+        <label for="server-url">Address</label>
+        <input id="server-url" type="text" inputmode="url" spellcheck="false" required />
+        <label for="token">Token</label>
+        <input id="token" type="password" autocomplete="off" />
+        <p id="settings-message" class="message" role="status"></p>
+        <div class="submit-row">
+          <span id="token-saved" hidden>
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <rect x="3.5" y="7" width="9" height="6.5" rx="1.5" />
+              <path d="M5.5 7V5.5a2.5 2.5 0 0 1 5 0V7" />
+            </svg>
+            Token saved in your keychain
+          </span>
+          <button id="connect" type="submit" disabled>Connect</button>
+        </div>
+      </form>
       <div id="foot">
+        <p id="backups-message" class="message" role="status"></p>
         <button id="backups" type="button" title="Replaced text, on Andy's web page" disabled>
           Open backups
         </button>
