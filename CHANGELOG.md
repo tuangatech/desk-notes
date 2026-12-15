@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- While you use no other device, the app checks Andy for changes every **5 minutes**, not every 30 seconds; while you do, still every 30 seconds. A click on a window still checks at once. The first change from a device that was quiet can take up to 5 minutes to show by itself.
+
 ## 0.4.0 (2026-12-13)
 
 - On Windows, the list of installed apps names **Tuan Tran** as the publisher, not **andy**.

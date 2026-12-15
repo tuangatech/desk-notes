@@ -11,7 +11,7 @@ Plain-text notes that stay on top of your windows and stay the same on your Wind
 - Small note windows that stay on top (pin on or off), with a tray / menu-bar icon.
 - Several notes, up to 20, each in its own window. **+** or Ctrl+N makes a new one; **All notes** lists, opens and deletes them. The first line names a note.
 - Each note has its own colour (seven, including a dark one), shared with your other computers through Andy, and its own pin and place.
-- Saves by itself while you type and syncs within about 30 seconds.
+- Saves by itself while you type. Changes from your other devices show when you click a note, and by themselves within 30 seconds while another device is in use, otherwise within 5 minutes.
 - Keeps working offline and sends your text later.
 - If two devices edit at once, the replaced text is kept as a backup you can restore.
 - Bullets, numbered lists and tickable `[ ]` checkboxes continue on Enter.
@@ -143,7 +143,7 @@ Each system can only build its own installer. A GitHub Actions check builds and 
 | UI | TypeScript with plain Vite |
 | Native side | Rust: HTTPS calls, keychain, local files, tray |
 | Server | Andy's `/api/sticky/notes` (already running) |
-| Sync | Polls every 30 s; last save wins, with backups |
+| Sync | Polls every 30 s, or every 5 min while no other device is in use; last save wins, with backups |
 
 The UI never talks to the network and never reads the saved token; the Rust side does both.
 

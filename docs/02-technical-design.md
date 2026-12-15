@@ -104,7 +104,7 @@ desk-notes/
 ├── scripts/               stand-in-server.mjs, a server that fails on request
 ├── src-tauri/
 │   ├── Cargo.toml · build.rs · tauri.conf.json · capabilities/note.json, all-notes.json
-│   ├── src/               main.rs, lib.rs, window.rs, tray.rs, api.rs, secrets.rs, state.rs, web.rs, color.rs, clocks.rs
+│   ├── src/               main.rs, lib.rs, window.rs, tray.rs, api.rs, secrets.rs, state.rs, web.rs, color.rs, clocks.rs, pace.rs
 │   └── icons/
 ├── tests/                 sync, session, buffer, preferences and andy tests; sticky-list.test.ts, focus.test.ts, clock.test.ts
 └── .github/workflows/     check.yml (pushes, pull requests), release.yml (tags)
@@ -247,7 +247,7 @@ push():                      # timers, blur, hide, quit, retry
   inflight = false; buffer.save()
   if again: again = false; push()
 
-poll():                      # every 30 s, on focus, on show
+poll():                      # when the list says (15.5), on focus, on show
   if not connected or auth_lost or inflight or now < locked_until: return
   seq = save_seq
   r = api.get(seen_version)
@@ -300,6 +300,8 @@ A poll that fails only marks the server unreachable; waits and retries belong to
 | `GET /api/sticky`, optional `If-None-Match: "<version>"` | `200 {content, version, updated_at, device}`, or `304` |
 | `PUT /api/sticky` `{content, base_version, device}` | `200 {version, updated_at, conflict, backup_id}` |
 
+Every call also carries `X-Client`, and `X-Active: 1` after a window became active; the reads under `/api/sticky/notes` answer with `X-Poll-Seconds` (15.5).
+
 Full rules are in the [Andy spec, sections 4, 5 and 11](03-andy-spec.md). No server change is needed for one note. Several notes use the calls of section 13 of the Andy spec (section 15 below).
 
 ## 9. Testing
@@ -308,7 +310,7 @@ Full rules are in the [Andy spec, sections 4, 5 and 11](03-andy-spec.md). No ser
 - **`session.ts` (fake server and files):** when the editor can be edited; what connecting and a restart do to the local copy.
 - **`buffer.ts`:** overlapping saves leave the newest text; a failed write is retried; a damaged file is set aside; a file that cannot be read is left alone.
 - **`sticky-list`:** port the cases from `test_sticky_bullets` in Andy's `tests/test_features.py`. The tests read the script as text and run it with a stand-in `window`, and drive the `keydown` handler with a stand-in textarea.
-- **Rust:** address rules, atomic write, and requests against a stand-in server on `127.0.0.1` (status mapping, no redirects, nothing saved after a refusal). Two tests are skipped by default: one against a local Andy and one that writes to the real keychain under a test name (`cargo test -- --ignored`).
+- **Rust:** address rules, atomic write, and requests against a stand-in server on `127.0.0.1` (status mapping, no redirects, nothing saved after a refusal; the headers of 15.5 on every call, when `X-Active` stops and what each reply does to the wait). Two tests are skipped by default: one against a local Andy and one that writes to the real keychain under a test name (`cargo test -- --ignored`).
 - **Failing server, by hand:** `node scripts/stand-in-server.mjs` is a pretend Andy on `127.0.0.1:8098` that answers with any error code typed into it. Connecting the app to it replaces the saved connection, so connect to Andy again afterwards.
 - **Editing rule:** read only without a connection; editable when offline or after `401`.
 - **Upgrades:** once on each system, install a newer version over an older one and check that the note, the token and the settings are still there.
@@ -326,7 +328,7 @@ Connect the app to `http://127.0.0.1:8099` with that token. Development never wr
 
 Starting `uvicorn` does not run Andy's migrations. A throwaway database made before a newer one needs it run by hand, for Focus `scripts/migrations/024_sticky_note_kind.sql`.
 
-The Rust test against that server (it saves, so it refuses any other host): set `STICKY_TEST_URL` and `STICKY_TEST_TOKEN`, then `cargo test against_a_local_andy -- --ignored` in `src-tauri/`. With the same two variables, `npm test` also runs `tests/andy.test.ts`: two copies of the sync engine sharing one note, with a clash.
+The Rust test against that server (it saves, so it refuses any other host): set `STICKY_TEST_URL` and `STICKY_TEST_TOKEN`, then `cargo test against_a_local_andy -- --ignored` in `src-tauri/`. It needs an Andy just started on that throwaway database: it expects no other device to be in use. With the same two variables, `npm test` also runs `tests/andy.test.ts`: two copies of the sync engine sharing one note, with a clash.
 
 ## 10. Versions, build and release
 
@@ -405,6 +407,7 @@ The steps for multiple notes, which come after step 7, are in section 15.9.
 On Windows the owner has confirmed in the real app (2026-12-10 and 11): the window and tray, the local copy, connecting, syncing both ways with the phone, the list keys with undo and Vietnamese Telex, pin, text size, start at login, **Open backups**, and the installed v0.1.0. Still open:
 
 - **Parts of macOS.** On a Mac (2026-12-12) the owner has confirmed: the 0.3.0 `.dmg` installs (**Open Anyway** on first open), connecting and saving the token, snapping, window places after Quit, All notes placed above the Dock, and in the editor the heading, ticking with Cmd+Enter, undo and typing with an input method; in a Focus, opening it from the tray, the dial and the list, and play and pause. Still open: running a done Focus task again, the three Focus settings, a refused keychain prompt, how often the app asks for the keychain again after an update, and that All notes shows while it asks (tried on Windows with a read made slow on purpose).
+- **How often the list is asked (15.5)** on a Mac; on Windows, a real click and Alt+Tab (a trial on 2026-12-14 against a local Andy, with focus messages sent to the window, saw the focus, the cut wait, the 5 s rule, writes and a restart), a locked or sleeping computer, and the live Andy.
 - **In the real app on Windows:** going offline, a clash between two devices, and a wrong token. Each has tests.
 - **The 0.2.0 installer on Windows:** the first one named DeskNotes, with a new identifier, so it installs beside Sticky Note and starts with no saved note or token.
 - **Upgrading:** installing a newer version over an older one with the same name, and whether Windows or macOS warns again.
@@ -483,7 +486,7 @@ One writer for each file.
 | Colour (a copy of Andy's), pin, open or closed for each note; text size; the settings of Focus | `settings.json` | Rust only |
 | Last list of notes and its `ETag` (an opaque string) | `notes.json` | Rust only |
 
-- `settings.json` becomes `schema: 2`: `{ schema, font_size, list_placed, notes: { <uid>: { color, color_pending, pinned, open } } }`. `color_pending` is true until Andy has the colour. `open` is set only by opening or making the note here: an entry made to remember a listed note's colour gets no window. The colour and pin of schema 1 become those of `main`.
+- `settings.json` becomes `schema: 2`: `{ schema, font_size, list_placed, client, notes: { <uid>: { color, color_pending, pinned, open } } }`. `client` is the id Andy knows this computer by (15.5), made at the first start of a version that needs it and then kept. `color_pending` is true until Andy has the colour. `open` is set only by opening or making the note here: an entry made to remember a listed note's colour gets no window. The colour and pin of schema 1 become those of `main`.
 - Set-aside files get a name starting with `old-`, so they are never read as notes.
 - **`settings.json` is written off the main thread.** Each write waits for the disk (a full sync, which can take tens of milliseconds on a Mac), and on the main thread that would freeze every window. `Store` changes the settings in memory on the calling thread and hands the write to a worker thread. The settings are never locked while the file is written, and writes go one at a time, each saving the settings as they are by then. On the way out (`RunEvent::Exit`) they are written once more before the app ends, so a write still waiting is not lost. `set_pinned`, `set_color` and `set_font_size` stay plain commands: Tauri runs them on the main thread in the order they were sent. As `async` commands they did not keep that order, even with a lock around each: with a 40 ms write, the last text size was lost in 11 of 200 bursts of 8 calls.
 - A note's copy gains `created_here` (absent means false; `schema` stays 1). It is true from **+** until the server first stores the note, that is, answers a save with a `version` above 0. The note is editable when connected, `server_url` matches, and `base_version > 0` **or** `created_here`. Without this, a new note (`base_version` 0) would be read only and never sent. A `created_here` note is not fetched.
@@ -534,9 +537,20 @@ The backoff for an unreachable server stays in each engine.
 
 ### 15.5 The list and sync
 
-Rust polls `GET /api/sticky/notes` every 30 s and when a window gets the focus, sends the `ETag` back as it came (a string), and tells every window the outcome. Rust's timer is not slowed in a hidden window.
+Rust polls `GET /api/sticky/notes` as often as Andy says (below) and when a window gets the focus, sends the `ETag` back as it came (a string), and tells every window the outcome. Rust's timer is not slowed in a hidden window.
 
 A save that Andy answers with a version above 0 puts the note at the head of the cached list at once; else a new note would be on no list until the next round, its copy being no longer unsent. The `ETag` is then dropped, so the next round gets the whole list: a note deleted elsewhere in between can leave Andy's list as the old `ETag` has it. A list asked for before the save is not taken in. **All notes** is also told when a write of the copy of a note made here changes its card.
+
+**How often** ([spec 13.9](03-andy-spec.md#139-how-often-to-check-v15), built 2026-12-14). Andy sees every device and says how long to wait; `pace.rs` holds the app's side.
+
+- Every request carries `X-Client`, the id in `settings.json`. It is added where the request is sent, so no call can go without it; a write without it would count as another device and keep this computer at 30 s.
+- `X-Active: 1` goes with every request from the start of the app, or a window getting the focus, until one of those requests is answered: any status but `401`, `429` and `5xx`, and no answer leaves it too. It is counted, not flagged, so a window that becomes active while a request is on its way is still owed. A click in a window that already has the focus is not a new activation, as on the web page.
+- The list's reply sets the wait until the next round: `X-Poll-Seconds` held between 15 and 3600, or 30 when it is missing or not a number, or nobody answered.
+- A note's reply (`200` or `304`) can only shorten that wait, which then starts again from the reply. `404` and `410` carry no wait and change nothing.
+- Any other failed request also shortens it to 30 s, so a colour or an `X-Active` that did not arrive is not left for five minutes.
+- A list question skipped by the 5 s rule, or because one is under way, is asked when the 5 s end if no request has told Andy of the activation by then. Otherwise a window with nothing to read (a new, empty note) would leave the others unaware of this computer until the next round.
+
+Whatever else waits for a round, such as trying again a save refused at 20 notes, can now wait five minutes; a click on a window asks at once.
 
 Changes to `sync.ts`:
 

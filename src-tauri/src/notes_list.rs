@@ -1,4 +1,5 @@
-//! Andy's list of notes: asked every 30 s and when a window gets the focus, kept in
+//! Andy's list of notes: asked as often as Andy says (30 s or 5 min, spec 13.9) and when
+//! a window gets the focus, kept in
 //! notes.json for the first moments of the next start, and the place where the shared colour
 //! is settled (technical design 15.2, 15.5).
 
@@ -17,7 +18,6 @@ use crate::settings;
 use crate::{color, state, windows};
 
 const FILE: &str = "notes.json";
-const POLL: Duration = Duration::from_secs(30);
 /// A focus event is not a reason to ask again right after an answer.
 const MIN_GAP: Duration = Duration::from_secs(5);
 
@@ -52,11 +52,37 @@ struct Known {
     epoch: u64,
     asked_at: Option<Instant>,
     busy: bool,
+    /// A question was skipped, being too soon or with another under way.
+    skipped: bool,
     /// Notes whose colour is on its way to Andy.
     sending: HashSet<String>,
 }
 
 impl Known {
+    /// Starts a question, unless one is under way or was just answered; `force` asks again
+    /// however soon. Returns the epoch it is asked in.
+    fn begin(&mut self, force: bool, now: Instant) -> Option<u64> {
+        let recent = self
+            .asked_at
+            .is_some_and(|at| now.duration_since(at) < MIN_GAP);
+        self.skipped = self.busy || (recent && !force);
+        if self.skipped {
+            return None;
+        }
+        self.busy = true;
+        self.asked_at = Some(now);
+        Some(self.epoch)
+    }
+
+    /// When the timer asks next: at `due`, or sooner when a window became active, its
+    /// question was skipped and no request has told Andy since (`owed`).
+    fn next_question(&self, due: Instant, owed: bool) -> Instant {
+        match self.asked_at {
+            Some(at) if self.skipped && owed => due.min(at + MIN_GAP),
+            _ => due,
+        }
+    }
+
     /// Puts a note Andy has just stored at the head of the list, where Andy has it. Without
     /// this a new note is on no list until the next round, as its copy is no longer unsent.
     /// The next answer still has the last word.
@@ -391,20 +417,16 @@ fn tell(app: &AppHandle, status: u16) {
     let _ = app.emit("list-changed", round);
 }
 
-/// Asks for the list now, unless one question is under way or was just answered.
-pub async fn poll(app: &AppHandle, force: bool) {
-    let epoch = {
-        let list = app.state::<List>();
-        let mut known = list.lock();
-        let recent = known.asked_at.is_some_and(|at| at.elapsed() < MIN_GAP);
-        if known.busy || (recent && !force) {
-            return;
-        }
-        known.busy = true;
-        known.asked_at = Some(Instant::now());
-        known.epoch
-    };
+/// Asks for the list now, unless one question is under way or was just answered. True when
+/// it was asked.
+pub async fn poll(app: &AppHandle, force: bool) -> bool {
     let api = app.state::<Api>();
+    let begun = app.state::<List>().lock().begin(force, Instant::now());
+    let Some(epoch) = begun else {
+        // The timer may now have to ask sooner than it meant to.
+        api.wait().wake();
+        return false;
+    };
     let etag = app.state::<List>().lock().etag.clone();
     let result = api.list(etag.as_deref()).await;
     let status = match &result {
@@ -415,6 +437,7 @@ pub async fn poll(app: &AppHandle, force: bool) {
     app.state::<List>().lock().busy = false;
     tell(app, status);
     send_pending(app).await;
+    true
 }
 
 /// Takes in an answer; returns the status to report.
@@ -569,13 +592,21 @@ pub fn connection_changed(app: &AppHandle, before: Option<&str>, after: &str) {
     tauri::async_runtime::spawn(async move { poll(&app, true).await });
 }
 
-/// Starts the 30 s rounds.
+/// Starts the rounds, each as long after the last reply as Andy asked for.
 pub fn start(app: &AppHandle) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         loop {
-            poll(&app, false).await;
-            tokio::time::sleep(POLL).await;
+            if !poll(&app, false).await {
+                // Another question is under way or just answered.
+                tokio::time::sleep(Duration::from_secs(1)).await;
+            }
+            let api = app.state::<Api>();
+            let next = |due| {
+                let owed = api.caller().owed().is_some();
+                app.state::<List>().lock().next_question(due, owed)
+            };
+            api.wait().until(next).await;
         }
     });
 }
@@ -645,6 +676,7 @@ mod tests {
             retry_after: None,
             etag: None,
             body: Some(body(json)),
+            poll: None,
         }
     }
 
@@ -733,6 +765,30 @@ mod tests {
             &copy("tea", true, false)
         ));
         assert!(!card_changed(None, "not json"));
+    }
+
+    #[test]
+    fn a_question_skipped_as_too_soon_is_asked_when_the_gap_ends_if_andy_was_not_told() {
+        let start = Instant::now();
+        let after = |seconds| start + Duration::from_secs(seconds);
+        let due = after(300);
+        let mut known = Known::default();
+        assert_eq!(known.begin(false, start), Some(0));
+        known.busy = false;
+        assert_eq!(known.next_question(due, true), due);
+        // A window gets the focus 2 s after an answer: not asked, but not forgotten.
+        assert_eq!(known.begin(false, after(2)), None);
+        assert_eq!(known.next_question(due, true), after(5));
+        // A request of the window's note told Andy meanwhile: nothing to hurry for.
+        assert_eq!(known.next_question(due, false), due);
+        // A wait that ends sooner still does.
+        assert_eq!(known.next_question(after(3), true), after(3));
+        // Asked: the timer goes back to what Andy said.
+        assert!(known.begin(false, after(5)).is_some());
+        assert_eq!(known.next_question(due, true), due);
+        // Skipped because one is under way: asked again after the gap too.
+        assert_eq!(known.begin(true, after(6)), None);
+        assert_eq!(known.next_question(due, true), after(10));
     }
 
     #[test]

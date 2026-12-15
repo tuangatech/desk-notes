@@ -154,7 +154,7 @@ Settings shows the version and a **Releases** link, which opens the repository's
 
 **How often the timer runs**
 
-*Designed on 2026-12-12, not built.* It needs Andy to send `X-Poll-Seconds` and the app to follow it. Until both are done, the timer runs every 30 seconds.
+*Built on 2026-12-14, not released yet.* 0.4.0 and older check every 30 seconds.
 
 A change can only come from another device, and only while someone is using it. So the server, not the app, decides the interval, and says it in `X-Poll-Seconds`:
 
@@ -165,11 +165,11 @@ A change can only come from another device, and only while someone is using it. 
 
 **In use** means that a window has just become active, or a note was saved. A computer that only runs, or sits locked with a window in front, does not count.
 
-- The app sends `X-Client`, a random id it made once, and `X-Active: 1` with the first request after one of its windows becomes active. A save, colour change or delete counts by itself.
+- The app sends `X-Client`, a random id it made once, with every request, and `X-Active: 1` from the time one of its windows becomes active until a request has got through. A save, colour change or delete counts by itself; one made by an older app counts as another device.
 - "Another device" is any other `X-Client`: a second computer, or the web page on a phone.
 - One computer used alone therefore asks every 5 minutes, and at once on a start or a click.
 - The first change from a device that was quiet can take up to 5 minutes to show on another, unless you click a window there.
-- The app holds any value between 15 and 3600 seconds, and uses **30** when the header is missing or wrong, so a server without this feature behaves as before.
+- The app holds any value between 15 and 3600 seconds, and uses **30** when the header is missing or wrong, so a server without this feature behaves as before. It also checks again within 30 seconds after a request has failed.
 
 The community version uses the same rules ([server spec, 9.1 and 9.2](10-server-specs.md#91-when-the-app-fetches)).
 

@@ -15,6 +15,7 @@ use url::Url;
 
 use crate::notes::{self, Kind};
 use crate::notes_list;
+use crate::pace::{self, Caller, Wait};
 use crate::secrets::{self, Connection};
 
 const TIMEOUT: Duration = Duration::from_secs(10);
@@ -37,6 +38,9 @@ pub struct ApiResult {
     pub etag: Option<String>,
     /// `None` when the reply is not a JSON object.
     pub body: Option<Map<String, Value>>,
+    /// The wait `X-Poll-Seconds` asked for, if the reply had one. Rust's timer only.
+    #[serde(skip)]
+    pub poll: Option<Duration>,
 }
 
 impl ApiResult {
@@ -46,6 +50,7 @@ impl ApiResult {
             retry_after,
             etag: None,
             body: None,
+            poll: None,
         }
     }
 
@@ -105,10 +110,12 @@ fn check_token(input: &str) -> Result<String, String> {
 struct Server {
     connection: Connection,
     http: Client,
+    /// Said with every request.
+    caller: Arc<Caller>,
 }
 
 impl Server {
-    fn new(server_url: &str, token: &str) -> Result<Self, String> {
+    fn new(server_url: &str, token: &str, caller: Arc<Caller>) -> Result<Self, String> {
         // Checked here too, so an address changed in the keychain is held to the same rules.
         let server_url = check_address(server_url)?;
         let token = check_token(token)?;
@@ -121,6 +128,7 @@ impl Server {
         Ok(Server {
             connection: Connection { server_url, token },
             http,
+            caller,
         })
     }
 
@@ -178,10 +186,27 @@ impl Server {
     }
 
     async fn send(&self, request: RequestBuilder) -> ApiResult {
-        let Ok(response) = request.bearer_auth(&self.connection.token).send().await else {
+        let mut request = request
+            .bearer_auth(&self.connection.token)
+            .header("X-Client", self.caller.id());
+        let active = self.caller.owed();
+        if active.is_some() {
+            request = request.header("X-Active", "1");
+        }
+        let Ok(response) = request.send().await else {
             return ApiResult::without_sending(0, None);
         };
         let status = response.status().as_u16();
+        // A rejected token, a lockout or a server that is restarting has not noted it.
+        if let Some(told) = active
+            && !matches!(status, 401 | 429 | 500..)
+        {
+            self.caller.heard(told);
+        }
+        let poll = response
+            .headers()
+            .get("x-poll-seconds")
+            .map(|value| pace::wait_of(value.to_str().unwrap_or_default()));
         let retry_after = response
             .headers()
             .get(RETRY_AFTER)
@@ -200,6 +225,7 @@ impl Server {
             retry_after,
             etag,
             body,
+            poll,
         }
     }
 }
@@ -209,9 +235,10 @@ impl Server {
 async fn try_connect(
     server_url: &str,
     token: &str,
+    caller: Arc<Caller>,
     save: impl FnOnce(&Connection) -> Result<(), String>,
 ) -> Result<(Option<Server>, ApiResult), String> {
-    let server = Server::new(server_url, token)?;
+    let server = Server::new(server_url, token, caller)?;
     let result = server.list(None).await;
     if !result.is_list() {
         return Ok((None, result));
@@ -291,9 +318,29 @@ pub struct Api {
     rules: Mutex<Rules>,
     /// Held while the token is still unproven, so that a revoked one is tried once.
     one_at_a_time: AsyncMutex<()>,
+    /// This computer, as Andy is told of it.
+    caller: Arc<Caller>,
+    /// How long until the list is asked again.
+    wait: Wait,
 }
 
 impl Api {
+    /// `client` is this computer's id, made once and kept in the settings.
+    pub fn new(client: String) -> Self {
+        Api {
+            caller: Arc::new(Caller::new(client)),
+            ..Api::default()
+        }
+    }
+
+    pub fn caller(&self) -> &Caller {
+        &self.caller
+    }
+
+    pub fn wait(&self) -> &Wait {
+        &self.wait
+    }
+
     fn lock(&self) -> MutexGuard<'_, Saved> {
         self.current.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -316,7 +363,10 @@ impl Api {
         if matches!(*current, Saved::Unread) {
             *current = match load().and_then(|saved| {
                 saved
-                    .map(|saved| Server::new(&saved.server_url, &saved.token).map(Arc::new))
+                    .map(|saved| {
+                        let caller = self.caller.clone();
+                        Server::new(&saved.server_url, &saved.token, caller).map(Arc::new)
+                    })
                     .transpose()
             }) {
                 Ok(Some(server)) => Saved::Server(server),
@@ -359,12 +409,24 @@ impl Api {
         }
         let result = request(server).await;
         self.rules().learn(&result, Instant::now());
+        // After trouble the next round is no further off than it used to be, so that what
+        // waits for one (a colour, an X-Active that was not answered) is soon tried again. A
+        // note that is gone is not trouble, and Andy says no wait with it.
+        if !result.succeeded() && !matches!(result.status, 404 | 410) {
+            self.wait.shorten(pace::DEFAULT);
+        }
         Ok(result)
     }
 
     pub async fn get(&self, uid: &str, if_none_match: Option<u64>) -> Result<ApiResult, String> {
-        self.call(|server| async move { server.get(uid, if_none_match).await })
-            .await
+        let result = self
+            .call(|server| async move { server.get(uid, if_none_match).await })
+            .await?;
+        // A note's reply can cut the wait, and never lengthens it.
+        if result.succeeded() {
+            self.wait.shorten(result.poll.unwrap_or(pace::DEFAULT));
+        }
+        Ok(result)
     }
 
     pub async fn put(
@@ -384,8 +446,13 @@ impl Api {
     }
 
     pub async fn list(&self, if_none_match: Option<&str>) -> Result<ApiResult, String> {
-        self.call(|server| async move { server.list(if_none_match).await })
-            .await
+        let result = self
+            .call(|server| async move { server.list(if_none_match).await })
+            .await;
+        // The next wait runs from this reply. With no wait in it, the old 30 seconds.
+        let asked = result.as_ref().ok().and_then(|result| result.poll);
+        self.wait.set(asked.unwrap_or(pace::DEFAULT));
+        result
     }
 
     pub async fn set_color(&self, uid: &str, color: &str) -> Result<ApiResult, String> {
@@ -414,7 +481,8 @@ pub async fn connect(
         .ok()
         .flatten()
         .map(|s| s.connection.server_url.clone());
-    let (server, result) = try_connect(&server_url, &token, |connection| {
+    let caller = api.caller.clone();
+    let (server, result) = try_connect(&server_url, &token, caller, |connection| {
         secrets::save(&secrets::service(), connection)
     })
     .await?;
@@ -486,32 +554,66 @@ mod tests {
 
     /// A server that answers one request with `reply` and hands back what it was sent.
     fn answer(reply: String) -> (String, JoinHandle<String>) {
+        let (address, received) = answers(vec![reply]);
+        let one = thread::spawn(move || received.join().unwrap().remove(0));
+        (address, one)
+    }
+
+    /// As `answer`, for one request after another. An empty reply hangs up without one.
+    fn answers(replies: Vec<String>) -> (String, JoinHandle<Vec<String>>) {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let address = format!("http://{}", listener.local_addr().unwrap());
         let received = thread::spawn(move || {
-            let (stream, _) = listener.accept().unwrap();
-            let mut reader = BufReader::new(stream);
-            let mut request = String::new();
-            let mut length = 0;
-            loop {
-                let mut line = String::new();
-                reader.read_line(&mut line).unwrap();
-                if let Some(value) = line.to_ascii_lowercase().strip_prefix("content-length:") {
-                    length = value.trim().parse().unwrap();
+            let mut requests = Vec::new();
+            for reply in replies {
+                let (stream, _) = listener.accept().unwrap();
+                let mut reader = BufReader::new(stream);
+                let mut request = String::new();
+                let mut length = 0;
+                loop {
+                    let mut line = String::new();
+                    reader.read_line(&mut line).unwrap();
+                    let lower = line.to_ascii_lowercase();
+                    if let Some(value) = lower.strip_prefix("content-length:") {
+                        length = value.trim().parse().unwrap();
+                    }
+                    let end = line == "\r\n";
+                    request.push_str(&line);
+                    if end {
+                        break;
+                    }
                 }
-                let end = line == "\r\n";
-                request.push_str(&line);
-                if end {
-                    break;
-                }
+                let mut body = vec![0; length];
+                reader.read_exact(&mut body).unwrap();
+                request.push_str(&String::from_utf8(body).unwrap());
+                reader.into_inner().write_all(reply.as_bytes()).unwrap();
+                requests.push(request);
             }
-            let mut body = vec![0; length];
-            reader.read_exact(&mut body).unwrap();
-            request.push_str(&String::from_utf8(body).unwrap());
-            reader.into_inner().write_all(reply.as_bytes()).unwrap();
-            request
+            requests
         });
         (address, received)
+    }
+
+    fn server_at(address: &str) -> Server {
+        Server::new(address, TOKEN, Arc::default()).unwrap()
+    }
+
+    /// An `Api` that is connected to `address`, as the client `client-1`.
+    fn connected(address: &str) -> Api {
+        let api = Api::new("client-1".to_owned());
+        let server = Server::new(address, TOKEN, api.caller.clone()).unwrap();
+        *api.lock() = Saved::Server(Arc::new(server));
+        api
+    }
+
+    fn says_active(request: &str) -> bool {
+        request.to_ascii_lowercase().contains("x-active: 1\r\n")
+    }
+
+    /// Whole seconds until the list is due, rounded up.
+    fn due_in(api: &Api) -> u64 {
+        let left = api.wait.due().saturating_duration_since(Instant::now());
+        left.as_secs_f64().ceil() as u64
     }
 
     fn reply(status: &str, headers: &str, body: &str) -> String {
@@ -525,12 +627,14 @@ mod tests {
     fn connect_to(reply: String) -> (Option<String>, u16) {
         let (address, received) = answer(reply);
         let mut saved = None;
-        let (server, result) = block_on(try_connect(&address, TOKEN, |connection| {
+        let caller = Arc::new(Caller::new("client-1".to_owned()));
+        let (server, result) = block_on(try_connect(&address, TOKEN, caller, |connection| {
             saved = Some(connection.server_url.clone());
             Ok(())
         }))
         .unwrap();
-        received.join().unwrap();
+        let request = received.join().unwrap().to_ascii_lowercase();
+        assert!(request.contains("x-client: client-1\r\n"), "{request}");
         assert_eq!(server.is_some(), saved.is_some());
         (saved, result.status)
     }
@@ -606,7 +710,7 @@ mod tests {
     #[test]
     fn a_request_carries_the_token_and_the_version_seen() {
         let (address, received) = answer(reply("304 Not Modified", "", ""));
-        let server = Server::new(&address, TOKEN).unwrap();
+        let server = server_at(&address);
         let result = block_on(server.get("main", Some(7)));
         assert_eq!(result.status, 304);
         assert!(result.body.is_none());
@@ -619,7 +723,7 @@ mod tests {
     #[test]
     fn a_save_sends_the_text_its_base_and_the_device() {
         let (address, received) = answer(reply("429 Too Many Requests", "Retry-After: 90\r\n", ""));
-        let server = Server::new(&address, TOKEN).unwrap();
+        let server = server_at(&address);
         let result = block_on(server.put("abc-1", "Tiếng Việt\nline 2", 3, Kind::Focus));
         assert_eq!((result.status, result.retry_after), (429, Some(90)));
         let request = received.join().unwrap();
@@ -654,7 +758,7 @@ mod tests {
     fn the_list_is_asked_with_the_etag_it_gave() {
         let body = r#"{"notes":[{"uid":"main","color":null}]}"#;
         let (address, received) = answer(reply("200 OK", "ETag: \"3f9a\"\r\n", body));
-        let server = Server::new(&address, TOKEN).unwrap();
+        let server = server_at(&address);
         let first = block_on(server.list(None));
         assert_eq!(
             (first.status, first.etag.as_deref()),
@@ -667,7 +771,7 @@ mod tests {
         assert!(!request.contains("if-none-match"));
 
         let (address, received) = answer(reply("304 Not Modified", "", ""));
-        let server = Server::new(&address, TOKEN).unwrap();
+        let server = server_at(&address);
         assert_eq!(block_on(server.list(Some("\"3f9a\""))).status, 304);
         let request = received.join().unwrap().to_ascii_lowercase();
         assert!(request.contains("if-none-match: \"3f9a\""));
@@ -676,7 +780,7 @@ mod tests {
     #[test]
     fn a_color_is_patched_onto_one_note() {
         let (address, received) = answer(reply("200 OK", "", r#"{"color":"pink"}"#));
-        let server = Server::new(&address, TOKEN).unwrap();
+        let server = server_at(&address);
         let result = block_on(server.set_color("main", "pink"));
         assert_eq!(result.status, 200);
         let request = received.join().unwrap();
@@ -696,7 +800,7 @@ mod tests {
             let listener = TcpListener::bind("127.0.0.1:0").unwrap();
             format!("http://{}", listener.local_addr().unwrap())
         };
-        let server = Server::new(&address, TOKEN).unwrap();
+        let server = server_at(&address);
         assert_eq!(block_on(server.get("main", None)).status, 0);
     }
 
@@ -709,13 +813,21 @@ mod tests {
         assert!(address.starts_with("http://127.0.0.1:"), "local only");
         let nothing = |_: &Connection| Ok(());
 
-        let (none, refused) = block_on(try_connect(&address, TOKEN, nothing)).unwrap();
+        let caller = |id: &str| Arc::new(Caller::new(id.to_owned()));
+        let here = caller("desk-notes-test-here");
+        let (none, refused) =
+            block_on(try_connect(&address, TOKEN, here.clone(), nothing)).unwrap();
         assert!(none.is_none());
         assert_eq!(refused.status, 401);
 
-        let (server, listed) = block_on(try_connect(&address, &token, nothing)).unwrap();
+        let (server, listed) =
+            block_on(try_connect(&address, &token, here.clone(), nothing)).unwrap();
         let server = server.expect("the token is accepted");
         assert!(listed.is_list());
+        // Andy heard that a window here became active, and no other device is in use.
+        assert_eq!(here.owed(), None);
+        let quiet = Some(Duration::from_secs(300));
+        assert_eq!(listed.poll, quiet, "Andy v1.5 or newer, freshly started");
         let found = block_on(server.get("main", None));
         let version = found.body.unwrap()["version"].as_u64().unwrap();
         assert_eq!(block_on(server.get("main", Some(version))).status, 304);
@@ -782,6 +894,20 @@ mod tests {
             block_on(server.get("desknotes-never-saved", None)).status,
             404
         );
+        assert_eq!(gone.poll, None, "a 410 says no wait");
+
+        // All those writes were this computer's own, so it may still wait.
+        assert_eq!(block_on(server.list(None)).poll, quiet);
+        assert_eq!(block_on(server.get("main", None)).poll, quiet);
+        // Another computer's window becomes active: both are told to check often.
+        let there = caller("desk-notes-test-there");
+        let other = Server::new(&address, &token, there.clone()).unwrap();
+        let busy = Some(Duration::from_secs(30));
+        assert_eq!(block_on(other.list(None)).poll, busy, "we wrote");
+        assert_eq!(there.owed(), None);
+        assert_eq!(block_on(server.list(None)).poll, busy);
+        let unchanged = block_on(server.get("main", Some(version + 2)));
+        assert_eq!((unchanged.status, unchanged.poll), (304, busy));
     }
 
     #[test]
@@ -819,6 +945,118 @@ mod tests {
         }
         rules.learn(&ApiResult::without_sending(304, None), now);
         assert!(rules.proven);
+    }
+
+    #[test]
+    fn every_request_says_who_is_calling() {
+        let ok = reply("200 OK", "", r#"{"version":1,"notes":[]}"#);
+        let (address, received) = answers(vec![ok; 5]);
+        let api = connected(&address);
+        block_on(async {
+            api.list(None).await.unwrap();
+            api.get("main", None).await.unwrap();
+            api.put("a-1", "text", 0, Kind::Note).await.unwrap();
+            api.set_color("a-1", "pink").await.unwrap();
+            api.delete("a-1").await.unwrap();
+        });
+        let requests = received.join().unwrap();
+        for (request, method) in requests
+            .iter()
+            .zip(["GET", "GET", "PUT", "PATCH", "DELETE"])
+        {
+            assert!(request.starts_with(method), "{request}");
+            let lower = request.to_ascii_lowercase();
+            assert!(lower.contains("x-client: client-1\r\n"), "{request}");
+        }
+    }
+
+    #[test]
+    fn x_active_is_said_until_a_request_with_it_is_answered() {
+        let replies = vec![
+            String::new(),
+            reply("502 Bad Gateway", "", ""),
+            reply("429 Too Many Requests", "", ""),
+            reply("401 Unauthorized", "", ""),
+            reply("200 OK", "", "{}"),
+            reply("304 Not Modified", "", ""),
+            reply("404 Not Found", "", ""),
+            reply("304 Not Modified", "", ""),
+        ];
+        let (address, received) = answers(replies);
+        let server = server_at(&address);
+        for status in [0, 502, 429, 401, 200, 304] {
+            assert_eq!(block_on(server.get("main", None)).status, status);
+        }
+        // A window becomes active again. A `404` is an answer too.
+        server.caller.activated();
+        for status in [404, 304] {
+            assert_eq!(block_on(server.get("main", None)).status, status);
+        }
+        let said: Vec<_> = received
+            .join()
+            .unwrap()
+            .iter()
+            .map(|r| says_active(r))
+            .collect();
+        assert_eq!(said, [true, true, true, true, true, false, true, false]);
+    }
+
+    #[test]
+    fn the_list_is_due_when_its_reply_says() {
+        let replies = vec![
+            reply("200 OK", "X-Poll-Seconds: 300\r\n", r#"{"notes":[]}"#),
+            reply("304 Not Modified", "X-Poll-Seconds: 30\r\n", ""),
+            // An Andy from before 13.9.
+            reply("304 Not Modified", "", ""),
+            reply("304 Not Modified", "X-Poll-Seconds: 5\r\n", ""),
+            String::new(),
+        ];
+        let (address, received) = answers(replies);
+        let api = connected(&address);
+        for seconds in [300, 30, 30, 15, 30] {
+            block_on(api.list(None)).unwrap();
+            assert_eq!(due_in(&api), seconds);
+        }
+        received.join().unwrap();
+    }
+
+    #[test]
+    fn a_shorter_wait_in_a_note_reply_cuts_the_running_one() {
+        let replies = vec![
+            reply(
+                "200 OK",
+                "X-Poll-Seconds: 30\r\n",
+                r#"{"content":"","version":1}"#,
+            ),
+            reply("304 Not Modified", "X-Poll-Seconds: 300\r\n", ""),
+            // Gone, which says nothing about how often to check.
+            reply("404 Not Found", "", r#"{"error":"no such note"}"#),
+            reply("410 Gone", "", r#"{"error":"note deleted"}"#),
+            // An Andy from before 13.9.
+            reply("304 Not Modified", "", ""),
+            // Trouble with a save.
+            reply("502 Bad Gateway", "", ""),
+        ];
+        let (address, received) = answers(replies);
+        let api = connected(&address);
+        let quiet = || api.wait.set(Duration::from_secs(300));
+        let read = || block_on(api.get("main", None)).unwrap();
+
+        quiet();
+        read();
+        assert_eq!(due_in(&api), 30);
+        read();
+        assert_eq!(due_in(&api), 30, "a longer wait waits for the list's reply");
+        quiet();
+        read();
+        read();
+        assert_eq!(due_in(&api), 300);
+        read();
+        assert_eq!(due_in(&api), 30);
+        quiet();
+        block_on(api.put("main", "text", 1, Kind::Note)).unwrap();
+        assert_eq!(due_in(&api), 30);
+        received.join().unwrap();
     }
 
     fn saved() -> Connection {
@@ -893,7 +1131,7 @@ mod tests {
         let api = Api::default();
         assert!(api.server_from(|| Err("keychain: denied".into())).is_err());
         // What `connect` does once the new address and token are accepted.
-        let server = Server::new("http://127.0.0.1:8099", TOKEN).unwrap();
+        let server = server_at("http://127.0.0.1:8099");
         *api.lock() = Saved::Server(Arc::new(server));
         let found = api.server_from(|| panic!("must not read")).unwrap();
         assert!(found.is_some());
