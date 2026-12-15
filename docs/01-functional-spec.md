@@ -304,7 +304,7 @@ Sections 1 to 12 describe the app with one note. This section says what changes.
 
 ### 13.2 Note window
 
-The header has **+**, **palette**, **pin** and **−** on the right. It has no title and no gear. The first line of a Note is its heading (E8). The buttons show only on the window in use (focused, or under the pointer); a pinned note keeps a faint pin otherwise. The window's name in the taskbar and Alt+Tab is the note's first line, or "New note" while it is empty.
+The header has **palette**, **pin** and **−** on the right. It has no title and no gear. The first line of a Note is its heading (E8). The buttons show only on the window in use (focused, or under the pointer); a pinned note keeps a faint pin otherwise. **+** is not in the header, so that it is not hit by mistake beside the palette: it floats at the bottom left, a round 26 px button in a 32 px strip of its own under the text, so it covers nothing and the last line scrolls clear of it. It is faint (half strength) while the window is in use, solid under the pointer or with the keyboard focus, and not shown otherwise. Tab from the note reaches it, and Ctrl+N (Cmd+N) does the same. The window's name in the taskbar and Alt+Tab is the note's first line, or "New note" while it is empty.
 
 | Control | Does |
 |---|---|
@@ -429,7 +429,7 @@ W2 (header), W3 and W11 (pin and colour become per note, and the colour is share
 ### 14.1 Making one
 
 - In **All notes**, **+** shows **New note** and **New focus**. The tray menu has both too (14.7).
-- In a window, **+** (and Ctrl+N, Cmd+N on a Mac) makes the same kind: a Note from a Note, a Focus from a Focus.
+- In a window, **+** (at the bottom left; and Ctrl+N, Cmd+N on a Mac) makes the same kind: a Note from a Note, a Focus from a Focus.
 - In **All notes** the card of a Focus is told apart by its dotted paper, with no label. The limit of 20 counts both kinds.
 
 ### 14.2 Tasks
@@ -454,7 +454,7 @@ W2 (header), W3 and W11 (pin and colour become per note, and the colour is share
 ```
 
 - **Showing** (the normal view): the task whose clock runs or is paused is at the top, with a large dial and its name in bigger text. The others are the rows of a list under it, in the order of the text: a circle on the left, **play** on the right. With no clock, the list takes the whole window.
-- The header shows how far the Focus has got (**1 of 3 done**, with a mark for each task). Its buttons appear when the window is in use, as in a Note. There is no status line while nothing is wrong: **Saved** and **Unsaved changes** are not shown.
+- The header shows how far the Focus has got (**1 of 3 done**, with a mark for each task). Its buttons appear when the window is in use, as in a Note; **+** floats at the bottom left, as in a Note. There is no status line while nothing is wrong: **Saved** and **Unsaved changes** are not shown.
 - **Editing:** the lines as plain text, with done tasks as `[x]`, the length of the current line and the number of tasks.
 - The **pencil** in the header goes to editing; the **check** there, or Escape, goes back. A new, empty Focus opens in editing. The **+** and **pin** buttons are not shown while editing.
 

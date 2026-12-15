@@ -9,7 +9,7 @@ Plain-text notes that stay on top of your windows and stay the same on your Wind
 ## What it does
 
 - Small note windows that stay on top (pin on or off), with a tray / menu-bar icon.
-- Several notes, up to 20, each in its own window. **+** or Ctrl+N makes a new one; **All notes** lists, opens and deletes them. The first line names a note.
+- Several notes, up to 20, each in its own window. **+** (bottom left of the note) or Ctrl+N makes a new one; **All notes** lists, opens and deletes them. The first line names a note.
 - Each note has its own colour (seven, including a dark one), shared with your other computers through Andy, and its own pin and place.
 - Saves by itself while you type. Changes from your other devices show when you click a note, and by themselves within 30 seconds while another device is in use, otherwise within 5 minutes.
 - Keeps working offline and sends your text later.
@@ -22,7 +22,7 @@ Plain-text notes that stay on top of your windows and stay the same on your Wind
 
 ## How to use
 
-- **New note:** **+** or Ctrl+N (Cmd+N on Mac) in a note, or **New note** in the tray (menu bar) menu.
+- **New note:** **+** at the bottom left of a note, or Ctrl+N (Cmd+N on Mac), or **New note** in the tray (menu bar) menu.
 - **New focus:** in **All notes**, **+** then **New focus**, or **New focus** in the tray menu; **+** in a Focus makes another. Type one task on each line, then press the check in its header (or Esc). The pencil goes back to editing, where `[x]` marks a task done. Press **play** on a task to start its clock and click the dial to pause it. Click a task's circle to mark it done, and a done task's checkmark to run it again.
 - **Colour:** the **palette** button in a note's header, then pick one. Every computer shows it.
 - **Checkbox:** type `[ ]` and a space at the start of a line (or after `-` or `1.`). Click the box, or press Ctrl+Enter (Cmd+Enter on Mac), to tick or untick it. Enter starts the next one; Enter on an empty one ends the list.
