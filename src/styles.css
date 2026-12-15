@@ -419,8 +419,8 @@ body.focused #new-note {
   opacity: 0.5;
 }
 
-#new-note:hover,
-#new-note:focus-visible {
+/* Written with `body`, so that it outweighs the faint rule above. */
+body #new-note:is(:hover, :focus-visible) {
   background: var(--paper-edge);
   opacity: 1;
 }
