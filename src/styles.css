@@ -396,20 +396,38 @@ header:hover .buttons > button,
   opacity: 0.55;
 }
 
-/* "+" joins the other buttons on the right, which leaves the left to a Focus's progress. */
+/* "+" floats at the bottom left, away from the buttons of the title bar. It has a strip of its
+   own under the text, so that it never covers a line and the last line scrolls clear of it. */
 #new-note {
-  order: 1;
-  margin-left: auto;
+  position: fixed;
+  bottom: 5px;
+  left: 8px;
+  z-index: 1;
+  width: 26px;
+  height: 26px;
+  border-radius: 13px;
+  background: var(--paper-bar);
+  color: var(--ink);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 18%);
+  opacity: 0;
+  transition: opacity 0.12s;
 }
 
-#new-note ~ .buttons {
-  order: 2;
-  margin-left: 0;
+/* Faint while the note is in use, so that it is there but does not call; solid when aimed at. */
+body.always #new-note,
+body.focused #new-note {
+  opacity: 0.5;
 }
 
-/* Editing a Focus has no "+", so the other buttons take the right themselves. */
-#new-note[hidden] ~ .buttons {
-  margin-left: auto;
+/* Written with `body`, so that it outweighs the faint rule above. */
+body #new-note:is(:hover, :focus-visible) {
+  background: var(--paper-edge);
+  opacity: 1;
+}
+
+/* A Focus being edited has no "+", and no strip. */
+body:has(#new-note:not([hidden])) main {
+  padding-bottom: 32px;
 }
 
 #palette [data-color="yellow"] {

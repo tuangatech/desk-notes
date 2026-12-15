@@ -19,11 +19,6 @@
     <header data-tauri-drag-region>
       <!-- A Focus only: how far it has got. It shows also when the buttons do not. -->
       <span id="progress" hidden><span id="segments" aria-hidden="true"></span><span id="tally"></span></span>
-      <button id="new-note" type="button" title="New note (Ctrl+N)" aria-label="New note">
-        <svg viewBox="0 0 16 16" aria-hidden="true">
-          <path d="M8 3.5v9M3.5 8h9" />
-        </svg>
-      </button>
       <span id="editing-title" class="title" hidden>Editing</span>
       <div class="buttons">
         <!-- A Focus only: to the editing view and back. -->
@@ -117,6 +112,13 @@
       <p id="limits" hidden><span id="length"></span><span id="count"></span></p>
       <p id="status" role="status"></p>
     </main>
+    <!-- Floats at the bottom left, in a strip of its own under the text; last in the page, so that
+         Tab from the note comes to it. -->
+    <button id="new-note" type="button" title="New note (Ctrl+N)" aria-label="New note">
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M8 3.5v9M3.5 8h9" />
+      </svg>
+    </button>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

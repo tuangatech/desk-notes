@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The **+** (new note) button moves from the title bar, where it sat beside the palette button, to the **bottom left** of a Note and of a Focus. It sits in a strip of its own under the text, so it never covers a line, and it shows faintly while the note is in use and fully when the pointer is on it or it has the keyboard focus. Ctrl+N (Cmd+N) and Tab from the note still reach it.
 - While you use no other device, the app checks Andy for changes every **5 minutes**, not every 30 seconds; while you do, still every 30 seconds. A click on a window still checks at once. The first change from a device that was quiet can take up to 5 minutes to show by itself.
 
 ## 0.4.0 (2026-12-13)
