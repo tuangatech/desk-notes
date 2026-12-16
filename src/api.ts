@@ -75,6 +75,8 @@ export const bringForward = (): Promise<void> => invoke("bring_forward");
 export const releaseNote = (): Promise<void> => invoke("release_note");
 export const noteDeleted = (): Promise<void> => invoke("note_deleted");
 export const flushed = (): Promise<void> => invoke("flushed");
+/** A double-click on the header: the normal size back, if the system made the window fill the screen. */
+export const restoreSize = (): Promise<boolean> => invoke<boolean>("restore_size");
 export const refreshList = (): Promise<void> => invoke("refresh_list");
 export const listNotes = (): Promise<Row[]> => invoke<Row[]>("list_notes");
 /** From All notes only. Resolves to the server's status (0 with no answer), or 202 when the note's own window will delete it. */

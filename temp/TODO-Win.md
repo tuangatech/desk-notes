@@ -1,5 +1,30 @@
 # TODO for the Windows Claude session
 
+## Request (Mac, 2026-12-16): review and open the PR for `fix/restore-size-by-double-click` (`464747e`)
+
+**Problem.** On a Mac, dragging a note to the top edge of the screen makes the system fill the screen
+with it, and a frameless window has no title bar to undo that. (Tauri's own double-click on a drag
+region calls `internal_toggle_maximize`, which no capability allows and which a non-`maximizable`
+window ignores.)
+
+**Change.** A double-click on the header (not on a button) of a note or All notes calls the new command
+`restore_size` (`src-tauri/src/restore.rs`, `src/restore.ts`). Rust notes every window's size and place
+at each `Moved`/`Resized`; the last frame that stood still 400 ms and did not fill the screen is the one
+to go back to, else 320 x 360 (340 x 420 for All notes) from the window's corner. It acts only on a
+window that is 90 % or more of the free width or height. It looks at no mouse button, as the system's
+change comes without one. Size is set before place, because macOS keeps the bottom edge on a resize.
+
+**Checked on the Mac:** `cargo fmt`, `clippy -D warnings`, `cargo test` (120; 8 new, in `restore.rs`),
+`npm test` (257; 3 new) and `npm run build` pass. **Tried by the owner on the Mac** (`tauri dev`, 2026-12-16): after
+a drag to the top edge, the double-click restores the size. Not reported: whether it went back to the
+earlier size and place or to the default, All notes, a double-click on a normal note and on a button.
+This session cannot see or drive the windows.
+
+**Please check on Windows:** CI builds there (`restore.rs` is not `cfg`-gated); `restore_size` is in
+`note.json` and `all-notes.json` and `tests/capabilities.test.ts` passes; a double-click on a header of a
+normal-size window changes nothing. Open the PR ("Restore a note's size by a double-click on its
+header"), no AI text. Not done: quarters of the screen (macOS corner tiles) are not covered.
+
 ## Request (Mac, 2026-12-16): review and open the PR for `docs/stale-after-0.5.0`
 
 Docs only, so no CI runs. Please review, open the PR ("Bring the docs up to date with 0.5.0"), merge, and

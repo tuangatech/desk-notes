@@ -24,6 +24,7 @@ import {
   openWeb,
   readClocks,
   releaseNote,
+  restoreSize,
   server,
   setColor,
   setFontSize,
@@ -41,6 +42,7 @@ import { noteEditor } from "./note-editor";
 import { options } from "./options";
 import { isColor } from "./preferences";
 import { movedCursor } from "./reply";
+import { restoreOnDoubleClick } from "./restore";
 import { Session } from "./session";
 import { isRoutine } from "./sync";
 
@@ -53,6 +55,7 @@ let editor: TextBox = startOptions().kind === "focus" ? plain : rich.box;
 richHost.hidden = editor !== rich.box;
 const status = element("#status");
 const window_ = getCurrentWindow();
+restoreOnDoubleClick(element("header"), restoreSize);
 const uid = noteUid();
 let composing = false;
 /** The note was put away: its window goes as soon as nothing is unsent. */
