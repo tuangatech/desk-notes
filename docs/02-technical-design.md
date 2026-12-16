@@ -79,6 +79,7 @@ desk-notes/
 │   ├── session.ts         which copy is on screen and whether it can be edited
 │   ├── notes.ts           the All notes window: cards, delete, Settings page (the connection, Focus)
 │   ├── when.ts            the time or date on a card in All notes
+│   ├── restore.ts         a double-click on the header asks for the normal size back
 │   ├── options.ts         pin, text size, start at login
 │   ├── preferences.ts     settings.json
 │   ├── focus-card.ts      what a Focus's card in All notes says
@@ -104,7 +105,7 @@ desk-notes/
 ├── scripts/               stand-in-server.mjs, a server that fails on request
 ├── src-tauri/
 │   ├── Cargo.toml · build.rs · tauri.conf.json · capabilities/note.json, all-notes.json
-│   ├── src/               main.rs, lib.rs, windows.rs, tray.rs, api.rs, secrets.rs, state.rs, web.rs, color.rs, clocks.rs, pace.rs, settings.rs, notes.rs, notes_list.rs, snap.rs, snapping.rs, drag.rs
+│   ├── src/               main.rs, lib.rs, windows.rs, tray.rs, api.rs, secrets.rs, state.rs, web.rs, color.rs, clocks.rs, pace.rs, restore.rs, settings.rs, notes.rs, notes_list.rs, snap.rs, snapping.rs, drag.rs
 │   └── icons/
 ├── tests/                 sync, session, buffer, preferences and andy tests; sticky-list.test.ts, focus.test.ts, clock.test.ts
 └── .github/workflows/     check.yml (pushes, pull requests), release.yml (tags)
@@ -473,6 +474,8 @@ All in Rust, applied when a drag ends (spec 13.2).
 - **End of a drag, macOS:** the system runs the drag and only reports `Moved`. A move or a change of size with the left button down starts a watch of the button every 40 ms; when it is up, the note snaps its place, or its size if the size changed meanwhile. A change with the button up (the app's own `set_position`, a restore, the system) starts nothing. The rules are in `drag.rs`, with no windows, so they are unit-tested everywhere.
 - The Windows call needs a direct dependency on a crate that Tauri already builds (the Windows API crate). The button state on macOS is one function from CoreGraphics (`CGEventSourceButtonState`), declared by hand: no new crate, and reading it needs no permission.
 - Screens with different scaling: the threshold follows the dragged note's screen. Compare in physical pixels on Windows and in points on macOS.
+
+**Normal size back (`restore.rs`).** The system can make a frameless window fill the screen (macOS 15 and later: a drag to the top edge) and gives no title bar to undo it; Tauri's own double-click on a drag region is `internal_toggle_maximize`, which no capability allows and which does nothing for a window that is not `maximizable`. So `restore_size`, called from a `dblclick` on the header that is not on a button (`restore.ts`, both pages, in `note.json` and `all-notes.json`), does it. The system's change is not a drag with the button down, so nothing here looks at the button: `handle_event` notes each window's size and place (in points, with the screen's free area) at every `Moved` and `Resized`. `Normal` keeps the last frame that stood unchanged for 400 ms and was not filling the screen (90 % of the free width or height); what a drag or the system's animation passes through never counts. A frame that fills is not kept. `restore_size` does nothing unless the window fills; then it sets that frame, or without one 320 × 360 (340 × 420 for All notes) from the window's corner, kept inside the free area, size first, because on macOS a change of size keeps the bottom edge. `Normal` is pure and has the tests. Not covered: quarters of the screen, and a window that was already filling when the app started has no frame on record, so it gets the default size.
 
 Moving notes into place while still dragging is left out. Windows allows it (`WM_MOVING`), but on macOS it would mean replacing the system's dragging.
 

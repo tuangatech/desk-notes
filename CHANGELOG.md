@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- On a Mac, a note or All notes that the system made fill the screen (a drag to the top edge) can be given its normal size back: **double-click its header**. It goes back to the size and place it had before, or to the usual size if it has none on record. A window of ordinary size is left alone, and a double-click on a button is still the button's.
+
 ## 0.5.0 (2026-12-15)
 
 - The **+** (new note) button moves from the title bar, where it sat beside the palette button, to the **bottom left** of a Note and of a Focus. It sits in a strip of its own under the text, so it never covers a line, and it shows faintly while the note is in use and fully when the pointer is on it or it has the keyboard focus. Ctrl+N (Cmd+N) and Tab from the note still reach it.

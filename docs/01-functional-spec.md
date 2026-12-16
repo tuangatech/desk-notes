@@ -332,6 +332,8 @@ The header has **palette**, **pin** and **−** on the right. It has no title an
 - Hidden and closed notes do not count.
 - To leave a gap, let go more than 12 px away.
 
+**Normal size back.** A frameless window has no title bar, so the system can make a note fill the screen (on a Mac, a drag to the top edge) with no way to undo it. A **double-click on the header** (not on a button) gives it its normal size back: the size and place it had before, when they were noted at rest for a moment, else 320 × 360 for a note (340 × 420 for All notes) from the window's corner, always on the screen. It acts only on a window that is 90 % or more of the screen's free width or height, which covers the whole screen and its halves; any other window, a large one made by hand included, is left alone. Quarters of the screen are not covered: the window can be resized by its edges.
+
 **Size snapping.** A note let go after a resize adjusts the sides that were dragged, by at most 12 px. The others stay where they are. Nothing changes while it is being dragged.
 
 | Dragged side comes within 12 px of | Result |
@@ -413,6 +415,7 @@ W2 (header), W3 and W11 (pin and colour become per note, and the colour is share
 - [ ] Snapping works at 100 % and a larger scaling, and on a second screen.
 - [ ] A note resized to within 12 px of the width or height of one beside it takes exactly that size; the side not dragged does not move, and the size is still there after **Quit**.
 - [ ] A note resized far from any other keeps the size it was let go at.
+- [ ] A note dragged to the top edge of a Mac screen fills it; a double-click on its header gives back the size and place it had. The same in All notes. A double-click on a note of ordinary size changes nothing.
 
 ### 13.12 Chosen while writing, confirmed on 2026-12-11
 

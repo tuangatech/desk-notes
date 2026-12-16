@@ -24,6 +24,7 @@
     "allow-focus-settings",
     "allow-set-focus-settings",
     "allow-connect",
-    "allow-connection"
+    "allow-connection",
+    "allow-restore-size"
   ]
 }

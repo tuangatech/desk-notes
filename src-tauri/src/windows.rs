@@ -68,8 +68,8 @@ fn window_of(app: &AppHandle, uid: &str) -> Option<WebviewWindow> {
 }
 
 /// How tall, in points, a note window and the All notes window are made.
-const NOTE_SIZE: (f64, f64) = (320.0, 360.0);
-const NOTES_WINDOW_SIZE: (f64, f64) = (340.0, 420.0);
+pub const NOTE_SIZE: (f64, f64) = (320.0, 360.0);
+pub const NOTES_WINDOW_SIZE: (f64, f64) = (340.0, 420.0);
 /// The room All notes leaves, at first, to the taskbar or the Dock and to the screen's side.
 /// Windows counts an unseen border about this wide in a window's size, so none is added there.
 const CORNER_GAP: f64 = if cfg!(windows) { 0.0 } else { 8.0 };
@@ -666,6 +666,7 @@ fn open_kept_notes(app: &AppHandle) {
 
 pub fn handle_event(window: &Window, event: &WindowEvent) {
     let app = window.app_handle();
+    crate::restore::handle_event(window, event);
     match event {
         WindowEvent::CloseRequested { api, .. } => {
             if window.label() == NOTES {
