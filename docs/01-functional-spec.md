@@ -441,6 +441,7 @@ W2 (header), W3 and W11 (pin and colour become per note, and the colour is share
 - A Focus holds at most **3 tasks** of at most **30 characters** each (both can be changed, 14.5). Indentation, bullets, numbers and checkboxes do not count towards the 30; spaces at the end of a line do. An accented Vietnamese letter or a simple emoji counts as 1 (an emoji built from several, such as a family, counts as more). Done tasks count towards the 3.
 - Typing stops at a limit, and a longer paste is cut there. Text already over a limit (typed on a computer with higher limits) is shown in full and never cut: it can be shortened or ticked, but a long line cannot grow and no task can be added. Undo is not blocked.
 - A task that is **done** has a ticked box at the start of its line, after its bullet or number if it has one (`[x] Stretch`).
+- A task that starts with a time, `[14:30] Call Sam`, is a **reminder** (14.9). Its time counts towards the characters of the task, as the rest of the text does.
 
 ### 14.3 Two views
 
@@ -519,3 +520,27 @@ In **Settings**, under **Focus**. Kept on each computer, the same for every Focu
 - [ ] A new task time applies to tasks not yet started.
 - [ ] An unpinned Focus stays on top only while its clock runs.
 - [ ] The tray menu has the five items, and **Open backups** works from Settings.
+- [ ] A task `[HH:MM] words` shows its time as a chip and its words; `[24:00]`, `[14:3]` and `[14:30]words` stay plain tasks.
+- [ ] At its time, an open reminder rings (a music-box "ding, dong, ding", twice), its window comes in front of the others and its row is highlighted, on each computer where that Focus is open.
+- [ ] Ticking the reminder, on either computer, ends the highlight; it does not ring again that day.
+- [ ] A reminder still open rings again the next day at its time; **Run this again?** on a ticked one starts afresh.
+- [ ] A reminder whose time passed 10 minutes ago or less rings when the computer wakes, or when the app starts; an older one does not.
+- [ ] The card of the Focus in **All notes** names the words of a reminder, without the time.
+
+### 14.9 Reminders
+
+**Designed and built on 2026-12-16.** A task can be a reminder: it starts with a time, in 24 hours, and the words follow.
+
+```
+[14:30] Call Sam
+[9:05] Take the pills
+```
+
+- **The time** is `[H:MM]` or `[HH:MM]`, from `0:00` to `23:59`, after the bullet, number and checkbox if the line has them, and followed by a space and the words. Anything else (`[24:00]`, `[14:3]`, `[14:30]Call`, a time in the middle of the words) is an ordinary task. With no words the reminder is called "Reminder".
+- **The card** shows the words, as for any task, and the time as a small chip. The card of the Focus in **All notes** names the words. The task can still be started with its clock and ticked as any other. It counts as one task, and its time counts towards its characters (8 of the 30; the limit can be raised to 40 in Settings).
+- **When.** At that time on **each computer's own clock**. The text is the same on every computer, so each computer with that Focus open rings by itself; nothing is sent between them. Computers in different time zones therefore ring at different moments.
+- **What happens.** A soft music-box ring sounds: "ding, dong, ding", then once more, softer (about 4 seconds; it is a different sound from the chime of a done task, 14.4, and follows the computer's volume). The Focus window comes in front of the others, also from a minimise. The app does not ask for the keyboard, but the system may give it to a window that comes out of a minimise, so a word being typed elsewhere at that moment can land in the Focus window. The row turns warm and its time chip fills in; the glow breathes a few times and rests. It stays like that until the task is ticked.
+- **Ending it.** A tick, here or on another computer, ends the highlight everywhere (the tick reaches the other computers like any change). A reminder still open at its time the next day rings again. **Run this again?** on a ticked one takes the tick off and starts afresh.
+- **Missed.** A time that passed 10 minutes ago or less rings when this computer finds it: when it wakes from sleep, when the window is shown or clicked, when the app starts, or when the text arrives from another computer. An older one stays quiet and rings at its next time. A reminder typed with a time that has just passed (10 minutes or less) rings once when the editing is done.
+- **Limits of what it is.** It is a nudge, not an alarm. It rings only while the app is running on that computer, the Focus window is open there (the windows kept open come back at the start) and the sound is not muted. A reminder that is not open on a computer does not ring there. Other computers get a change within 5 minutes when none is in use (15.5), so a reminder should be written at least 5 minutes ahead. The iPhone page shows the text only. A web view may keep sound quiet until the window has been clicked or a key pressed in it since the app started.
+- **Not built:** dates, a snooze, 12-hour times, several times in one task, a ring for a Focus that is not open.

@@ -2,6 +2,7 @@
 // is paused at the top with a large dial, the others as the rows of a list.
 
 import { type Clock, goneOf, leftOf, timeText } from "./clock";
+import { reminderOf, type Standing, timeText as atText } from "./reminder";
 import type { Task } from "./tasks";
 
 export type CardActions = {
@@ -70,6 +71,17 @@ export function showTime(hero: Element, clock: Clock, now: number): void {
   hero.classList.toggle("ending", left <= clock.total / 10);
 }
 
+/** What a task says: for a reminder, what comes after its time (the time is a chip of its own). */
+export function nameOf(task: Task): string {
+  return reminderOf(task.text)?.label ?? task.text;
+}
+
+/** The time of a reminder, small, where its row has its clock's time. */
+function chipOf(task: Task): HTMLSpanElement | null {
+  const reminder = reminderOf(task.text);
+  return reminder ? span("at", atText(reminder)) : null;
+}
+
 /** The task whose clock runs or is paused: the dial is the button that pauses it or goes on. */
 export function heroOf(task: Task, clock: Clock, actions: CardActions, now: number): HTMLElement {
   const hero = document.createElement("div");
@@ -95,7 +107,7 @@ export function heroOf(task: Task, clock: Clock, actions: CardActions, now: numb
 
   const words = document.createElement("div");
   words.className = "words";
-  words.append(span("what", task.text), span("left", ""));
+  words.append(span("what", nameOf(task)), span("left", ""));
   hero.append(dial, words);
   showTime(hero, clock, now);
   return hero;
@@ -121,11 +133,15 @@ export function rowOf(
   now: number,
   /** This done task's row is asking whether to run it again. */
   asking = false,
+  /** A reminder that is due and still open. */
+  standing: Standing | null = null,
 ): HTMLElement {
   const row = document.createElement("li");
   row.className = "task";
   row.dataset.line = String(task.line);
-  const what = span("what", task.text);
+  const what = span("what", nameOf(task));
+  const at = chipOf(task);
+  if (standing === "due") row.classList.add("due");
 
   if (task.done) {
     row.classList.add("done");
@@ -133,6 +149,7 @@ export function rowOf(
     check.disabled = !actions.ask;
     check.append(icon("", CHECK));
     row.append(check, what);
+    if (at) row.append(at);
     if (asking) {
       row.classList.add("asking");
       row.append(questionOf(task, actions));
@@ -143,6 +160,7 @@ export function rowOf(
   const mark = button("mark", "Mark done", () => actions.tick?.(task));
   mark.disabled = !actions.tick;
   row.append(mark, what);
+  if (at) row.append(at);
   // Stopped part way: what is left of its time.
   if (clock) row.append(span("left", timeText(leftOf(clock, now))));
   const play = button("play", "Start", () => actions.start?.(task));

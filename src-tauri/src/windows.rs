@@ -408,6 +408,25 @@ pub fn set_pinned(app: AppHandle, window: WebviewWindow, pinned: bool) -> Result
     Ok(())
 }
 
+/// A reminder is due: the window comes in front of the others, and comes out of a minimise. It
+/// does not ask for the keyboard (the system may give it to a window that was minimised). It
+/// stays above the others for a moment so that it can pass the ones that are on top, then goes
+/// back to where it belongs (on top only when pinned or its clock runs).
+#[tauri::command]
+pub fn bring_forward(app: AppHandle, window: WebviewWindow) -> Result<(), String> {
+    let uid = notes::uid_of(window.label())
+        .ok_or("this window has no note")?
+        .to_owned();
+    let _ = window.unminimize();
+    let _ = window.show();
+    let _ = window.set_always_on_top(true);
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(Duration::from_millis(1500)).await;
+        keep_on_top(&app, &uid);
+    });
+    Ok(())
+}
+
 #[tauri::command]
 pub fn set_color(app: AppHandle, window: WebviewWindow, color: String) -> Result<(), String> {
     let uid = notes::uid_of(window.label()).ok_or("this window has no note")?;

@@ -2,7 +2,11 @@
 // (functional spec 13.3). No DOM or Tauri imports.
 
 import { type Clock, matched } from "./clock";
+import { reminderOf } from "./reminder";
 import { tasksOf } from "./tasks";
+
+/** What a task is called on a card: a reminder without its time. */
+const nameOf = (text: string): string => reminderOf(text)?.label ?? text;
 
 export type FocusCard = {
   /** The task to name; null for a Focus with no task. */
@@ -24,7 +28,7 @@ export function focusCard(
 ): FocusCard {
   if (!copy) {
     const [first] = tasksOf(firstLine);
-    return { title: first?.text ?? null, done: first?.done ?? false, progress: null };
+    return { title: first ? nameOf(first.text) : null, done: first?.done ?? false, progress: null };
   }
   const tasks = tasksOf(copy.text);
   if (tasks.length === 0) return { title: null, done: false, progress: null };
@@ -33,7 +37,7 @@ export function focusCard(
   );
   const current = tasks[top] ?? tasks.find((task) => !task.done);
   return {
-    title: current?.text ?? "All done",
+    title: current ? nameOf(current.text) : "All done",
     done: false,
     progress: { done: tasks.filter((task) => task.done).length, of: tasks.length },
   };
