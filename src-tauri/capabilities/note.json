@@ -24,6 +24,7 @@
     "allow-release-note",
     "allow-note-deleted",
     "allow-flushed",
+    "allow-restore-size",
     "allow-open-web",
     "allow-connection",
     "allow-sticky-get",

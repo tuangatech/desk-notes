@@ -18,6 +18,7 @@ import {
   openReleases,
   openWeb,
   refreshList,
+  restoreSize,
   type Row,
   setFocusSettings,
   wouldSetAside,
@@ -25,6 +26,7 @@ import {
 import { element } from "./dom";
 import { type FocusCard, focusCard } from "./focus-card";
 import { type ApiResult, deleteProblem, problem } from "./reply";
+import { restoreOnDoubleClick } from "./restore";
 import { when } from "./when";
 
 const DEFAULT_ADDRESS = "https://andy-service-production.up.railway.app";
@@ -33,6 +35,7 @@ const MAX_NOTES = 20;
 const MOST_MARKS = 8;
 
 const window_ = getCurrentWindow();
+restoreOnDoubleClick(element("header"), restoreSize);
 const rows = element("#rows");
 const trashIcon = element<HTMLTemplateElement>("#trash-icon");
 const empty = element("#empty");
