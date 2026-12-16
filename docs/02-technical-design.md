@@ -77,12 +77,12 @@ desk-notes/
 │   ├── api.ts             wraps the Rust commands
 │   ├── buffer.ts          local copy, one write at a time
 │   ├── session.ts         which copy is on screen and whether it can be edited
-│   ├── settings.ts        Settings page: the connection
+│   ├── notes.ts           the All notes window: cards, delete, Settings page (the connection, Focus)
+│   ├── when.ts            the time or date on a card in All notes
 │   ├── options.ts         pin, text size, start at login
 │   ├── preferences.ts     settings.json
 │   ├── focus-card.ts      what a Focus's card in All notes says
 │   ├── color.ts           the palette button, its menu and the note colours
-│   ├── colorsync.ts       shares the colour through Andy (15.5), no DOM or Tauri imports
 │   ├── dom.ts             finds the page's elements
 │   ├── editor.ts          keydown handling for the list helpers, and ticking a checkbox
 │   ├── note-editor.ts     the typing box of a Note (CodeMirror), with the heading
@@ -104,7 +104,7 @@ desk-notes/
 ├── scripts/               stand-in-server.mjs, a server that fails on request
 ├── src-tauri/
 │   ├── Cargo.toml · build.rs · tauri.conf.json · capabilities/note.json, all-notes.json
-│   ├── src/               main.rs, lib.rs, window.rs, tray.rs, api.rs, secrets.rs, state.rs, web.rs, color.rs, clocks.rs, pace.rs
+│   ├── src/               main.rs, lib.rs, windows.rs, tray.rs, api.rs, secrets.rs, state.rs, web.rs, color.rs, clocks.rs, pace.rs, settings.rs, notes.rs, notes_list.rs, snap.rs, snapping.rs, drag.rs
 │   └── icons/
 ├── tests/                 sync, session, buffer, preferences and andy tests; sticky-list.test.ts, focus.test.ts, clock.test.ts
 └── .github/workflows/     check.yml (pushes, pull requests), release.yml (tags)
@@ -170,7 +170,7 @@ type ApiResult = { status: number; retryAfter: number | null; body: Record<strin
 - At start the UI reads `settings.json` and applies the pin, the text size and the colour; until then the window is pinned, as in `tauri.conf.json`.
 - The colours are CSS variables in `styles.css`, chosen by `data-color` on the root element. `public/color.js` applies the last one before the first paint, from a copy in `localStorage`; `settings.json` is the record. `color.rs` repeats the seven note colours for the window background, and a test keeps the two the same.
 - **Colour names are letters only.** The name is also what Andy stores, and Andy refuses anything but 1 to 20 lowercase letters with `422` ([spec 13.7](03-andy-spec.md#137-colour-per-note-v13)), after which the pick would never be shared. A new colour is `darkblue`, not `dark-blue`. To add one: the name in `COLORS` (`preferences.ts`), a `:root[data-color]` block and a swatch in `styles.css`, and a line in `PAPERS` (`color.rs`). Tests check the name's shape in both lists and that `PAPERS` and `styles.css` agree; `api.rs` also refuses a bad name before sending. An older app shows a colour it does not know as blue and never sends it back.
-- **The colour is shared** (0.3.0): `colorsync.ts` keeps `color_set` (this computer has a colour of its own to give Andy) and `color_pending` (not yet stored in Andy) in `settings.json`, and follows the rules of 15.5 for the main note.
+- **The colour is shared:** Rust keeps `color_pending` (not yet stored in Andy) for each note in `settings.json` (`notes_list.rs`) and follows the rules of 15.5. (0.3.0 first had these rules in TypeScript, `colorsync.ts`, for the main note; N2 moved them to Rust.)
 - Always on top has one owner: the header pin calls `set_pinned`, and Rust saves the value in `settings.json`.
 - Start at login is read from and written to the `autostart` plugin, not stored in `settings.json`.
 - Icons in `src-tauri/icons/` come from `tauri icon`: `design/app-icon.png` for everything, except `icon.icns`, which comes from `design/app-icon-mac.png` (padded to the macOS grid). The tray uses the app icon.
@@ -407,7 +407,7 @@ The steps for multiple notes, which come after step 7, are in section 15.9.
 
 On Windows the owner has confirmed in the real app (2026-12-10 and 11): the window and tray, the local copy, connecting, syncing both ways with the phone, the list keys with undo and Vietnamese Telex, pin, text size, start at login, **Open backups**, and the installed v0.1.0. Still open:
 
-- **Parts of macOS.** On a Mac (2026-12-12) the owner has confirmed: the 0.3.0 `.dmg` installs (**Open Anyway** on first open), connecting and saving the token, snapping, window places after Quit, All notes placed above the Dock, and in the editor the heading, ticking with Cmd+Enter, undo and typing with an input method; in a Focus, opening it from the tray, the dial and the list, and play and pause. Still open: running a done Focus task again, the three Focus settings, a refused keychain prompt, how often the app asks for the keychain again after an update, and that All notes shows while it asks (tried on Windows with a read made slow on purpose).
+- **Parts of macOS.** On a Mac (2026-12-12) the owner has confirmed: the 0.3.0 `.dmg` installs (**Open Anyway** on first open), connecting and saving the token, snapping, window places after Quit, All notes placed above the Dock, and in the editor the heading, ticking with Cmd+Enter, undo and typing with an input method; in a Focus, opening it from the tray, the dial and the list, and play and pause. On 2026-12-13 (`main` at `26f5646`) the owner also confirmed: the keychain read no longer blocks (with a new signature macOS asked again; All notes showed with its cards, a note could be made, the tray answered, and after **Allow** the notes could be edited; `sample` showed the wait on a tokio thread, not the main one), the Focus chime (at zero and on a click), the three Focus settings, a done task asking "Run this again?", the Andy connection folding, and the All notes cards. Still open: a **Deny** at the keychain prompt (All notes should turn to Settings, "Not connected"); why regular notes were already on screen, read only, before the dialog was answered (by design they open after the read); how often the app asks for the keychain again after an update; and, since 0.4.0, the delete of an empty note without asking, the Focus card naming the task, the new-note button at the bottom left and how often the list is asked (15.5).
 - **How often the list is asked (15.5)** on a Mac; on Windows, a real click and Alt+Tab (a trial on 2026-12-14 against a local Andy, with focus messages sent to the window, saw the focus, the cut wait, the 5 s rule, writes and a restart), a locked or sleeping computer, and the live Andy.
 - **In the real app on Windows:** going offline, a clash between two devices, and a wrong token. Each has tests.
 - **The 0.2.0 installer on Windows:** the first one named DeskNotes, with a new identifier, so it installs beside Sticky Note and starts with no saved note or token.
@@ -562,7 +562,7 @@ Changes to `sync.ts`:
 - With unsent text, the next push brings the note back: a soft-deleted note is revived by changed text (even above 20), and a note deleted forever is created again by text that is not blank. Two cases end with the window closing instead. Text equal to what Andy already holds changes nothing, so the next check finds the note still deleted, now with nothing unsent. A blank save for a note deleted forever answers `404 no such note`, and there is no text to keep.
 - A `created_here` note is the exception to "gone": it was never on the server, so it is not asked for.
 
-**Colour.** Rust owns it; `sync.ts` does not change. (0.3.0 builds these rules first, for the main note only, in TypeScript: `colorsync.ts`, with Rust only making the calls `sticky_list` and `sticky_color`. N2 moves them to Rust together with the other notes.) Andy side: [spec 13.7](03-andy-spec.md#137-colour-per-note-v13) (built). Colour names are letters only (`darkblue`, not `dark-blue`).
+**Colour.** Rust owns it (`notes_list.rs`); `sync.ts` does not change. Andy side: [spec 13.7](03-andy-spec.md#137-colour-per-note-v13) (built). Colour names are letters only (`darkblue`, not `dark-blue`).
 
 - A pick is written to `settings.json` with `color_pending`, shown at once, then sent with `PATCH`.
 - It is sent only when the list's entries have a `color` field, which shows that this Andy can store it, and only for a note on the list. A new note's colour therefore waits for its first save.
@@ -591,7 +591,7 @@ Whether a hidden web view keeps its timers and receives events on time, above al
 - **Events sent from Rust arrive on time.** Median 1 ms, largest 7 ms in every phase except one 296 ms outlier when the app was hidden; the gap between two events never passed 1.1 s.
 - `document.visibilityState` was `hidden` in all of these windows.
 
-So the design holds on macOS: every note window keeps its own engine, and no code changes. What changes is only timing for a hidden window: the 1 s idle save, the 10 s longest wait, the 30 s poll and the 5 to 60 s retries each run up to about 2 s later, and Rust's own poll and the quit flush (events) are not affected. A closed note still sends its unsent text. The one-hidden-engine-window fallback is not needed, and neither is an App Nap opt-out.
+So the design holds on macOS: every note window keeps its own engine, and no code changes. What changes is only timing for a hidden window: the 1 s idle save, the 10 s longest wait and the 5 to 60 s retries each run up to about 2 s later, and Rust's own list rounds (15.5) and the quit flush (events) are not affected. A closed note still sends its unsent text. The one-hidden-engine-window fallback is not needed, and neither is an App Nap opt-out.
 
 Not shown by this run: after `a.show()` in the last phase `a` still reported `hidden` (the window was shown by code but the probe could not see whether it was on screen, and `screencapture` is not permitted in this session), so the probe says nothing about a window that is back on screen; the first phase shows a visible one at 1 s. A Mac without `caffeinate`, with the lid closed, or with the display asleep was not tried either.
 

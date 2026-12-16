@@ -77,7 +77,7 @@ The app has no disconnect button. To take the token off a computer, delete the `
 
 ## Settings
 
-Open them with the gear button in the **All notes** window: start at login (off by default), Andy address and token (**Connect** once you have typed one), the version and a link to the releases. The back arrow or Esc returns to the list.
+Open them with the gear button in the **All notes** window: start at login (off by default), the three settings of Focus (task time, characters in a task, tasks in a Focus), Andy address and token (**Connect** once you have typed one), the version and a link to the releases. The back arrow or Esc returns to the list.
 
 ## Shortcuts
 
