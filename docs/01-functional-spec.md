@@ -1,6 +1,6 @@
 # DeskNotes: Functional Spec
 
-**Status:** build steps 1 to 7 done, v0.5.0 released on 2026-12-15; v0.3.0 installed and tried on a Mac (connect, snapping, window places, the editor, Focus, All notes; a few Mac checks are open, technical design section 13); several notes, snapping and size snapping built (section 13); Focus: built (section 14); the two-speed timer (6.3) designed, not built · **Owner:** Tuan · **Last updated:** 2026-12-13
+**Status:** build steps 1 to 7 done, v0.5.0 released on 2026-12-15; v0.3.0 installed and tried on a Mac (connect, snapping, window places, the editor, Focus, All notes; a few Mac checks are open, technical design section 13); several notes, snapping and size snapping built (section 13); Focus: built (section 14); the two-speed timer (6.3) built, released in 0.5.0 · **Owner:** Tuan · **Last updated:** 2026-12-16
 
 Related: [technical design](02-technical-design.md) · [Andy sticky spec](03-andy-spec.md) (the server and its API)
 
@@ -154,7 +154,7 @@ Settings shows the version and a **Releases** link, which opens the repository's
 
 **How often the timer runs**
 
-*Built on 2026-12-14, not released yet.* 0.4.0 and older check every 30 seconds.
+*Built on 2026-12-14, released in 0.5.0.* 0.4.0 and older check every 30 seconds.
 
 A change can only come from another device, and only while someone is using it. So the server, not the app, decides the interval, and says it in `X-Poll-Seconds`:
 

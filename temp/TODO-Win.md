@@ -1,5 +1,31 @@
 # TODO for the Windows Claude session
 
+## Request (Mac, 2026-12-16): review and open the PR for `docs/stale-after-0.5.0`
+
+Docs only, so no CI runs. Please review, open the PR ("Bring the docs up to date with 0.5.0"), merge, and
+tell me; I delete the branch after.
+
+- `01-functional-spec.md`: the status line and 6.3 said the two-speed timer was "designed, not built" and
+  "not released yet"; it shipped in 0.5.0. "Last updated" is now 2026-12-16.
+- `02-technical-design.md`: the source layout named files that are gone (`colorsync.ts`, `settings.ts`),
+  `window.rs` for `windows.rs`, and left out `notes.ts`, `when.ts` and several Rust files. The colour
+  sharing is described as Rust (`notes_list.rs`), not TypeScript. 15.7 no longer says the engine has a
+  30 s poll (`pollEvery: null` in `session.ts`). Section 13 now holds the Mac results of 2026-12-13
+  (keychain wait, chime, Focus settings, run again, All notes cards) and what is still open.
+- `README.md`: Settings names the three Focus settings.
+
+## Result (Mac, 2026-12-16, `main` at `0526f8a`, 0.5.0)
+
+- `cargo fmt --check`, `clippy --all-targets --locked -D warnings`, `cargo test --locked` (112 pass, 2
+  ignored), `npm test` (254 pass, 2 skipped) and `npm run build` pass on the Mac. `cargo` is not on
+  `PATH` here: use `~/.rustup/toolchains/stable-aarch64-apple-darwin/bin`.
+- **Still failing at UTC+12:** `tests/when.test.ts` "shows the date for an earlier day" and "adds the year
+  when it is not this one" (`TZ=Pacific/Auckland`). A time of 00:30 UTC in both would fix it. Not changed.
+- **Not tried on the Mac:** the app itself with 0.4.0 and 0.5.0 (the **+** at the bottom left, the empty
+  note deleted without asking, the Focus card naming the task, how often the list is asked), a keychain
+  **Deny**, and the live Andy. `../andy` here is another project, so the ignored `against_a_local_andy`
+  test was not run.
+
 ## Result (Mac, 2026-12-13, main at `26f5646` tried on the Mac)
 
 **The keychain wait: confirmed on the Mac (#25).** I forced a new signature (touching a Rust file
