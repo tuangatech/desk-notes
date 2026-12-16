@@ -49,6 +49,7 @@ pub fn run() {
             state::set_aside_note,
             windows::note_state,
             windows::set_pinned,
+            windows::bring_forward,
             windows::set_color,
             windows::set_font_size,
             windows::focus_settings,

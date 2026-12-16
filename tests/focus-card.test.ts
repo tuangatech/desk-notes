@@ -60,6 +60,13 @@ describe("the card of a Focus", () => {
     expect(focusCard("Stretch", null).done).toBe(false);
   });
 
+  it("names a reminder by what it says, without its time", () => {
+    expect(focusCard("", { text: "[ ] [14:30] Call Sam\n[ ] Stretch", clocks: [] }).title).toBe(
+      "Call Sam",
+    );
+    expect(focusCard("[14:30] Call Sam", null).title).toBe("Call Sam");
+  });
+
   it("names nothing for a Focus with no task", () => {
     expect(focusCard("", null).title).toBeNull();
     expect(focusCard("[ ]", { text: "[ ] ", clocks: [] }).title).toBeNull();

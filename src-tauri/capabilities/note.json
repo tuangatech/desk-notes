@@ -16,6 +16,7 @@
     "allow-set-aside-note",
     "allow-note-state",
     "allow-set-pinned",
+    "allow-bring-forward",
     "allow-set-color",
     "allow-set-font-size",
     "allow-focus-settings",

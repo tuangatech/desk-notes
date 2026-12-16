@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Reminders in a Focus.** A task that starts with a time, `[14:30] Call Sam` (24 hours), is a reminder. At that time on each computer where the Focus is open, a friendly music-box ring sounds, the window comes in front of the others and the task glows until you tick it; a reminder still open rings again the next day. A time that passed up to 10 minutes ago rings when the computer wakes or the app starts. The card in **All notes** names the words, not the time. Write a reminder at least 5 minutes ahead if you use more than one computer.
+
 ## 0.5.0 (2026-12-15)
 
 - The **+** (new note) button moves from the title bar, where it sat beside the palette button, to the **bottom left** of a Note and of a Focus. It sits in a strip of its own under the text, so it never covers a line, and it shows faintly while the note is in use and fully when the pointer is on it or it has the keyboard focus. Ctrl+N (Cmd+N) and Tab from the note still reach it.

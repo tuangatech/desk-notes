@@ -1049,6 +1049,57 @@ textarea::placeholder {
   stroke-width: 2.6;
 }
 
+/* The time of a reminder, where a task has the time left of its clock. */
+.task .at {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.task.done .at {
+  background: none;
+  color: var(--faint);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
+/* A reminder that is due and still open: its row warms up and its time fills in, until it is
+   ticked. The glow breathes a few times, then rests. */
+.task.due {
+  margin: 0 -8px;
+  padding: 5px 8px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  animation: due-glow 1.6s ease-in-out 4;
+}
+
+.task.due + .task,
+.task + .task.due {
+  border-top-color: transparent;
+}
+
+.task.due .at {
+  background: var(--accent);
+  color: var(--on-accent, #fff);
+  font-weight: 600;
+}
+
+@keyframes due-glow {
+  50% {
+    background: color-mix(in srgb, var(--accent) 30%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .task.due {
+    animation: none;
+  }
+}
+
 .task .play {
   flex: none;
   width: 28px;

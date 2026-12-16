@@ -2,7 +2,7 @@
 // editing view, the plain text with its limits (functional spec 14.3, 14.4). A note is left as
 // it is.
 
-import { chime, readyChime } from "./chime";
+import { chime, readyChime, ring } from "./chime";
 import { heroOf, rowOf, showTime } from "./cards";
 import {
   type Clock,
@@ -16,6 +16,7 @@ import {
 } from "./clock";
 import { element } from "./dom";
 import { limitTyping } from "./limits";
+import { judge, loadRung, reminderOf, saveRung, standings, untilNextMinute } from "./reminder";
 import { lengthAt, type Task, tasksOf } from "./tasks";
 
 export type Kind = "note" | "focus";
@@ -35,6 +36,10 @@ export function focusView(
   menuOpen: () => boolean,
   /** Gives Rust this note's clocks to keep. */
   save: (clocks: Clock[]) => void,
+  /** The note, which tells its reminders from those of another Focus. */
+  uid: string,
+  /** Brings the window in front of the others when a reminder is due. */
+  bringForward: () => void,
 ) {
   // The defaults, until Rust has said what was chosen. `limits` is changed in place: the
   // typing limit reads it.
@@ -60,6 +65,9 @@ export function focusView(
   /** How many tasks there were when the clocks were last matched. */
   let counted: number | null = null;
   let ticking: ReturnType<typeof setInterval> | undefined;
+  /** The wait for the next whole minute, while a reminder is open. */
+  let reminding: ReturnType<typeof setTimeout> | undefined;
+  let unlocked = false;
   /** The done task whose card is asking whether to run it again. */
   let asking: Task | null = null;
   // First, so that what it cuts is not saved.
@@ -160,6 +168,7 @@ export function focusView(
     }
     const own = matched(clocks, tasks, counted);
     const now = Date.now();
+    const standing = standings(tasks, uid, now, loadRung());
     // Nothing can be started until the note has arrived.
     const actions = {
       start: editor.readOnly ? null : start,
@@ -178,7 +187,7 @@ export function focusView(
     const top = own.findIndex((clock) => clock !== undefined && clock.phase !== "stopped");
     list.append(
       ...tasks.flatMap((task, at) =>
-        at === top ? [] : [rowOf(task, own[at], actions, now, task === asked)],
+        at === top ? [] : [rowOf(task, own[at], actions, now, task === asked, standing[at])],
       ),
     );
     const clock = own[top];
@@ -222,6 +231,31 @@ export function focusView(
     }
   }
 
+  /** Looks at the clock: a reminder whose time has come rings, and its row turns due. */
+  function look(): void {
+    // What is being typed is not a reminder yet; it is looked at when the editing is done.
+    if (!focus || !ready || editing) return;
+    const before = loadRung();
+    const found = judge(tasksOf(editor.value), uid, Date.now(), before);
+    if (JSON.stringify(found.rung) !== JSON.stringify(before)) saveRung(found.rung);
+    if (!found.ring) return;
+    ring();
+    bringForward();
+    draw();
+  }
+
+  /** Wakes at each whole minute while a reminder is open, and not at all otherwise. */
+  function wake(): void {
+    clearTimeout(reminding);
+    reminding = undefined;
+    const open = focus && tasksOf(editor.value).some((task) => !task.done && reminderOf(task.text));
+    if (!open) return;
+    reminding = setTimeout(() => {
+      look();
+      wake();
+    }, untilNextMinute(Date.now()));
+  }
+
   function draw(): void {
     const showing = focus && !editing;
     const writing = focus && editing;
@@ -238,6 +272,7 @@ export function focusView(
     if (showing) drawCards();
     if (writing) drawCounter();
     watch();
+    wake();
   }
 
   function redraw(): void {
@@ -249,6 +284,7 @@ export function focusView(
     editing = on;
     asking = null;
     draw();
+    if (!on) look();
     if (on) {
       editor.focus();
       editor.setSelectionRange(editor.value.length, editor.value.length);
@@ -261,6 +297,12 @@ export function focusView(
   });
   document.addEventListener("selectionchange", () => {
     if (focus && editing) drawCounter();
+  });
+  // A computer asleep or a window behind others still counts its reminders: look again when it
+  // wakes, is shown or is clicked.
+  window.addEventListener("focus", look);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) look();
   });
   editButton.addEventListener("click", () => setEditing(true));
   doneButton.addEventListener("click", () => setEditing(false));
@@ -280,6 +322,14 @@ export function focusView(
     show(kind: Kind): void {
       focus = kind === "focus";
       document.documentElement.dataset.kind = kind;
+      if (focus && !unlocked) {
+        // A web view may keep a sound quiet until a click or a key has asked for sound: the first
+        // one in this window is what lets a reminder ring later.
+        unlocked = true;
+        for (const type of ["pointerdown", "keydown"]) {
+          window.addEventListener(type, readyChime, { once: true, capture: true });
+        }
+      }
       newButton.title = focus ? "New focus (Ctrl+N)" : "New note (Ctrl+N)";
       newButton.setAttribute("aria-label", focus ? "New focus" : "New note");
       redraw();
@@ -287,7 +337,10 @@ export function focusView(
     /** The app put text in the editor. */
     textSet(): void {
       typing.reset();
-      if (focus) redraw();
+      if (focus) {
+        redraw();
+        look();
+      }
     },
     /** A new time is for tasks not yet started; a lower limit cuts no text. */
     settings(chosen: FocusSettings): void {
@@ -304,7 +357,10 @@ export function focusView(
     /** The local copy is in the editor. */
     loaded(): void {
       ready = true;
-      if (focus) redraw();
+      if (focus) {
+        redraw();
+        look();
+      }
     },
     /** Whether the note can be edited has changed: so has what can be started. */
     editableChanged(): void {

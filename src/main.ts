@@ -30,6 +30,7 @@ import {
   setPinned,
   start as startOptions,
   writeClocks,
+  bringForward,
 } from "./api";
 import { checkboxes, textareaBoxes } from "./checkbox";
 import { colorPicker } from "./color";
@@ -132,7 +133,13 @@ const colors = colorPicker(
 );
 
 // Before the listener that saves: what a Focus cuts off is not saved.
-const focus = focusView(plain, colors.isOpen, (clocks) => void writeClocks(clocks).catch(say));
+const focus = focusView(
+  plain,
+  colors.isOpen,
+  (clocks) => void writeClocks(clocks).catch(say),
+  uid,
+  () => void bringForward().catch(() => {}),
+);
 const deleteRow = element("#delete-row");
 const confirmRow = element("#confirm-row");
 if (uid === "main") deleteRow.hidden = true;

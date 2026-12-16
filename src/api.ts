@@ -70,6 +70,8 @@ export const setFocusSettings = (focus: FocusSettings): Promise<void> =>
 /** The clocks of this window's note, which Rust keeps. */
 export const readClocks = (): Promise<Clock[]> => invoke<Clock[]>("read_clocks");
 export const writeClocks = (clocks: Clock[]): Promise<void> => invoke("write_clocks", { clocks });
+/** A reminder is due: this window comes in front of the others, without taking the keys. */
+export const bringForward = (): Promise<void> => invoke("bring_forward");
 export const releaseNote = (): Promise<void> => invoke("release_note");
 export const noteDeleted = (): Promise<void> => invoke("note_deleted");
 export const flushed = (): Promise<void> => invoke("flushed");
