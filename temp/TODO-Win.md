@@ -15,9 +15,10 @@ window that is 90 % or more of the free width or height. It looks at no mouse bu
 change comes without one. Size is set before place, because macOS keeps the bottom edge on a resize.
 
 **Checked on the Mac:** `cargo fmt`, `clippy -D warnings`, `cargo test` (120; 8 new, in `restore.rs`),
-`npm test` (257; 3 new) and `npm run build` pass. **Not tried in the running app** (this session cannot
-see or drive the windows): that the top-edge drag sends `Moved`/`Resized` events at all, and that the
-double-click restores. The owner tries it on the Mac.
+`npm test` (257; 3 new) and `npm run build` pass. **Tried by the owner on the Mac** (`tauri dev`, 2026-12-16): after
+a drag to the top edge, the double-click restores the size. Not reported: whether it went back to the
+earlier size and place or to the default, All notes, a double-click on a normal note and on a button.
+This session cannot see or drive the windows.
 
 **Please check on Windows:** CI builds there (`restore.rs` is not `cfg`-gated); `restore_size` is in
 `note.json` and `all-notes.json` and `tests/capabilities.test.ts` passes; a double-click on a header of a
