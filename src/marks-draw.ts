@@ -123,3 +123,24 @@ export function drawSelection(ctx: CanvasRenderingContext2D, mark: Mark, metrics
   }
   ctx.restore();
 }
+
+/** A light glow on the mark under the pointer, to show that a press there takes hold of it. */
+export function drawHover(ctx: CanvasRenderingContext2D, mark: Mark, metrics: Metrics): void {
+  const { unit } = metrics;
+  ctx.save();
+  ctx.strokeStyle = "rgb(31 111 189 / 55%)";
+  if (mark.kind === "arrow") {
+    ctx.lineWidth = (STROKE_POINTS + 6) * unit;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(mark.from.x, mark.from.y);
+    ctx.lineTo(mark.to.x, mark.to.y);
+    ctx.stroke();
+  } else {
+    const box = mark.kind === "rect" ? mark : textBounds(mark, metrics);
+    ctx.lineWidth = 2 * unit;
+    ctx.lineJoin = "round";
+    ctx.strokeRect(box.x - 3 * unit, box.y - 3 * unit, box.w + 6 * unit, box.h + 6 * unit);
+  }
+  ctx.restore();
+}

@@ -12,6 +12,8 @@ const dim = element("#dim");
 const area = element("#area");
 const size = element("#size");
 const hint = element("#hint");
+const guideX = element("#guide-x");
+const guideY = element("#guide-y");
 const window_ = getCurrentWindow();
 
 /** The picture's own size in pixels, known once it has arrived. */
@@ -50,8 +52,17 @@ function choose(from: Point, to: Point): void {
   void captureChoose(fractions).catch(() => {});
 }
 
+/** The cross of lines through the pointer, or none. */
+function guide(at: Point | null): void {
+  guideX.hidden = guideY.hidden = at === null;
+  if (!at) return;
+  guideX.style.left = `${at.x}px`;
+  guideY.style.top = `${at.y}px`;
+}
+
 function show(from: Point, to: Point): void {
   const rect = between(from, to, page());
+  guide(null);
   dim.hidden = true;
   hint.hidden = true;
   area.hidden = false;
@@ -73,12 +84,16 @@ function show(from: Point, to: Point): void {
 document.addEventListener("pointerdown", (event) => {
   if (done || event.button !== 0) return;
   start = { x: event.clientX, y: event.clientY };
+  guide(null);
   document.body.setPointerCapture(event.pointerId);
   show(start, start);
 });
 
 document.addEventListener("pointermove", (event) => {
-  if (start && !done) show(start, { x: event.clientX, y: event.clientY });
+  if (done) return;
+  const at = { x: event.clientX, y: event.clientY };
+  if (start) show(start, at);
+  else guide(at);
 });
 
 document.addEventListener("pointerup", (event) => {

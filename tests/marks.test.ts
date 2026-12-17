@@ -9,11 +9,13 @@ import {
   arrowOf,
   boxOf,
   distanceToSegment,
+  grabAt,
   handleAt,
   handlesOf,
   hits,
   markAt,
   moved,
+  onEdge,
   resized,
   textBounds,
   textOf,
@@ -254,5 +256,56 @@ describe("the list, undo and redo", () => {
     marks.remove(9);
     marks.update(box(9));
     expect(marks.canUndo).toBe(false);
+  });
+});
+
+describe("grabbing with a drawing tool", () => {
+  it("takes a rectangle by its edge and corners, not by its middle", () => {
+    const r = box();
+    expect(onEdge(r, { x: 100, y: 50 }, 1)).toBe(true); // top edge
+    expect(onEdge(r, { x: 100, y: 53 }, 1)).toBe(true); // just inside the edge
+    expect(onEdge(r, { x: 100, y: 46 }, 1)).toBe(true); // just outside the edge
+    expect(onEdge(r, { x: 100, y: 80 }, 1)).toBe(false); // the middle
+    expect(onEdge(r, { x: 100, y: 20 }, 1)).toBe(false); // far outside
+  });
+
+  it("counts the reach in points, so a Retina screen has twice the pixels", () => {
+    const r = box();
+    expect(onEdge(r, { x: 100, y: 50 + 10 }, 1)).toBe(false);
+    expect(onEdge(r, { x: 100, y: 50 + 10 }, 2)).toBe(true);
+  });
+
+  it("treats a rectangle too small for a middle as all edge", () => {
+    const small: Box = { id: 9, kind: "rect", color: "red", x: 0, y: 0, w: 10, h: 10 };
+    expect(onEdge(small, { x: 5, y: 5 }, 1)).toBe(true);
+  });
+
+  it("finds an arrow by its line and its ends", () => {
+    const grab = grabAt([arrow()], { x: 60, y: 14 }, at1);
+    expect(grab).toEqual({ mark: arrow(), handle: null });
+    expect(grabAt([arrow()], { x: 112, y: 12 }, at1)).toEqual({ mark: arrow(), handle: "to" });
+    expect(grabAt([arrow()], { x: 60, y: 40 }, at1)).toBeNull();
+  });
+
+  it("finds a rectangle's corner as a grip and its edge as the rectangle", () => {
+    expect(grabAt([box()], { x: 51, y: 49 }, at1)).toEqual({ mark: box(), handle: "nw" });
+    expect(grabAt([box()], { x: 100, y: 51 }, at1)).toEqual({ mark: box(), handle: null });
+    expect(grabAt([box()], { x: 100, y: 80 }, at1)).toBeNull();
+  });
+
+  it("finds a text by its whole box", () => {
+    expect(grabAt([text()], { x: 40, y: 215 }, at1)).toEqual({ mark: text(), handle: null });
+    expect(grabAt([text()], { x: 400, y: 215 }, at1)).toBeNull();
+  });
+
+  it("takes the mark drawn last when two are under the pointer", () => {
+    const low = box(2);
+    const high: Box = { ...box(5), x: 52, y: 52 };
+    expect(grabAt([low, high], { x: 100, y: 52 }, at1)?.mark.id).toBe(5);
+    expect(grabAt([high, low], { x: 100, y: 52 }, at1)?.mark.id).toBe(2);
+  });
+
+  it("finds nothing in an empty list", () => {
+    expect(grabAt([], { x: 1, y: 1 }, at1)).toBeNull();
   });
 });

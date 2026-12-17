@@ -125,6 +125,33 @@ export function markAt(marks: readonly Mark[], p: Point, metrics: Metrics): Mark
   return null;
 }
 
+/** What a pointer can take hold of: a mark, and the grip of it when the pointer is on one. */
+export type Grab = { mark: Mark; handle: Handle | null };
+
+/** Whether `p` is on a rectangle's edge, not in its middle. A rectangle too small to have a
+ * middle is all edge. */
+export function onEdge(box: Box, p: Point, unit: number): boolean {
+  const reach = (REACH_POINTS + STROKE_POINTS / 2) * unit;
+  const within = (r: number): boolean =>
+    p.x >= box.x - r && p.x <= box.x + box.w + r && p.y >= box.y - r && p.y <= box.y + box.h + r;
+  return within(reach) && !within(-reach);
+}
+
+/** What is to be grabbed at `p` while a drawing tool is chosen: an arrow's line and ends, a
+ * rectangle's edge and corners, and a text's box. The middle of a rectangle is not a grip, so a
+ * rectangle can be drawn around or inside another. The mark drawn last is on top. */
+export function grabAt(marks: readonly Mark[], p: Point, metrics: Metrics): Grab | null {
+  for (let i = marks.length - 1; i >= 0; i--) {
+    const mark = marks[i];
+    if (!mark) continue;
+    const handle = handleAt(mark, p, metrics.unit);
+    if (handle) return { mark, handle };
+    const on = mark.kind === "rect" ? onEdge(mark, p, metrics.unit) : hits(mark, p, metrics);
+    if (on) return { mark, handle: null };
+  }
+  return null;
+}
+
 /** The grips of a mark: an arrow's two ends, a rectangle's four corners. A text has none. */
 export function handlesOf(mark: Mark): { handle: Handle; at: Point }[] {
   switch (mark.kind) {
