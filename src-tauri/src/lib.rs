@@ -1,4 +1,5 @@
 mod api;
+mod capture;
 mod clocks;
 mod color;
 // Used on macOS only; built everywhere so its tests run everywhere.
@@ -44,6 +45,7 @@ pub fn run() {
         )
         .manage(windows::Flush::default())
         .manage(restore::Restore::default())
+        .manage(capture::Shots::default())
         .on_window_event(windows::handle_event)
         .invoke_handler(tauri::generate_handler![
             state::read_note,
@@ -64,6 +66,7 @@ pub fn run() {
             windows::delete_note,
             windows::flushed,
             restore::restore_size,
+            capture::start_capture,
             notes_list::list_notes,
             notes_list::refresh_list,
             notes_list::would_set_aside,

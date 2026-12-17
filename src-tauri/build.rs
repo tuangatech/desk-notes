@@ -20,6 +20,7 @@ const COMMANDS: &[&str] = &[
     "delete_note",
     "flushed",
     "restore_size",
+    "start_capture",
     "list_notes",
     "refresh_list",
     "would_set_aside",

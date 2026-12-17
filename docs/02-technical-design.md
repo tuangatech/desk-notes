@@ -755,7 +755,7 @@ The same capture inside a debug build of the app (`DeskNotes.app`, ad-hoc signed
 | Part | Choice | Why |
 |---|---|---|
 | Taking the picture | `xcap` 0.10 (Apache-2.0; Windows and macOS; DXGI on Windows, with `wgc` as an option), Rust side | A few lines of ours would not do: two capture APIs, scaling and several screens |
-| PNG | `image` (already a dependency of `xcap`; its PNG encoder) | Crop and encode in Rust, exactly, with no copy through the page |
+| PNG | `image`, used through `xcap::image` (it re-exports it, so there is no second dependency to keep in step) | Crop and encode in Rust, exactly, with no copy through the page |
 | Clipboard | `tauri-plugin-clipboard-manager` **2.5** (the Tauri 2 line, not the 3.0 alpha) | Writes an image to the clipboard on both systems |
 | Save dialog | `tauri-plugin-dialog` **2.9** (the same) | A native Save dialog |
 | Mac permission | `CGPreflightScreenCaptureAccess` and `CGRequestScreenCaptureAccess`, declared by hand as `snapping.rs` does for `CGEventSourceButtonState` | Two functions, no crate. Windows has no such step |
@@ -782,7 +782,7 @@ State, managed by the app: `Shots`, a map `id → Shot`, where a `Shot` is the f
 |---|---|---|
 | `start_capture` | All notes | Checks the permission (below); on a Mac without it, returns `denied` (or asks the first time). Takes the picture of the monitor All notes is on, stores it, hides All notes, opens `capture`. Returns an error string for the other failures. Async, like every command that makes a window |
 | `capture_frame` | `capture` | The frozen picture as bytes, for the page to show (JPEG: it is only to look at, and encodes faster than PNG) |
-| `capture_choose(x, y, w, h)` | `capture` | The area in points relative to the monitor. Crops the stored image in pixels (`area × scale`, rounded, clamped to the picture, at least 8 px), stores the PNG, drops the full picture, closes `capture`, opens `shot-<n>`, shows All notes again |
+| `capture_choose(x, y, w, h)` | `capture` | The area as fractions of the picture's width and height (0 to 1, any drag direction). Crops the stored image in pixels (`pixel_area`: rounded, clamped to the picture, at least 8 px on each side, else a cancel), stores the PNG, drops the full picture, closes `capture`, opens `shot-<n>`, shows All notes again |
 | `capture_cancel` | `capture` | Drops the picture, closes `capture`, shows All notes |
 | `shot_image` | `shot-*` | The PNG of its own picture, as bytes |
 | `shot_copy(png)` | `shot-*` | Decodes the PNG the page drew (picture with marks) and writes it to the clipboard |
@@ -790,8 +790,8 @@ State, managed by the app: `Shots`, a map `id → Shot`, where a `Shot` is the f
 | `shot_close` | `shot-*` | Drops the picture, closes the window |
 
 - A window never names its picture: Rust takes it from the calling window's label, as for notes (15.3).
-- **Permission** (`capture::allowed`, macOS only; on Windows it is always true): `CGPreflightScreenCaptureAccess()`; if false and never asked, `CGRequestScreenCaptureAccess()` once (macOS shows its question and the answer applies after a restart), and the result is `denied`. All notes shows the text of spec 15.3 and a button that opens `x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture` through the opener plugin. "Asked" is kept in `settings.json` (`capture_asked`, optional, `schema` stays 2), so the question is not repeated every click.
-- **Mixed scales:** the picker page shows the picture scaled to the window, and sends its area in points as a fraction of the picture's width and height; Rust turns that into pixels with the picture's own size. This avoids any dependence on the page's `devicePixelRatio`.
+- **Permission** (`capture::allowed`, macOS only; on Windows it is always true): `CGPreflightScreenCaptureAccess()`; if false, `CGRequestScreenCaptureAccess()` (macOS shows its question the first time and does nothing after that, and the answer applies after a restart), and the result is `denied`. Nothing is kept about having asked: asking again is harmless. All notes shows the text of spec 15.3 and a button that opens `x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture` through the opener plugin (C2).
+- **Mixed scales:** the picker page shows the picture scaled to the window, and sends its area as a fraction of the picture's width and height; Rust turns that into pixels with the picture's own size. This avoids any dependence on the page's `devicePixelRatio`.
 - **Edge cases:** an area partly outside the picture is clamped; one under 8 × 8 px is a cancel; a monitor that disappears while the picker is open (undocked) cancels; two quick clicks on **Capture** start one capture.
 - The bytes go through Tauri's binary `ipc::Response`, not JSON. The page turns them into a `blob:` URL and revokes it when done. The CSP gets `img-src 'self' blob:` and nothing else: no `data:`, no remote source.
 
@@ -838,7 +838,7 @@ Each step is its own pull request.
 | Step | What | Done when |
 |---|---|---|
 | C0 (done, 17.1a) | Spike in the real app on a Mac: a thread that checks the permission and captures each screen to a temporary file (kept on a local branch, not merged) | The capture works with the permission and is blank without |
-| C1 | Rust: permission, capture, crop and the `Shots` map, with tests; `start_capture` stubbed | `cargo test` passes; capture of a chosen area on both systems |
+| C1 (built, `capture.rs`) | Rust: permission, capture, crop and the `Shots` map, with tests; `start_capture` takes and keeps the picture, and nothing shows it yet | `cargo test` passes (9 new). **Not tried:** `start_capture` in the running app (no button until C2), and anything on Windows |
 | C2 | The picker window (`capture.html`, `capture.ts`) and the **Capture** button | An area can be chosen and cancelled, on both systems |
 | C3 | The editor window with the picture, the tools and the marks model | Arrow, rectangle and text, undo and redo |
 | C4 | Copy, Save…, Close with the question | The picture is pasted and saved with its marks |
