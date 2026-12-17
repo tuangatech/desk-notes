@@ -24,8 +24,9 @@ pub const PREFIX: &str = "shot-";
 /// What the window shows besides the picture, in logical pixels: the border (1 on each side), and
 /// the header (32) with the strip of tools (36) and the border above and below.
 const CHROME: (f64, f64) = (2.0, 70.0);
-/// The tools need this much room.
-const MIN_WIDTH: f64 = 380.0;
+/// The tools need this much room (measured: the strip is about 515 wide, with the two lists of
+/// line choices).
+const MIN_WIDTH: f64 = 540.0;
 /// How long the page has to show itself before it is shown without it.
 const SHOW_WITHIN: std::time::Duration = std::time::Duration::from_secs(4);
 /// The largest share of the screen a window takes at first; a bigger picture is shown smaller.
@@ -348,13 +349,13 @@ mod tests {
 
     #[test]
     fn a_retina_picture_is_shown_at_its_size_in_points() {
-        // 1000 x 600 pixels of a 1512 x 982 point screen at scale 2: 500 x 300 points, plus the
+        // 1400 x 600 pixels of a 1512 x 982 point screen at scale 2: 700 x 300 points, plus the
         // border, the header and the strip of tools. The second editor steps 24 aside.
-        let frame = frame(&place((1512, 982), 2.0, (1000, 600)), true, 1);
-        assert_eq!(frame.size, (502.0, 370.0));
+        let frame = frame(&place((1512, 982), 2.0, (1400, 600)), true, 1);
+        assert_eq!(frame.size, (702.0, 370.0));
         assert_eq!(
             frame.offset,
-            ((1512.0 - 502.0) / 2.0 + 24.0, (982.0 - 370.0) / 2.0 + 24.0)
+            ((1512.0 - 702.0) / 2.0 + 24.0, (982.0 - 370.0) / 2.0 + 24.0)
         );
     }
 
@@ -386,12 +387,12 @@ mod tests {
 
     #[test]
     fn on_windows_the_screen_is_counted_in_physical_pixels() {
-        // 1920 x 1080 physical at 150 %: 1280 x 720 logical. A 600 x 300 pixel area is 400 x 200.
-        let frame = frame(&place((1920, 1080), 1.5, (600, 300)), false, 0);
-        assert_eq!(frame.size, (402.0, 270.0));
+        // 1920 x 1080 physical at 150 %: 1280 x 720 logical. A 900 x 300 pixel area is 600 x 200.
+        let frame = frame(&place((1920, 1080), 1.5, (900, 300)), false, 0);
+        assert_eq!(frame.size, (602.0, 270.0));
         assert_eq!(
             frame.offset,
-            ((1280.0 - 402.0) / 2.0, (720.0 - 270.0) / 2.0)
+            ((1280.0 - 602.0) / 2.0, (720.0 - 270.0) / 2.0)
         );
     }
 

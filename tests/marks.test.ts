@@ -8,12 +8,15 @@ import {
   Marks,
   arrowOf,
   boxOf,
+  PLAIN_LINE,
   distanceToSegment,
+  grabAt,
   handleAt,
   handlesOf,
   hits,
   markAt,
   moved,
+  onEdge,
   resized,
   textBounds,
   textOf,
@@ -24,8 +27,8 @@ import {
 const at1: Metrics = { unit: 1, measure: (line, height) => (line.length * height) / 2 };
 const at2: Metrics = { ...at1, unit: 2 };
 
-const arrow = (id = 1): Arrow => ({ id, kind: "arrow", color: "red", from: { x: 10, y: 10 }, to: { x: 110, y: 10 } });
-const box = (id = 2): Box => ({ id, kind: "rect", color: "blue", x: 50, y: 50, w: 100, h: 60 });
+const arrow = (id = 1): Arrow => ({ id, kind: "arrow", color: "red", width: "medium", dash: "solid", from: { x: 10, y: 10 }, to: { x: 110, y: 10 } });
+const box = (id = 2): Box => ({ id, kind: "rect", color: "blue", width: "medium", dash: "solid", x: 50, y: 50, w: 100, h: 60 });
 const text = (id = 3): Text => ({ id, kind: "text", color: "black", x: 20, y: 200, text: "Hello", size: "medium" });
 
 describe("making marks", () => {
@@ -254,5 +257,84 @@ describe("the list, undo and redo", () => {
     marks.remove(9);
     marks.update(box(9));
     expect(marks.canUndo).toBe(false);
+  });
+});
+
+describe("grabbing with a drawing tool", () => {
+  it("takes a rectangle by its edge and corners, not by its middle", () => {
+    const r = box();
+    expect(onEdge(r, { x: 100, y: 50 }, 1)).toBe(true); // top edge
+    expect(onEdge(r, { x: 100, y: 53 }, 1)).toBe(true); // just inside the edge
+    expect(onEdge(r, { x: 100, y: 46 }, 1)).toBe(true); // just outside the edge
+    expect(onEdge(r, { x: 100, y: 80 }, 1)).toBe(false); // the middle
+    expect(onEdge(r, { x: 100, y: 20 }, 1)).toBe(false); // far outside
+  });
+
+  it("counts the reach in points, so a Retina screen has twice the pixels", () => {
+    const r = box();
+    expect(onEdge(r, { x: 100, y: 50 + 10 }, 1)).toBe(false);
+    expect(onEdge(r, { x: 100, y: 50 + 10 }, 2)).toBe(true);
+  });
+
+  it("treats a rectangle too small for a middle as all edge", () => {
+    const small: Box = { id: 9, kind: "rect", color: "red", width: "medium", dash: "solid", x: 0, y: 0, w: 10, h: 10 };
+    expect(onEdge(small, { x: 5, y: 5 }, 1)).toBe(true);
+  });
+
+  it("finds an arrow by its line and its ends", () => {
+    const grab = grabAt([arrow()], { x: 60, y: 14 }, at1);
+    expect(grab).toEqual({ mark: arrow(), handle: null });
+    expect(grabAt([arrow()], { x: 112, y: 12 }, at1)).toEqual({ mark: arrow(), handle: "to" });
+    expect(grabAt([arrow()], { x: 60, y: 40 }, at1)).toBeNull();
+  });
+
+  it("finds a rectangle's corner as a grip and its edge as the rectangle", () => {
+    expect(grabAt([box()], { x: 51, y: 49 }, at1)).toEqual({ mark: box(), handle: "nw" });
+    expect(grabAt([box()], { x: 100, y: 51 }, at1)).toEqual({ mark: box(), handle: null });
+    expect(grabAt([box()], { x: 100, y: 80 }, at1)).toBeNull();
+  });
+
+  it("finds a text by its whole box", () => {
+    expect(grabAt([text()], { x: 40, y: 215 }, at1)).toEqual({ mark: text(), handle: null });
+    expect(grabAt([text()], { x: 400, y: 215 }, at1)).toBeNull();
+  });
+
+  it("takes the mark drawn last when two are under the pointer", () => {
+    const low = box(2);
+    const high: Box = { ...box(5), x: 52, y: 52 };
+    expect(grabAt([low, high], { x: 100, y: 52 }, at1)?.mark.id).toBe(5);
+    expect(grabAt([high, low], { x: 100, y: 52 }, at1)?.mark.id).toBe(2);
+  });
+
+  it("finds nothing in an empty list", () => {
+    expect(grabAt([], { x: 1, y: 1 }, at1)).toBeNull();
+  });
+});
+
+describe("the line of a mark", () => {
+  it("is plain unless another is given", () => {
+    expect(arrowOf(1, "red", { x: 0, y: 0 }, { x: 50, y: 0 }, 1)).toMatchObject(PLAIN_LINE);
+    expect(boxOf(1, "red", { x: 0, y: 0 }, { x: 50, y: 50 }, 1)).toMatchObject(PLAIN_LINE);
+  });
+
+  it("is the one given, for an arrow and a rectangle", () => {
+    const line = { width: "thick", dash: "dashdot" } as const;
+    expect(arrowOf(1, "red", { x: 0, y: 0 }, { x: 50, y: 0 }, 1, line)).toMatchObject(line);
+    expect(boxOf(1, "red", { x: 0, y: 0 }, { x: 50, y: 50 }, 1, line)).toMatchObject(line);
+  });
+
+  it("keeps the line when a mark is moved or resized", () => {
+    const thick: Arrow = { ...arrow(), width: "thick", dash: "dash" };
+    expect(moved(thick, 5, 5)).toMatchObject({ width: "thick", dash: "dash" });
+    expect(resized(thick, "to", { x: 200, y: 50 })).toMatchObject({ width: "thick", dash: "dash" });
+  });
+
+  it("makes a thicker line easier to point at", () => {
+    const thin: Arrow = { ...arrow(), width: "thin" };
+    const thick: Arrow = { ...arrow(), width: "thick" };
+    // 6 points of reach, plus half the line.
+    expect(hits(thin, { x: 60, y: 10 + 7.5 }, at1)).toBe(false);
+    expect(hits(thick, { x: 60, y: 10 + 8.2 }, at1)).toBe(true);
+    expect(hits(thin, { x: 60, y: 10 + 6.9 }, at1)).toBe(true);
   });
 });

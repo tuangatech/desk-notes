@@ -231,3 +231,83 @@ body.asking header .buttons button:not(#close) {
   pointer-events: none;
   opacity: 0.5;
 }
+
+/* A button's hint, at once: the system's own title appears only after about a second. */
+#tip {
+  position: fixed;
+  z-index: 10;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgb(31 45 61 / 95%);
+  color: #fff;
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* The drop-down lists of line width and dashes: their choices are pictures of lines. */
+.menu {
+  position: relative;
+}
+
+button.menu-button {
+  width: auto;
+  height: 26px;
+  padding: 0 6px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.menu-button .sample {
+  width: 44px;
+  height: 12px;
+}
+
+.menu-button .caret {
+  width: 8px;
+  height: 8px;
+  stroke-width: 1.4;
+}
+
+.sample {
+  fill: none;
+  stroke: currentColor;
+}
+
+.menu-list {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 20;
+  margin: 0;
+  padding: 3px;
+  list-style: none;
+  border: 1px solid var(--paper-edge);
+  border-radius: 8px;
+  background: var(--paper);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 25%);
+}
+
+.menu-list li {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 26px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.menu-list li:hover {
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+}
+
+.menu-list li[aria-selected="true"] {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: var(--accent);
+}
+
+.menu-list .sample {
+  width: 64px;
+  height: 12px;
+}

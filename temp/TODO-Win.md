@@ -1,5 +1,32 @@
 # TODO for the Windows Claude session
 
+## Request (Mac, 2026-12-17): `feature/capture-hints` (C4a), on top of `main` (after #53)
+
+Web side only (no Rust, no new plugin):
+`src/shot-hints.ts` (new), `src/shot.ts`, `src/marks.ts` (`grabAt`, `onEdge`), `src/marks-draw.ts`
+(`drawHover`), `shot.html`, `src/shot.css`, `capture.html`, `src/capture.ts`, `src/capture.css`.
+
+- **What:** (1) instant tooltips on every button of the editor, with the shortcut: ⌘ on a Mac, Ctrl on
+  Windows; V, A, R, T choose a tool. (2) In the picker two 1 px red lines run from the pointer to the
+  screen's edges, until the drag starts. (3) With any tool the mark under the pointer lights up and a
+  press takes it (arrow line and ends, rectangle edge and corners, a text's box); Alt draws instead.
+  (4) Esc closes the editor like the X (with the question when marks were not copied or saved).
+- **Checked on the Mac:** `tsc`, `npm test` (343), build; by hand: see the owner's report below, if any.
+  **Not tried:** Windows.
+- **Please check on Windows:** the tooltip says `Ctrl+C`, `Ctrl+S`, `Ctrl+Shift+Z` (not ⌘) and stays inside
+  the window at the right edge; the guide lines follow the pointer at 150 % scaling and on a screen with
+  negative coordinates, and they are not visible in the saved picture; Alt does not open the window's
+  system menu when held over a mark (Alt alone in WebView2 can focus the menu bar: if so, say so and I
+  will use another key); Esc closes and asks; V/A/R/T do nothing while a text is typed.
+- **Also in this branch (added later):** Capture is hidden on the Settings page; the mouse pointer is
+  hidden while the screenshot is taken on a Mac (`pointer::Hidden` in `capture.rs`; Windows needs none, but
+  please check that no pointer is in the picture); a soft shadow under arrows and rectangle outlines (4 pt blur, 2 pt down) and a thin contrasting outline
+  around text, both also in the copy and the file; two drop-down lists, **Line width** (3) and **Dashes** (3), kept in
+  `localStorage`; the editor's minimum width is now 540 (`MIN_WIDTH`). Windows: please check the lists
+  open over the picture and close on a click elsewhere or Esc (Esc must not close the window then), the
+  dashes look right at 150 % scaling, and the choices are still there after a restart.
+- Open the PR ("Capture, hints and pointing"), no AI text.
+
 ## Request (Mac, 2026-12-17, after #52): `feature/capture-copy-save` (C4), on top of `main`
 
 Copy, Save… and the "Discard or Keep editing" question in the image editor. Based on `main` at `6cf4903`,

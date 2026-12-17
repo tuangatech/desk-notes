@@ -559,7 +559,7 @@ In **Settings**, under **Focus**. Kept on each computer, the same for every Focu
 
 1. **Capture** (a camera icon) in the header of **All notes**, between **+ New** and the gear. It is not on a note's window.
 2. **All notes** hides, so that it is not in the picture. The notes stay where they are, so a note can be captured.
-3. The screen All notes was on goes still and dim: a frozen picture of it, the size of the screen, with a thin hint at the top, **Drag to choose an area. Esc cancels.** Nothing on the screen moves meanwhile.
+3. The screen All notes was on goes still and dim: a frozen picture of it, the size of the screen, with a thin hint at the top, **Drag to choose an area. Esc cancels.** Nothing on the screen moves meanwhile. The mouse keeps the system's cross cursor, and two thin red lines run from it to the edges of the screen, so that the corner of the area can be seen before the drag starts. The lines go when the drag starts.
 4. The user drags a rectangle. While dragging, the chosen area is clear and the rest stays dim, with its size in pixels beside it. Letting go opens the editor on that area. A drag smaller than 8 × 8 px, or **Esc**, a click outside a drag, or the picture's window losing focus, cancels, and **All notes** comes back.
 5. The picture is the screen as it was at the click on **Capture**, not as it is at the end of the drag. The mouse pointer is not in it.
 
@@ -571,17 +571,22 @@ A window of its own, in front, sized to the picture (at most 80 % of the screen;
 
 | Tool | Does |
 |---|---|
-| **Select** (the arrow cursor) | Click a mark to select it; drag it to move it; drag a handle to resize it (an arrow's ends, a rectangle's corners); **Delete** or Backspace removes it. Esc deselects |
-| **Arrow** | Drag from the tail to the point. The head is at the end of the drag. A drag shorter than 8 px makes none |
-| **Rectangle** | Drag a corner to the opposite one. An outline of the colour with a fill of the same colour at about 20 %, so what is under it still shows |
-| **Text** | Click to put a box there and type; Enter starts a new line; a click elsewhere, or Esc, ends it. A box with no text is dropped. A click on a text mark in **Select** edits it again |
+| **Select** (V) | Click a mark, anywhere on it (a rectangle's middle too), to select it; drag it to move it; drag a handle to resize it (an arrow's ends, a rectangle's corners); **Delete** or Backspace removes it. Esc deselects |
+| **Arrow** (A) | Drag from the tail to the point. The head is at the end of the drag. A drag shorter than 8 px makes none |
+| **Rectangle** (R) | Drag a corner to the opposite one. An outline of the colour with a fill of the same colour at about 20 %, so what is under it still shows |
+| **Text** (T) | Click to put a box there and type; Enter starts a new line; a click elsewhere, or Esc, ends it. A box with no text is dropped. A click on a text mark edits it again |
 
+- **Pointing at a mark:** with any tool, the mark under the mouse lights up in light grey when pressing there would take hold of it: an arrow's line and ends, a rectangle's edge and corners, a text's box (not the middle of a rectangle, so a rectangle can be drawn inside another). A click selects it, a drag moves it, a drag from a handle resizes it. Holding **Alt** (Option on a Mac) draws instead, even over a mark. Moving the mouse over a mark never selects it by itself.
+- **Hints:** a button shows its name and its shortcut at once when the mouse rests on it ("Arrow (A)", "Copy the picture (⌘C)" on a Mac, "(Ctrl+C)" on Windows). One key chooses a tool: V, A, R, T.
+- **Line width** and **Dashes** (two drop-down lists after the text sizes, their choices drawn as lines): three widths (thin, medium, thick; medium is the start) and three dash styles (solid, the start; dash; dash dot). They change the selected arrow or rectangle, or the next one if none is selected; text has no line. The last choice of each is kept for the next picture, the next time the app runs as well.
+- **Shadow:** every mark has a soft dark shadow (a little below it), so that a mark of the picture's own colour, or a white one, still shows. It is part of the copied and saved picture. A rectangle's fill has none, and nor has text: a shadow muddies letters, so text has instead a thin outline (white around red, green, blue and black, dark around yellow and white), which reads on any picture.
+- **Capture** is on the list of notes only; it is hidden while Settings is open.
 - **Colour:** red (the start), yellow, green, blue, black and white, in a small row. It changes the selected mark, or the next one if nothing is selected.
 - **Text size:** small, medium and large, the same way. Text is the system font, bold, with no background.
 - **Undo and redo:** Ctrl/Cmd + Z, and Shift with it, for every change to the marks. The picture itself is never changed.
 - Marks stay editable until the picture is copied or saved: a mark is never cut into the picture before that.
 - **Copy** puts the picture with its marks on the clipboard, as an image, and says **Copied** for a moment. **Save…** asks for a place (a Save dialog, starting in Pictures) and a name, which starts as `DeskNotes 2026-12-17 14.30.png`, and saves a PNG at the picture's real size. Ctrl/Cmd + C copies when no mark is selected and no text is being typed; Ctrl/Cmd + S saves.
-- **Close** (and Ctrl/Cmd + W, Alt+F4) ends the window and forgets the picture. If marks were added since the last copy or save, it asks inside the page, **Discard** or **Keep editing**, as a delete does. A picture with no marks closes at once.
+- **Close** (and **Esc** when nothing is selected or being typed, Ctrl/Cmd + W, Alt+F4) ends the window and forgets the picture. If marks were added since the last copy or save, it asks inside the page, **Discard** or **Keep editing**, as a delete does. A picture with no marks closes at once.
 
 ### 15.3 Permission and errors
 
@@ -609,9 +614,13 @@ A window of its own, in front, sized to the picture (at most 80 % of the screen;
 - [ ] **Capture** in All notes hides it, shows the dimmed screen, and a drag opens the editor on that area, on Windows and on a Mac.
 - [ ] The picture has the area's real pixels, on a scaled or Retina screen as well as at 100 %, and on a second screen.
 - [ ] Esc, a click, a tiny drag and a lost focus cancel and bring All notes back.
+- [ ] The three widths and three dash styles draw as shown in their lists, change a selected mark, and are still chosen after the app is closed and opened again.
 - [ ] Arrow, rectangle and text can be added, moved, resized, recoloured, deleted, and undone and redone.
 - [ ] **Copy** pastes the marked picture into another program; **Save…** writes a PNG that opens in another program, marks included, at full size.
-- [ ] Closing with marks asks first; closing a bare picture does not.
+- [ ] Closing with marks asks first, by the button, by Esc and by Ctrl/Cmd + W; closing a bare picture does not.
+- [ ] Two red lines follow the mouse to the screen's edges before a drag, and go when it starts.
+- [ ] Each button shows its hint at once, with Cmd on a Mac and Ctrl on Windows; V, A, R and T choose the tools.
+- [ ] With the Arrow tool, pointing at an existing mark lights it, a drag moves it, and Alt draws over it.
 - [ ] Mac, no permission yet: macOS asks once; after a refusal, All notes says what to do and no blank picture is made. After the permission is given and the app restarted, it works.
 - [ ] No picture is found in the app's data folder, the logs, or the network traffic.
 
@@ -623,4 +632,5 @@ A window of its own, in front, sized to the picture (at most 80 % of the screen;
 - Six colours and three text sizes, not a free choice.
 - The editor starts with the **Arrow** tool and red. After a mark is drawn the tool stays and nothing is selected; **Select** is for changing marks.
 - The editor window stays in front of other windows, as **All notes** does.
+- Pointing lights a mark but a click selects it: selecting by hover alone would change the wrong mark on the way to the colours.
 - Blur or hide-it, numbered steps, freehand drawing and a delay timer are left for later.

@@ -8,7 +8,15 @@ import { element } from "./dom";
 import {
   COLORS,
   type Color,
+  DASHES,
+  DASH_PATTERNS,
+  type Dash,
+  LINE_POINTS,
   LINE_SPACING,
+  LINE_WIDTHS,
+  type Line,
+  type LineWidth,
+  type Grab,
   type Handle,
   type Mark,
   Marks,
@@ -17,6 +25,7 @@ import {
   type TextSize,
   arrowOf,
   boxOf,
+  grabAt,
   handleAt,
   markAt,
   moved,
@@ -25,8 +34,11 @@ import {
   textOf,
   COLOR_VALUES,
 } from "./marks";
-import { FONT_FAMILY, drawMarks, drawSelection, metricsOf } from "./marks-draw";
+import { FONT_FAMILY, drawHover, drawMarks, drawSelection, metricsOf } from "./marks-draw";
 import { needsAsking, packFrame, saveName } from "./shot-file";
+import { HINTS, hintText, toolOfKey } from "./shot-hints";
+import { type Dropdown, dropdown } from "./shot-menu";
+import { loadLine, saveLine } from "./shot-prefs";
 
 type Tool = "select" | "arrow" | "rect" | "text";
 
@@ -58,7 +70,13 @@ let picture: HTMLCanvasElement | null = null;
 let tool: Tool = "arrow";
 let color: Color = "red";
 let size: TextSize = "medium";
+/** The width and dashes of the next arrow or rectangle; kept for the next picture. */
+let line: Line = loadLine(localStorage);
 let selected: number | null = null;
+/** The mark the pointer rests on, which a press would take hold of. */
+let hover: number | null = null;
+/** Where the pointer was last on the picture, for finding what is under it when Alt changes. */
+let lastAt: Point | null = null;
 let drag: Drag | null = null;
 /** The mark being dragged out, not in the list yet. */
 let draft: Mark | null = null;
@@ -82,6 +100,8 @@ function render(): void {
   drawMarks(ctx!, draft ? [...marks.all, draft] : marks.all, unit, typing?.id ?? null);
   const mark = typing ? null : marks.find(selected);
   if (mark) drawSelection(ctx!, mark, metrics);
+  const over = typing || drag || hover === selected ? null : marks.find(hover);
+  if (over) drawHover(ctx!, over, metrics);
   undoButton.disabled = !marks.canUndo;
   redoButton.disabled = !marks.canRedo;
 }
@@ -117,14 +137,49 @@ const toolButtons = [...document.querySelectorAll<HTMLButtonElement>("[data-tool
 const colorButtons = [...document.querySelectorAll<HTMLButtonElement>("[data-color]")];
 const sizeButtons = [...document.querySelectorAll<HTMLButtonElement>("[data-size]")];
 
+const menus: Dropdown[] = [];
+const closeMenus = (): void => menus.forEach((menu) => menu.close());
+
+const widthMenu = dropdown({
+  button: element<HTMLButtonElement>("#width-button"),
+  list: element("#width-list"),
+  choices: LINE_WIDTHS.map((value) => ({ value, label: value, points: LINE_POINTS[value], pattern: [] })),
+  onPick: (value) => chooseWidth(value as LineWidth),
+  onOpen: closeMenus,
+});
+const dashMenu = dropdown({
+  button: element<HTMLButtonElement>("#dash-button"),
+  list: element("#dash-list"),
+  choices: DASHES.map((value) => ({
+    value,
+    label: value === "dashdot" ? "dash dot" : value,
+    points: LINE_POINTS.medium,
+    pattern: DASH_PATTERNS[value],
+  })),
+  onPick: (value) => chooseDash(value as Dash),
+  onOpen: closeMenus,
+});
+menus.push(widthMenu, dashMenu);
+// A click anywhere else closes a list. (Captured, as the picture stops the pointer's events.)
+document.addEventListener(
+  "pointerdown",
+  (event) => {
+    if (!menus.some((menu) => menu.has(event.target as Node | null))) closeMenus();
+  },
+  true,
+);
+
 function showChoices(): void {
   const mark = marks.find(selected);
   const shown = typing?.color ?? mark?.color ?? color;
   const shownSize = typing?.size ?? (mark?.kind === "text" ? mark.size : size);
+  const shownLine = mark && mark.kind !== "text" ? mark : line;
+  widthMenu.show(shownLine.width);
+  dashMenu.show(shownLine.dash);
   for (const button of toolButtons) button.setAttribute("aria-pressed", String(button.dataset.tool === tool));
   for (const button of colorButtons) button.setAttribute("aria-pressed", String(button.dataset.color === shown));
   for (const button of sizeButtons) button.setAttribute("aria-pressed", String(button.dataset.size === shownSize));
-  canvas.style.cursor = tool === "select" ? "default" : "crosshair";
+  canvas.style.cursor = hover !== null ? "move" : tool === "select" ? "default" : "crosshair";
 }
 
 function chooseTool(next: Tool): void {
@@ -133,6 +188,7 @@ function chooseTool(next: Tool): void {
   // Drawing is not editing: nothing stays selected.
   if (next !== "select") selected = null;
   showChoices();
+  look(lastAt, false);
   render();
 }
 
@@ -162,6 +218,21 @@ function chooseSize(next: TextSize): void {
   showChoices();
   render();
 }
+
+/** Changes the selected arrow or rectangle, and what the next one will be. */
+function chooseLine(next: Line): void {
+  line = next;
+  saveLine(localStorage, line);
+  const mark = marks.find(selected);
+  if (!typing && mark && mark.kind !== "text" && (mark.width !== next.width || mark.dash !== next.dash)) {
+    marks.update({ ...mark, ...next });
+  }
+  showChoices();
+  render();
+}
+
+const chooseWidth = (width: LineWidth): void => chooseLine({ ...line, width });
+const chooseDash = (dash: Dash): void => chooseLine({ ...line, dash });
 
 for (const button of toolButtons) button.addEventListener("click", () => chooseTool(button.dataset.tool as Tool));
 for (const button of colorButtons) {
@@ -296,6 +367,42 @@ void getCurrentWindow().onCloseRequested((event) => {
   }
 });
 
+// --- Hints ---
+
+const mac = /Mac/i.test(navigator.userAgent);
+const tip = element("#tip");
+let tipTimer: number | undefined;
+
+function hideTip(): void {
+  window.clearTimeout(tipTimer);
+  tip.hidden = true;
+}
+
+/** Shows the words of a button under it, kept inside the window. */
+function showTip(button: HTMLElement, words: string): void {
+  tip.textContent = words;
+  tip.hidden = false;
+  const box = button.getBoundingClientRect();
+  const width = tip.getBoundingClientRect().width;
+  const left = Math.max(4, Math.min(box.left + box.width / 2 - width / 2, window.innerWidth - width - 4));
+  tip.style.left = `${left}px`;
+  tip.style.top = `${box.bottom + 6}px`;
+}
+
+for (const button of document.querySelectorAll<HTMLElement>("[data-hint]")) {
+  const hint = HINTS.find((one) => one.id === button.dataset.hint);
+  if (!hint) continue;
+  const words = hintText(hint, mac);
+  // The words are also what a screen reader says for a button that has only a picture.
+  if (!button.textContent?.trim()) button.setAttribute("aria-label", words);
+  button.addEventListener("pointerenter", () => {
+    window.clearTimeout(tipTimer);
+    tipTimer = window.setTimeout(() => showTip(button, words), 150);
+  });
+  button.addEventListener("pointerleave", hideTip);
+  button.addEventListener("pointerdown", hideTip);
+}
+
 // --- Typing a text ---
 
 /** The box looks like the text it will become. */
@@ -369,6 +476,30 @@ field.addEventListener("blur", finishTyping);
 
 // --- The pointer ---
 
+/** What a press at `at` takes hold of. With a drawing tool that is what `grabAt` finds, unless
+ * Alt is held, which draws instead. With the Select tool it is any part of a mark. */
+function pick(at: Point, alt: boolean): Grab | null {
+  if (tool !== "select" && alt) return null;
+  const current = marks.find(selected);
+  const grip = current ? handleAt(current, at, unit) : null;
+  if (current && grip) return { mark: current, handle: grip };
+  if (tool !== "select") return grabAt(marks.all, at, metrics);
+  const under = markAt(marks.all, at, metrics);
+  return under ? { mark: under, handle: null } : null;
+}
+
+/** Lights the mark under the pointer and shows with the cursor what a press would do. */
+function look(at: Point | null, alt: boolean): void {
+  lastAt = at;
+  const grab = at && !drag && !typing ? pick(at, alt) : null;
+  canvas.style.cursor = grab ? "move" : tool === "select" ? "default" : "crosshair";
+  const id = grab?.mark.id ?? null;
+  if (id !== hover) {
+    hover = id;
+    render();
+  }
+}
+
 canvas.addEventListener("pointerdown", (event) => {
   if (event.button !== 0 || !picture) return;
   // Keeps the box from losing its focus to the click and then finishing before the click is read.
@@ -376,27 +507,21 @@ canvas.addEventListener("pointerdown", (event) => {
   finishTyping();
   const at = pointOf(event);
   canvas.setPointerCapture(event.pointerId);
-  if (tool === "text") {
-    startTyping(at, null);
-    return;
-  }
-  if (tool !== "select") {
-    drag = { kind: "create", from: at };
-    return;
-  }
-  const current = marks.find(selected);
-  const grip = current ? handleAt(current, at, unit) : null;
-  if (current && grip) {
-    drag = { kind: "resize", base: current, handle: grip };
-    marks.begin();
-    return;
-  }
-  const under = markAt(marks.all, at, metrics);
-  selected = under?.id ?? null;
-  if (under) {
+  const grab = pick(at, event.altKey);
+  if (grab) {
+    selected = grab.mark.id;
     // The strip shows the mark's own colour and size.
-    drag = { kind: "move", base: under, from: at, moved: false };
+    drag = grab.handle
+      ? { kind: "resize", base: grab.mark, handle: grab.handle }
+      : { kind: "move", base: grab.mark, from: at, moved: false };
     marks.begin();
+  } else {
+    selected = null;
+    if (tool === "text") {
+      startTyping(at, null);
+      return;
+    }
+    if (tool !== "select") drag = { kind: "create", from: at };
   }
   showChoices();
   render();
@@ -404,11 +529,12 @@ canvas.addEventListener("pointerdown", (event) => {
 
 /** What a drag from `from` to `to` looks like while it goes on, even if it is still too short. */
 function sketch(from: Point, to: Point): Mark {
-  if (tool === "arrow") return { id: 0, kind: "arrow", color, from, to };
+  if (tool === "arrow") return { id: 0, kind: "arrow", color, ...line, from, to };
   return {
     id: 0,
     kind: "rect",
     color,
+    ...line,
     x: Math.min(from.x, to.x),
     y: Math.min(from.y, to.y),
     w: Math.abs(from.x - to.x),
@@ -419,11 +545,7 @@ function sketch(from: Point, to: Point): Mark {
 canvas.addEventListener("pointermove", (event) => {
   const at = pointOf(event);
   if (!drag) {
-    if (tool === "select") {
-      const current = marks.find(selected);
-      const over = (current && handleAt(current, at, unit)) || markAt(marks.all, at, metrics);
-      canvas.style.cursor = over ? "move" : "default";
-    }
+    look(at, event.altKey);
     return;
   }
   if (drag.kind === "create") {
@@ -439,6 +561,10 @@ canvas.addEventListener("pointermove", (event) => {
   render();
 });
 
+canvas.addEventListener("pointerleave", () => {
+  if (!drag) look(null, false);
+});
+
 canvas.addEventListener("pointerup", (event) => {
   const done = drag;
   drag = null;
@@ -448,8 +574,8 @@ canvas.addEventListener("pointerup", (event) => {
     draft = null;
     const made =
       tool === "arrow"
-        ? arrowOf(marks.newId(), color, done.from, at, unit)
-        : boxOf(marks.newId(), color, done.from, at, unit);
+        ? arrowOf(marks.newId(), color, done.from, at, unit, line)
+        : boxOf(marks.newId(), color, done.from, at, unit, line);
     if (made) marks.add(made);
   } else {
     marks.end();
@@ -460,6 +586,7 @@ canvas.addEventListener("pointerup", (event) => {
     }
   }
   showChoices();
+  look(at, event.altKey);
   render();
 });
 
@@ -478,6 +605,11 @@ document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") keepEditing();
     return;
   }
+  if (event.key === "Escape" && menus.some((menu) => menu.isOpen)) {
+    event.preventDefault();
+    closeMenus();
+    return;
+  }
   if (typing) {
     // While a text is typed the keys are the box's, except Esc, which ends it.
     if (event.key === "Escape") {
@@ -488,6 +620,7 @@ document.addEventListener("keydown", (event) => {
   }
   const command = event.metaKey || event.ctrlKey;
   const key = event.key.toLowerCase();
+  if (event.key === "Alt") look(lastAt, true);
   if (command && key === "c" && selected === null) {
     event.preventDefault();
     void copy();
@@ -510,11 +643,23 @@ document.addEventListener("keydown", (event) => {
     selected = null;
     showChoices();
     render();
-  } else if (event.key === "Escape" && selected !== null) {
-    selected = null;
-    showChoices();
-    render();
+  } else if (event.key === "Escape") {
+    if (selected !== null) {
+      // The first Esc lets go of the mark; the next one closes, as the button does.
+      selected = null;
+      showChoices();
+      render();
+    } else {
+      void getCurrentWindow().close();
+    }
+  } else if (!command && !event.altKey && toolOfKey(key)) {
+    chooseTool(toolOfKey(key) as Tool);
   }
+});
+
+// Holding Alt draws even over a mark, so what the pointer would take changes with the key.
+document.addEventListener("keyup", (event) => {
+  if (event.key === "Alt") look(lastAt, false);
 });
 
 window.addEventListener("resize", fit);

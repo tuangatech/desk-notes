@@ -395,6 +395,8 @@ function openSettings(): void {
   back.hidden = false;
   add.hidden = true;
   gear.hidden = true;
+  // Capture belongs to the list of notes, not to the settings.
+  captureButton.hidden = true;
   title.textContent = "Settings";
   refresh();
   renderForm();
@@ -412,6 +414,7 @@ function closeSettings(): void {
   back.hidden = true;
   add.hidden = false;
   gear.hidden = false;
+  captureButton.hidden = false;
   title.textContent = "Notes";
   void showList();
 }

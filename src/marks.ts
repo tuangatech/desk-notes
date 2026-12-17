@@ -17,6 +17,11 @@ export const COLOR_VALUES: Record<Color, string> = {
   white: "#ffffff",
 };
 
+/** Colours that are pale on most pictures: their text gets a dark outline, the others a white one. */
+export const LIGHT_COLORS: readonly Color[] = ["yellow", "white"];
+/** The colour of the thin outline around each letter of a text, so that it reads on any picture. */
+export const haloOf = (color: Color): string => (LIGHT_COLORS.includes(color) ? "#1b1b1b" : "#ffffff");
+
 export type TextSize = "small" | "medium" | "large";
 export const TEXT_SIZES: readonly TextSize[] = ["small", "medium", "large"];
 /** The height of a line of text, in points. */
@@ -24,8 +29,32 @@ export const TEXT_POINTS: Record<TextSize, number> = { small: 16, medium: 24, la
 /** The distance between the lines of a text, as a part of its height. */
 export const LINE_SPACING = 1.25;
 
-/** The width of an arrow's line and a rectangle's edge, in points. */
-export const STROKE_POINTS = 3;
+/** How thick an arrow's line and a rectangle's edge are: a name, so that it is the same on every
+ * screen and can be kept. */
+export type LineWidth = "thin" | "medium" | "thick";
+export const LINE_WIDTHS: readonly LineWidth[] = ["thin", "medium", "thick"];
+/** The thickness of each, in points. */
+export const LINE_POINTS: Record<LineWidth, number> = { thin: 2, medium: 3, thick: 5 };
+
+export type Dash = "solid" | "dash" | "dashdot";
+export const DASHES: readonly Dash[] = ["solid", "dash", "dashdot"];
+/** Each dash style as lengths of dash and gap, in line widths; none is a solid line. */
+export const DASH_PATTERNS: Record<Dash, readonly number[]> = {
+  solid: [],
+  dash: [4, 3],
+  dashdot: [4, 2.5, 1, 2.5],
+};
+
+/** What an arrow's line or a rectangle's edge looks like. */
+export type Line = { width: LineWidth; dash: Dash };
+/** What a mark has until another is chosen. */
+export const PLAIN_LINE: Line = { width: "medium", dash: "solid" };
+
+export const isLineWidth = (value: unknown): value is LineWidth => LINE_WIDTHS.some((one) => one === value);
+export const isDash = (value: unknown): value is Dash => DASHES.some((one) => one === value);
+
+/** The thickness of a mark's line, in points. */
+export const strokeOf = (mark: { width: LineWidth }): number => LINE_POINTS[mark.width];
 /** A drag shorter than this, in points, makes no arrow and no rectangle. */
 export const SMALLEST_POINTS = 8;
 /** How far from an arrow's line a click still counts as on it, in points. */
@@ -33,9 +62,9 @@ const REACH_POINTS = 6;
 /** The size of a handle's grip, as a radius in points. */
 export const HANDLE_POINTS = 6;
 
-export type Arrow = { id: number; kind: "arrow"; color: Color; from: Point; to: Point };
+export type Arrow = Line & { id: number; kind: "arrow"; color: Color; from: Point; to: Point };
 /** `x` and `y` are the top left corner; `w` and `h` are never negative. */
-export type Box = { id: number; kind: "rect"; color: Color; x: number; y: number; w: number; h: number };
+export type Box = Line & { id: number; kind: "rect"; color: Color; x: number; y: number; w: number; h: number };
 export type Text = { id: number; kind: "text"; color: Color; x: number; y: number; text: string; size: TextSize };
 export type Mark = Arrow | Box | Text;
 
@@ -66,17 +95,31 @@ export function distanceToSegment(p: Point, a: Point, b: Point): number {
 // --- Making marks ---
 
 /** An arrow from a drag, or null for a drag too short to mean it. */
-export function arrowOf(id: number, color: Color, from: Point, to: Point, unit: number): Arrow | null {
-  return distance(from, to) < SMALLEST_POINTS * unit ? null : { id, kind: "arrow", color, from, to };
+export function arrowOf(
+  id: number,
+  color: Color,
+  from: Point,
+  to: Point,
+  unit: number,
+  line: Line = PLAIN_LINE,
+): Arrow | null {
+  return distance(from, to) < SMALLEST_POINTS * unit ? null : { id, kind: "arrow", color, ...line, from, to };
 }
 
 /** A rectangle between two opposite corners, in whichever direction they were dragged, or null
  * when both of its sides are too short to mean it. */
-export function boxOf(id: number, color: Color, a: Point, b: Point, unit: number): Box | null {
+export function boxOf(
+  id: number,
+  color: Color,
+  a: Point,
+  b: Point,
+  unit: number,
+  line: Line = PLAIN_LINE,
+): Box | null {
   const w = Math.abs(a.x - b.x);
   const h = Math.abs(a.y - b.y);
   if (Math.max(w, h) < SMALLEST_POINTS * unit) return null;
-  return { id, kind: "rect", color, x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w, h };
+  return { id, kind: "rect", color, ...line, x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w, h };
 }
 
 /** A text, or null when it has nothing but white space in it. */
@@ -102,9 +145,9 @@ export function hits(mark: Mark, p: Point, metrics: Metrics): boolean {
   const { unit } = metrics;
   switch (mark.kind) {
     case "arrow":
-      return distanceToSegment(p, mark.from, mark.to) <= (REACH_POINTS + STROKE_POINTS / 2) * unit;
+      return distanceToSegment(p, mark.from, mark.to) <= (REACH_POINTS + strokeOf(mark) / 2) * unit;
     case "rect": {
-      const slack = (STROKE_POINTS / 2) * unit;
+      const slack = (strokeOf(mark) / 2) * unit;
       return (
         p.x >= mark.x - slack && p.x <= mark.x + mark.w + slack && p.y >= mark.y - slack && p.y <= mark.y + mark.h + slack
       );
@@ -121,6 +164,33 @@ export function markAt(marks: readonly Mark[], p: Point, metrics: Metrics): Mark
   for (let i = marks.length - 1; i >= 0; i--) {
     const mark = marks[i];
     if (mark && hits(mark, p, metrics)) return mark;
+  }
+  return null;
+}
+
+/** What a pointer can take hold of: a mark, and the grip of it when the pointer is on one. */
+export type Grab = { mark: Mark; handle: Handle | null };
+
+/** Whether `p` is on a rectangle's edge, not in its middle. A rectangle too small to have a
+ * middle is all edge. */
+export function onEdge(box: Box, p: Point, unit: number): boolean {
+  const reach = (REACH_POINTS + strokeOf(box) / 2) * unit;
+  const within = (r: number): boolean =>
+    p.x >= box.x - r && p.x <= box.x + box.w + r && p.y >= box.y - r && p.y <= box.y + box.h + r;
+  return within(reach) && !within(-reach);
+}
+
+/** What is to be grabbed at `p` while a drawing tool is chosen: an arrow's line and ends, a
+ * rectangle's edge and corners, and a text's box. The middle of a rectangle is not a grip, so a
+ * rectangle can be drawn around or inside another. The mark drawn last is on top. */
+export function grabAt(marks: readonly Mark[], p: Point, metrics: Metrics): Grab | null {
+  for (let i = marks.length - 1; i >= 0; i--) {
+    const mark = marks[i];
+    if (!mark) continue;
+    const handle = handleAt(mark, p, metrics.unit);
+    if (handle) return { mark, handle };
+    const on = mark.kind === "rect" ? onEdge(mark, p, metrics.unit) : hits(mark, p, metrics);
+    if (on) return { mark, handle: null };
   }
   return null;
 }
