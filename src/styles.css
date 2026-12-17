@@ -485,6 +485,7 @@ body:has(#new-note:not([hidden])) main {
 /* Drawn on a 24-unit grid, not 16. */
 #colors svg,
 #pin svg,
+#capture svg,
 #open-settings svg {
   stroke-width: 2;
 }
@@ -1546,4 +1547,26 @@ textarea::placeholder {
   margin: 16px;
   font-size: 13px;
   color: var(--ink-soft);
+}
+
+/* A button under a message in All notes, such as the one that opens System Settings. */
+.status-action {
+  align-self: flex-start;
+  margin: 0 16px 8px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.status-action:hover {
+  background: color-mix(in srgb, var(--ink) 16%, transparent);
+}
+
+.status-action[hidden] {
+  display: none;
 }

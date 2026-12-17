@@ -12,8 +12,10 @@ import {
   focusSettings,
   listNotes,
   newNote,
+  onCaptureChosen,
   onList,
   onListChangedLocally,
+  openCaptureSettings,
   openNote,
   openReleases,
   openWeb,
@@ -21,8 +23,10 @@ import {
   restoreSize,
   type Row,
   setFocusSettings,
+  startCapture,
   wouldSetAside,
 } from "./api";
+import { captureNote } from "./capture-reply";
 import { element } from "./dom";
 import { type FocusCard, focusCard } from "./focus-card";
 import { type ApiResult, deleteProblem, problem } from "./reply";
@@ -258,6 +262,34 @@ function make(focus: boolean): void {
 add.addEventListener("click", () => showAddMenu(addMenu.hidden !== false));
 element("#add-note").addEventListener("click", () => make(false));
 element("#add-focus").addEventListener("click", () => make(true));
+// ---- Capture the screen ----
+
+const captureButton = element<HTMLButtonElement>("#capture");
+const captureSettings = element<HTMLButtonElement>("#capture-settings");
+
+captureButton.addEventListener("click", () => {
+  status.textContent = "";
+  captureSettings.hidden = true;
+  showAddMenu(false);
+  captureButton.disabled = true;
+  void startCapture()
+    .then((answer) => {
+      const note = captureNote(answer);
+      if (!note) return;
+      status.textContent = note.text;
+      captureSettings.hidden = !note.settings;
+    })
+    .catch(say)
+    .finally(() => {
+      captureButton.disabled = false;
+    });
+});
+captureSettings.addEventListener("click", () => void openCaptureSettings().catch(say));
+// Until the editor opens the picture (C3), only the size of the chosen area is told.
+void onCaptureChosen((chosen) => {
+  status.textContent = `Area chosen: ${chosen.width} × ${chosen.height} px. The editor comes next.`;
+});
+
 // A click anywhere else, or on another window, puts the menu away.
 document.addEventListener("pointerdown", (event) => {
   const target = event.target as Node;

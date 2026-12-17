@@ -926,6 +926,7 @@ name = "desk-notes"
 version = "0.0.0"
 dependencies = [
  "keyring",
+ "objc2",
  "reqwest",
  "serde",
  "serde_json",

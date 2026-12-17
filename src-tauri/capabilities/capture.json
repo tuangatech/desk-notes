@@ -1,0 +1,15 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "capture",
+  "description": "The picker window (a still picture of the screen to drag an area on) may ask Tauri and Rust to do:",
+  "windows": [
+    "capture"
+  ],
+  "permissions": [
+    "core:window:allow-show",
+    "core:window:allow-set-focus",
+    "allow-capture-frame",
+    "allow-capture-choose",
+    "allow-capture-cancel"
+  ]
+}

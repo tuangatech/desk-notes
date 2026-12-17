@@ -6,8 +6,13 @@ export default defineConfig({
   clearScreen: false,
   build: {
     rollupOptions: {
-      // One page for a note window, one for All notes and Settings.
-      input: { index: resolve(import.meta.dirname, "index.html"), notes: resolve(import.meta.dirname, "notes.html") },
+      // One page for a note window, one for All notes and Settings, one for the capture picker.
+      input: {
+        index: resolve(import.meta.dirname, "index.html"),
+        notes: resolve(import.meta.dirname, "notes.html"),
+        // The capture picker: a still picture of the screen to drag an area on.
+        capture: resolve(import.meta.dirname, "capture.html"),
+      },
     },
   },
   server: {
