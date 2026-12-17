@@ -1,9 +1,8 @@
 # TODO for the Windows Claude session
 
-## Request (Mac, 2026-12-17): `feature/capture-hints` (C4a), stacked on `feature/capture-copy-save`
+## Request (Mac, 2026-12-17): `feature/capture-hints` (C4a), on top of `main` (after #53)
 
-Merge C4 first. This branch has C4's commit under it; after a squash of C4, rebase it onto `main`
-(`git rebase --onto main 17d30d4`) or merge it as is. Web side only (no Rust, no new plugin):
+Web side only (no Rust, no new plugin):
 `src/shot-hints.ts` (new), `src/shot.ts`, `src/marks.ts` (`grabAt`, `onEdge`), `src/marks-draw.ts`
 (`drawHover`), `shot.html`, `src/shot.css`, `capture.html`, `src/capture.ts`, `src/capture.css`.
 
