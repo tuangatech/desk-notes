@@ -38,6 +38,9 @@ const MOST_SEGMENTS = 8;
 /** How often a running clock is drawn. */
 const TICK_MS = 250;
 
+/** Characters in a task until this computer's settings arrive; the same as Rust's default. */
+const DEFAULT_CHARS = 40;
+
 /** How long a reminder's row glows after it rings. */
 const GLOW_MS = 10_000;
 
@@ -54,7 +57,8 @@ export function focusView(
 ) {
   // The defaults, until Rust has said what was chosen. `limits` is changed in place: the
   // typing limit reads it.
-  const limits = { tasks: window.StickyFocus.MAX_TASKS, chars: window.StickyFocus.MAX_CHARS };
+  // Until this computer's settings arrive: the app's defaults, not the web page's.
+  const limits = { tasks: window.StickyFocus.MAX_TASKS, chars: DEFAULT_CHARS };
   let taskMs = 20 * 60 * 1000;
   const cards = element("#cards");
   const editButton = element("#edit");

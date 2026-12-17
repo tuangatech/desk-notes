@@ -438,7 +438,7 @@ W2 (header), W3 and W11 (pin and colour become per note, and the colour is share
 ### 14.2 Tasks
 
 - Each line with something left after its indentation, bullet or number, and checkbox is one task, shown as one card without them. A line holding only a marker, such as the empty `[ ] ` that Enter adds, is not a task.
-- A Focus holds at most **3 tasks** of at most **30 characters** each (both can be changed, 14.5). Indentation, bullets, numbers and checkboxes do not count towards the 30; spaces at the end of a line do. An accented Vietnamese letter or a simple emoji counts as 1 (an emoji built from several, such as a family, counts as more). Done tasks count towards the 3.
+- A Focus holds at most **3 tasks** of at most **40 characters** each (both can be changed, 14.5: 4 or 5 tasks, 30 or 50 characters). Indentation, bullets, numbers and checkboxes do not count towards the 40; spaces at the end of a line do. An accented Vietnamese letter or a simple emoji counts as 1 (an emoji built from several, such as a family, counts as more). Done tasks count towards the 3.
 - Typing stops at a limit, and a longer paste is cut there. Text already over a limit (typed on a computer with higher limits) is shown in full and never cut: it can be shortened or ticked, but a long line cannot grow and no task can be added. Undo is not blocked.
 - A task that is **done** has a ticked box at the start of its line, after its bullet or number if it has one (`[x] Stretch`).
 - A task that starts with a time, `[14:30] Call Sam`, is a **reminder** (14.9). Its time counts towards the characters of the task, as the rest of the text does.
@@ -488,7 +488,7 @@ In **Settings**, under **Focus**. Kept on each computer, the same for every Focu
 | Setting | Choices | Default |
 |---|---|---|
 | Task time | 10, 15, 20 or 30 minutes | 20 |
-| Characters in a task | 20, 30 or 40 | 30 |
+| Characters in a task | 30, 40 or 50 | 40 |
 | Tasks in a Focus | 3, 4 or 5 | 3 |
 
 ### 14.6 Andy, the iPhone and other computers
@@ -496,7 +496,7 @@ In **Settings**, under **Focus**. Kept on each computer, the same for every Focu
 - Andy stores the kind of each note, so every computer shows a Focus as a Focus. It takes the kind when the note is made and never changes it ([Andy spec 13.8](03-andy-spec.md#138-focus-notes-v14); built).
 - The tasks are the note's text, so they sync like any note, and so does **done**.
 - Clocks and the settings of 14.5 are kept on each computer only.
-- The iPhone page labels a Focus, stops at 30 characters and 3 tasks (fixed there), and shows plain text. A tap on `[x]` unticks a done task. An open task has no box to tap. It has no clock and cannot make a Focus.
+- The iPhone page labels a Focus, stops at 30 characters and 3 tasks (fixed there, whatever the desktop settings are; a longer task typed on a computer is shown whole and is not cut), and shows plain text. A tap on `[x]` unticks a done task. An open task has no box to tap. It has no clock and cannot make a Focus.
 
 ### 14.7 Tray menu
 
@@ -510,7 +510,8 @@ In **Settings**, under **Focus**. Kept on each computer, the same for every Focu
 
 - [ ] **New focus** makes a Focus, which is a Focus on the other computer too.
 - [ ] A Focus has the dotted paper in both views and in **All notes**, in each of the seven colours, with text that is easy to read.
-- [ ] Typing and pasting stop at 30 characters and 3 tasks, with Vietnamese Telex too; longer text from elsewhere is not cut.
+- [ ] Typing and pasting stop at 40 characters and 3 tasks (the defaults), with Vietnamese Telex too; longer text from elsewhere is not cut.
+- [ ] **Characters in a task** offers 30, 40 and 50 and starts at 40; a copy that had 20 saved starts at 40 again.
 - [ ] Each line is one card; bullets and numbers are not shown on it.
 - [ ] Play, pause by clicking the clock, and go on: the time left is right.
 - [ ] Starting a second task, also in another Focus, stops the first, which keeps its time.

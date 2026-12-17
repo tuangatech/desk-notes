@@ -55,14 +55,14 @@ pub struct FocusSettings {
 
 /// What Settings offers; `notes.html` has the same (tests/focus.test.ts checks).
 const MINUTES: [u8; 4] = [10, 15, 20, 30];
-const CHARS: [u8; 3] = [20, 30, 40];
+const CHARS: [u8; 3] = [30, 40, 50];
 const TASKS: [u8; 3] = [3, 4, 5];
 
 impl Default for FocusSettings {
     fn default() -> Self {
         FocusSettings {
             minutes: 20,
-            chars: 30,
+            chars: 40,
             tasks: 3,
         }
     }
@@ -498,7 +498,7 @@ mod tests {
         assert_eq!(old.focus, FocusSettings::default());
         let chosen = FocusSettings {
             minutes: 10,
-            chars: 40,
+            chars: 50,
             tasks: 5,
         };
         let settings = Settings {
@@ -506,7 +506,7 @@ mod tests {
             ..Settings::default()
         };
         assert_eq!(parse(&to_json(&settings)).unwrap().focus, chosen);
-        let bad = r#"{"schema":2,"notes":{},"focus":{"minutes":0,"chars":"40","tasks":5}}"#;
+        let bad = r#"{"schema":2,"notes":{},"focus":{"minutes":0,"chars":"50","tasks":5}}"#;
         assert_eq!(
             parse(bad).unwrap().focus,
             FocusSettings {
