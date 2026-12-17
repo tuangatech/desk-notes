@@ -266,39 +266,45 @@ pub struct Chosen {
     pub height: u32,
 }
 
-/// Puts the window over the whole screen it photographed, and above everything else.
+/// Puts the window over the whole screen it photographed, and above everything else. The size
+/// goes first: on macOS a change of size keeps the window's bottom edge, so a size set after
+/// the place would move the window up and off the screen.
 fn cover(window: &WebviewWindow, screen: (i32, i32, u32, u32)) {
     if cfg!(target_os = "macos") {
+        let _ = window.set_size(LogicalSize::new(f64::from(screen.2), f64::from(screen.3)));
         let _ = window.set_position(LogicalPosition::new(
             f64::from(screen.0),
             f64::from(screen.1),
         ));
-        let _ = window.set_size(LogicalSize::new(f64::from(screen.2), f64::from(screen.3)));
         above_menu_bar(window);
     } else {
-        let _ = window.set_position(PhysicalPosition::new(screen.0, screen.1));
         let _ = window.set_size(PhysicalSize::new(screen.2, screen.3));
+        let _ = window.set_position(PhysicalPosition::new(screen.0, screen.1));
     }
 }
 
 /// A plain always-on-top window stays under the menu bar and the Dock. One level above the menu
-/// bar's (24) covers them, so the whole screen can be chosen from.
+/// bar's (24) covers them, so the whole screen can be chosen from. AppKit may be called from
+/// the main thread only (it stops the app otherwise), and a command runs on another one.
 #[cfg(target_os = "macos")]
 fn above_menu_bar(window: &WebviewWindow) {
     use objc2::msg_send;
     use objc2::runtime::AnyObject;
-    let Ok(pointer) = window.ns_window() else {
-        return;
-    };
-    let ns_window: *mut AnyObject = pointer.cast();
-    if ns_window.is_null() {
-        return;
-    }
-    // SAFETY: `ns_window` is this window's own NSWindow, alive as long as `window` is, and
-    // `setLevel:` takes an NSInteger.
-    unsafe {
-        let _: () = msg_send![ns_window, setLevel: 25_isize];
-    }
+    let own = window.clone();
+    let _ = window.run_on_main_thread(move || {
+        let Ok(pointer) = own.ns_window() else {
+            return;
+        };
+        let ns_window: *mut AnyObject = pointer.cast();
+        if ns_window.is_null() {
+            return;
+        }
+        // SAFETY: `ns_window` is this window's own NSWindow, alive as long as `own` is, this
+        // runs on the main thread, and `setLevel:` takes an NSInteger.
+        unsafe {
+            let _: () = msg_send![ns_window, setLevel: 25_isize];
+        }
+    });
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -317,9 +323,16 @@ fn open_picker(app: &AppHandle, screen: (i32, i32, u32, u32)) -> Result<(), Stri
         .shadow(false)
         .visible(false)
         .accept_first_mouse(true)
-        .visible_on_all_workspaces(true)
-        .build()
-        .map_err(|error| error.to_string())?;
+        .visible_on_all_workspaces(true);
+    // On a Mac the frame is right from the start; `cover` then makes sure of it.
+    let window = if cfg!(target_os = "macos") {
+        window
+            .position(f64::from(screen.0), f64::from(screen.1))
+            .inner_size(f64::from(screen.2), f64::from(screen.3))
+    } else {
+        window
+    };
+    let window = window.build().map_err(|error| error.to_string())?;
     cover(&window, screen);
     // A page that never shows itself must not leave the screen stuck.
     let app = app.clone();
