@@ -1,13 +1,20 @@
 //! The editor window of a captured picture (technical design 17.3 and 17.4). The picture is
 //! the area the user chose, kept in `Shots` under a number; the window `shot-<n>` asks
 //! for it by its own label, so a page never names a picture. The marks are drawn by the page and
-//! stay in the page until Copy or Save (C4).
+//! stay in the page until Copy or Save: then the page draws the picture with its marks and sends
+//! it here, to the clipboard or to a file the user chose. Nothing is kept or logged.
 
-use tauri::ipc::Response;
+use std::path::Path;
+
+use serde::Serialize;
+use tauri::image::Image;
+use tauri::ipc::{InvokeBody, Request, Response};
 use tauri::{
     AppHandle, LogicalPosition, LogicalSize, Manager, PhysicalPosition, State, WebviewUrl,
     WebviewWindowBuilder, Window, WindowEvent,
 };
+use tauri_plugin_clipboard_manager::ClipboardExt;
+use tauri_plugin_dialog::DialogExt;
 
 use crate::capture::Shots;
 
@@ -147,6 +154,130 @@ pub async fn shot_image(window: Window, shots: State<'_, Shots>) -> Result<Respo
         .ok_or_else(|| "the picture is gone".into())
 }
 
+/// The most a page may send: a picture of 16384 x 16384 pixels is already a gigabyte.
+const LARGEST_BODY: usize = 1 << 30;
+
+/// The bytes of a call, which a page sends as they are (not as JSON).
+fn raw_body<'a>(window: &Window, request: &'a Request<'_>) -> Result<&'a [u8], String> {
+    id_of(window.label()).ok_or("this window has no picture")?;
+    match request.body() {
+        InvokeBody::Raw(bytes) if bytes.len() <= LARGEST_BODY => Ok(bytes),
+        _ => Err("the picture did not come as bytes".into()),
+    }
+}
+
+/// Reads a picture sent as `frame_bytes` writes it: width, height, then the pixels.
+pub fn parse_frame(bytes: &[u8]) -> Result<(u32, u32, &[u8]), String> {
+    let header: [u8; 8] = bytes
+        .get(..8)
+        .and_then(|head| head.try_into().ok())
+        .ok_or("the picture is too short")?;
+    let width = u32::from_le_bytes([header[0], header[1], header[2], header[3]]);
+    let height = u32::from_le_bytes([header[4], header[5], header[6], header[7]]);
+    let pixels = &bytes[8..];
+    // Two sides of up to 2^32 and four bytes each do not fit 64 bits: a bad header must not panic.
+    let wanted = u64::from(width)
+        .checked_mul(u64::from(height))
+        .and_then(|area| area.checked_mul(4));
+    if width == 0 || height == 0 || wanted != Some(pixels.len() as u64) {
+        return Err("the picture's size does not fit its pixels".into());
+    }
+    Ok((width, height, pixels))
+}
+
+/// The picture with its marks goes to the clipboard, as an image. The page sends it as
+/// `frame_bytes` writes it: no PNG is made and read again.
+#[tauri::command]
+pub async fn shot_copy(app: AppHandle, window: Window, request: Request<'_>) -> Result<(), String> {
+    let (width, height, pixels) = parse_frame(raw_body(&window, &request)?)?;
+    app.clipboard()
+        .write_image(&Image::new(pixels, width, height))
+        .map_err(|error| error.to_string())
+}
+
+/// What came of Save…
+#[derive(Debug, Serialize, PartialEq, Eq)]
+#[serde(tag = "status", rename_all = "lowercase")]
+pub enum Saved {
+    /// Written; the file's name, never its folder.
+    Saved { name: String },
+    /// The user closed the dialog.
+    Cancelled,
+}
+
+/// A name the page proposed, made safe to show a Save dialog: no folder parts, no odd characters,
+/// not too long, and ending in `.png`.
+pub fn safe_name(proposed: &str) -> String {
+    let kept: String = proposed
+        .chars()
+        .filter(|c| c.is_alphanumeric() || matches!(c, ' ' | '.' | '-' | '_'))
+        .take(80)
+        .collect();
+    let stem = kept
+        .trim()
+        .trim_end_matches(".png")
+        .trim_matches('.')
+        .trim();
+    if stem.is_empty() {
+        "DeskNotes.png".to_string()
+    } else {
+        format!("{stem}.png")
+    }
+}
+
+/// The start of every PNG file.
+const PNG_SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
+
+/// The picture with its marks, as a PNG the page made, goes to a file the user chooses in a Save
+/// dialog that starts in Pictures. The name to start with is in the `x-file-name` header.
+#[tauri::command]
+pub async fn shot_save(
+    app: AppHandle,
+    window: Window,
+    request: Request<'_>,
+) -> Result<Saved, String> {
+    let png = raw_body(&window, &request)?.to_vec();
+    if !png.starts_with(PNG_SIGNATURE) {
+        return Err("the picture is not a PNG".into());
+    }
+    let proposed = request
+        .headers()
+        .get("x-file-name")
+        .and_then(|value| value.to_str().ok())
+        .map(safe_name)
+        .unwrap_or_else(|| safe_name(""));
+    // A dialog waits for the user, so it is not left to a thread that other work needs; and
+    // macOS gives its dialog to the main thread by itself.
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut dialog = app
+            .dialog()
+            .file()
+            .set_title("Save picture")
+            .set_file_name(proposed)
+            .add_filter("PNG picture", &["png"])
+            .set_parent(&window);
+        if let Ok(pictures) = app.path().picture_dir() {
+            dialog = dialog.set_directory(pictures);
+        }
+        let Some(chosen) = dialog.blocking_save_file() else {
+            return Ok(Saved::Cancelled);
+        };
+        let path = chosen.into_path().map_err(|error| error.to_string())?;
+        std::fs::write(&path, &png).map_err(|error| error.to_string())?;
+        Ok(Saved::Saved {
+            name: file_name(&path),
+        })
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+fn file_name(path: &Path) -> String {
+    path.file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default()
+}
+
 /// Called for every window event: a closed editor drops its picture.
 pub fn handle_event(window: &Window, event: &WindowEvent) {
     if matches!(event, WindowEvent::Destroyed)
@@ -166,6 +297,44 @@ mod tests {
             scale,
             area,
         }
+    }
+
+    #[test]
+    fn a_picture_comes_with_its_size_and_exactly_its_pixels() {
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(&2u32.to_le_bytes());
+        bytes.extend_from_slice(&1u32.to_le_bytes());
+        bytes.extend_from_slice(&[1, 2, 3, 4, 5, 6, 7, 8]);
+        let (width, height, pixels) = parse_frame(&bytes).unwrap();
+        assert_eq!((width, height, pixels), (2, 1, &bytes[8..]));
+        // One byte short, one too many, no pixels, no header, and a size of nothing.
+        assert!(parse_frame(&bytes[..bytes.len() - 1]).is_err());
+        bytes.push(0);
+        assert!(parse_frame(&bytes).is_err());
+        assert!(parse_frame(&bytes[..8]).is_err());
+        assert!(parse_frame(&bytes[..5]).is_err());
+        assert!(parse_frame(&[0, 0, 0, 0, 0, 0, 0, 0]).is_err());
+        // A size that overflows a 32-bit count still does not fit.
+        let mut huge = vec![0xff; 8];
+        huge.extend_from_slice(&[0; 16]);
+        assert!(parse_frame(&huge).is_err());
+    }
+
+    #[test]
+    fn a_proposed_name_is_made_safe_and_ends_in_png() {
+        assert_eq!(
+            safe_name("DeskNotes 2026-12-17 14.30.png"),
+            "DeskNotes 2026-12-17 14.30.png"
+        );
+        assert_eq!(
+            safe_name("DeskNotes 2026-12-17 14.30"),
+            "DeskNotes 2026-12-17 14.30.png"
+        );
+        assert_eq!(safe_name("../../etc/passwd"), "etcpasswd.png");
+        assert_eq!(safe_name("a\\b/c:d*e?.png"), "abcde.png");
+        assert_eq!(safe_name(""), "DeskNotes.png");
+        assert_eq!(safe_name("...png"), "DeskNotes.png");
+        assert_eq!(safe_name(&"x".repeat(200)).len(), 80 + ".png".len());
     }
 
     #[test]

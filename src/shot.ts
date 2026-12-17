@@ -3,7 +3,7 @@
 
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
-import { shotImage } from "./api";
+import { shotCopy, shotImage, shotSave } from "./api";
 import { element } from "./dom";
 import {
   COLORS,
@@ -26,6 +26,7 @@ import {
   COLOR_VALUES,
 } from "./marks";
 import { FONT_FAMILY, drawMarks, drawSelection, metricsOf } from "./marks-draw";
+import { needsAsking, packFrame, saveName } from "./shot-file";
 
 type Tool = "select" | "arrow" | "rect" | "text";
 
@@ -62,6 +63,15 @@ let drag: Drag | null = null;
 /** The mark being dragged out, not in the list yet. */
 let draft: Mark | null = null;
 let typing: Typing | null = null;
+/** The marks as they were when the picture was last copied or saved (`marks.version`). */
+let cleanVersion = 0;
+/** Closing is being asked about. */
+let asking = false;
+/** A copy or a save is going on. */
+let working = false;
+/** What the title says when it has nothing else to say. */
+let sizeText = "Picture";
+let flashTimer: number | undefined;
 
 // --- Drawing ---
 
@@ -189,6 +199,102 @@ function stepForward(): void {
 undoButton.addEventListener("click", stepBack);
 redoButton.addEventListener("click", stepForward);
 element("#close").addEventListener("click", () => void getCurrentWindow().close());
+
+// --- Copy, Save and Close ---
+
+/** Says something in the title for a moment, then goes back to the picture's size. */
+function say(text: string): void {
+  title.textContent = text;
+  window.clearTimeout(flashTimer);
+  flashTimer = window.setTimeout(() => {
+    title.textContent = sizeText;
+  }, 2500);
+}
+
+/** The picture with its marks, at the picture's real size and without the selection's grips. */
+function finished(): HTMLCanvasElement | null {
+  if (!picture) return null;
+  const out = document.createElement("canvas");
+  out.width = picture.width;
+  out.height = picture.height;
+  const outCtx = out.getContext("2d");
+  if (!outCtx) return null;
+  outCtx.drawImage(picture, 0, 0);
+  drawMarks(outCtx, marks.all, unit);
+  return out;
+}
+
+async function copy(): Promise<void> {
+  finishTyping();
+  const done = finished();
+  if (!done || working) return;
+  working = true;
+  const version = marks.version;
+  try {
+    const pixels = done.getContext("2d")!.getImageData(0, 0, done.width, done.height).data;
+    await shotCopy(packFrame(done.width, done.height, pixels));
+    cleanVersion = version;
+    say("Copied");
+  } catch {
+    say("Couldn't copy");
+  } finally {
+    working = false;
+  }
+}
+
+async function save(): Promise<void> {
+  finishTyping();
+  const done = finished();
+  if (!done || working) return;
+  working = true;
+  const version = marks.version;
+  try {
+    const blob = await new Promise<Blob | null>((resolve) => done.toBlob(resolve, "image/png"));
+    if (!blob) throw new Error("no PNG");
+    const result = await shotSave(await blob.arrayBuffer(), saveName(new Date()));
+    if (result.status === "saved") {
+      cleanVersion = version;
+      say(`Saved ${result.name}`);
+    }
+  } catch {
+    say("Couldn't save");
+  } finally {
+    working = false;
+  }
+}
+
+function askAboutClosing(): void {
+  asking = true;
+  document.body.classList.add("asking");
+  element("#ask").hidden = false;
+  // The safe answer has the focus, so that a stray Enter loses nothing.
+  element("#keep").focus();
+}
+
+function keepEditing(): void {
+  asking = false;
+  document.body.classList.remove("asking");
+  element("#ask").hidden = true;
+}
+
+let discarding = false;
+element("#keep").addEventListener("click", keepEditing);
+element("#discard").addEventListener("click", () => {
+  discarding = true;
+  void getCurrentWindow().close();
+});
+element("#copy").addEventListener("click", () => void copy());
+element("#save").addEventListener("click", () => void save());
+
+// Every way of closing ends here: the button, Cmd/Ctrl+W, Alt+F4. Marks that were not copied or
+// saved are asked about first.
+void getCurrentWindow().onCloseRequested((event) => {
+  finishTyping();
+  if (!discarding && needsAsking(marks.all.length, marks.version, cleanVersion)) {
+    event.preventDefault();
+    askAboutClosing();
+  }
+});
 
 // --- Typing a text ---
 
@@ -368,6 +474,10 @@ canvas.addEventListener("pointercancel", () => {
 // --- The keyboard ---
 
 document.addEventListener("keydown", (event) => {
+  if (asking) {
+    if (event.key === "Escape") keepEditing();
+    return;
+  }
   if (typing) {
     // While a text is typed the keys are the box's, except Esc, which ends it.
     if (event.key === "Escape") {
@@ -378,7 +488,16 @@ document.addEventListener("keydown", (event) => {
   }
   const command = event.metaKey || event.ctrlKey;
   const key = event.key.toLowerCase();
-  if (command && key === "z") {
+  if (command && key === "c" && selected === null) {
+    event.preventDefault();
+    void copy();
+  } else if (command && key === "s") {
+    event.preventDefault();
+    void save();
+  } else if (command && key === "w") {
+    event.preventDefault();
+    void getCurrentWindow().close();
+  } else if (command && key === "z") {
     event.preventDefault();
     if (event.shiftKey) stepForward();
     else stepBack();
@@ -421,7 +540,8 @@ async function open(): Promise<void> {
   picture = drawn(await shotImage());
   canvas.width = picture.width;
   canvas.height = picture.height;
-  title.textContent = `Picture ${picture.width} × ${picture.height} px`;
+  sizeText = `${picture.width} × ${picture.height} px`;
+  title.textContent = sizeText;
   showChoices();
   fit();
   render();

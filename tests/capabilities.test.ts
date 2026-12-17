@@ -86,7 +86,7 @@ describe("which window may call which command", () => {
   });
 
   it("gives an editor window its picture and no other command of the app", () => {
-    expect(forWindow("shot-*")).toEqual(["shot_image"]);
+    expect(forWindow("shot-*").sort()).toEqual(["shot_copy", "shot_image", "shot_save"]);
     expect(forWindow("notes")).not.toContain("shot_image");
     expect(forWindow("note-*")).not.toContain("shot_image");
     expect(forWindow("capture")).not.toContain("shot_image");

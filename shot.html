@@ -10,6 +10,8 @@
     <header data-tauri-drag-region>
       <span id="title" class="title">Picture</span>
       <div class="buttons">
+        <button id="copy" type="button" class="word" title="Copy the picture (Ctrl/Cmd+C)">Copy</button>
+        <button id="save" type="button" class="word" title="Save as a PNG (Ctrl/Cmd+S)">Save…</button>
         <button id="undo" type="button" title="Undo (Ctrl/Cmd+Z)" aria-label="Undo" disabled>
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5L3 6.5l3 3M3.5 6.5H10a3 3 0 0 1 0 6H7" /></svg>
         </button>
@@ -54,6 +56,16 @@
       <canvas id="picture"></canvas>
       <!-- A text being typed; its words are only ever this box's value, never HTML. -->
       <textarea id="typing" hidden spellcheck="false" aria-label="Text"></textarea>
+      <!-- Closing with marks that were not copied or saved. Inside the page: macOS shows no confirm(). -->
+      <div id="ask" role="alertdialog" aria-labelledby="ask-text" hidden>
+        <div class="card">
+          <p id="ask-text">Close this picture and lose its marks?</p>
+          <div class="answers">
+            <button id="discard" type="button" class="word">Discard</button>
+            <button id="keep" type="button" class="word">Keep editing</button>
+          </div>
+        </div>
+      </div>
     </main>
     <script type="module" src="/src/shot.ts"></script>
   </body>
