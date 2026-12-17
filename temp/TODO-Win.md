@@ -1,5 +1,24 @@
 # TODO for the Windows Claude session
 
+## Request (Mac, 2026-12-17): review and open the PR for `docs/screen-capture`
+
+Docs only, no CI. New: functional spec section 15 and technical design section 17, **Screen capture**: a
+camera button in All notes, a frozen picture of the screen to drag an area on, then an image editor with
+an arrow, a rectangle and text, and Copy or Save as PNG. Never uploaded. Designed, nothing built.
+
+- **Please read 17.2 and 17.4 for the Windows side.** I have only tried the Mac. On Windows `xcap` uses
+  DXGI (the `wgc` feature is the other way); its area is in physical pixels there, in points on a Mac,
+  so check that the plan in 17.4 (the picker sends fractions of the picture, Rust turns them into
+  pixels) holds, and that DXGI, scaling at 150 % and a screen left of the main one are not a problem.
+  Anything you know against the plan, say.
+- **Mac spike (17.1):** on a Mac without Screen Recording permission, `xcap` captures **without error**
+  and returns a one-colour picture; `CGPreflightScreenCaptureAccess` says `false`. So the app has to
+  ask first. **With the permission** (17.1a, in a debug build of the app, same day) it captures the real
+  screens, about 2 s for the Retina screen and 0.7 s for a 1080p one in a debug build; macOS then
+  quits and reopens the app by itself, and only the new process sees the permission.
+- The owner's choices are in the first lines of section 15; what I chose myself is in 15.7, to confirm.
+- Open the PR ("Design screen capture and its image editor"), no AI text.
+
 ## Request (Mac, 2026-12-16): review and open the PR for `fix/restore-size-by-double-click` (`464747e`)
 
 **Problem.** On a Mac, dragging a note to the top edge of the screen makes the system fill the screen
