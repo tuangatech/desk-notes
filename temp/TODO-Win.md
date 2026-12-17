@@ -1,5 +1,22 @@
 # TODO for the Windows Claude session
 
+## Request (Mac, 2026-12-17, last of all): `feature/capture-editor` (C3), after `feature/capture-picker`
+
+Stacked: docs, then `feature/capture-rust`, then `feature/capture-picker`, then this one. The editor window
+(`shot-<n>`) opens on the chosen area: Arrow, Rectangle, Text, Select (move, resize, delete), six colours,
+three text sizes, undo and redo. **Copy, Save and the "Discard?" question are C4**; Close only closes.
+Marks model: `src/marks.ts` (25 tests); drawing: `src/marks-draw.ts`; page: `src/shot.ts`; Rust:
+`src-tauri/src/shot.rs` (6 tests). The picture goes to the page as raw pixels.
+
+- **Checked on the Mac:** clippy, `cargo test` (138), `npm test` (320), build; by hand the capture, the
+  window in front and dragged, arrow, rectangle, text, colours. **Not tried:** Select's move and resize,
+  the 1080p screen, Windows.
+- **Please read design 17.4, "What C3 taught"**: on a Mac a window made after the picker was destroyed
+  was dead; `capture_choose` makes the editor first. Check that this order is also right on Windows.
+- **Please check on Windows:** CI; the editor's size at 150 % (`shot::frame` counts a Windows screen in
+  physical pixels and the window in logical ones); a screen left of the main one; the picker and the
+  editor with the taskbar. Open the PR ("Capture, the image editor"), no AI text.
+
 ## Request (Mac, 2026-12-17, last): `feature/capture-picker` (C2), after `feature/capture-rust`
 
 Stacked: merge `docs/screen-capture`, then `feature/capture-rust`, then this one (its diff then holds the

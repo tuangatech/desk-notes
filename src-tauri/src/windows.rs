@@ -687,6 +687,7 @@ pub fn handle_event(window: &Window, event: &WindowEvent) {
     let app = window.app_handle();
     crate::restore::handle_event(window, event);
     crate::capture::handle_event(window, event);
+    crate::shot::handle_event(window, event);
     match event {
         WindowEvent::CloseRequested { api, .. } => {
             if window.label() == NOTES {

@@ -46,7 +46,7 @@ describe("which window may call which command", () => {
   it("puts each window label in one capability file", () => {
     const labels = capabilities.flatMap((c) => c.windows);
     expect(new Set(labels).size).toBe(labels.length);
-    expect(labels.sort()).toEqual(["capture", "main", "note-*", "notes"]);
+    expect(labels.sort()).toEqual(["capture", "main", "note-*", "notes", "shot-*"]);
   });
 
   it("keeps the All notes commands out of the note windows", () => {
@@ -81,6 +81,14 @@ describe("which window may call which command", () => {
     for (const command of ["capture_frame", "capture_choose", "capture_cancel"]) {
       expect(forWindow("notes"), command).not.toContain(command);
       expect(forWindow("note-*"), command).not.toContain(command);
+      expect(forWindow("shot-*"), command).not.toContain(command);
     }
+  });
+
+  it("gives an editor window its picture and no other command of the app", () => {
+    expect(forWindow("shot-*")).toEqual(["shot_image"]);
+    expect(forWindow("notes")).not.toContain("shot_image");
+    expect(forWindow("note-*")).not.toContain("shot_image");
+    expect(forWindow("capture")).not.toContain("shot_image");
   });
 });

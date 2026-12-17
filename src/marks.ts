@@ -1,0 +1,302 @@
+// The marks of the picture editor: arrows, rectangles and text, and what can be done to them.
+// No DOM and no Tauri (technical design 17.5). Everything is in pixels of the picture; how big a
+// mark looks is `unit` (picture pixels for each point of the screen, 2 on a Retina screen), so a
+// mark has the same look on every screen and in the saved picture.
+
+export type Point = { x: number; y: number };
+
+export type Color = "red" | "yellow" | "green" | "blue" | "black" | "white";
+export const COLORS: readonly Color[] = ["red", "yellow", "green", "blue", "black", "white"];
+/** What each colour looks like. */
+export const COLOR_VALUES: Record<Color, string> = {
+  red: "#e5322d",
+  yellow: "#f5c400",
+  green: "#1fa24a",
+  blue: "#1f6fe5",
+  black: "#111111",
+  white: "#ffffff",
+};
+
+export type TextSize = "small" | "medium" | "large";
+export const TEXT_SIZES: readonly TextSize[] = ["small", "medium", "large"];
+/** The height of a line of text, in points. */
+export const TEXT_POINTS: Record<TextSize, number> = { small: 16, medium: 24, large: 36 };
+/** The distance between the lines of a text, as a part of its height. */
+export const LINE_SPACING = 1.25;
+
+/** The width of an arrow's line and a rectangle's edge, in points. */
+export const STROKE_POINTS = 3;
+/** A drag shorter than this, in points, makes no arrow and no rectangle. */
+export const SMALLEST_POINTS = 8;
+/** How far from an arrow's line a click still counts as on it, in points. */
+const REACH_POINTS = 6;
+/** The size of a handle's grip, as a radius in points. */
+export const HANDLE_POINTS = 6;
+
+export type Arrow = { id: number; kind: "arrow"; color: Color; from: Point; to: Point };
+/** `x` and `y` are the top left corner; `w` and `h` are never negative. */
+export type Box = { id: number; kind: "rect"; color: Color; x: number; y: number; w: number; h: number };
+export type Text = { id: number; kind: "text"; color: Color; x: number; y: number; text: string; size: TextSize };
+export type Mark = Arrow | Box | Text;
+
+/** What a mark's size depends on: how big a point is, and how wide a line of text is. */
+export type Metrics = {
+  unit: number;
+  /** The width in pixels of one line of text at a height in pixels (the canvas knows). */
+  measure: (line: string, height: number) => number;
+};
+
+/** The parts of a mark that can be dragged to resize it. */
+export type Handle = "from" | "to" | "nw" | "ne" | "sw" | "se";
+
+export function distance(a: Point, b: Point): number {
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+/** How far `p` is from the segment between `a` and `b`. */
+export function distanceToSegment(p: Point, a: Point, b: Point): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const squared = dx * dx + dy * dy;
+  if (squared === 0) return distance(p, a);
+  const along = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / squared));
+  return distance(p, { x: a.x + along * dx, y: a.y + along * dy });
+}
+
+// --- Making marks ---
+
+/** An arrow from a drag, or null for a drag too short to mean it. */
+export function arrowOf(id: number, color: Color, from: Point, to: Point, unit: number): Arrow | null {
+  return distance(from, to) < SMALLEST_POINTS * unit ? null : { id, kind: "arrow", color, from, to };
+}
+
+/** A rectangle between two opposite corners, in whichever direction they were dragged, or null
+ * when both of its sides are too short to mean it. */
+export function boxOf(id: number, color: Color, a: Point, b: Point, unit: number): Box | null {
+  const w = Math.abs(a.x - b.x);
+  const h = Math.abs(a.y - b.y);
+  if (Math.max(w, h) < SMALLEST_POINTS * unit) return null;
+  return { id, kind: "rect", color, x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w, h };
+}
+
+/** A text, or null when it has nothing but white space in it. */
+export function textOf(id: number, color: Color, at: Point, text: string, size: TextSize): Text | null {
+  return text.trim() === "" ? null : { id, kind: "text", color, x: at.x, y: at.y, text, size };
+}
+
+// --- Where a mark is ---
+
+/** The height of a line of this text, in pixels of the picture. */
+export const textHeight = (size: TextSize, unit: number): number => TEXT_POINTS[size] * unit;
+
+/** The box that holds a text. */
+export function textBounds(mark: Text, metrics: Metrics): { x: number; y: number; w: number; h: number } {
+  const height = textHeight(mark.size, metrics.unit);
+  const lines = mark.text.split("\n");
+  const w = Math.max(...lines.map((line) => metrics.measure(line, height)), height / 2);
+  return { x: mark.x, y: mark.y, w, h: lines.length * height * LINE_SPACING };
+}
+
+/** Whether a click at `p` is on the mark. A rectangle counts all over, not only on its edge. */
+export function hits(mark: Mark, p: Point, metrics: Metrics): boolean {
+  const { unit } = metrics;
+  switch (mark.kind) {
+    case "arrow":
+      return distanceToSegment(p, mark.from, mark.to) <= (REACH_POINTS + STROKE_POINTS / 2) * unit;
+    case "rect": {
+      const slack = (STROKE_POINTS / 2) * unit;
+      return (
+        p.x >= mark.x - slack && p.x <= mark.x + mark.w + slack && p.y >= mark.y - slack && p.y <= mark.y + mark.h + slack
+      );
+    }
+    case "text": {
+      const box = textBounds(mark, metrics);
+      return p.x >= box.x && p.x <= box.x + box.w && p.y >= box.y && p.y <= box.y + box.h;
+    }
+  }
+}
+
+/** The mark under `p`; the one drawn last is on top. */
+export function markAt(marks: readonly Mark[], p: Point, metrics: Metrics): Mark | null {
+  for (let i = marks.length - 1; i >= 0; i--) {
+    const mark = marks[i];
+    if (mark && hits(mark, p, metrics)) return mark;
+  }
+  return null;
+}
+
+/** The grips of a mark: an arrow's two ends, a rectangle's four corners. A text has none. */
+export function handlesOf(mark: Mark): { handle: Handle; at: Point }[] {
+  switch (mark.kind) {
+    case "arrow":
+      return [
+        { handle: "from", at: mark.from },
+        { handle: "to", at: mark.to },
+      ];
+    case "rect":
+      return [
+        { handle: "nw", at: { x: mark.x, y: mark.y } },
+        { handle: "ne", at: { x: mark.x + mark.w, y: mark.y } },
+        { handle: "sw", at: { x: mark.x, y: mark.y + mark.h } },
+        { handle: "se", at: { x: mark.x + mark.w, y: mark.y + mark.h } },
+      ];
+    case "text":
+      return [];
+  }
+}
+
+/** The grip at `p`, if any. */
+export function handleAt(mark: Mark, p: Point, unit: number): Handle | null {
+  for (const { handle, at } of handlesOf(mark)) {
+    if (distance(p, at) <= HANDLE_POINTS * unit * 1.5) return handle;
+  }
+  return null;
+}
+
+// --- Changing a mark (each returns a new one) ---
+
+export function moved(mark: Mark, dx: number, dy: number): Mark {
+  switch (mark.kind) {
+    case "arrow":
+      return {
+        ...mark,
+        from: { x: mark.from.x + dx, y: mark.from.y + dy },
+        to: { x: mark.to.x + dx, y: mark.to.y + dy },
+      };
+    case "rect":
+    case "text":
+      return { ...mark, x: mark.x + dx, y: mark.y + dy };
+  }
+}
+
+/** The mark as it was when the grip was taken (`base`), with that grip now at `p`. For a
+ * rectangle the opposite corner stays where it was, and dragging past it flips the rectangle. */
+export function resized(base: Mark, handle: Handle, p: Point): Mark {
+  if (base.kind === "arrow") {
+    return handle === "from" ? { ...base, from: p } : handle === "to" ? { ...base, to: p } : base;
+  }
+  if (base.kind === "rect") {
+    const right = base.x + base.w;
+    const bottom = base.y + base.h;
+    const anchor: Point = {
+      x: handle === "nw" || handle === "sw" ? right : base.x,
+      y: handle === "nw" || handle === "ne" ? bottom : base.y,
+    };
+    return {
+      ...base,
+      x: Math.min(anchor.x, p.x),
+      y: Math.min(anchor.y, p.y),
+      w: Math.abs(anchor.x - p.x),
+      h: Math.abs(anchor.y - p.y),
+    };
+  }
+  return base;
+}
+
+// --- The list, with undo and redo ---
+
+/** The marks of one picture. Every change is one step of undo; the lists are never changed in
+ * place, so a step is just the list as it was. */
+export class Marks {
+  private list: readonly Mark[] = [];
+  private undos: (readonly Mark[])[] = [];
+  private redos: (readonly Mark[])[] = [];
+  private nextId = 1;
+  /** The list a drag started from, while one is going on. */
+  private gesture: readonly Mark[] | null = null;
+  /** How many changes have been made; for knowing whether anything is new. */
+  private changes = 0;
+
+  get all(): readonly Mark[] {
+    return this.list;
+  }
+
+  get version(): number {
+    return this.changes;
+  }
+
+  get canUndo(): boolean {
+    return this.undos.length > 0;
+  }
+
+  get canRedo(): boolean {
+    return this.redos.length > 0;
+  }
+
+  /** A number no mark has had yet. */
+  newId(): number {
+    return this.nextId++;
+  }
+
+  find(id: number | null): Mark | null {
+    return id === null ? null : (this.list.find((mark) => mark.id === id) ?? null);
+  }
+
+  /** Puts a change on the undo stack and applies it. */
+  private apply(next: readonly Mark[]): void {
+    this.undos.push(this.list);
+    this.redos = [];
+    this.list = next;
+    this.changes++;
+  }
+
+  add(mark: Mark): void {
+    this.apply([...this.list, mark]);
+  }
+
+  /** Replaces the mark with the same id as `next`. */
+  update(next: Mark): void {
+    if (!this.find(next.id)) return;
+    this.apply(this.list.map((mark) => (mark.id === next.id ? next : mark)));
+  }
+
+  remove(id: number): void {
+    if (this.find(id)) this.apply(this.list.filter((mark) => mark.id !== id));
+  }
+
+  // A drag changes a mark many times but is one step: `begin`, many `live`, then `end`.
+
+  begin(): void {
+    this.gesture = this.list;
+  }
+
+  /** Shows `next` in place of its mark without a step of undo. */
+  live(next: Mark): void {
+    if (!this.gesture) return;
+    this.list = this.list.map((mark) => (mark.id === next.id ? next : mark));
+  }
+
+  /** The drag is over. One step of undo if anything moved. */
+  end(): void {
+    const before = this.gesture;
+    this.gesture = null;
+    if (!before || before === this.list) return;
+    const now = this.list;
+    this.list = before;
+    this.apply(now);
+  }
+
+  /** The drag is given up: the marks are as they were. */
+  cancel(): void {
+    if (this.gesture) this.list = this.gesture;
+    this.gesture = null;
+  }
+
+  undo(): boolean {
+    const before = this.undos.pop();
+    if (!before) return false;
+    this.redos.push(this.list);
+    this.list = before;
+    this.changes++;
+    return true;
+  }
+
+  redo(): boolean {
+    const after = this.redos.pop();
+    if (!after) return false;
+    this.undos.push(this.list);
+    this.list = after;
+    this.changes++;
+    return true;
+  }
+}

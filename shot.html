@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Picture</title>
+    <link rel="stylesheet" href="/src/shot.css" />
+  </head>
+  <body>
+    <header data-tauri-drag-region>
+      <span id="title" class="title">Picture</span>
+      <div class="buttons">
+        <button id="undo" type="button" title="Undo (Ctrl/Cmd+Z)" aria-label="Undo" disabled>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5L3 6.5l3 3M3.5 6.5H10a3 3 0 0 1 0 6H7" /></svg>
+        </button>
+        <button id="redo" type="button" title="Redo (Shift+Ctrl/Cmd+Z)" aria-label="Redo" disabled>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5l3 3-3 3M12.5 6.5H6a3 3 0 0 0 0 6h3" /></svg>
+        </button>
+        <button id="close" type="button" title="Close" aria-label="Close">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+        </button>
+      </div>
+    </header>
+    <div id="tools" role="toolbar" aria-label="Tools">
+      <div class="group" role="group" aria-label="Tool">
+        <button type="button" data-tool="select" title="Select and move" aria-label="Select">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5l8 5.5-3.5.8L10.5 13l-1.8.8-2-4.3L4 11.8z" /></svg>
+        </button>
+        <button type="button" data-tool="arrow" title="Arrow" aria-label="Arrow">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13L13 3M7 3h6v6" /></svg>
+        </button>
+        <button type="button" data-tool="rect" title="Rectangle" aria-label="Rectangle">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="4" width="11" height="8" rx="1" /></svg>
+        </button>
+        <button type="button" data-tool="text" title="Text" aria-label="Text">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 4.5v-1.5h9v1.5M8 3v10M6 13h4" /></svg>
+        </button>
+      </div>
+      <div class="group" role="group" aria-label="Colour">
+        <button type="button" class="swatch" data-color="red" title="Red" aria-label="Red"></button>
+        <button type="button" class="swatch" data-color="yellow" title="Yellow" aria-label="Yellow"></button>
+        <button type="button" class="swatch" data-color="green" title="Green" aria-label="Green"></button>
+        <button type="button" class="swatch" data-color="blue" title="Blue" aria-label="Blue"></button>
+        <button type="button" class="swatch" data-color="black" title="Black" aria-label="Black"></button>
+        <button type="button" class="swatch" data-color="white" title="White" aria-label="White"></button>
+      </div>
+      <div class="group" role="group" aria-label="Text size">
+        <button type="button" class="size" data-size="small" title="Small text" aria-label="Small text">A</button>
+        <button type="button" class="size medium" data-size="medium" title="Medium text" aria-label="Medium text">A</button>
+        <button type="button" class="size large" data-size="large" title="Large text" aria-label="Large text">A</button>
+      </div>
+    </div>
+    <main id="stage">
+      <canvas id="picture"></canvas>
+      <!-- A text being typed; its words are only ever this box's value, never HTML. -->
+      <textarea id="typing" hidden spellcheck="false" aria-label="Text"></textarea>
+    </main>
+    <script type="module" src="/src/shot.ts"></script>
+  </body>
+</html>

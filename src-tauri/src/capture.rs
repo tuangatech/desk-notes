@@ -1,15 +1,11 @@
 //! Screen capture, the Rust side (technical design 17, functional spec 15). `start_capture`
 //! checks the macOS permission, takes a still picture of the screen All notes is on, and opens
-//! the picker window on it; the picker sends back the area the user chose. The editor comes
-//! later (C3), so until then the chosen area is only measured and dropped.
+//! the picker window on it; the picker sends back the area the user chose, which is cropped and
+//! handed to the editor window (`shot.rs`).
 //!
 //! The picture is kept in memory in `Shots` and nowhere else: never on disk, never in a log,
 //! never sent anywhere. Only the area the user chooses is kept.
-// Until the editor uses the rest (C3 to C4):
-#![allow(dead_code)]
-
 use std::collections::HashMap;
-use std::io::Cursor;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -17,13 +13,14 @@ use std::time::Duration;
 use serde::Serialize;
 use tauri::ipc::Response;
 use tauri::{
-    AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, PhysicalPosition, PhysicalSize,
-    State, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Window, WindowEvent,
+    AppHandle, LogicalPosition, LogicalSize, Manager, PhysicalPosition, PhysicalSize, State,
+    WebviewUrl, WebviewWindow, WebviewWindowBuilder, Window, WindowEvent,
 };
 use xcap::Monitor;
-use xcap::image::{DynamicImage, ImageFormat, RgbaImage, imageops};
+use xcap::image::{RgbaImage, imageops};
 
-use crate::windows::{NOTES, open_notes_window};
+use crate::shot;
+use crate::windows::open_notes_window;
 
 /// The smallest area worth keeping, in pixels on each side: a smaller drag is a cancel.
 pub const SMALLEST: u32 = 8;
@@ -71,14 +68,16 @@ pub struct Frozen {
     pub image: RgbaImage,
     /// The screen's place and size, in the unit of `xcap`: points on macOS, pixels on Windows.
     pub screen: (i32, i32, u32, u32),
+    /// Pixels of the picture for each point (Mac) or each logical pixel (Windows) of the screen.
+    pub scale: f64,
 }
 
 /// What `Shots` keeps for one capture.
 pub enum Shot {
     /// The whole screen, while the area is being chosen.
     Frozen(Frozen),
-    /// The chosen area as a PNG; the whole screen is dropped by then.
-    Chosen(Vec<u8>),
+    /// The chosen area only; the whole screen is dropped by then.
+    Chosen(RgbaImage),
 }
 
 /// The pictures of the captures in progress, by number. Held in memory only.
@@ -105,6 +104,7 @@ impl Shots {
     }
 
     /// Replaces what is kept under `id`; false when there is nothing under it any more.
+    #[cfg(test)]
     pub fn replace(&self, id: u64, shot: Shot) -> bool {
         match self.map().get_mut(&id) {
             Some(slot) => {
@@ -120,10 +120,19 @@ impl Shots {
         self.map().remove(&id)
     }
 
+    /// A chosen area as `frame_bytes` writes it, for the editor that shows it.
+    pub fn bytes(&self, id: u64) -> Option<Vec<u8>> {
+        match self.map().get(&id) {
+            Some(Shot::Chosen(image)) => Some(frame_bytes(image)),
+            _ => None,
+        }
+    }
+
     pub fn forget(&self, id: u64) {
         self.map().remove(&id);
     }
 
+    #[cfg(test)]
     pub fn len(&self) -> usize {
         self.map().len()
     }
@@ -193,20 +202,15 @@ pub fn pixel_area(x: f64, y: f64, w: f64, h: f64, picture: (u32, u32)) -> Option
     })
 }
 
-/// The area as a PNG.
-pub fn crop_png(image: &RgbaImage, area: Pixels) -> Result<Vec<u8>, String> {
+/// The area, as a picture of its own.
+pub fn crop(image: &RgbaImage, area: Pixels) -> Result<RgbaImage, String> {
     if area.left + area.width > image.width() || area.top + area.height > image.height() {
         return Err("the area is outside the picture".into());
     }
-    let part = imageops::crop_imm(image, area.left, area.top, area.width, area.height).to_image();
-    let mut png = Cursor::new(Vec::new());
-    DynamicImage::ImageRgba8(part)
-        .write_to(&mut png, ImageFormat::Png)
-        .map_err(|error| error.to_string())?;
-    Ok(png.into_inner())
+    Ok(imageops::crop_imm(image, area.left, area.top, area.width, area.height).to_image())
 }
 
-/// The picture as the picker page takes it: the width and the height as two little-endian
+/// The picture as a page takes it (the picker, and the editor): the width and the height as two little-endian
 /// 32-bit numbers, then the pixels, four bytes each (red, green, blue, alpha), row by row. Raw,
 /// so that nothing is encoded or decoded for a picture that is only looked at.
 pub fn frame_bytes(image: &RgbaImage) -> Vec<u8> {
@@ -241,8 +245,13 @@ fn grab(point: (i32, i32)) -> Result<Frozen, String> {
         monitor.width().map_err(|error| error.to_string())?,
         monitor.height().map_err(|error| error.to_string())?,
     );
+    let scale = monitor.scale_factor().map_err(|error| error.to_string())?;
     let image = monitor.capture_image().map_err(|error| error.to_string())?;
-    Ok(Frozen { image, screen })
+    Ok(Frozen {
+        image,
+        screen,
+        scale: f64::from(scale).max(1.0),
+    })
 }
 
 /// What `start_capture` tells the page.
@@ -257,13 +266,6 @@ pub enum Started {
     Busy,
     /// The picture could not be taken, for another reason.
     Failed,
-}
-
-/// What the picker's choice came to, for All notes (until the editor takes it over).
-#[derive(Clone, Debug, Serialize, PartialEq, Eq)]
-pub struct Chosen {
-    pub width: u32,
-    pub height: u32,
 }
 
 /// Puts the window over the whole screen it photographed, and above everything else. The size
@@ -378,6 +380,7 @@ pub async fn start_capture(
         window.outer_size(),
         window.scale_factor(),
     ) else {
+        eprintln!("capture: the window's place is not known");
         shots.end();
         return Ok(Started::Failed);
     };
@@ -391,15 +394,23 @@ pub async fn start_capture(
     let _ = window.hide();
     tokio::time::sleep(HIDE_WAIT).await;
     let taken = tauri::async_runtime::spawn_blocking(move || grab(point)).await;
-    let Ok(Ok(frozen)) = taken else {
-        shots.end();
-        let _ = window.show();
-        return Ok(Started::Failed);
+    let frozen = match taken {
+        Ok(Ok(frozen)) => frozen,
+        other => {
+            eprintln!(
+                "capture: the picture could not be taken: {:?}",
+                other.map(|r| r.err()).map_err(|e| e.to_string())
+            );
+            shots.end();
+            let _ = window.show();
+            return Ok(Started::Failed);
+        }
     };
     let screen = frozen.screen;
     let id = shots.insert(Shot::Frozen(frozen));
     shots.set_picker(Some(id));
-    if open_picker(&app, screen).is_err() {
+    if let Err(error) = open_picker(&app, screen) {
+        eprintln!("capture: the picker did not open: {error}");
         finish(&app);
         return Ok(Started::Failed);
     }
@@ -417,8 +428,8 @@ pub async fn capture_frame(shots: State<'_, Shots>) -> Result<Response, String> 
 }
 
 /// The picker page says which area was chosen, as fractions of the picture. Whatever the answer,
-/// the capture ends: the picker closes and All notes comes back. None for an area too small to
-/// keep, which is a cancel.
+/// the capture ends: the picker closes and All notes comes back. An area too small to keep is a
+/// cancel. Otherwise the area is cropped and opens in an editor window.
 #[tauri::command]
 pub async fn capture_choose(
     app: AppHandle,
@@ -427,31 +438,36 @@ pub async fn capture_choose(
     y: f64,
     w: f64,
     h: f64,
-) -> Result<Option<Chosen>, String> {
+) -> Result<(), String> {
     let taken = shots.picker().and_then(|id| shots.take(id));
     let Some(Shot::Frozen(frozen)) = taken else {
         finish(&app);
-        return Ok(None);
+        return Ok(());
     };
     let picture = (frozen.image.width(), frozen.image.height());
     let Some(area) = pixel_area(x, y, w, h, picture) else {
         finish(&app);
-        return Ok(None);
+        return Ok(());
     };
-    let cropped = tauri::async_runtime::spawn_blocking(move || crop_png(&frozen.image, area)).await;
-    // C3 keeps the PNG for the editor; for now the area is only measured, and dropped.
-    let chosen = match cropped {
-        Ok(Ok(_png)) => Some(Chosen {
-            width: area.width,
-            height: area.height,
-        }),
-        _ => None,
-    };
-    finish(&app);
-    if let Some(chosen) = &chosen {
-        let _ = app.emit_to(NOTES, "capture-chosen", chosen);
+    let (screen, scale) = (frozen.screen, frozen.scale);
+    let cropped = tauri::async_runtime::spawn_blocking(move || crop(&frozen.image, area)).await;
+    // The editor is made first, while the picker still exists. Made after the picker was closed,
+    // a window made here was dead from the start (every call on it failed, and the picker never
+    // got its `Destroyed`); the cause was not found, and this order works (technical design 17.4).
+    if let Ok(Ok(image)) = cropped {
+        let id = shots.insert(Shot::Chosen(image));
+        let place = shot::Place {
+            screen,
+            scale,
+            area: (area.width, area.height),
+        };
+        if let Err(error) = shot::open(&app, id, &place) {
+            eprintln!("capture: the editor did not open: {error}");
+            shots.forget(id);
+        }
     }
-    Ok(chosen)
+    finish(&app);
+    Ok(())
 }
 
 /// The picker page was cancelled (Esc, a click, a lost focus).
@@ -551,7 +567,7 @@ mod tests {
     }
 
     #[test]
-    fn a_crop_is_a_png_of_exactly_that_area() {
+    fn a_crop_is_exactly_that_area() {
         let mut picture = RgbaImage::from_pixel(100, 80, Rgba([10, 20, 30, 255]));
         picture.put_pixel(40, 30, Rgba([255, 0, 0, 255]));
         let area = Pixels {
@@ -560,14 +576,10 @@ mod tests {
             width: 20,
             height: 10,
         };
-        let png = crop_png(&picture, area).unwrap();
-        assert_eq!(&png[..4], b"\x89PNG");
-        let back = xcap::image::load_from_memory_with_format(&png, ImageFormat::Png)
-            .unwrap()
-            .to_rgba8();
-        assert_eq!(back.dimensions(), (20, 10));
-        assert_eq!(back.get_pixel(0, 0), &Rgba([255, 0, 0, 255]));
-        assert_eq!(back.get_pixel(19, 9), &Rgba([10, 20, 30, 255]));
+        let part = crop(&picture, area).unwrap();
+        assert_eq!(part.dimensions(), (20, 10));
+        assert_eq!(part.get_pixel(0, 0), &Rgba([255, 0, 0, 255]));
+        assert_eq!(part.get_pixel(19, 9), &Rgba([10, 20, 30, 255]));
     }
 
     #[test]
@@ -579,7 +591,7 @@ mod tests {
             width: 20,
             height: 10,
         };
-        assert!(crop_png(&picture, area).is_err());
+        assert!(crop(&picture, area).is_err());
     }
 
     #[test]
@@ -609,13 +621,13 @@ mod tests {
     #[test]
     fn a_picture_is_kept_until_it_is_taken_or_forgotten() {
         let shots = Shots::default();
-        let png = || Shot::Chosen(vec![1, 2, 3]);
+        let png = || Shot::Chosen(RgbaImage::new(1, 1));
         let first = shots.insert(png());
         let second = shots.insert(png());
         assert_ne!(first, second);
         assert_eq!(shots.len(), 2);
-        assert!(shots.replace(first, Shot::Chosen(vec![9])));
-        assert!(matches!(shots.take(first), Some(Shot::Chosen(bytes)) if bytes == [9]));
+        assert!(shots.replace(first, Shot::Chosen(RgbaImage::new(2, 3))));
+        assert!(matches!(shots.take(first), Some(Shot::Chosen(image)) if image.width() == 2));
         assert!(shots.take(first).is_none(), "taken once");
         shots.forget(second);
         assert_eq!(shots.len(), 0);
@@ -630,7 +642,7 @@ mod tests {
         let shots = Shots::default();
         assert!(shots.begin());
         assert!(!shots.begin(), "a second click while one is going on");
-        let id = shots.insert(Shot::Chosen(vec![1]));
+        let id = shots.insert(Shot::Chosen(RgbaImage::new(1, 1)));
         shots.set_picker(Some(id));
         shots.end();
         assert_eq!(shots.len(), 0, "the picture goes with the capture");
