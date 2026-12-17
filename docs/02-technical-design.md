@@ -1,6 +1,6 @@
 # DeskNotes: Technical Design
 
-**Status:** build steps 1 to 7 done, v0.5.0 released on 2026-12-15; v0.3.0 installed and tried on a Mac (a few Mac checks are open, section 13); several notes and snapping built (section 15); Focus: built (section 16) · **Last updated:** 2026-12-15
+**Status:** build steps 1 to 7 done, v0.5.1 released on 2026-12-16; v0.3.0 installed and tried on a Mac (a few Mac checks are open, section 13); several notes and snapping built (section 15); Focus: built (section 16) · **Last updated:** 2026-12-16
 
 Related: [functional spec](01-functional-spec.md) · [Andy sticky spec](03-andy-spec.md)
 

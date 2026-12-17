@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.1 (2026-12-16)
 
 - **Reminders in a Focus.** A task that starts with a time, `[14:30] Call Sam` (24 hours), is a reminder. At that time on each computer where the Focus is open, a friendly music-box ring sounds, the window comes in front of the others and the task glows until you tick it; a reminder still open rings again the next day. A time that passed up to 10 minutes ago rings when the computer wakes or the app starts. The card in **All notes** names the words, not the time. Write a reminder at least 5 minutes ahead if you use more than one computer.
 - On a Mac, a note or All notes that the system made fill the screen (a drag to the top edge) can be given its normal size back: **double-click its header**. It goes back to the size and place it had before, or to the usual size if it has none on record. A window of ordinary size is left alone, and a double-click on a button is still the button's.
