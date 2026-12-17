@@ -8,8 +8,10 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
 
 import type { Files } from "./buffer";
+import type { CaptureStarted } from "./capture-reply";
 import type { Clock } from "./clock";
 import type { FocusSettings, Kind } from "./focus";
+import type { Area } from "./picker";
 import type { ApiResult, ListRound } from "./reply";
 import type { Server } from "./session";
 
@@ -75,6 +77,15 @@ export const bringForward = (): Promise<void> => invoke("bring_forward");
 export const releaseNote = (): Promise<void> => invoke("release_note");
 export const noteDeleted = (): Promise<void> => invoke("note_deleted");
 export const flushed = (): Promise<void> => invoke("flushed");
+/** From All notes: takes the picture of the screen and opens the picker on it. */
+export const startCapture = (): Promise<CaptureStarted> => invoke<CaptureStarted>("start_capture");
+/** From the picker: the picture, as `frame_bytes` in Rust writes it. */
+export const captureFrame = (): Promise<ArrayBuffer> => invoke<ArrayBuffer>("capture_frame");
+/** From the picker: the chosen area as fractions of the picture. Null when it was too small. */
+export const captureChoose = (area: Area): Promise<{ width: number; height: number } | null> =>
+  invoke("capture_choose", { ...area });
+export const captureCancel = (): Promise<void> => invoke("capture_cancel");
+export const openCaptureSettings = (): Promise<void> => invoke("open_capture_settings");
 /** A double-click on the header: the normal size back, if the system made the window fill the screen. */
 export const restoreSize = (): Promise<boolean> => invoke<boolean>("restore_size");
 export const refreshList = (): Promise<void> => invoke("refresh_list");
@@ -122,6 +133,9 @@ export const onListChangedLocally = (handler: () => void) => on("list-changed-lo
 export const onConnectionChanged = (handler: () => void) => on("connection-changed", handler);
 /** Quit, or a change of server: write and send what there is, then call `flushed`. */
 export const onFlush = (handler: () => void) => on("flush", handler);
+/** The picker closed with an area (until the editor opens it, only its size is told). */
+export const onCaptureChosen = (handler: (chosen: { width: number; height: number }) => void) =>
+  on("capture-chosen", handler);
 export const onClosing = (handler: () => void) => on("closing", handler);
 export const onOpened = (handler: () => void) => on("opened", handler);
 export const onDeleteRequest = (handler: () => void) => on("delete-request", handler);

@@ -46,7 +46,7 @@ describe("which window may call which command", () => {
   it("puts each window label in one capability file", () => {
     const labels = capabilities.flatMap((c) => c.windows);
     expect(new Set(labels).size).toBe(labels.length);
-    expect(labels.sort()).toEqual(["main", "note-*", "notes"]);
+    expect(labels.sort()).toEqual(["capture", "main", "note-*", "notes"]);
   });
 
   it("keeps the All notes commands out of the note windows", () => {
@@ -68,5 +68,19 @@ describe("which window may call which command", () => {
     }
     const note = capabilities.find((c) => c.windows.includes("note-*"));
     expect(note?.permissions.some((p) => p.startsWith("autostart:"))).toBe(false);
+  });
+
+  it("gives the capture picker its three commands and no others of the app", () => {
+    expect(forWindow("capture").sort()).toEqual(["capture_cancel", "capture_choose", "capture_frame"]);
+    // Only All notes starts a capture or opens the permission page.
+    for (const command of ["start_capture", "open_capture_settings"]) {
+      expect(forWindow("notes"), command).toContain(command);
+      expect(forWindow("note-*"), command).not.toContain(command);
+      expect(forWindow("capture"), command).not.toContain(command);
+    }
+    for (const command of ["capture_frame", "capture_choose", "capture_cancel"]) {
+      expect(forWindow("notes"), command).not.toContain(command);
+      expect(forWindow("note-*"), command).not.toContain(command);
+    }
   });
 });

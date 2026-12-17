@@ -31,6 +31,8 @@ pub fn run() {
         .plugin(
             tauri_plugin_window_state::Builder::new()
                 .with_state_flags(windows::REMEMBERED)
+                // The picker is made over a screen each time.
+                .with_denylist(&["capture"])
                 .build(),
         )
         .plugin(tauri_plugin_autostart::init(
@@ -67,6 +69,10 @@ pub fn run() {
             windows::flushed,
             restore::restore_size,
             capture::start_capture,
+            capture::capture_frame,
+            capture::capture_choose,
+            capture::capture_cancel,
+            capture::open_capture_settings,
             notes_list::list_notes,
             notes_list::refresh_list,
             notes_list::would_set_aside,

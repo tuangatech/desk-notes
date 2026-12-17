@@ -50,6 +50,12 @@
             New focus
           </button>
         </div>
+        <button id="capture" type="button" title="Capture the screen" aria-label="Capture the screen">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3.5 8.5h3.7L8.7 6h6.6l1.5 2.5h3.7V19h-17z" />
+            <circle cx="12" cy="13.2" r="3.4" />
+          </svg>
+        </button>
         <button id="open-settings" type="button" title="Settings" aria-label="Settings">
           <!-- This gear is from Tabler Icons, MIT licence, (c) Paweł Kuna. -->
           <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -70,6 +76,8 @@
       <ul id="rows"></ul>
       <p id="empty" hidden>No notes yet.</p>
       <p id="status" role="status"></p>
+      <!-- Shown with the permission message of the capture (a Mac). -->
+      <button id="capture-settings" type="button" class="status-action" hidden>Open System Settings</button>
     </main>
     <!-- The delete button of a card. -->
     <template id="trash-icon">

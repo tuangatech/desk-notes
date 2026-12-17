@@ -1,5 +1,22 @@
 # TODO for the Windows Claude session
 
+## Request (Mac, 2026-12-17, last): `feature/capture-picker` (C2), after `feature/capture-rust`
+
+Stacked: merge `docs/screen-capture`, then `feature/capture-rust`, then this one (its diff then holds the
+**Capture** button, the `capture` window and its page, and the C2 notes in design 17.4 and 17.9).
+All notes gets a camera button; it hides, the screen freezes and dims in a window of its own, and an area
+can be dragged (Esc, a right click, a tiny drag or losing focus cancels). The area is only reported in
+All notes for now ("Area chosen: W x H px"); the editor is C3. `#![allow(dead_code)]` stays until C3/C4.
+
+- **Checked on the Mac (Retina, one of three screens):** the permission flow, the picker over the menu bar
+  and Dock, the drag and cancel. Two crashes and one geometry bug found by hand are fixed (design "What C2
+  taught"). `cargo fmt`, `clippy --all-targets --locked -D warnings`, `cargo test --locked`, `npm test`
+  and `npm run build` pass. **Not tried:** the 1080p screen, a full-screen app, "Don't allow", Windows.
+- **Please check on Windows:** CI; `cover` uses physical pixels there; the picker covers the whole screen
+  (taskbar included) and takes the keyboard (Esc); 150 % scaling; a screen left of the main one; the
+  fractions of the drag give the right pixels (compare the "W x H px" text with the drag). Open the PR
+  ("Capture, the button and the picker"), no AI text.
+
 ## Request (Mac, 2026-12-17, later): `feature/capture-rust` (C1), after `docs/screen-capture`
 
 `feature/capture-rust` is made **on top of `docs/screen-capture`**: merge the docs PR first, then this one

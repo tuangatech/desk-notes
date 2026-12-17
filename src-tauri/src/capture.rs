@@ -1,25 +1,39 @@
 //! Screen capture, the Rust side (technical design 17, functional spec 15). `start_capture`
-//! checks the macOS permission and takes a still picture of the screen a window is on. The
-//! picker window and the editor come later (C2 to C4), so the rest of this module is used only
-//! by its tests until then.
+//! checks the macOS permission, takes a still picture of the screen All notes is on, and opens
+//! the picker window on it; the picker sends back the area the user chose. The editor comes
+//! later (C3), so until then the chosen area is only measured and dropped.
 //!
 //! The picture is kept in memory in `Shots` and nowhere else: never on disk, never in a log,
 //! never sent anywhere. Only the area the user chooses is kept.
-// Until the picker and the editor use the rest (C2 to C4):
+// Until the editor uses the rest (C3 to C4):
 #![allow(dead_code)]
 
 use std::collections::HashMap;
 use std::io::Cursor;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
 use serde::Serialize;
-use tauri::{State, Window};
+use tauri::ipc::Response;
+use tauri::{
+    AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, PhysicalPosition, PhysicalSize,
+    State, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Window, WindowEvent,
+};
 use xcap::Monitor;
 use xcap::image::{DynamicImage, ImageFormat, RgbaImage, imageops};
 
+use crate::windows::{NOTES, open_notes_window};
+
 /// The smallest area worth keeping, in pixels on each side: a smaller drag is a cancel.
 pub const SMALLEST: u32 = 8;
+
+/// The label of the picker window, and the page it shows.
+const PICKER: &str = "capture";
+/// How long All notes is given to leave the screen before it is photographed.
+const HIDE_WAIT: Duration = Duration::from_millis(250);
+/// How long the picker page has to show itself before it is given up on.
+const SHOW_WITHIN: Duration = Duration::from_secs(5);
 
 /// macOS shows other apps' windows only with the Screen Recording permission, and without it
 /// still "succeeds" with a picture of one colour (technical design 17.1). So the permission is
@@ -55,8 +69,8 @@ mod access {
 /// One screen's picture, as taken.
 pub struct Frozen {
     pub image: RgbaImage,
-    /// Pixels in the picture for each point of the screen (2 on a Retina screen).
-    pub scale: f64,
+    /// The screen's place and size, in the unit of `xcap`: points on macOS, pixels on Windows.
+    pub screen: (i32, i32, u32, u32),
 }
 
 /// What `Shots` keeps for one capture.
@@ -72,6 +86,10 @@ pub enum Shot {
 pub struct Shots {
     next: AtomicU64,
     map: Mutex<HashMap<u64, Shot>>,
+    /// A capture is starting or its picker is open: another is not started meanwhile.
+    busy: AtomicBool,
+    /// The picture the picker window is showing.
+    picker: Mutex<Option<u64>>,
 }
 
 impl Shots {
@@ -108,6 +126,32 @@ impl Shots {
 
     pub fn len(&self) -> usize {
         self.map().len()
+    }
+
+    /// Claims the right to start a capture: false while another one is going on.
+    fn begin(&self) -> bool {
+        !self.busy.swap(true, Ordering::AcqRel)
+    }
+
+    fn picker(&self) -> Option<u64> {
+        *self.picker.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn set_picker(&self, id: Option<u64>) {
+        *self.picker.lock().unwrap_or_else(PoisonError::into_inner) = id;
+    }
+
+    /// The capture is over, whichever way: its picture goes and another can start.
+    fn end(&self) {
+        if let Some(id) = self
+            .picker
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take()
+        {
+            self.forget(id);
+        }
+        self.busy.store(false, Ordering::Release);
     }
 }
 
@@ -162,6 +206,17 @@ pub fn crop_png(image: &RgbaImage, area: Pixels) -> Result<Vec<u8>, String> {
     Ok(png.into_inner())
 }
 
+/// The picture as the picker page takes it: the width and the height as two little-endian
+/// 32-bit numbers, then the pixels, four bytes each (red, green, blue, alpha), row by row. Raw,
+/// so that nothing is encoded or decoded for a picture that is only looked at.
+pub fn frame_bytes(image: &RgbaImage) -> Vec<u8> {
+    let mut bytes = Vec::with_capacity(8 + image.as_raw().len());
+    bytes.extend_from_slice(&image.width().to_le_bytes());
+    bytes.extend_from_slice(&image.height().to_le_bytes());
+    bytes.extend_from_slice(image.as_raw());
+    bytes
+}
+
 /// A point inside a window, where `xcap` looks for the screen: the window's middle. `xcap`
 /// counts points on macOS and physical pixels on Windows, and a window's position and size are
 /// physical, so on a Mac they are divided by the window's own scale.
@@ -180,30 +235,142 @@ pub fn middle(at: (i32, i32), size: (u32, u32), scale: f64, in_points: bool) -> 
 /// Takes the picture of the screen that has `point`.
 fn grab(point: (i32, i32)) -> Result<Frozen, String> {
     let monitor = Monitor::from_point(point.0, point.1).map_err(|error| error.to_string())?;
-    let scale = f64::from(monitor.scale_factor().map_err(|error| error.to_string())?);
+    let screen = (
+        monitor.x().map_err(|error| error.to_string())?,
+        monitor.y().map_err(|error| error.to_string())?,
+        monitor.width().map_err(|error| error.to_string())?,
+        monitor.height().map_err(|error| error.to_string())?,
+    );
     let image = monitor.capture_image().map_err(|error| error.to_string())?;
-    Ok(Frozen { image, scale })
+    Ok(Frozen { image, screen })
 }
 
 /// What `start_capture` tells the page.
 #[derive(Debug, Serialize, PartialEq, Eq)]
 #[serde(tag = "status", rename_all = "lowercase")]
 pub enum Started {
-    /// The screen is taken and kept under this number.
+    /// The picture is taken and the picker is opening.
     Ready { id: u64 },
     /// The permission is missing (Mac). The page says what to do.
     Denied,
+    /// A capture is already going on.
+    Busy,
     /// The picture could not be taken, for another reason.
     Failed,
 }
 
-/// From **Capture** in All notes: takes the picture of the screen the calling window is on.
-/// Asynchronous: the capture takes a second or two on a Retina screen, and runs off the thread
-/// that draws the windows.
+/// What the picker's choice came to, for All notes (until the editor takes it over).
+#[derive(Clone, Debug, Serialize, PartialEq, Eq)]
+pub struct Chosen {
+    pub width: u32,
+    pub height: u32,
+}
+
+/// Puts the window over the whole screen it photographed, and above everything else. The size
+/// goes first: on macOS a change of size keeps the window's bottom edge, so a size set after
+/// the place would move the window up and off the screen.
+fn cover(window: &WebviewWindow, screen: (i32, i32, u32, u32)) {
+    if cfg!(target_os = "macos") {
+        let _ = window.set_size(LogicalSize::new(f64::from(screen.2), f64::from(screen.3)));
+        let _ = window.set_position(LogicalPosition::new(
+            f64::from(screen.0),
+            f64::from(screen.1),
+        ));
+        above_menu_bar(window);
+    } else {
+        let _ = window.set_size(PhysicalSize::new(screen.2, screen.3));
+        let _ = window.set_position(PhysicalPosition::new(screen.0, screen.1));
+    }
+}
+
+/// A plain always-on-top window stays under the menu bar and the Dock. One level above the menu
+/// bar's (24) covers them, so the whole screen can be chosen from. AppKit may be called from
+/// the main thread only (it stops the app otherwise), and a command runs on another one.
+#[cfg(target_os = "macos")]
+fn above_menu_bar(window: &WebviewWindow) {
+    use objc2::msg_send;
+    use objc2::runtime::AnyObject;
+    let own = window.clone();
+    let _ = window.run_on_main_thread(move || {
+        let Ok(pointer) = own.ns_window() else {
+            return;
+        };
+        let ns_window: *mut AnyObject = pointer.cast();
+        if ns_window.is_null() {
+            return;
+        }
+        // SAFETY: `ns_window` is this window's own NSWindow, alive as long as `own` is, this
+        // runs on the main thread, and `setLevel:` takes an NSInteger.
+        unsafe {
+            let _: () = msg_send![ns_window, setLevel: 25_isize];
+        }
+    });
+}
+
+#[cfg(not(target_os = "macos"))]
+fn above_menu_bar(_window: &WebviewWindow) {}
+
+/// Opens the picker over `screen`. It stays hidden until its page has the picture and says so.
+fn open_picker(app: &AppHandle, screen: (i32, i32, u32, u32)) -> Result<(), String> {
+    let window = WebviewWindowBuilder::new(app, PICKER, WebviewUrl::App("capture.html".into()))
+        .title("Capture")
+        .decorations(false)
+        .resizable(false)
+        .maximizable(false)
+        .minimizable(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .shadow(false)
+        .visible(false)
+        .accept_first_mouse(true)
+        .visible_on_all_workspaces(true);
+    // On a Mac the frame is right from the start; `cover` then makes sure of it.
+    let window = if cfg!(target_os = "macos") {
+        window
+            .position(f64::from(screen.0), f64::from(screen.1))
+            .inner_size(f64::from(screen.2), f64::from(screen.3))
+    } else {
+        window
+    };
+    let window = window.build().map_err(|error| error.to_string())?;
+    cover(&window, screen);
+    // A page that never shows itself must not leave the screen stuck.
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(SHOW_WITHIN).await;
+        if let Some(window) = app.get_webview_window(PICKER)
+            && !window.is_visible().unwrap_or(true)
+        {
+            let _ = window.destroy();
+        }
+    });
+    Ok(())
+}
+
+/// The capture is over: the picker goes, the picture goes, All notes comes back.
+fn finish(app: &AppHandle) {
+    app.state::<Shots>().end();
+    if let Some(window) = app.get_webview_window(PICKER) {
+        let _ = window.destroy();
+    }
+    open_notes_window(app);
+}
+
+/// From **Capture** in All notes: checks the permission, steps aside, takes the picture of the
+/// screen All notes was on, and opens the picker on it. Asynchronous: a capture takes a second
+/// or two on a Retina screen, and it must not stop the windows from drawing.
 #[tauri::command]
-pub async fn start_capture(window: Window, shots: State<'_, Shots>) -> Result<Started, String> {
+pub async fn start_capture(
+    app: AppHandle,
+    window: Window,
+    shots: State<'_, Shots>,
+) -> Result<Started, String> {
+    if !shots.begin() {
+        return Ok(Started::Busy);
+    }
     if !access::allowed() {
         access::ask();
+        shots.end();
         return Ok(Started::Denied);
     }
     let (Ok(at), Ok(size), Ok(scale)) = (
@@ -211,6 +378,7 @@ pub async fn start_capture(window: Window, shots: State<'_, Shots>) -> Result<St
         window.outer_size(),
         window.scale_factor(),
     ) else {
+        shots.end();
         return Ok(Started::Failed);
     };
     let point = middle(
@@ -219,13 +387,101 @@ pub async fn start_capture(window: Window, shots: State<'_, Shots>) -> Result<St
         scale,
         cfg!(target_os = "macos"),
     );
+    // All notes is not in the picture.
+    let _ = window.hide();
+    tokio::time::sleep(HIDE_WAIT).await;
     let taken = tauri::async_runtime::spawn_blocking(move || grab(point)).await;
-    Ok(match taken {
-        Ok(Ok(frozen)) => Started::Ready {
-            id: shots.insert(Shot::Frozen(frozen)),
-        },
-        _ => Started::Failed,
-    })
+    let Ok(Ok(frozen)) = taken else {
+        shots.end();
+        let _ = window.show();
+        return Ok(Started::Failed);
+    };
+    let screen = frozen.screen;
+    let id = shots.insert(Shot::Frozen(frozen));
+    shots.set_picker(Some(id));
+    if open_picker(&app, screen).is_err() {
+        finish(&app);
+        return Ok(Started::Failed);
+    }
+    Ok(Started::Ready { id })
+}
+
+/// The picker page asks for the picture it is to show (`frame_bytes`).
+#[tauri::command]
+pub async fn capture_frame(shots: State<'_, Shots>) -> Result<Response, String> {
+    let id = shots.picker().ok_or("no capture is going on")?;
+    match shots.map().get(&id) {
+        Some(Shot::Frozen(frozen)) => Ok(Response::new(frame_bytes(&frozen.image))),
+        _ => Err("no capture is going on".into()),
+    }
+}
+
+/// The picker page says which area was chosen, as fractions of the picture. Whatever the answer,
+/// the capture ends: the picker closes and All notes comes back. None for an area too small to
+/// keep, which is a cancel.
+#[tauri::command]
+pub async fn capture_choose(
+    app: AppHandle,
+    shots: State<'_, Shots>,
+    x: f64,
+    y: f64,
+    w: f64,
+    h: f64,
+) -> Result<Option<Chosen>, String> {
+    let taken = shots.picker().and_then(|id| shots.take(id));
+    let Some(Shot::Frozen(frozen)) = taken else {
+        finish(&app);
+        return Ok(None);
+    };
+    let picture = (frozen.image.width(), frozen.image.height());
+    let Some(area) = pixel_area(x, y, w, h, picture) else {
+        finish(&app);
+        return Ok(None);
+    };
+    let cropped = tauri::async_runtime::spawn_blocking(move || crop_png(&frozen.image, area)).await;
+    // C3 keeps the PNG for the editor; for now the area is only measured, and dropped.
+    let chosen = match cropped {
+        Ok(Ok(_png)) => Some(Chosen {
+            width: area.width,
+            height: area.height,
+        }),
+        _ => None,
+    };
+    finish(&app);
+    if let Some(chosen) = &chosen {
+        let _ = app.emit_to(NOTES, "capture-chosen", chosen);
+    }
+    Ok(chosen)
+}
+
+/// The picker page was cancelled (Esc, a click, a lost focus).
+#[tauri::command]
+pub async fn capture_cancel(app: AppHandle) {
+    finish(&app);
+}
+
+/// Opens the page of System Settings where the Screen Recording permission is given.
+#[tauri::command]
+pub async fn open_capture_settings(app: AppHandle) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    app.opener()
+        .open_url(
+            "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture",
+            None::<&str>,
+        )
+        .map_err(|error| error.to_string())
+}
+
+/// Called for every window event: a picker that is closed in any other way than by its own
+/// commands (the window server, a crash of its page) still ends the capture.
+pub fn handle_event(window: &Window, event: &WindowEvent) {
+    if window.label() == PICKER && matches!(event, WindowEvent::Destroyed) {
+        let app = window.app_handle();
+        let shots = app.state::<Shots>();
+        if shots.picker().is_some() {
+            finish(app);
+        }
+    }
 }
 
 #[cfg(test)]
@@ -327,6 +583,20 @@ mod tests {
     }
 
     #[test]
+    fn the_picker_gets_the_size_and_then_the_pixels() {
+        let mut picture = RgbaImage::new(3, 2);
+        picture.put_pixel(0, 0, Rgba([1, 2, 3, 4]));
+        picture.put_pixel(2, 1, Rgba([5, 6, 7, 8]));
+        let bytes = frame_bytes(&picture);
+        assert_eq!(bytes.len(), 8 + 3 * 2 * 4);
+        assert_eq!(u32::from_le_bytes(bytes[0..4].try_into().unwrap()), 3);
+        assert_eq!(u32::from_le_bytes(bytes[4..8].try_into().unwrap()), 2);
+        assert_eq!(&bytes[8..12], &[1, 2, 3, 4]);
+        // The last pixel of the last row.
+        assert_eq!(&bytes[bytes.len() - 4..], &[5, 6, 7, 8]);
+    }
+
+    #[test]
     fn the_screen_is_looked_for_at_the_window_s_middle() {
         // Windows: physical pixels as they are. A 340 x 420 window at 1600, 600.
         assert_eq!(middle((1600, 600), (340, 420), 1.5, false), (1770, 810));
@@ -353,5 +623,18 @@ mod tests {
             !shots.replace(second, png()),
             "nothing to replace once forgotten"
         );
+    }
+
+    #[test]
+    fn only_one_capture_goes_on_at_a_time_and_its_end_frees_the_next() {
+        let shots = Shots::default();
+        assert!(shots.begin());
+        assert!(!shots.begin(), "a second click while one is going on");
+        let id = shots.insert(Shot::Chosen(vec![1]));
+        shots.set_picker(Some(id));
+        shots.end();
+        assert_eq!(shots.len(), 0, "the picture goes with the capture");
+        assert_eq!(shots.picker(), None);
+        assert!(shots.begin());
     }
 }

@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Capture</title>
+    <link rel="stylesheet" href="/src/capture.css" />
+  </head>
+  <body>
+    <!-- The still picture of the screen, drawn at the window's size. -->
+    <canvas id="shot"></canvas>
+    <div id="dim"></div>
+    <div id="area" hidden></div>
+    <div id="size" hidden></div>
+    <p id="hint" hidden>Drag to choose an area. Esc cancels.</p>
+    <script type="module" src="/src/capture.ts"></script>
+  </body>
+</html>
