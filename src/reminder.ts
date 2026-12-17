@@ -12,8 +12,8 @@ export type Reminder = {
   label: string;
 };
 
-/** Seen from a task: not due yet, or due and still open. */
-export type Standing = "waiting" | "due";
+/** Seen from an open reminder: its time has not come, or it has rung and is still open. */
+export type Standing = "waiting" | "rang";
 
 /** The time, as a task's text starts with it. A task is the end of its line, so no box. */
 const TIME = /^\[(\d{1,2}):(\d{2})\](?: +(.*))?$/;
@@ -68,15 +68,17 @@ export function untilNextMinute(now: number): number {
 export type Rung = Record<string, number>;
 
 /** One reminder of one note. Two reminders of a note differ in their time or their words. */
-function keyOf(uid: string, reminder: Reminder): string {
+export function keyOf(uid: string, reminder: Reminder): string {
   return `${uid}|${timeText(reminder)}|${reminder.label}`;
 }
 
 export type Judgement = {
   /** For each task, in order: null when it is no open reminder. */
   standing: (Standing | null)[];
-  /** A reminder has just become due on this computer: it should sound. */
+  /** A reminder has just rung on this computer: it should sound. */
   ring: boolean;
+  /** The keys of the reminders that rang just now. */
+  fresh: string[];
   /** What this computer has rung for, after this. */
   rung: Rung;
 };
@@ -91,15 +93,16 @@ export function standings(
   return tasks.map((task) => {
     const reminder = task.done ? null : reminderOf(task.text);
     if (!reminder) return null;
-    return rung[keyOf(uid, reminder)] === lastTime(now, reminder) ? "due" : "waiting";
+    return rung[keyOf(uid, reminder)] === lastTime(now, reminder) ? "rang" : "waiting";
   });
 }
 
 /**
  * Looks at the clock. A reminder whose time has come, or passed up to ten minutes ago, and
- * that this computer has not rung for, becomes due and rings. A reminder stays due until it is
- * ticked, and rings again at its time on the next day if it still is not. A ticked one is
- * forgotten here, so that running it again starts afresh.
+ * that this computer has not rung for, rings once. It stays open until it is ticked, and rings
+ * again at its time on the next day if it still is. What was rung for is kept when the task is
+ * ticked, so that taking the tick off, to be reminded again, does not ring at once: it rings at
+ * its next time.
  */
 export function judge(
   tasks: Pick<Task, "text" | "done">[],
@@ -109,22 +112,18 @@ export function judge(
 ): Judgement {
   const rung: Rung = {};
   for (const [key, at] of Object.entries(before)) if (now - at < KEEP_MS) rung[key] = at;
-  let ring = false;
+  const fresh: string[] = [];
   for (const task of tasks) {
     const reminder = reminderOf(task.text);
-    if (!reminder) continue;
+    if (!reminder || task.done) continue;
     const key = keyOf(uid, reminder);
-    if (task.done) {
-      delete rung[key];
-      continue;
-    }
     const time = lastTime(now, reminder);
     if (rung[key] !== time && now - time <= CATCH_UP_MS) {
       rung[key] = time;
-      ring = true;
+      fresh.push(key);
     }
   }
-  return { standing: standings(tasks, uid, now, rung), ring, rung };
+  return { standing: standings(tasks, uid, now, rung), ring: fresh.length > 0, fresh, rung };
 }
 
 const STORE = "desknotes-rung";
