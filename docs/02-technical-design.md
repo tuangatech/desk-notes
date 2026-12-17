@@ -771,7 +771,7 @@ The two plugins are used **from Rust only** (like `opener`), so no page gets the
 | `shot-<n>` | `shot.html` | One for each picture being edited, until closed |
 
 - **`capture`**: no frame, no shadow, always on top, not resizable, not in the taskbar, placed and sized to the monitor's whole area (menu bar and taskbar included), on the monitor All notes was on. It is opaque (it shows the frozen picture), so no transparency is needed. On macOS it must also appear above the menu bar and the Dock; the window level that does it is a thing to try (17.7).
-- **`shot-<n>`**: a normal note-like frameless window, sized to the picture (at most 80 % of the screen's free area), with its own header for dragging. The label has a counter, never a path or a name from the picture.
+- **`shot-<n>`**: a normal note-like frameless window, sized to the picture (at most 80 % of the screen), with its own header for dragging. `shot::frame` makes the size: the picture's pixels divided by the screen's scale (so it looks as big as it did), shrunk in its own shape to fit 80 % of the screen, at least 380 points wide for the tools, 70 points taller for the header and the strip of tools; in the middle of the screen it was taken from, and each further editor 24 points down and right, five steps and back. It is created hidden and shows itself when its page has drawn the picture. The window-state plugin ignores it (`with_filter`: `capture` and `shot-*`), or a saved size would be given to the next picture with the same number. The label has a counter, never a path or a name from the picture.
 - A new capability file for each of the two pages. `all-notes.json` gains `start_capture` only.
 
 ### 17.4 Rust
@@ -782,9 +782,9 @@ State, managed by the app: `Shots`, a map `id → Shot`, where a `Shot` is the f
 |---|---|---|
 | `start_capture` | All notes | Checks the permission (below); on a Mac without it, returns `denied` (or asks the first time). Takes the picture of the monitor All notes is on, stores it, hides All notes, opens `capture`. Returns an error string for the other failures. Async, like every command that makes a window |
 | `capture_frame` | `capture` | The frozen picture as raw RGBA, for the page to draw: 8 bytes of header (width and height, each a `u32`, little endian), then the pixels. No encoding at all, so it is the quickest way to show it |
-| `capture_choose(x, y, w, h)` | `capture` | The area as fractions of the picture's width and height (0 to 1, any drag direction). Crops the stored image in pixels (`pixel_area`: rounded, clamped to the picture, at least 8 px on each side, else a cancel), stores the PNG, drops the full picture, closes `capture`, opens `shot-<n>`, shows All notes again |
+| `capture_choose(x, y, w, h)` | `capture` | The area as fractions of the picture's width and height (0 to 1, any drag direction). Crops the stored image in pixels (`pixel_area`: rounded, clamped to the picture, at least 8 px on each side, else a cancel), stores the PNG under a new number, drops the full picture, closes `capture`, shows All notes again and then opens `shot-<n>` (last, so that it is in front). Returns nothing: the page that asks is gone |
 | `capture_cancel` | `capture` | Drops the picture, closes `capture`, shows All notes |
-| `shot_image` | `shot-*` | The PNG of its own picture, as bytes |
+| `shot_image` (built, C3) | `shot-*` | The PNG of its own picture, as bytes (raw, through `ipc::Response`) |
 | `shot_copy(png)` | `shot-*` | Decodes the PNG the page drew (picture with marks) and writes it to the clipboard |
 | `shot_save(png)` | `shot-*` | Opens the Save dialog from a worker thread (not the main thread), writes the file; returns the path's file name or `cancelled` |
 | `shot_close` | `shot-*` | Drops the picture, closes the window |
@@ -793,7 +793,7 @@ State, managed by the app: `Shots`, a map `id → Shot`, where a `Shot` is the f
 - **Permission** (`capture::allowed`, macOS only; on Windows it is always true): `CGPreflightScreenCaptureAccess()`; if false, `CGRequestScreenCaptureAccess()` (macOS shows its question the first time and does nothing after that, and the answer applies after a restart), and the result is `denied`. Nothing is kept about having asked: asking again is harmless. All notes shows the text of spec 15.3 and a button that opens `x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture` through the opener plugin (C2).
 - **Mixed scales:** the picker page shows the picture scaled to the window, and sends its area as a fraction of the picture's width and height; Rust turns that into pixels with the picture's own size. This avoids any dependence on the page's `devicePixelRatio`.
 - **Edge cases:** an area partly outside the picture is clamped; one under 8 × 8 px is a cancel; a monitor that disappears while the picker is open (undocked) cancels; two quick clicks on **Capture** start one capture.
-- The bytes go through Tauri's binary `ipc::Response`, not JSON. The picker draws them on a `<canvas>` through `ImageData`, so there is no `blob:` URL and **no CSP change** (built in C2). The editor (C3) needs the PNG of the chosen area in the same way.
+- The bytes go through Tauri's binary `ipc::Response`, not JSON. The picker draws them on a `<canvas>` through `ImageData`, so there is no `blob:` URL and **no CSP change** (built in C2). The editor page (C3) decodes the PNG with `createImageBitmap(new Blob([bytes]))`, which needs no `blob:` URL and so no CSP change either.
 
 #### What C2 taught (macOS)
 
@@ -803,11 +803,19 @@ State, managed by the app: `Shots`, a map `id → Shot`, where a `Shot` is the f
 - **One screen:** the screen All notes is on (spec 15.5). The owner tried it with three screens and kept this.
 - **The permission and rebuilds.** An ad hoc signed build has a requirement of its code hash, so macOS forgets the permission after each rebuild. Signing the test build with `codesign --force --deep --sign - -r='designated => identifier "com.andy.desknotes.spike"'` kept it across a rebuild. It says nothing yet about the released app (17.7, item 1).
 
+#### What C3 taught (macOS)
+
+- **Make the editor before the picker is closed.** Made after `destroy()` of the picker, the new window was dead at once: `build()` said Ok, but every call on it (`is_visible`, `outer_position`) failed with `FailedToReceiveMessage`, it had no window events, and the picker never got its `Destroyed`, so the next capture failed with "a webview with label `capture` already exists" and All notes said "Can't capture the screen". The main thread was alive all the time. The cause was not found; `capture_choose` now builds the editor first and closes the picker after.
+- **A window of the normal level stays under All notes**, which is always on top; the editor is `always_on_top` too.
+- **`data-tauri-drag-region` needs the mouse press.** A `preventDefault()` on the header's `pointerdown` (to keep a text box's focus) stopped the drag; only the buttons and the strip of tools do it now.
+- **The picture goes to the page raw** (like the picker's), not as a PNG: nothing to encode or decode, and no question about the content security policy. The PNG is made only for Copy and Save (C4).
+- **Diagnosing a window that does not show up:** log each step to a file (`open -n --stderr FILE`), and check a window's state from Rust a second later (`is_visible`, `outer_position`); an error there means the window is not there at all.
+
 ### 17.5 The editor (TypeScript)
 
 | File | Does |
 |---|---|
-| `marks.ts` | The model, no DOM and no Tauri: a list of marks in **picture pixels** (`Arrow {from, to}`, `Rect {x, y, w, h}`, `Text {x, y, text, size}`, each with a colour), hit-testing, move, resize by a handle, delete, and an undo/redo stack of whole-list snapshots |
+| `marks.ts` | The model, no DOM and no Tauri: a list of marks in **picture pixels** (`Arrow {from, to}`, `Rect {x, y, w, h}`, `Text {x, y, text, size}`, each with a colour and a number), hit-testing, move, resize by a handle, delete, and an undo/redo stack of whole-list snapshots (`Marks`). A size is a name (`small`, `medium`, `large`) and a colour is a name; how big a point is (`unit`, the screen's scale: 2 on a Retina screen) is given with each question, so a mark looks the same on every screen and in the saved file. A drag is one step (`begin`, `live`, `end`) |
 | `marks-draw.ts` | Draws marks on a 2D context: an arrow is a line and a filled head sized from the line width; a rectangle is a stroke and a fill at 20 %; text is drawn line by line in bold system font. The same code draws the screen and the export |
 | `shot.ts` | The page: loads the picture, the canvas at the view scale, the tools, mouse and key handling, the text box (an absolutely placed `<textarea>` over the canvas while typing, drawn into the canvas when it ends; the text is only ever `value` and canvas text, never HTML), **Copy**, **Save…**, **Close** and its "discard?" question inside the page (no `window.confirm`, which macOS does not show) |
 | `capture.ts` | The picker page: the frozen picture, the dim, the drag, the size label, Esc |
@@ -848,6 +856,6 @@ Each step is its own pull request.
 | C0 (done, 17.1a) | Spike in the real app on a Mac: a thread that checks the permission and captures each screen to a temporary file (kept on a local branch, not merged) | The capture works with the permission and is blank without |
 | C1 (built, `capture.rs`) | Rust: permission, capture, crop and the `Shots` map, with tests; `start_capture` takes and keeps the picture, and nothing shows it yet | `cargo test` passes (9 new). **Not tried:** `start_capture` in the running app (no button until C2), and anything on Windows |
 | C2 (built) | The picker window (`capture.html`, `capture.ts`, `picker.ts`) and the **Capture** button; the area is only reported in All notes for now | Area chosen and cancelled, **tried on a Mac only** (one screen of three, Retina); not on Windows, not the 1080p screen, not over a full-screen app |
-| C3 | The editor window with the picture, the tools and the marks model | Arrow, rectangle and text, undo and redo |
+| C3 (built) | The editor window (`shot.rs`, `shot.html`, `shot.ts`) with the picture, the tools (`marks.ts`, `marks-draw.ts`), undo and redo; the temporary "Area chosen" text of All notes is gone. **Close** only closes: its question is C4 | Arrow, rectangle and text can be made, selected, moved, resized, recoloured, deleted, undone and redone. `cargo test` and `npm test` pass (`marks.ts` 25 tests, `shot::frame` 6). **Tried by hand on a Mac** (arrow, rectangle, text, colours, window in front and dragged); not tried: Select's move and resize by the owner, a 1080p screen, Windows |
 | C4 | Copy, Save…, Close with the question | The picture is pasted and saved with its marks |
 | C5 | README (the permission), changelog, checklist 15.6 run on both | The checklist passes |

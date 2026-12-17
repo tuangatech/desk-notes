@@ -11,6 +11,7 @@ mod pace;
 mod restore;
 mod secrets;
 mod settings;
+mod shot;
 mod snap;
 mod snapping;
 mod state;
@@ -31,8 +32,8 @@ pub fn run() {
         .plugin(
             tauri_plugin_window_state::Builder::new()
                 .with_state_flags(windows::REMEMBERED)
-                // The picker is made over a screen each time.
-                .with_denylist(&["capture"])
+                // The picker and the editors are made afresh each time, over a screen.
+                .with_filter(|label| label != "capture" && !label.starts_with(shot::PREFIX))
                 .build(),
         )
         .plugin(tauri_plugin_autostart::init(
@@ -73,6 +74,7 @@ pub fn run() {
             capture::capture_choose,
             capture::capture_cancel,
             capture::open_capture_settings,
+            shot::shot_image,
             notes_list::list_notes,
             notes_list::refresh_list,
             notes_list::would_set_aside,

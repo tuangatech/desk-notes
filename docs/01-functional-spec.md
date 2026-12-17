@@ -621,4 +621,6 @@ A window of its own, in front, sized to the picture (at most 80 % of the screen;
 - The notes stay visible while capturing; only All notes hides.
 - Only the screen All notes is on can be captured.
 - Six colours and three text sizes, not a free choice.
+- The editor starts with the **Arrow** tool and red. After a mark is drawn the tool stays and nothing is selected; **Select** is for changing marks.
+- The editor window stays in front of other windows, as **All notes** does.
 - Blur or hide-it, numbered steps, freehand drawing and a delay timer are left for later.

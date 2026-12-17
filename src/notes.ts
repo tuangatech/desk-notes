@@ -12,7 +12,6 @@ import {
   focusSettings,
   listNotes,
   newNote,
-  onCaptureChosen,
   onList,
   onListChangedLocally,
   openCaptureSettings,
@@ -285,10 +284,6 @@ captureButton.addEventListener("click", () => {
     });
 });
 captureSettings.addEventListener("click", () => void openCaptureSettings().catch(say));
-// Until the editor opens the picture (C3), only the size of the chosen area is told.
-void onCaptureChosen((chosen) => {
-  status.textContent = `Area chosen: ${chosen.width} × ${chosen.height} px. The editor comes next.`;
-});
 
 // A click anywhere else, or on another window, puts the menu away.
 document.addEventListener("pointerdown", (event) => {

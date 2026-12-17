@@ -1,0 +1,15 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "shot",
+  "description": "An editor window (a captured picture to mark up) may ask Tauri and Rust to do:",
+  "windows": [
+    "shot-*"
+  ],
+  "permissions": [
+    "core:window:allow-show",
+    "core:window:allow-set-focus",
+    "core:window:allow-close",
+    "core:window:allow-start-dragging",
+    "allow-shot-image"
+  ]
+}

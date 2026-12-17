@@ -12,6 +12,8 @@ export default defineConfig({
         notes: resolve(import.meta.dirname, "notes.html"),
         // The capture picker: a still picture of the screen to drag an area on.
         capture: resolve(import.meta.dirname, "capture.html"),
+        // The picture editor, one window for each captured picture.
+        shot: resolve(import.meta.dirname, "shot.html"),
       },
     },
   },
