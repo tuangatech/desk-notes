@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0 (2026-12-17)
 
 - **Capture the screen.** A camera button in **All notes** freezes the screen: drag over an area (a cross of thin red lines helps to see its corner) and it opens in an editor, in front of the other windows. Mark it with **arrows**, **rectangles** and **text** in six colours; choose the **line width** (3) and **dashes** (solid, dash, dash dot), which are remembered; point at a mark to light it up, click to select it, drag to move it or its corners and ends to resize it, hold Alt (Option) to draw over a mark. Arrows and rectangles have a soft shadow, and text a thin contrasting outline. **Copy** puts the picture on the clipboard and **Save…** writes a PNG; neither it nor its marks are sent anywhere or logged. Undo and redo, V A R T keys, and a hint with the shortcut on every button. Closing with marks not yet copied or saved asks first, also with Esc. **On a Mac, macOS asks once for the Screen Recording permission**; allow DeskNotes in System Settings, then quit and open it again (README). One screen at a time.
 - **Characters in a task** (Settings, Focus) now offers 30, 40 and 50 and starts at 40; it offered 20, 30 and 40 and started at 30. A computer that had chosen 30 or 40 keeps it; one that had chosen 20 goes to 40. A new Focus takes 40 characters in a task until the choice is read.
