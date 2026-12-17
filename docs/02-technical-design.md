@@ -781,7 +781,7 @@ State, managed by the app: `Shots`, a map `id → Shot`, where a `Shot` is the f
 | Command | Window | Does |
 |---|---|---|
 | `start_capture` | All notes | Checks the permission (below); on a Mac without it, returns `denied` (or asks the first time). Takes the picture of the monitor All notes is on, stores it, hides All notes, opens `capture`. Returns an error string for the other failures. Async, like every command that makes a window |
-| `capture_frame` | `capture` | The frozen picture as bytes, for the page to show (JPEG: it is only to look at, and encodes faster than PNG) |
+| `capture_frame` | `capture` | The frozen picture as raw RGBA, for the page to draw: 8 bytes of header (width and height, each a `u32`, little endian), then the pixels. No encoding at all, so it is the quickest way to show it |
 | `capture_choose(x, y, w, h)` | `capture` | The area as fractions of the picture's width and height (0 to 1, any drag direction). Crops the stored image in pixels (`pixel_area`: rounded, clamped to the picture, at least 8 px on each side, else a cancel), stores the PNG, drops the full picture, closes `capture`, opens `shot-<n>`, shows All notes again |
 | `capture_cancel` | `capture` | Drops the picture, closes `capture`, shows All notes |
 | `shot_image` | `shot-*` | The PNG of its own picture, as bytes |
@@ -793,7 +793,15 @@ State, managed by the app: `Shots`, a map `id → Shot`, where a `Shot` is the f
 - **Permission** (`capture::allowed`, macOS only; on Windows it is always true): `CGPreflightScreenCaptureAccess()`; if false, `CGRequestScreenCaptureAccess()` (macOS shows its question the first time and does nothing after that, and the answer applies after a restart), and the result is `denied`. Nothing is kept about having asked: asking again is harmless. All notes shows the text of spec 15.3 and a button that opens `x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture` through the opener plugin (C2).
 - **Mixed scales:** the picker page shows the picture scaled to the window, and sends its area as a fraction of the picture's width and height; Rust turns that into pixels with the picture's own size. This avoids any dependence on the page's `devicePixelRatio`.
 - **Edge cases:** an area partly outside the picture is clamped; one under 8 × 8 px is a cancel; a monitor that disappears while the picker is open (undocked) cancels; two quick clicks on **Capture** start one capture.
-- The bytes go through Tauri's binary `ipc::Response`, not JSON. The page turns them into a `blob:` URL and revokes it when done. The CSP gets `img-src 'self' blob:` and nothing else: no `data:`, no remote source.
+- The bytes go through Tauri's binary `ipc::Response`, not JSON. The picker draws them on a `<canvas>` through `ImageData`, so there is no `blob:` URL and **no CSP change** (built in C2). The editor (C3) needs the PNG of the chosen area in the same way.
+
+#### What C2 taught (macOS)
+
+- **The `capture` window** has the label `capture`, its own capability file (`capture.json`: show, focus and its three commands) and is on the window-state plugin's deny list (`with_denylist`), so its size is never saved. It is created hidden and shows itself once the picture is drawn, so there is no flash of an empty window.
+- **AppKit only on the main thread.** The window level (25, one above the menu bar's 24) is set with `objc2` inside `run_on_main_thread`. Called from a command's worker thread, macOS stops the app (`EXC_BREAKPOINT`, "Must only be used from the main thread").
+- **Size before place.** On a resize macOS keeps the window's bottom-left corner where it is, so setting the position and then the size pushes the window up off the screen. `cover` sets the size first and the position after (as `keep_top_edge` does for notes), and on macOS the window is also built at the screen's frame.
+- **One screen:** the screen All notes is on (spec 15.5). The owner tried it with three screens and kept this.
+- **The permission and rebuilds.** An ad hoc signed build has a requirement of its code hash, so macOS forgets the permission after each rebuild. Signing the test build with `codesign --force --deep --sign - -r='designated => identifier "com.andy.desknotes.spike"'` kept it across a rebuild. It says nothing yet about the released app (17.7, item 1).
 
 ### 17.5 The editor (TypeScript)
 
@@ -839,7 +847,7 @@ Each step is its own pull request.
 |---|---|---|
 | C0 (done, 17.1a) | Spike in the real app on a Mac: a thread that checks the permission and captures each screen to a temporary file (kept on a local branch, not merged) | The capture works with the permission and is blank without |
 | C1 (built, `capture.rs`) | Rust: permission, capture, crop and the `Shots` map, with tests; `start_capture` takes and keeps the picture, and nothing shows it yet | `cargo test` passes (9 new). **Not tried:** `start_capture` in the running app (no button until C2), and anything on Windows |
-| C2 | The picker window (`capture.html`, `capture.ts`) and the **Capture** button | An area can be chosen and cancelled, on both systems |
+| C2 (built) | The picker window (`capture.html`, `capture.ts`, `picker.ts`) and the **Capture** button; the area is only reported in All notes for now | Area chosen and cancelled, **tried on a Mac only** (one screen of three, Retina); not on Windows, not the 1080p screen, not over a full-screen app |
 | C3 | The editor window with the picture, the tools and the marks model | Arrow, rectangle and text, undo and redo |
 | C4 | Copy, Save…, Close with the question | The picture is pasted and saved with its marks |
 | C5 | README (the permission), changelog, checklist 15.6 run on both | The checklist passes |
