@@ -1,5 +1,20 @@
 # TODO for the Windows Claude session
 
+## Request (Mac, 2026-12-17, later): `feature/capture-rust` (C1), after `docs/screen-capture`
+
+`feature/capture-rust` is made **on top of `docs/screen-capture`**: merge the docs PR first, then this one
+(its diff then holds only `src-tauri/src/capture.rs`, its wiring, `xcap = "0.10"` and the design's C1 row).
+Rust side of the screen capture: `start_capture` (All notes only) checks the permission, takes the picture
+of the screen the window is on and keeps it in memory; area maths, PNG crop and the store have 9 tests.
+Nothing shows the picture yet (C2).
+
+- **Checked on the Mac:** `cargo fmt`, `clippy --all-targets --locked -D warnings`, `cargo test --locked`
+  (129), `npm test` (285). **Not tried:** `start_capture` in the running app (no button until C2).
+- **Please check on Windows:** CI builds `xcap` there; `capture::access` is a no-op off macOS; `middle`
+  uses physical pixels on Windows (points on a Mac): look at 150 % scaling and a screen left of the main
+  one when you can; and that `Monitor::from_point` accepts a negative point. Open the PR ("Capture, the
+  Rust side"), no AI text. `#![allow(dead_code)]` in `capture.rs` goes in C2.
+
 ## Request (Mac, 2026-12-17): review and open the PR for `docs/screen-capture`
 
 Docs only, no CI. New: functional spec section 15 and technical design section 17, **Screen capture**: a
