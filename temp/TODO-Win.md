@@ -1,5 +1,19 @@
 # TODO for the Windows Claude session
 
+## Request (Mac, 2026-12-17): `docs/capture-release` (C5), on top of `feature/capture-hints`
+
+Docs only: README (a **Capture the screen** section with the Mac permission, a line in What it does,
+the editor's keys), CHANGELOG (one Unreleased entry), technical design (C5 row) and the status note
+under checklist 15.6 in the functional spec. The branch has the C4a commits under it: open and merge
+`feature/capture-hints` first, then rebase this one (`git rebase --onto main 5fba310`).
+
+- **Please:** read the README section for anything that is not true of the app on Windows; **run
+  checklist 15.6 on Windows** (the Windows lines of the status note are what is untried) and tell me
+  what fails; if it all passes, tick the boxes for Windows in your result section. I tick the Mac ones
+  when the owner has gone through the list there.
+- Do not bump or tag a version: the owner will ask for the release.
+- Open the PR ("Capture, README and changelog"), no AI text.
+
 ## Request (Mac, 2026-12-17): `feature/capture-hints` (C4a), on top of `main` (after #53)
 
 Web side only (no Rust, no new plugin):

@@ -16,6 +16,7 @@ Plain-text notes that stay on top of your windows and stay the same on your Wind
 - If two devices edit at once, the replaced text is kept as a backup you can restore.
 - Bullets, numbered lists and tickable `[ ]` checkboxes continue on Enter.
 - **Focus**, a second kind of note for a very short task list: a few short tasks (3 of 40 characters unless changed in Settings), each with a countdown clock (20 minutes unless changed) and a chime when it is done. The one you are on stands at the top with a large dial. A task that starts with a time, such as `[14:30] Call Sam`, is a **reminder** that rings and lights up at that time.
+- **Capture** (the camera in **All notes**): drag over part of the screen, mark it with arrows, rectangles and text, then copy it or save it as a PNG. The picture is never sent anywhere (see below).
 - The text size is adjustable.
 - Settings (Andy address and token, start at login, the Focus settings) are in the **All notes** window.
 - A note let go near another note or a screen edge snaps into place, and a resized one takes the width or height of a note beside it.
@@ -33,6 +34,28 @@ Plain-text notes that stay on top of your windows and stay the same on your Wind
 - **Close:** **−** puts a note away without deleting it. Open it again from **All notes**, which opens with the app; hide it with its **−** and bring it back from the tray.
 - **Delete:** the **palette** button → **Delete…** in the note, or point at its card in **All notes** and click the bin. A note with no text is deleted at once; any other asks first. The first note, labelled **Main**, cannot be deleted. To restore a deleted note, use **Show deleted** on the web page.
 - **Normal size:** double-click the header of a note (not a button) to give back its normal size when the system has made it fill the screen. On a Mac a drag to the top edge does that, and a note has no title bar to undo it.
+
+## Capture the screen
+
+The **camera** button in the **All notes** header (not shown in Settings) takes a still picture of the screen that All notes is on.
+
+1. **All notes** hides and the screen goes dim. The mouse keeps its cross cursor, with two thin red lines running from it to the screen's edges. Drag over the area you want; **Esc**, a right click, a very small drag or leaving the window cancels.
+2. The area opens in an editor window, in front of the other windows. Tools (with their keys): **Select** (V), **Arrow** (A), **Rectangle** (R) and **Text** (T), six colours, three text sizes, and the **line width** and **dashes** of arrows and rectangles (what you pick is remembered for next time). Point at an arrow's line, a rectangle's edge or a text and it lights up; click to select it, drag to move it, drag a corner or an end to resize it. Hold **Alt** (Option on a Mac) to draw over a mark instead. **Delete** removes the selected mark. Hover over any button to see its name and shortcut.
+3. **Copy** (Ctrl/Cmd+C) puts the picture with its marks on the clipboard; **Save…** (Ctrl/Cmd+S) writes a PNG, by default `DeskNotes 2026-12-17 14.30.png` in Pictures. Undo is Ctrl/Cmd+Z. **Esc**, the **×** and Ctrl/Cmd+W close the editor; if there are marks you have not copied or saved, it asks first.
+
+**Privacy.** The picture stays on this computer: it is kept in memory only, never sent to Andy or anywhere else, and never written to a file unless you press **Save…**. Only the area you choose is kept; the rest of the screen is dropped as soon as you let go. Nothing about the picture is logged.
+
+**Limits.** One screen at a time (the one All notes is on); no capture of a single window, no timer, and a saved PNG cannot be opened in the editor again. Copy-protected video may come out black, which is the system's rule.
+
+**Mac: the Screen Recording permission.** macOS lets an app see other windows only with this permission. Without it the system gives no error, only an empty picture, so DeskNotes asks first:
+
+1. Click the camera. macOS asks whether DeskNotes may record the screen; no picture is taken yet. (If it was refused before, **All notes** says what to do and shows an **Open System Settings** button.)
+2. In **System Settings → Privacy & Security → Screen & System Audio Recording**, switch **DeskNotes** on.
+3. **Quit DeskNotes from the tray (menu bar) menu and open it again.** macOS lets only a newly started app use the permission. Then click the camera again.
+
+Because the app is not signed with a paid certificate, macOS may ask again after an update, as it does for the keychain: switch **DeskNotes** off and on again in the same list, then quit and open the app.
+
+On Windows nothing is asked.
 
 ## Install on Windows
 
@@ -90,6 +113,8 @@ Open them with the gear button in the **All notes** window: start at login (off 
 | Ctrl / Cmd with N | New note |
 | Ctrl / Cmd with W | Close (put away) the note |
 | Ctrl / Cmd with Enter | Tick or untick the checkbox on the line |
+
+In the capture editor: V, A, R, T choose a tool; Ctrl / Cmd with C copies, S saves, Z undoes (with Shift, redoes), W closes; Esc lets go of a mark, then closes; Delete removes the selected mark.
 
 **Open backups**, at the bottom of Settings, opens the page where replaced text can be restored.
 
