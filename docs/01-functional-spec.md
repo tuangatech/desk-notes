@@ -1,6 +1,6 @@
 # DeskNotes: Functional Spec
 
-**Status:** build steps 1 to 7 done, v0.5.0 released on 2026-12-15; v0.3.0 installed and tried on a Mac (connect, snapping, window places, the editor, Focus, All notes; a few Mac checks are open, technical design section 13); several notes, snapping and size snapping built (section 13); Focus: built (section 14); the two-speed timer (6.3) built, released in 0.5.0 · **Owner:** Tuan · **Last updated:** 2026-12-16
+**Status:** build steps 1 to 7 done, v0.5.1 released on 2026-12-16; v0.3.0 installed and tried on a Mac (connect, snapping, window places, the editor, Focus, All notes; a few Mac checks are open, technical design section 13); several notes, snapping and size snapping built (section 13); Focus: built (section 14); the two-speed timer (6.3) built, released in 0.5.0 · **Owner:** Tuan · **Last updated:** 2026-12-16
 
 Related: [technical design](02-technical-design.md) · [Andy sticky spec](03-andy-spec.md) (the server and its API)
 
