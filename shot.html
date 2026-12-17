@@ -51,6 +51,16 @@
         <button type="button" class="size medium" data-size="medium" data-hint="medium" aria-label="Medium text">A</button>
         <button type="button" class="size large" data-size="large" data-hint="large" aria-label="Large text">A</button>
       </div>
+      <div class="group" role="group" aria-label="Line">
+        <div class="menu">
+          <button type="button" id="width-button" class="menu-button" data-hint="width" aria-haspopup="listbox" aria-expanded="false"></button>
+          <ul id="width-list" class="menu-list" role="listbox" aria-label="Line width" hidden></ul>
+        </div>
+        <div class="menu">
+          <button type="button" id="dash-button" class="menu-button" data-hint="dash" aria-haspopup="listbox" aria-expanded="false"></button>
+          <ul id="dash-list" class="menu-list" role="listbox" aria-label="Dashes" hidden></ul>
+        </div>
+      </div>
     </div>
     <main id="stage">
       <canvas id="picture"></canvas>

@@ -576,8 +576,11 @@ A window of its own, in front, sized to the picture (at most 80 % of the screen;
 | **Rectangle** (R) | Drag a corner to the opposite one. An outline of the colour with a fill of the same colour at about 20 %, so what is under it still shows |
 | **Text** (T) | Click to put a box there and type; Enter starts a new line; a click elsewhere, or Esc, ends it. A box with no text is dropped. A click on a text mark edits it again |
 
-- **Pointing at a mark:** with any tool, the mark under the mouse lights up when pressing there would take hold of it: an arrow's line and ends, a rectangle's edge and corners, a text's box (not the middle of a rectangle, so a rectangle can be drawn inside another). A click selects it, a drag moves it, a drag from a handle resizes it. Holding **Alt** (Option on a Mac) draws instead, even over a mark. Moving the mouse over a mark never selects it by itself.
+- **Pointing at a mark:** with any tool, the mark under the mouse lights up in light grey when pressing there would take hold of it: an arrow's line and ends, a rectangle's edge and corners, a text's box (not the middle of a rectangle, so a rectangle can be drawn inside another). A click selects it, a drag moves it, a drag from a handle resizes it. Holding **Alt** (Option on a Mac) draws instead, even over a mark. Moving the mouse over a mark never selects it by itself.
 - **Hints:** a button shows its name and its shortcut at once when the mouse rests on it ("Arrow (A)", "Copy the picture (⌘C)" on a Mac, "(Ctrl+C)" on Windows). One key chooses a tool: V, A, R, T.
+- **Line width** and **Dashes** (two drop-down lists after the text sizes, their choices drawn as lines): three widths (thin, medium, thick; medium is the start) and three dash styles (solid, the start; dash; dash dot). They change the selected arrow or rectangle, or the next one if none is selected; text has no line. The last choice of each is kept for the next picture, the next time the app runs as well.
+- **Shadow:** every mark has a soft dark shadow (a little below it), so that a mark of the picture's own colour, or a white one, still shows. It is part of the copied and saved picture. A rectangle's fill has none, and nor has text: a shadow muddies letters, so text has instead a thin outline (white around red, green, blue and black, dark around yellow and white), which reads on any picture.
+- **Capture** is on the list of notes only; it is hidden while Settings is open.
 - **Colour:** red (the start), yellow, green, blue, black and white, in a small row. It changes the selected mark, or the next one if nothing is selected.
 - **Text size:** small, medium and large, the same way. Text is the system font, bold, with no background.
 - **Undo and redo:** Ctrl/Cmd + Z, and Shift with it, for every change to the marks. The picture itself is never changed.
@@ -611,6 +614,7 @@ A window of its own, in front, sized to the picture (at most 80 % of the screen;
 - [ ] **Capture** in All notes hides it, shows the dimmed screen, and a drag opens the editor on that area, on Windows and on a Mac.
 - [ ] The picture has the area's real pixels, on a scaled or Retina screen as well as at 100 %, and on a second screen.
 - [ ] Esc, a click, a tiny drag and a lost focus cancel and bring All notes back.
+- [ ] The three widths and three dash styles draw as shown in their lists, change a selected mark, and are still chosen after the app is closed and opened again.
 - [ ] Arrow, rectangle and text can be added, moved, resized, recoloured, deleted, and undone and redone.
 - [ ] **Copy** pastes the marked picture into another program; **Save…** writes a PNG that opens in another program, marks included, at full size.
 - [ ] Closing with marks asks first, by the button, by Esc and by Ctrl/Cmd + W; closing a bare picture does not.

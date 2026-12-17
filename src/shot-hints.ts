@@ -28,6 +28,8 @@ export const HINTS: readonly Hint[] = [
   { id: "small", label: "Small text" },
   { id: "medium", label: "Medium text" },
   { id: "large", label: "Large text" },
+  { id: "width", label: "Line width" },
+  { id: "dash", label: "Dashes" },
   { id: "copy", label: "Copy the picture", key: "C", command: true },
   { id: "save", label: "Save as a PNG", key: "S", command: true },
   { id: "undo", label: "Undo", key: "Z", command: true },

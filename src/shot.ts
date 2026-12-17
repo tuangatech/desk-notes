@@ -8,7 +8,14 @@ import { element } from "./dom";
 import {
   COLORS,
   type Color,
+  DASHES,
+  DASH_PATTERNS,
+  type Dash,
+  LINE_POINTS,
   LINE_SPACING,
+  LINE_WIDTHS,
+  type Line,
+  type LineWidth,
   type Grab,
   type Handle,
   type Mark,
@@ -30,6 +37,8 @@ import {
 import { FONT_FAMILY, drawHover, drawMarks, drawSelection, metricsOf } from "./marks-draw";
 import { needsAsking, packFrame, saveName } from "./shot-file";
 import { HINTS, hintText, toolOfKey } from "./shot-hints";
+import { type Dropdown, dropdown } from "./shot-menu";
+import { loadLine, saveLine } from "./shot-prefs";
 
 type Tool = "select" | "arrow" | "rect" | "text";
 
@@ -61,6 +70,8 @@ let picture: HTMLCanvasElement | null = null;
 let tool: Tool = "arrow";
 let color: Color = "red";
 let size: TextSize = "medium";
+/** The width and dashes of the next arrow or rectangle; kept for the next picture. */
+let line: Line = loadLine(localStorage);
 let selected: number | null = null;
 /** The mark the pointer rests on, which a press would take hold of. */
 let hover: number | null = null;
@@ -126,10 +137,45 @@ const toolButtons = [...document.querySelectorAll<HTMLButtonElement>("[data-tool
 const colorButtons = [...document.querySelectorAll<HTMLButtonElement>("[data-color]")];
 const sizeButtons = [...document.querySelectorAll<HTMLButtonElement>("[data-size]")];
 
+const menus: Dropdown[] = [];
+const closeMenus = (): void => menus.forEach((menu) => menu.close());
+
+const widthMenu = dropdown({
+  button: element<HTMLButtonElement>("#width-button"),
+  list: element("#width-list"),
+  choices: LINE_WIDTHS.map((value) => ({ value, label: value, points: LINE_POINTS[value], pattern: [] })),
+  onPick: (value) => chooseWidth(value as LineWidth),
+  onOpen: closeMenus,
+});
+const dashMenu = dropdown({
+  button: element<HTMLButtonElement>("#dash-button"),
+  list: element("#dash-list"),
+  choices: DASHES.map((value) => ({
+    value,
+    label: value === "dashdot" ? "dash dot" : value,
+    points: LINE_POINTS.medium,
+    pattern: DASH_PATTERNS[value],
+  })),
+  onPick: (value) => chooseDash(value as Dash),
+  onOpen: closeMenus,
+});
+menus.push(widthMenu, dashMenu);
+// A click anywhere else closes a list. (Captured, as the picture stops the pointer's events.)
+document.addEventListener(
+  "pointerdown",
+  (event) => {
+    if (!menus.some((menu) => menu.has(event.target as Node | null))) closeMenus();
+  },
+  true,
+);
+
 function showChoices(): void {
   const mark = marks.find(selected);
   const shown = typing?.color ?? mark?.color ?? color;
   const shownSize = typing?.size ?? (mark?.kind === "text" ? mark.size : size);
+  const shownLine = mark && mark.kind !== "text" ? mark : line;
+  widthMenu.show(shownLine.width);
+  dashMenu.show(shownLine.dash);
   for (const button of toolButtons) button.setAttribute("aria-pressed", String(button.dataset.tool === tool));
   for (const button of colorButtons) button.setAttribute("aria-pressed", String(button.dataset.color === shown));
   for (const button of sizeButtons) button.setAttribute("aria-pressed", String(button.dataset.size === shownSize));
@@ -172,6 +218,21 @@ function chooseSize(next: TextSize): void {
   showChoices();
   render();
 }
+
+/** Changes the selected arrow or rectangle, and what the next one will be. */
+function chooseLine(next: Line): void {
+  line = next;
+  saveLine(localStorage, line);
+  const mark = marks.find(selected);
+  if (!typing && mark && mark.kind !== "text" && (mark.width !== next.width || mark.dash !== next.dash)) {
+    marks.update({ ...mark, ...next });
+  }
+  showChoices();
+  render();
+}
+
+const chooseWidth = (width: LineWidth): void => chooseLine({ ...line, width });
+const chooseDash = (dash: Dash): void => chooseLine({ ...line, dash });
 
 for (const button of toolButtons) button.addEventListener("click", () => chooseTool(button.dataset.tool as Tool));
 for (const button of colorButtons) {
@@ -468,11 +529,12 @@ canvas.addEventListener("pointerdown", (event) => {
 
 /** What a drag from `from` to `to` looks like while it goes on, even if it is still too short. */
 function sketch(from: Point, to: Point): Mark {
-  if (tool === "arrow") return { id: 0, kind: "arrow", color, from, to };
+  if (tool === "arrow") return { id: 0, kind: "arrow", color, ...line, from, to };
   return {
     id: 0,
     kind: "rect",
     color,
+    ...line,
     x: Math.min(from.x, to.x),
     y: Math.min(from.y, to.y),
     w: Math.abs(from.x - to.x),
@@ -512,8 +574,8 @@ canvas.addEventListener("pointerup", (event) => {
     draft = null;
     const made =
       tool === "arrow"
-        ? arrowOf(marks.newId(), color, done.from, at, unit)
-        : boxOf(marks.newId(), color, done.from, at, unit);
+        ? arrowOf(marks.newId(), color, done.from, at, unit, line)
+        : boxOf(marks.newId(), color, done.from, at, unit, line);
     if (made) marks.add(made);
   } else {
     marks.end();
@@ -541,6 +603,11 @@ canvas.addEventListener("pointercancel", () => {
 document.addEventListener("keydown", (event) => {
   if (asking) {
     if (event.key === "Escape") keepEditing();
+    return;
+  }
+  if (event.key === "Escape" && menus.some((menu) => menu.isOpen)) {
+    event.preventDefault();
+    closeMenus();
     return;
   }
   if (typing) {

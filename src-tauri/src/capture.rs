@@ -63,6 +63,46 @@ mod access {
     pub fn ask() {}
 }
 
+/// The mouse pointer is hidden while the picture is taken: the system draws it into the picture
+/// (an orange arrow stayed in it for the owner), and it would be a second one under the picker's
+/// own. Shown again when this goes out of scope, on every way out.
+#[cfg(target_os = "macos")]
+mod pointer {
+    #[link(name = "CoreGraphics", kind = "framework")]
+    unsafe extern "C" {
+        fn CGMainDisplayID() -> u32;
+        fn CGDisplayHideCursor(display: u32) -> i32;
+        fn CGDisplayShowCursor(display: u32) -> i32;
+    }
+
+    pub struct Hidden;
+
+    impl Hidden {
+        pub fn new() -> Self {
+            unsafe { CGDisplayHideCursor(CGMainDisplayID()) };
+            Hidden
+        }
+    }
+
+    impl Drop for Hidden {
+        fn drop(&mut self) {
+            unsafe { CGDisplayShowCursor(CGMainDisplayID()) };
+        }
+    }
+}
+
+/// Windows leaves the pointer out of a picture of the screen already.
+#[cfg(not(target_os = "macos"))]
+mod pointer {
+    pub struct Hidden;
+
+    impl Hidden {
+        pub fn new() -> Self {
+            Hidden
+        }
+    }
+}
+
 /// One screen's picture, as taken.
 pub struct Frozen {
     pub image: RgbaImage,
@@ -390,10 +430,14 @@ pub async fn start_capture(
         scale,
         cfg!(target_os = "macos"),
     );
-    // All notes is not in the picture.
-    let _ = window.hide();
-    tokio::time::sleep(HIDE_WAIT).await;
-    let taken = tauri::async_runtime::spawn_blocking(move || grab(point)).await;
+    // Neither is the mouse pointer.
+    let taken = {
+        let _pointer = pointer::Hidden::new();
+        // All notes is not in the picture.
+        let _ = window.hide();
+        tokio::time::sleep(HIDE_WAIT).await;
+        tauri::async_runtime::spawn_blocking(move || grab(point)).await
+    };
     let frozen = match taken {
         Ok(Ok(frozen)) => frozen,
         other => {

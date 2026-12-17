@@ -7,11 +7,16 @@ import {
   LINE_SPACING,
   type Mark,
   type Metrics,
-  STROKE_POINTS,
+  DASH_PATTERNS,
   handlesOf,
+  haloOf,
+  strokeOf,
   textBounds,
   textHeight,
 } from "./marks";
+
+/** How far the outline of a text reaches beyond its letters, in points. */
+const HALO_POINTS = 1;
 
 export const FONT_FAMILY = 'system-ui, -apple-system, "Segoe UI", sans-serif';
 
@@ -36,23 +41,51 @@ export function metricsOf(ctx: CanvasRenderingContext2D, unit: number): Metrics 
  * letters', and the letters sit in the middle of it, as in a text box of the page. */
 const leading = (height: number): number => (height * (LINE_SPACING - 1)) / 2;
 
+/** A soft shadow under what is drawn next, so that a mark of the picture's own colour, or a white
+ * one, still stands out. Sized in points like the marks. */
+export function shadowOn(ctx: CanvasRenderingContext2D, unit: number): void {
+  ctx.shadowColor = "rgb(0 0 0 / 60%)";
+  ctx.shadowBlur = 4 * unit;
+  ctx.shadowOffsetX = 0;
+  ctx.shadowOffsetY = 2 * unit;
+}
+
+export function shadowOff(ctx: CanvasRenderingContext2D): void {
+  ctx.shadowColor = "transparent";
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetY = 0;
+}
+
+/** The thickness and dashes of a mark's line. A dashed line has square ends, so that its dashes
+ * are as long as they are said to be. */
+function lineStyle(ctx: CanvasRenderingContext2D, mark: Extract<Mark, { kind: "arrow" | "rect" }>, unit: number): void {
+  const stroke = strokeOf(mark) * unit;
+  const pattern = DASH_PATTERNS[mark.dash];
+  ctx.lineWidth = stroke;
+  ctx.lineCap = pattern.length === 0 ? "round" : "butt";
+  ctx.setLineDash(pattern.map((part) => part * stroke));
+}
+
 function drawArrow(ctx: CanvasRenderingContext2D, mark: Extract<Mark, { kind: "arrow" }>, unit: number): void {
-  const stroke = STROKE_POINTS * unit;
+  const stroke = strokeOf(mark) * unit;
   const length = Math.hypot(mark.to.x - mark.from.x, mark.to.y - mark.from.y);
   if (length === 0) return;
   const angle = Math.atan2(mark.to.y - mark.from.y, mark.to.x - mark.from.x);
-  // The head is five line widths long, but never longer than the arrow.
-  const head = Math.min(5 * stroke, length);
+  // The head is five line widths long, but not smaller than a thin line's or bigger than a thick
+  // one's would look right, and never longer than the arrow.
+  const head = Math.min(Math.max(5 * stroke, 12 * unit), 30 * unit, length);
   const base = { x: mark.to.x - Math.cos(angle) * head * 0.8, y: mark.to.y - Math.sin(angle) * head * 0.8 };
   const color = COLOR_VALUES[mark.color];
   ctx.strokeStyle = color;
   ctx.fillStyle = color;
-  ctx.lineWidth = stroke;
-  ctx.lineCap = "round";
+  shadowOn(ctx, unit);
+  lineStyle(ctx, mark, unit);
   ctx.beginPath();
   ctx.moveTo(mark.from.x, mark.from.y);
   ctx.lineTo(base.x, base.y);
   ctx.stroke();
+  // The head is always solid.
+  ctx.setLineDash([]);
   const wing = head * 0.45;
   const side = { x: -Math.sin(angle) * wing, y: Math.cos(angle) * wing };
   const back = { x: mark.to.x - Math.cos(angle) * head, y: mark.to.y - Math.sin(angle) * head };
@@ -62,6 +95,7 @@ function drawArrow(ctx: CanvasRenderingContext2D, mark: Extract<Mark, { kind: "a
   ctx.lineTo(back.x - side.x, back.y - side.y);
   ctx.closePath();
   ctx.fill();
+  shadowOff(ctx);
 }
 
 /** Draws the marks in order. A mark whose id is `skip` is left out (its text is being typed). */
@@ -83,17 +117,28 @@ export function drawMarks(
       ctx.fillStyle = color;
       ctx.fillRect(mark.x, mark.y, mark.w, mark.h);
       ctx.globalAlpha = 1;
+      // The shadow is of the outline only; the light fill has none.
+      shadowOn(ctx, unit);
       ctx.strokeStyle = color;
-      ctx.lineWidth = STROKE_POINTS * unit;
+      lineStyle(ctx, mark, unit);
       ctx.lineJoin = "round";
       ctx.strokeRect(mark.x, mark.y, mark.w, mark.h);
+      ctx.setLineDash([]);
+      shadowOff(ctx);
     } else {
+      // No shadow: it muddies the letters. A thin outline of a contrasting colour is drawn first
+      // and the letters over it; half of the outline's width is hidden under the letters.
       const height = textHeight(mark.size, unit);
       ctx.font = fontOf(height);
-      ctx.fillStyle = color;
       ctx.textBaseline = "top";
+      ctx.lineJoin = "round";
+      ctx.lineWidth = 2 * HALO_POINTS * unit;
+      ctx.strokeStyle = haloOf(mark.color);
+      ctx.fillStyle = color;
       mark.text.split("\n").forEach((line, row) => {
-        ctx.fillText(line, mark.x, mark.y + row * height * LINE_SPACING + leading(height));
+        const top = mark.y + row * height * LINE_SPACING + leading(height);
+        ctx.strokeText(line, mark.x, top);
+        ctx.fillText(line, mark.x, top);
       });
     }
   }
@@ -128,9 +173,9 @@ export function drawSelection(ctx: CanvasRenderingContext2D, mark: Mark, metrics
 export function drawHover(ctx: CanvasRenderingContext2D, mark: Mark, metrics: Metrics): void {
   const { unit } = metrics;
   ctx.save();
-  ctx.strokeStyle = "rgb(31 111 189 / 55%)";
+  ctx.strokeStyle = "rgb(150 150 150 / 45%)";
   if (mark.kind === "arrow") {
-    ctx.lineWidth = (STROKE_POINTS + 6) * unit;
+    ctx.lineWidth = (strokeOf(mark) + 6) * unit;
     ctx.lineCap = "round";
     ctx.beginPath();
     ctx.moveTo(mark.from.x, mark.from.y);

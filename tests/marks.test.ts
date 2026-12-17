@@ -8,6 +8,7 @@ import {
   Marks,
   arrowOf,
   boxOf,
+  PLAIN_LINE,
   distanceToSegment,
   grabAt,
   handleAt,
@@ -26,8 +27,8 @@ import {
 const at1: Metrics = { unit: 1, measure: (line, height) => (line.length * height) / 2 };
 const at2: Metrics = { ...at1, unit: 2 };
 
-const arrow = (id = 1): Arrow => ({ id, kind: "arrow", color: "red", from: { x: 10, y: 10 }, to: { x: 110, y: 10 } });
-const box = (id = 2): Box => ({ id, kind: "rect", color: "blue", x: 50, y: 50, w: 100, h: 60 });
+const arrow = (id = 1): Arrow => ({ id, kind: "arrow", color: "red", width: "medium", dash: "solid", from: { x: 10, y: 10 }, to: { x: 110, y: 10 } });
+const box = (id = 2): Box => ({ id, kind: "rect", color: "blue", width: "medium", dash: "solid", x: 50, y: 50, w: 100, h: 60 });
 const text = (id = 3): Text => ({ id, kind: "text", color: "black", x: 20, y: 200, text: "Hello", size: "medium" });
 
 describe("making marks", () => {
@@ -276,7 +277,7 @@ describe("grabbing with a drawing tool", () => {
   });
 
   it("treats a rectangle too small for a middle as all edge", () => {
-    const small: Box = { id: 9, kind: "rect", color: "red", x: 0, y: 0, w: 10, h: 10 };
+    const small: Box = { id: 9, kind: "rect", color: "red", width: "medium", dash: "solid", x: 0, y: 0, w: 10, h: 10 };
     expect(onEdge(small, { x: 5, y: 5 }, 1)).toBe(true);
   });
 
@@ -307,5 +308,33 @@ describe("grabbing with a drawing tool", () => {
 
   it("finds nothing in an empty list", () => {
     expect(grabAt([], { x: 1, y: 1 }, at1)).toBeNull();
+  });
+});
+
+describe("the line of a mark", () => {
+  it("is plain unless another is given", () => {
+    expect(arrowOf(1, "red", { x: 0, y: 0 }, { x: 50, y: 0 }, 1)).toMatchObject(PLAIN_LINE);
+    expect(boxOf(1, "red", { x: 0, y: 0 }, { x: 50, y: 50 }, 1)).toMatchObject(PLAIN_LINE);
+  });
+
+  it("is the one given, for an arrow and a rectangle", () => {
+    const line = { width: "thick", dash: "dashdot" } as const;
+    expect(arrowOf(1, "red", { x: 0, y: 0 }, { x: 50, y: 0 }, 1, line)).toMatchObject(line);
+    expect(boxOf(1, "red", { x: 0, y: 0 }, { x: 50, y: 50 }, 1, line)).toMatchObject(line);
+  });
+
+  it("keeps the line when a mark is moved or resized", () => {
+    const thick: Arrow = { ...arrow(), width: "thick", dash: "dash" };
+    expect(moved(thick, 5, 5)).toMatchObject({ width: "thick", dash: "dash" });
+    expect(resized(thick, "to", { x: 200, y: 50 })).toMatchObject({ width: "thick", dash: "dash" });
+  });
+
+  it("makes a thicker line easier to point at", () => {
+    const thin: Arrow = { ...arrow(), width: "thin" };
+    const thick: Arrow = { ...arrow(), width: "thick" };
+    // 6 points of reach, plus half the line.
+    expect(hits(thin, { x: 60, y: 10 + 7.5 }, at1)).toBe(false);
+    expect(hits(thick, { x: 60, y: 10 + 8.2 }, at1)).toBe(true);
+    expect(hits(thin, { x: 60, y: 10 + 6.9 }, at1)).toBe(true);
   });
 });

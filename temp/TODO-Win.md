@@ -19,6 +19,13 @@ Merge C4 first. This branch has C4's commit under it; after a squash of C4, reba
   negative coordinates, and they are not visible in the saved picture; Alt does not open the window's
   system menu when held over a mark (Alt alone in WebView2 can focus the menu bar: if so, say so and I
   will use another key); Esc closes and asks; V/A/R/T do nothing while a text is typed.
+- **Also in this branch (added later):** Capture is hidden on the Settings page; the mouse pointer is
+  hidden while the screenshot is taken on a Mac (`pointer::Hidden` in `capture.rs`; Windows needs none, but
+  please check that no pointer is in the picture); a soft shadow under arrows and rectangle outlines (4 pt blur, 2 pt down) and a thin contrasting outline
+  around text, both also in the copy and the file; two drop-down lists, **Line width** (3) and **Dashes** (3), kept in
+  `localStorage`; the editor's minimum width is now 540 (`MIN_WIDTH`). Windows: please check the lists
+  open over the picture and close on a click elsewhere or Esc (Esc must not close the window then), the
+  dashes look right at 150 % scaling, and the choices are still there after a restart.
 - Open the PR ("Capture, hints and pointing"), no AI text.
 
 ## Request (Mac, 2026-12-17, after #52): `feature/capture-copy-save` (C4), on top of `main`
