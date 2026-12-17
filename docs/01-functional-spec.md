@@ -1,6 +1,6 @@
 # DeskNotes: Functional Spec
 
-**Status:** build steps 1 to 7 done, v0.5.1 released on 2026-12-16; v0.3.0 installed and tried on a Mac (connect, snapping, window places, the editor, Focus, All notes; a few Mac checks are open, technical design section 13); several notes, snapping and size snapping built (section 13); Focus: built (section 14); the two-speed timer (6.3) built, released in 0.5.0 · **Owner:** Tuan · **Last updated:** 2026-12-16
+**Status:** build steps 1 to 7 done, v0.5.1 released on 2026-12-16; v0.3.0 installed and tried on a Mac (connect, snapping, window places, the editor, Focus, All notes; a few Mac checks are open, technical design section 13); several notes, snapping and size snapping built (section 13); Focus: built (section 14); the two-speed timer (6.3) built, released in 0.5.0; screen capture with an image editor (section 15) designed, not built · **Owner:** Tuan · **Last updated:** 2026-12-17
 
 Related: [technical design](02-technical-design.md) · [Andy sticky spec](03-andy-spec.md) (the server and its API)
 
@@ -40,6 +40,8 @@ One plain-text note, always at hand on the owner's Windows laptop, Mac and iPhon
 - Start at login, one running instance, and upgrades by running a newer installer.
 
 **Focus**, a very short task list with a countdown clock ([section 14](#14-focus)).
+
+**Screen capture** from All notes, with an image editor for arrows, rectangles and text: designed, not built ([section 15](#15-screen-capture)).
 
 **Next:** the Mac checks still open ([technical design, section 13](02-technical-design.md#13-not-yet-verified)).
 
@@ -548,3 +550,75 @@ In **Settings**, under **Focus**. Kept on each computer, the same for every Focu
 - **Missed.** A time that passed 10 minutes ago or less rings when this computer finds it: when it wakes from sleep, when the window is shown or clicked, when the app starts, or when the text arrives from another computer. An older one stays quiet and rings at its next time. A reminder typed with a time that has just passed (10 minutes or less) rings once when the editing is done.
 - **Limits of what it is.** It is a nudge, not an alarm. It rings only while the app is running on that computer, the Focus window is open there (the windows kept open come back at the start) and the sound is not muted. A reminder that is not open on a computer does not ring there. Other computers get a change within 5 minutes when none is in use (15.5), so a reminder should be written at least 5 minutes ahead. The iPhone page shows the text only. A web view may keep sound quiet until the window has been clicked or a key pressed in it since the app started.
 - **Not built:** dates, a snooze, an hour without minutes (`[9pm]`), several times in one task, a ring for a Focus that is not open, a hint for a task that looks like a time but is not read as one.
+
+## 15. Screen capture
+
+**Designed on 2026-12-17, not built.** A button in **All notes** takes a picture of part of the screen and opens it in a small image editor, where it can be marked up with arrows, rectangles and text, then copied or saved. Owner's choices, 2026-12-17: the result can only be copied or saved (a note is plain text and Andy keeps no images); the pointer is an arrow; the picture is never uploaded.
+
+### 15.1 Taking a picture
+
+1. **Capture** (a camera icon) in the header of **All notes**, between **+ New** and the gear. It is not on a note's window.
+2. **All notes** hides, so that it is not in the picture. The notes stay where they are, so a note can be captured.
+3. The screen All notes was on goes still and dim: a frozen picture of it, the size of the screen, with a thin hint at the top, **Drag to choose an area. Esc cancels.** Nothing on the screen moves meanwhile.
+4. The user drags a rectangle. While dragging, the chosen area is clear and the rest stays dim, with its size in pixels beside it. Letting go opens the editor on that area. A drag smaller than 8 × 8 px, or **Esc**, a click outside a drag, or the picture's window losing focus, cancels, and **All notes** comes back.
+5. The picture is the screen as it was at the click on **Capture**, not as it is at the end of the drag. The mouse pointer is not in it.
+
+Only one screen is offered, the one **All notes** was on, and the area must be inside it. On a Retina or scaled screen the picture has the screen's real pixels (a 400 × 300 point area on a Retina screen is 800 × 600 px).
+
+### 15.2 The editor
+
+A window of its own, in front, sized to the picture (at most 80 % of the screen; larger pictures are shown smaller, and saved at their real size). The header drags it and holds **Copy**, **Save…** and **Close**. A strip of tools sits under the header. There can be several at once.
+
+| Tool | Does |
+|---|---|
+| **Select** (the arrow cursor) | Click a mark to select it; drag it to move it; drag a handle to resize it (an arrow's ends, a rectangle's corners); **Delete** or Backspace removes it. Esc deselects |
+| **Arrow** | Drag from the tail to the point. The head is at the end of the drag. A drag shorter than 8 px makes none |
+| **Rectangle** | Drag a corner to the opposite one. An outline of the colour with a fill of the same colour at about 20 %, so what is under it still shows |
+| **Text** | Click to put a box there and type; Enter starts a new line; a click elsewhere, or Esc, ends it. A box with no text is dropped. A click on a text mark in **Select** edits it again |
+
+- **Colour:** red (the start), yellow, green, blue, black and white, in a small row. It changes the selected mark, or the next one if nothing is selected.
+- **Text size:** small, medium and large, the same way. Text is the system font, bold, with no background.
+- **Undo and redo:** Ctrl/Cmd + Z, and Shift with it, for every change to the marks. The picture itself is never changed.
+- Marks stay editable until the picture is copied or saved: a mark is never cut into the picture before that.
+- **Copy** puts the picture with its marks on the clipboard, as an image, and says **Copied** for a moment. **Save…** asks for a place (a Save dialog, starting in Pictures) and a name, which starts as `DeskNotes 2026-12-17 14.30.png`, and saves a PNG at the picture's real size. Ctrl/Cmd + C copies when no mark is selected and no text is being typed; Ctrl/Cmd + S saves.
+- **Close** (and Ctrl/Cmd + W, Alt+F4) ends the window and forgets the picture. If marks were added since the last copy or save, it asks inside the page, **Discard** or **Keep editing**, as a delete does. A picture with no marks closes at once.
+
+### 15.3 Permission and errors
+
+- **Windows:** nothing is asked.
+- **Mac:** macOS lets an app see other windows only with **Screen Recording** permission. Without it the system gives no error, only a blank picture, so the app asks first (technical design 17.1): the first click on **Capture** shows macOS's own question; if it is refused, or was refused before, **All notes** says **Allow DeskNotes in System Settings, Privacy & Security, Screen Recording, then quit and open it again**, with a button that opens that page. No picture is taken without the permission.
+- The app is not signed with a paid certificate, so macOS may ask again after an update, as it does for the keychain. The README says so.
+- If the picture cannot be taken for another reason, All notes says **Can't capture the screen**, and nothing else changes.
+- A protected video (copy-protected content) may show black; that is the system's rule.
+
+### 15.4 Privacy
+
+- The picture stays on this computer. It is not sent to Andy or anywhere else, and the app never makes a network call for it.
+- It is held in memory only. Nothing is written to disk unless **Save…** is used, and the clipboard is the system's. It is dropped when its editor closes or the capture is cancelled. Neither the picture nor its marks nor its text are logged.
+- A screen can show other people's information (mail, chats, a bank). The user chooses the area, and only that area is kept; the rest of the frozen picture is dropped as soon as the area is chosen.
+
+### 15.5 Limits
+
+- One screen at a time; no area across two screens.
+- On a Mac, a picture may not show over an app in full screen (the same limit as for the note windows, section 10). Not yet tried.
+- No delay timer, no capture of one window, no scrolling capture, no cursor in the picture, no blur or hide-it tool.
+- The editor's marks are not saved apart from the picture: a copied or saved PNG cannot be edited again, and the editor cannot open an existing file.
+
+### 15.6 Acceptance checklist
+
+- [ ] **Capture** in All notes hides it, shows the dimmed screen, and a drag opens the editor on that area, on Windows and on a Mac.
+- [ ] The picture has the area's real pixels, on a scaled or Retina screen as well as at 100 %, and on a second screen.
+- [ ] Esc, a click, a tiny drag and a lost focus cancel and bring All notes back.
+- [ ] Arrow, rectangle and text can be added, moved, resized, recoloured, deleted, and undone and redone.
+- [ ] **Copy** pastes the marked picture into another program; **Save…** writes a PNG that opens in another program, marks included, at full size.
+- [ ] Closing with marks asks first; closing a bare picture does not.
+- [ ] Mac, no permission yet: macOS asks once; after a refusal, All notes says what to do and no blank picture is made. After the permission is given and the app restarted, it works.
+- [ ] No picture is found in the app's data folder, the logs, or the network traffic.
+
+### 15.7 Chosen while writing (to be confirmed by the owner)
+
+- The rectangle is an outline with a light fill, not an outline only.
+- The notes stay visible while capturing; only All notes hides.
+- Only the screen All notes is on can be captured.
+- Six colours and three text sizes, not a free choice.
+- Blur or hide-it, numbered steps, freehand drawing and a delay timer are left for later.

@@ -1,6 +1,6 @@
 # DeskNotes: Technical Design
 
-**Status:** build steps 1 to 7 done, v0.5.1 released on 2026-12-16; v0.3.0 installed and tried on a Mac (a few Mac checks are open, section 13); several notes and snapping built (section 15); Focus: built (section 16) · **Last updated:** 2026-12-16
+**Status:** build steps 1 to 7 done, v0.5.1 released on 2026-12-16; v0.3.0 installed and tried on a Mac (a few Mac checks are open, section 13); several notes and snapping built (section 15); Focus: built (section 16); screen capture designed, a Mac spike done (section 17) · **Last updated:** 2026-12-17
 
 Related: [functional spec](01-functional-spec.md) · [Andy sticky spec](03-andy-spec.md)
 
@@ -411,6 +411,7 @@ On Windows the owner has confirmed in the real app (2026-12-10 and 11): the wind
 
 - **Parts of macOS.** On a Mac (2026-12-12) the owner has confirmed: the 0.3.0 `.dmg` installs (**Open Anyway** on first open), connecting and saving the token, snapping, window places after Quit, All notes placed above the Dock, and in the editor the heading, ticking with Cmd+Enter, undo and typing with an input method; in a Focus, opening it from the tray, the dial and the list, and play and pause. On 2026-12-13 (`main` at `26f5646`) the owner also confirmed: the keychain read no longer blocks (with a new signature macOS asked again; All notes showed with its cards, a note could be made, the tray answered, and after **Allow** the notes could be edited; `sample` showed the wait on a tokio thread, not the main one), the Focus chime (at zero and on a click), the three Focus settings, a done task asking "Run this again?", the Andy connection folding, and the All notes cards. Still open: a **Deny** at the keychain prompt (All notes should turn to Settings, "Not connected"); why regular notes were already on screen, read only, before the dialog was answered (by design they open after the read); how often the app asks for the keychain again after an update; and, since 0.4.0, the delete of an empty note without asking, the Focus card naming the task, the new-note button at the bottom left, how often the list is asked (15.5) and the reminders of a Focus (16.8: the ring may be kept quiet by WKWebView until a key or click in that window).
 - **How often the list is asked (15.5)** on a Mac; on Windows, a real click and Alt+Tab (a trial on 2026-12-14 against a local Andy, with focus messages sent to the window, saw the focus, the cut wait, the 5 s rule, writes and a restart), a locked or sleeping computer, and the live Andy.
+- **Screen capture (17.7):** a capture with the permission granted on a Mac, the picker over the menu bar and over full-screen apps, and everything on Windows. Only the blank picture without the permission has been seen.
 - **In the real app on Windows:** going offline, a clash between two devices, and a wrong token. Each has tests.
 - **The 0.2.0 installer on Windows:** the first one named DeskNotes, with a new identifier, so it installs beside Sticky Note and starts with no saved note or token.
 - **Upgrading:** installing a newer version over an older one with the same name, and whether Windows or macOS warns again.
@@ -720,3 +721,113 @@ Functional spec 14.9. Built as F6, in the Focus window only: no Andy change, no 
 - **The sound** is computed as the chime is (`render` in `chime.ts`): six notes, E5, G5, C6 and again at 1.7 s at 0.6 of the level, each with the overtones of a music box (1, 2, 3.01 and 5.4 times the pitch) and a ring of 0.3 to 0.6 s, normalised to the chime's peak. About 4.2 s. `readyChime()` is called by the first click or key in a Focus window, because a web view may keep a sound quiet until one has asked for it.
 - **Drawing:** `cards.ts` shows the words (`nameOf`) and a chip with a bell and the time (`.at`); a row that has rung has `.rang` (filled chip) and, for `GLOW_MS` (10 s) after it rang on this computer, `.glow` (five slow breaths; `prefers-reduced-motion`: none). `focus.ts` keeps the glowing keys in a map and redraws when the 10 s end. `focus-card.ts` names the words on the card in All notes.
 - **Testing:** vitest `reminder.test.ts` (parsing, the last time over midnight and a month's end, ringing once, the ten minutes, the next day, ticking and taking the tick off, two Focus notes, same-time reminders), `clock.test.ts` (no clock for a reminder), `chime.test.ts` (level, silence at both ends, length, the second phrase softer) and `focus-card.test.ts`. The ring and the glow were looked at in a Windows test copy with a reminder two minutes ahead; nothing was tried on a Mac.
+
+## 17. Screen capture
+
+What it does: [functional spec, section 15](01-functional-spec.md#15-screen-capture). **Designed on 2026-12-17, not built.** The one thing tried so far is the Mac spike of 17.1.
+
+### 17.1 Spike on a Mac (2026-12-17)
+
+A throwaway Rust program (not in the repo) with `xcap` 0.10.1, run on macOS 27.2.1 with Rust 1.100 from a session whose host app has **no** Screen Recording permission:
+
+- `Monitor::all()` found three screens: the built-in Retina one (1512 × 982 points, scale 2, captured as 3024 × 1964 px) and two 1920 × 1080 screens at scale 1, at x 1512 and x −1920, both with y −98. Coordinates are in points and can be negative.
+- `capture_image()`: 53 ms for the first (Retina) capture, about 6 ms for each of the others. `capture_region(100, 100, 400, 300)` gave 800 × 600 px on the Retina screen and 400 × 300 on the others: the area is in **points**, relative to the monitor, and the result is in **pixels**.
+- **Without the permission there is no error.** The capture succeeds and returns an image of one colour (a sample of every 40th pixel found one colour on all three). `CGPreflightScreenCaptureAccess()` returned `false` at the same time. So the app must ask first and never trust a successful capture on its own.
+- `Window::all()` listed only 3 windows, again because of the missing permission.
+- The throwaway program's `rust-objcopy` printed a warning (`libLLVM.dylib` not found) when stripping debug info. It is harmless and unrelated.
+
+**Not tried:** a capture with the permission granted (it belongs to the program that runs the app, so it needs `tauri dev` or the installed app; asking for it from the session's host would change another app's permission), and anything on Windows (DXGI, scaling, two screens).
+
+### 17.2 Parts and new dependencies
+
+| Part | Choice | Why |
+|---|---|---|
+| Taking the picture | `xcap` 0.10 (Apache-2.0; Windows and macOS; DXGI on Windows, with `wgc` as an option), Rust side | A few lines of ours would not do: two capture APIs, scaling and several screens |
+| PNG | `image` (already a dependency of `xcap`; its PNG encoder) | Crop and encode in Rust, exactly, with no copy through the page |
+| Clipboard | `tauri-plugin-clipboard-manager` **2.5** (the Tauri 2 line, not the 3.0 alpha) | Writes an image to the clipboard on both systems |
+| Save dialog | `tauri-plugin-dialog` **2.9** (the same) | A native Save dialog |
+| Mac permission | `CGPreflightScreenCaptureAccess` and `CGRequestScreenCaptureAccess`, declared by hand as `snapping.rs` does for `CGEventSourceButtonState` | Two functions, no crate. Windows has no such step |
+| Editor | TypeScript on a `<canvas>`, no framework | As the rest of the UI |
+
+The two plugins are used **from Rust only** (like `opener`), so no page gets their calls. Versions are rechecked when the work starts (the table of section 1).
+
+### 17.3 Windows
+
+| Label | Page | Exists |
+|---|---|---|
+| `capture` | `capture.html` | From a click on **Capture** until an area is chosen or the capture is cancelled. One at a time |
+| `shot-<n>` | `shot.html` | One for each picture being edited, until closed |
+
+- **`capture`**: no frame, no shadow, always on top, not resizable, not in the taskbar, placed and sized to the monitor's whole area (menu bar and taskbar included), on the monitor All notes was on. It is opaque (it shows the frozen picture), so no transparency is needed. On macOS it must also appear above the menu bar and the Dock; the window level that does it is a thing to try (17.7).
+- **`shot-<n>`**: a normal note-like frameless window, sized to the picture (at most 80 % of the screen's free area), with its own header for dragging. The label has a counter, never a path or a name from the picture.
+- A new capability file for each of the two pages. `all-notes.json` gains `start_capture` only.
+
+### 17.4 Rust
+
+State, managed by the app: `Shots`, a map `id → Shot`, where a `Shot` is the frozen RGBA image of one monitor, the monitor's scale and its place in points, or, after the crop, the PNG of the chosen area. Held in memory only, dropped when its window closes (`Destroyed`) or on cancel.
+
+| Command | Window | Does |
+|---|---|---|
+| `start_capture` | All notes | Checks the permission (below); on a Mac without it, returns `denied` (or asks the first time). Takes the picture of the monitor All notes is on, stores it, hides All notes, opens `capture`. Returns an error string for the other failures. Async, like every command that makes a window |
+| `capture_frame` | `capture` | The frozen picture as bytes, for the page to show (JPEG: it is only to look at, and encodes faster than PNG) |
+| `capture_choose(x, y, w, h)` | `capture` | The area in points relative to the monitor. Crops the stored image in pixels (`area × scale`, rounded, clamped to the picture, at least 8 px), stores the PNG, drops the full picture, closes `capture`, opens `shot-<n>`, shows All notes again |
+| `capture_cancel` | `capture` | Drops the picture, closes `capture`, shows All notes |
+| `shot_image` | `shot-*` | The PNG of its own picture, as bytes |
+| `shot_copy(png)` | `shot-*` | Decodes the PNG the page drew (picture with marks) and writes it to the clipboard |
+| `shot_save(png)` | `shot-*` | Opens the Save dialog from a worker thread (not the main thread), writes the file; returns the path's file name or `cancelled` |
+| `shot_close` | `shot-*` | Drops the picture, closes the window |
+
+- A window never names its picture: Rust takes it from the calling window's label, as for notes (15.3).
+- **Permission** (`capture::allowed`, macOS only; on Windows it is always true): `CGPreflightScreenCaptureAccess()`; if false and never asked, `CGRequestScreenCaptureAccess()` once (macOS shows its question and the answer applies after a restart), and the result is `denied`. All notes shows the text of spec 15.3 and a button that opens `x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture` through the opener plugin. "Asked" is kept in `settings.json` (`capture_asked`, optional, `schema` stays 2), so the question is not repeated every click.
+- **Mixed scales:** the picker page shows the picture scaled to the window, and sends its area in points as a fraction of the picture's width and height; Rust turns that into pixels with the picture's own size. This avoids any dependence on the page's `devicePixelRatio`.
+- **Edge cases:** an area partly outside the picture is clamped; one under 8 × 8 px is a cancel; a monitor that disappears while the picker is open (undocked) cancels; two quick clicks on **Capture** start one capture.
+- The bytes go through Tauri's binary `ipc::Response`, not JSON. The page turns them into a `blob:` URL and revokes it when done. The CSP gets `img-src 'self' blob:` and nothing else: no `data:`, no remote source.
+
+### 17.5 The editor (TypeScript)
+
+| File | Does |
+|---|---|
+| `marks.ts` | The model, no DOM and no Tauri: a list of marks in **picture pixels** (`Arrow {from, to}`, `Rect {x, y, w, h}`, `Text {x, y, text, size}`, each with a colour), hit-testing, move, resize by a handle, delete, and an undo/redo stack of whole-list snapshots |
+| `marks-draw.ts` | Draws marks on a 2D context: an arrow is a line and a filled head sized from the line width; a rectangle is a stroke and a fill at 20 %; text is drawn line by line in bold system font. The same code draws the screen and the export |
+| `shot.ts` | The page: loads the picture, the canvas at the view scale, the tools, mouse and key handling, the text box (an absolutely placed `<textarea>` over the canvas while typing, drawn into the canvas when it ends; the text is only ever `value` and canvas text, never HTML), **Copy**, **Save…**, **Close** and its "discard?" question inside the page (no `window.confirm`, which macOS does not show) |
+| `capture.ts` | The picker page: the frozen picture, the dim, the drag, the size label, Esc |
+
+- Everything is in picture pixels; the view scale is only for showing. Export draws the picture and marks on an off-screen canvas of the picture's real size and calls `toBlob('image/png')`.
+- Mouse input uses pointer events with pointer capture, so a drag that leaves the window still ends.
+- Keys follow the Note's rule for read only: while a text box is open, the shortcuts (Delete, Ctrl/Cmd + C) belong to the box.
+
+### 17.6 Testing
+
+- **vitest:** `marks.ts` (hit-test of a thin arrow, of a rectangle's fill and edge, move and resize, handles, delete, undo and redo through many steps, text with several lines); the drag-to-area maths of the picker (a drag in any direction, clamping, the 8 px rule).
+- **`cargo test`:** area in points to pixels at scale 1 and 2 and 1.5 with rounding; clamping; the minimum; cropping a stand-in image; the `Shots` map (insert, take, drop on close). The permission call is macOS only and is not tested.
+- **`tests/capabilities.test.ts`:** the new commands in `build.rs`, `lib.rs` and the capability files, each only for its own windows.
+- **By hand:** the checklist 15.6, on both systems.
+- **No test may capture the real screen** or write a picture outside a temporary folder.
+
+### 17.7 To try first, and risks
+
+1. **In the real app on a Mac**, with the permission granted: that `xcap` returns the real screen (the spike saw only a blank one); the time to capture and to show a Retina picture (about 24 MB as RGBA); the macOS question and what happens after **Don't allow** and after an update of the unsigned app.
+2. **The picker window on macOS**: that it covers the menu bar and the Dock, appears above other apps, and takes the keyboard (Esc); and whether it shows over an app in full screen, in another Space.
+3. **Windows**: DXGI against `wgc` for a game or a protected window (the picture may be black), scaling at 150 %, and a screen to the left of the main one.
+4. **The Save dialog** on macOS from a worker thread, and the clipboard's image on both systems pasted into a chat, a mail and a document.
+5. **Size:** a PNG of a whole Retina screen is a few megabytes and takes about 100 to 300 ms to encode; if that is felt, crop first (already so) and encode off the main thread.
+
+### 17.8 Security
+
+- The picture never leaves the process but through the clipboard and the file the user chose. No network call is added and the token has nothing to do with it.
+- Only All notes can start a capture, and only the capture and editor windows can call the commands above, each for its own picture.
+- A screen can hold other people's information: only the chosen area is kept (the full picture is dropped at once), nothing is written to disk but by **Save…**, nothing is logged, and a closed or cancelled window drops its picture.
+- The permission is the user's: the app asks once, never tries to get round a refusal, and never captures without it.
+
+### 17.9 Build order
+
+Each step is its own pull request.
+
+| Step | What | Done when |
+|---|---|---|
+| C0 | Spike in the real app on a Mac: a command that checks the permission and captures one screen to a temporary file (not merged, or removed after) | 17.7 item 1 is answered |
+| C1 | Rust: permission, capture, crop and the `Shots` map, with tests; `start_capture` stubbed | `cargo test` passes; capture of a chosen area on both systems |
+| C2 | The picker window (`capture.html`, `capture.ts`) and the **Capture** button | An area can be chosen and cancelled, on both systems |
+| C3 | The editor window with the picture, the tools and the marks model | Arrow, rectangle and text, undo and redo |
+| C4 | Copy, Save…, Close with the question | The picture is pasted and saved with its marks |
+| C5 | README (the permission), changelog, checklist 15.6 run on both | The checklist passes |
