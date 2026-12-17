@@ -586,7 +586,7 @@ A window of its own, in front, sized to the picture (at most 80 % of the screen;
 ### 15.3 Permission and errors
 
 - **Windows:** nothing is asked.
-- **Mac:** macOS lets an app see other windows only with **Screen Recording** permission. Without it the system gives no error, only a blank picture, so the app asks first (technical design 17.1): the first click on **Capture** shows macOS's own question; if it is refused, or was refused before, **All notes** says **Allow DeskNotes in System Settings, Privacy & Security, Screen Recording, then quit and open it again**, with a button that opens that page. No picture is taken without the permission.
+- **Mac:** macOS lets an app see other windows only with **Screen Recording** permission. Without it the system gives no error, only a blank picture, so the app asks first (technical design 17.1): the first click on **Capture** shows macOS's own question and takes no picture. Once the user allows it in System Settings, macOS offers to quit and reopen the app, and only the reopened app can capture. If it is refused, or was refused before, or was allowed but the app has not been reopened, **All notes** says **Allow DeskNotes in System Settings, Privacy & Security, Screen Recording, then quit and open it again**, with a button that opens that page. No picture is taken without the permission.
 - The app is not signed with a paid certificate, so macOS may ask again after an update, as it does for the keychain. The README says so.
 - If the picture cannot be taken for another reason, All notes says **Can't capture the screen**, and nothing else changes.
 - A protected video (copy-protected content) may show black; that is the system's rule.

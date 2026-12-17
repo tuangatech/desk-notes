@@ -411,7 +411,7 @@ On Windows the owner has confirmed in the real app (2026-12-10 and 11): the wind
 
 - **Parts of macOS.** On a Mac (2026-12-12) the owner has confirmed: the 0.3.0 `.dmg` installs (**Open Anyway** on first open), connecting and saving the token, snapping, window places after Quit, All notes placed above the Dock, and in the editor the heading, ticking with Cmd+Enter, undo and typing with an input method; in a Focus, opening it from the tray, the dial and the list, and play and pause. On 2026-12-13 (`main` at `26f5646`) the owner also confirmed: the keychain read no longer blocks (with a new signature macOS asked again; All notes showed with its cards, a note could be made, the tray answered, and after **Allow** the notes could be edited; `sample` showed the wait on a tokio thread, not the main one), the Focus chime (at zero and on a click), the three Focus settings, a done task asking "Run this again?", the Andy connection folding, and the All notes cards. Still open: a **Deny** at the keychain prompt (All notes should turn to Settings, "Not connected"); why regular notes were already on screen, read only, before the dialog was answered (by design they open after the read); how often the app asks for the keychain again after an update; and, since 0.4.0, the delete of an empty note without asking, the Focus card naming the task, the new-note button at the bottom left, how often the list is asked (15.5) and the reminders of a Focus (16.8: the ring may be kept quiet by WKWebView until a key or click in that window).
 - **How often the list is asked (15.5)** on a Mac; on Windows, a real click and Alt+Tab (a trial on 2026-12-14 against a local Andy, with focus messages sent to the window, saw the focus, the cut wait, the 5 s rule, writes and a restart), a locked or sleeping computer, and the live Andy.
-- **Screen capture (17.7):** a capture with the permission granted on a Mac, the picker over the menu bar and over full-screen apps, and everything on Windows. Only the blank picture without the permission has been seen.
+- **Screen capture (17.7):** on a Mac, a capture with the permission works in the real app (17.1a); the picker over the menu bar and over full-screen apps, **Don't allow**, an update of the unsigned app, and everything on Windows are not tried.
 - **In the real app on Windows:** going offline, a clash between two devices, and a wrong token. Each has tests.
 - **The 0.2.0 installer on Windows:** the first one named DeskNotes, with a new identifier, so it installs beside Sticky Note and starts with no saved note or token.
 - **Upgrading:** installing a newer version over an older one with the same name, and whether Windows or macOS warns again.
@@ -736,7 +736,19 @@ A throwaway Rust program (not in the repo) with `xcap` 0.10.1, run on macOS 27.2
 - `Window::all()` listed only 3 windows, again because of the missing permission.
 - The throwaway program's `rust-objcopy` printed a warning (`libLLVM.dylib` not found) when stripping debug info. It is harmless and unrelated.
 
-**Not tried:** a capture with the permission granted (it belongs to the program that runs the app, so it needs `tauri dev` or the installed app; asking for it from the session's host would change another app's permission), and anything on Windows (DXGI, scaling, two screens).
+**Not tried:** anything on Windows (DXGI, scaling, two screens). The spike with the permission granted is 17.1a.
+
+### 17.1a Spike C0 in the real app (2026-12-17)
+
+The same capture inside a debug build of the app (`DeskNotes.app`, ad-hoc signed like the release, with its own identifier `com.andy.desknotes.spike` so the real app's permission and data were not touched), started with `open`, so that macOS counts the permission as the app's own, not Terminal's. The code was a throwaway thread run at start (`DESKNOTES_CAPTURE_SPIKE=1`), kept on a local branch, not merged.
+
+- **No permission:** `CGPreflightScreenCaptureAccess` false; every screen captured as one colour, with no error; `CGRequestScreenCaptureAccess` returned false at once and macOS showed its question for **DeskNotes**.
+- **After the owner allowed it** (System Settings, Privacy & Security, Screen & System Audio Recording) macOS offered **Quit & Reopen**, and relaunched the app **by itself**, without the environment the app was started with. The permission therefore takes effect only for a new process. Whether the check turns true in the old process without a restart was **not seen**: that process was gone before it could be read.
+- **With the permission, in a new process:** `preflight` true; the three screens gave real pictures (a sample of every 40th pixel found 281, 125 and 171 colours) and 31 windows were listed, 30 with a title. The pictures were not looked at, and were deleted.
+- **Time, in a debug build** (a release build is faster): 2.0 s for the Retina screen (3024 × 1964) and 0.7 s for each 1920 × 1080 screen. The first spike, with no permission, took 53 ms and 6 ms for blank pictures, so the real cost is the real pixels. A second capture right after took the same time, so there is no big first-use cost. This is slow enough to be felt: the capture must run off the main thread, and only the one screen needed is taken (17.4).
+- **For the design:** the app has to say, after the permission is given, that it must be quit and opened again (spec 15.3 already says so); a capture is a screen at a time, not a frozen picture of all three.
+
+**Not seen:** the macOS question after **Don't allow**; what an update of the unsigned app does to the permission; Windows.
 
 ### 17.2 Parts and new dependencies
 
@@ -806,7 +818,7 @@ State, managed by the app: `Shots`, a map `id → Shot`, where a `Shot` is the f
 
 ### 17.7 To try first, and risks
 
-1. **In the real app on a Mac**, with the permission granted: that `xcap` returns the real screen (the spike saw only a blank one); the time to capture and to show a Retina picture (about 24 MB as RGBA); the macOS question and what happens after **Don't allow** and after an update of the unsigned app.
+1. **In the real app on a Mac** (done for the capture itself, 17.1a: it returns the real screen after a restart): the time to *show* a Retina picture in the page (about 24 MB as RGBA), the macOS question after **Don't allow**, and what an update of the unsigned app does to the permission.
 2. **The picker window on macOS**: that it covers the menu bar and the Dock, appears above other apps, and takes the keyboard (Esc); and whether it shows over an app in full screen, in another Space.
 3. **Windows**: DXGI against `wgc` for a game or a protected window (the picture may be black), scaling at 150 %, and a screen to the left of the main one.
 4. **The Save dialog** on macOS from a worker thread, and the clipboard's image on both systems pasted into a chat, a mail and a document.
@@ -825,7 +837,7 @@ Each step is its own pull request.
 
 | Step | What | Done when |
 |---|---|---|
-| C0 | Spike in the real app on a Mac: a command that checks the permission and captures one screen to a temporary file (not merged, or removed after) | 17.7 item 1 is answered |
+| C0 (done, 17.1a) | Spike in the real app on a Mac: a thread that checks the permission and captures each screen to a temporary file (kept on a local branch, not merged) | The capture works with the permission and is blank without |
 | C1 | Rust: permission, capture, crop and the `Shots` map, with tests; `start_capture` stubbed | `cargo test` passes; capture of a chosen area on both systems |
 | C2 | The picker window (`capture.html`, `capture.ts`) and the **Capture** button | An area can be chosen and cancelled, on both systems |
 | C3 | The editor window with the picture, the tools and the marks model | Arrow, rectangle and text, undo and redo |
