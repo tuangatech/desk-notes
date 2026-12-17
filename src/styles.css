@@ -1052,12 +1052,22 @@ textarea::placeholder {
 /* The time of a reminder, where a task has the time left of its clock. */
 .task .at {
   flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   padding: 1px 7px;
   border-radius: 9px;
   background: color-mix(in srgb, var(--accent) 14%, transparent);
   color: var(--accent);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
+}
+
+.task .at .bell {
+  width: 10px;
+  height: 10px;
+  fill: currentColor;
+  stroke: none;
 }
 
 .task.done .at {
@@ -1067,35 +1077,35 @@ textarea::placeholder {
   text-decoration-thickness: 1px;
 }
 
-/* A reminder that is due and still open: its row warms up and its time fills in, until it is
-   ticked. The glow breathes a few times, then rests. */
-.task.due {
-  margin: 0 -8px;
-  padding: 5px 8px;
-  border-radius: 9px;
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
-  animation: due-glow 1.6s ease-in-out 4;
-}
-
-.task.due + .task,
-.task + .task.due {
-  border-top-color: transparent;
-}
-
-.task.due .at {
+/* A reminder that has rung and is still open: its time stays filled in until it is ticked. For
+   ten seconds after it rings, its row also glows, five slow breaths, as the page draws it. */
+.task.rang .at {
   background: var(--accent);
   color: var(--on-accent, #fff);
   font-weight: 600;
 }
 
-@keyframes due-glow {
+.task.glow {
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 16%, transparent);
+  animation: glow 2s ease-in-out 5;
+}
+
+.task.glow + .task,
+.task + .task.glow {
+  border-top-color: transparent;
+}
+
+@keyframes glow {
   50% {
     background: color-mix(in srgb, var(--accent) 30%, transparent);
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 30%, transparent);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .task.due {
+  .task.glow {
     animation: none;
   }
 }

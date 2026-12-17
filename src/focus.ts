@@ -16,7 +16,15 @@ import {
 } from "./clock";
 import { element } from "./dom";
 import { limitTyping } from "./limits";
-import { judge, loadRung, reminderOf, saveRung, standings, untilNextMinute } from "./reminder";
+import {
+  judge,
+  keyOf,
+  loadRung,
+  reminderOf,
+  saveRung,
+  standings,
+  untilNextMinute,
+} from "./reminder";
 import { lengthAt, type Task, tasksOf } from "./tasks";
 
 export type Kind = "note" | "focus";
@@ -32,6 +40,9 @@ const TICK_MS = 250;
 
 /** Characters in a task until this computer's settings arrive; the same as Rust's default. */
 const DEFAULT_CHARS = 40;
+
+/** How long a reminder's row glows after it rings. */
+const GLOW_MS = 10_000;
 
 export function focusView(
   editor: HTMLTextAreaElement,
@@ -72,6 +83,8 @@ export function focusView(
   /** The wait for the next whole minute, while a reminder is open. */
   let reminding: ReturnType<typeof setTimeout> | undefined;
   let unlocked = false;
+  /** The reminders whose rows glow now, by key, until the time given. */
+  const glowing = new Map<string, number>();
   /** The done task whose card is asking whether to run it again. */
   let asking: Task | null = null;
   // First, so that what it cuts is not saved.
@@ -101,6 +114,8 @@ export function focusView(
   }
 
   function start(task: Task): void {
+    // A reminder has no clock.
+    if (reminderOf(task.text)) return;
     // The click that starts a clock is what lets it sound at zero.
     readyChime();
     keep(started(clocks, task, taskMs, Date.now()));
@@ -125,6 +140,8 @@ export function focusView(
     asking = null;
     if (editor.readOnly) return draw();
     write(reopenEdit(editor.value, task));
+    // A reminder is asked again at its next time; nothing starts.
+    if (reminderOf(task.text)) return;
     const open = tasksOf(editor.value).find((one) => one.line === task.line);
     if (open && !open.done) start(open);
   }
@@ -172,7 +189,11 @@ export function focusView(
     }
     const own = matched(clocks, tasks, counted);
     const now = Date.now();
-    const standing = standings(tasks, uid, now, loadRung());
+    const standing = standings(tasks, uid, now, loadRung()).map((one, at) => {
+      const reminder = reminderOf(tasks[at].text);
+      const until = reminder ? glowing.get(keyOf(uid, reminder)) : undefined;
+      return one === "rang" && until !== undefined && until > now ? "glow" : one;
+    });
     // Nothing can be started until the note has arrived.
     const actions = {
       start: editor.readOnly ? null : start,
@@ -245,6 +266,14 @@ export function focusView(
     if (!found.ring) return;
     ring();
     bringForward();
+    // The row glows for a few seconds, then rests as a reminder that has rung.
+    for (const key of found.fresh) {
+      glowing.set(key, Date.now() + GLOW_MS);
+      setTimeout(() => {
+        glowing.delete(key);
+        if (focus && !editing) draw();
+      }, GLOW_MS + 50);
+    }
     draw();
   }
 

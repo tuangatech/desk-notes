@@ -10,6 +10,7 @@ import {
   followed,
   goneOf,
   leftOf,
+  matched,
   paused,
   reopenEdit,
   started,
@@ -108,6 +109,15 @@ describe("a clock and the text", () => {
 
   it("is dropped when its task is done", () => {
     expect(follow(run("Reply"), "[x] Reply", 1).clocks).toEqual([]);
+  });
+
+  it("is dropped when its task is edited into a reminder", () => {
+    expect(follow(run("Reply"), "[21:25] Reply", 1)).toEqual({ clocks: [], changed: true });
+  });
+
+  it("is not given to a reminder by the line it is on", () => {
+    const clocks = run("Reply");
+    expect(matched(clocks, tasksOf("[21:25] Sleep"), null)).toEqual([undefined]);
   });
 });
 
