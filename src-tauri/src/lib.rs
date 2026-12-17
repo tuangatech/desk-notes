@@ -36,6 +36,9 @@ pub fn run() {
                 .with_filter(|label| label != "capture" && !label.starts_with(shot::PREFIX))
                 .build(),
         )
+        // The picture editor's Copy and Save…: used from Rust only, no page may call them.
+        .plugin(tauri_plugin_clipboard_manager::init())
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_autostart::init(
             MacosLauncher::LaunchAgent,
             None,
@@ -75,6 +78,8 @@ pub fn run() {
             capture::capture_cancel,
             capture::open_capture_settings,
             shot::shot_image,
+            shot::shot_copy,
+            shot::shot_save,
             notes_list::list_notes,
             notes_list::refresh_list,
             notes_list::would_set_aside,

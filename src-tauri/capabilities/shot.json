@@ -10,6 +10,10 @@
     "core:window:allow-set-focus",
     "core:window:allow-close",
     "core:window:allow-start-dragging",
-    "allow-shot-image"
+    "core:window:allow-destroy",
+    "core:event:allow-listen",
+    "allow-shot-image",
+    "allow-shot-copy",
+    "allow-shot-save"
   ]
 }

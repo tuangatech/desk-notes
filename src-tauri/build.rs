@@ -26,6 +26,8 @@ const COMMANDS: &[&str] = &[
     "capture_cancel",
     "open_capture_settings",
     "shot_image",
+    "shot_copy",
+    "shot_save",
     "list_notes",
     "refresh_list",
     "would_set_aside",

@@ -1,72 +1,21 @@
 # TODO for the Windows Claude session
 
-## Request (Mac, 2026-12-17, last of all): `feature/capture-editor` (C3), after `feature/capture-picker`
+## Request (Mac, 2026-12-17, after #52): `feature/capture-copy-save` (C4), on top of `main`
 
-Stacked: docs, then `feature/capture-rust`, then `feature/capture-picker`, then this one. The editor window
-(`shot-<n>`) opens on the chosen area: Arrow, Rectangle, Text, Select (move, resize, delete), six colours,
-three text sizes, undo and redo. **Copy, Save and the "Discard?" question are C4**; Close only closes.
-Marks model: `src/marks.ts` (25 tests); drawing: `src/marks-draw.ts`; page: `src/shot.ts`; Rust:
-`src-tauri/src/shot.rs` (6 tests). The picture goes to the page as raw pixels.
+Copy, Save… and the "Discard or Keep editing" question in the image editor. Based on `main` at `6cf4903`,
+so it can be merged on its own. Rust: `shot_copy` (raw pixels to the clipboard) and `shot_save` (a PNG to
+a file chosen in a Save dialog) in `src-tauri/src/shot.rs`, with the plugins `tauri-plugin-clipboard-manager`
+2.5 and `tauri-plugin-dialog` 2.9 (used from Rust only); page: `src/shot.ts`, `src/shot-file.ts`.
 
-- **Checked on the Mac:** clippy, `cargo test` (138), `npm test` (320), build; by hand the capture, the
-  window in front and dragged, arrow, rectangle, text, colours. **Not tried:** Select's move and resize,
-  the 1080p screen, Windows.
-- **Please read design 17.4, "What C3 taught"**: on a Mac a window made after the picker was destroyed
-  was dead; `capture_choose` makes the editor first. Check that this order is also right on Windows.
-- **Please check on Windows:** CI; the editor's size at 150 % (`shot::frame` counts a Windows screen in
-  physical pixels and the window in logical ones); a screen left of the main one; the picker and the
-  editor with the taskbar. Open the PR ("Capture, the image editor"), no AI text.
-
-## Request (Mac, 2026-12-17, last): `feature/capture-picker` (C2), after `feature/capture-rust`
-
-Stacked: merge `docs/screen-capture`, then `feature/capture-rust`, then this one (its diff then holds the
-**Capture** button, the `capture` window and its page, and the C2 notes in design 17.4 and 17.9).
-All notes gets a camera button; it hides, the screen freezes and dims in a window of its own, and an area
-can be dragged (Esc, a right click, a tiny drag or losing focus cancels). The area is only reported in
-All notes for now ("Area chosen: W x H px"); the editor is C3. `#![allow(dead_code)]` stays until C3/C4.
-
-- **Checked on the Mac (Retina, one of three screens):** the permission flow, the picker over the menu bar
-  and Dock, the drag and cancel. Two crashes and one geometry bug found by hand are fixed (design "What C2
-  taught"). `cargo fmt`, `clippy --all-targets --locked -D warnings`, `cargo test --locked`, `npm test`
-  and `npm run build` pass. **Not tried:** the 1080p screen, a full-screen app, "Don't allow", Windows.
-- **Please check on Windows:** CI; `cover` uses physical pixels there; the picker covers the whole screen
-  (taskbar included) and takes the keyboard (Esc); 150 % scaling; a screen left of the main one; the
-  fractions of the drag give the right pixels (compare the "W x H px" text with the drag). Open the PR
-  ("Capture, the button and the picker"), no AI text.
-
-## Request (Mac, 2026-12-17, later): `feature/capture-rust` (C1), after `docs/screen-capture`
-
-`feature/capture-rust` is made **on top of `docs/screen-capture`**: merge the docs PR first, then this one
-(its diff then holds only `src-tauri/src/capture.rs`, its wiring, `xcap = "0.10"` and the design's C1 row).
-Rust side of the screen capture: `start_capture` (All notes only) checks the permission, takes the picture
-of the screen the window is on and keeps it in memory; area maths, PNG crop and the store have 9 tests.
-Nothing shows the picture yet (C2).
-
-- **Checked on the Mac:** `cargo fmt`, `clippy --all-targets --locked -D warnings`, `cargo test --locked`
-  (129), `npm test` (285). **Not tried:** `start_capture` in the running app (no button until C2).
-- **Please check on Windows:** CI builds `xcap` there; `capture::access` is a no-op off macOS; `middle`
-  uses physical pixels on Windows (points on a Mac): look at 150 % scaling and a screen left of the main
-  one when you can; and that `Monitor::from_point` accepts a negative point. Open the PR ("Capture, the
-  Rust side"), no AI text. `#![allow(dead_code)]` in `capture.rs` goes in C2.
-
-## Request (Mac, 2026-12-17): review and open the PR for `docs/screen-capture`
-
-Docs only, no CI. New: functional spec section 15 and technical design section 17, **Screen capture**: a
-camera button in All notes, a frozen picture of the screen to drag an area on, then an image editor with
-an arrow, a rectangle and text, and Copy or Save as PNG. Never uploaded. Designed, nothing built.
-
-- **Please read 17.2 and 17.4 for the Windows side.** I have only tried the Mac. On Windows `xcap` uses
-  DXGI (the `wgc` feature is the other way); its area is in physical pixels there, in points on a Mac,
-  so check that the plan in 17.4 (the picker sends fractions of the picture, Rust turns them into
-  pixels) holds, and that DXGI, scaling at 150 % and a screen left of the main one are not a problem.
-  Anything you know against the plan, say.
-- **Mac spike (17.1):** on a Mac without Screen Recording permission, `xcap` captures **without error**
-  and returns a one-colour picture; `CGPreflightScreenCaptureAccess` says `false`. So the app has to
-  ask first. **With the permission** (17.1a, in a debug build of the app, same day) it captures the real
-  screens, about 2 s for the Retina screen and 0.7 s for a 1080p one in a debug build; macOS then
-  quits and reopens the app by itself, and only the new process sees the permission.
-- The owner's choices are in the first lines of section 15; what I chose myself is in 15.7, to confirm.
-- Open the PR ("Design screen capture and its image editor"), no AI text.
+- **Checked on the Mac:** clippy, `cargo test` (140), `npm test` (328), build; by hand Copy and paste,
+  Save… (the file opens, marks in it), the question on Close, none on a bare picture. **Not tried:** Windows.
+- **Please check on Windows:** CI (two new plugins and their crates: `rfd`, `arboard`); Copy pastes into
+  Paint, Word and a chat; Save… opens in Pictures with `DeskNotes 2026-12-17 14.30.png`, and the dialog
+  is the editor's own (not behind it); a name with a `:` cannot be made; Alt+F4 asks as the X does; and
+  the clipboard image keeps its transparency (there is none: a picture of the screen is opaque).
+  `shot_save` takes the dialog on a blocking thread: look for a freeze of the editor while it is open.
+- After this, C5: README on the permission, the changelog, checklist 15.6 on both systems. Open the PR
+  ("Capture, Copy and Save"), no AI text.
 
 ## Request (Mac, 2026-12-16): review and open the PR for `fix/restore-size-by-double-click` (`464747e`)
 

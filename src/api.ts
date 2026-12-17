@@ -88,6 +88,13 @@ export const captureCancel = (): Promise<void> => invoke("capture_cancel");
 export const openCaptureSettings = (): Promise<void> => invoke("open_capture_settings");
 /** From an editor window: the PNG of its picture. */
 export const shotImage = (): Promise<ArrayBuffer> => invoke<ArrayBuffer>("shot_image");
+/** What Save… came to: the file's name (never its folder), or the dialog was closed. */
+export type Saved = { status: "saved"; name: string } | { status: "cancelled" };
+/** The picture with its marks as pixels (`packFrame`), to the clipboard. */
+export const shotCopy = (frame: ArrayBuffer): Promise<void> => invoke("shot_copy", frame);
+/** The picture with its marks as a PNG, to a file the user chooses in a Save dialog. */
+export const shotSave = (png: ArrayBuffer, name: string): Promise<Saved> =>
+  invoke<Saved>("shot_save", png, { headers: { "x-file-name": name } });
 /** A double-click on the header: the normal size back, if the system made the window fill the screen. */
 export const restoreSize = (): Promise<boolean> => invoke<boolean>("restore_size");
 export const refreshList = (): Promise<void> => invoke("refresh_list");
