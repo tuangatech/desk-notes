@@ -15,8 +15,12 @@ export type Reminder = {
 /** Seen from an open reminder: its time has not come, or it has rung and is still open. */
 export type Standing = "waiting" | "rang";
 
-/** The time, as a task's text starts with it. A task is the end of its line, so no box. */
-const TIME = /^\[(\d{1,2}):(\d{2})\](?: +(.*))?$/;
+/**
+ * The time, as a task's text starts with it. A task is the end of its line, so no box. It is
+ * forgiving: spaces inside the brackets, a dot for the colon, "am" or "pm" in any case (also
+ * "a.m."), and the words with or without a space after the bracket.
+ */
+const TIME = /^\[ *(\d{1,2}) *[:.] *(\d{2}) *(?:([ap])\.?m\.?)? *\] *(.*)$/i;
 
 /** A time that passed up to this long ago still rings when this computer finds it: it was
  *  asleep, or the app had not started. */
@@ -30,10 +34,16 @@ const MINUTE_MS = 60 * 1000;
 export function reminderOf(text: string): Reminder | null {
   const found = TIME.exec(text);
   if (!found) return null;
-  const hour = Number(found[1]);
+  let hour = Number(found[1]);
   const minute = Number(found[2]);
+  const half = found[3]?.toLowerCase();
+  if (half) {
+    // A 12-hour time: 12 am is midnight and 12 pm is noon.
+    if (hour < 1 || hour > 12) return null;
+    hour = (hour % 12) + (half === "p" ? 12 : 0);
+  }
   if (hour > 23 || minute > 59) return null;
-  return { hour, minute, label: (found[3] ?? "").trim() || "Reminder" };
+  return { hour, minute, label: found[4].trim() || "Reminder" };
 }
 
 /** `09:05`, the way the card shows a time. */

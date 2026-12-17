@@ -25,6 +25,35 @@ describe("reminderOf", () => {
     expect(reminderOf("[23:59]   Late  ")).toEqual({ hour: 23, minute: 59, label: "Late" });
   });
 
+  it("reads 12-hour times with am or pm", () => {
+    const hm = (text: string) => {
+      const found = reminderOf(text);
+      return found && [found.hour, found.minute];
+    };
+    expect(hm("[9:30pm] Call")).toEqual([21, 30]);
+    expect(hm("[9:30 PM] Call")).toEqual([21, 30]);
+    expect(hm("[9:30am] Call")).toEqual([9, 30]);
+    expect(hm("[9:30 a.m.] Call")).toEqual([9, 30]);
+    expect(hm("[12:00am] Midnight")).toEqual([0, 0]);
+    expect(hm("[12:15 AM] Just after")).toEqual([0, 15]);
+    expect(hm("[12:00pm] Noon")).toEqual([12, 0]);
+    expect(hm("[1:05 Pm] Afternoon")).toEqual([13, 5]);
+    expect(reminderOf("[9:30pm] Call")?.label).toBe("Call");
+  });
+
+  it("forgives spaces in the brackets, a dot for the colon and no space before the words", () => {
+    for (const text of [
+      "[ 21:25] Sleep",
+      "[21:25 ] Sleep",
+      "[ 21:25 ] Sleep",
+      "[21:25]Sleep",
+      "[21.25] Sleep",
+      "[ 21 : 25 ]  Sleep",
+    ]) {
+      expect(reminderOf(text), text).toEqual({ hour: 21, minute: 25, label: "Sleep" });
+    }
+  });
+
   it("names a reminder with only a time", () => {
     expect(reminderOf("[14:30]")?.label).toBe("Reminder");
   });
@@ -36,8 +65,12 @@ describe("reminderOf", () => {
       "[24:00] Too late",
       "[14:60] No such minute",
       "[14:3] One digit",
-      "[14:30]Call",
+      "[13:00pm] Not 12-hour",
+      "[0:30am] No hour 0",
+      "[9:30xm] Not am or pm",
       "[1430] No colon",
+      "[9 30] No separator",
+      "[9:30 pm Call",
       "[x] done",
       "[ ] open",
     ]) {

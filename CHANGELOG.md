@@ -3,6 +3,7 @@
 ## Unreleased
 
 - A reminder in a Focus is no longer a timed task: it has a bell and its time, and **no play button or clock**. It glows for 10 seconds after it rings (it glowed far longer) and its time stays filled until you tick it. On a ticked reminder the checkmark asks **Remind again?** and starts no clock.
+- A reminder's time is read more forgivingly: `[ 21:25] Sleep`, `[21:25]Sleep` and `[21.25] Sleep` work, and so do 12-hour times, `[9:30pm]` or `[9:30 PM]` (the chip shows 21:30).
 
 ## 0.5.1 (2026-12-16)
 
