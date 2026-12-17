@@ -2,6 +2,7 @@
 // text has changed (functional spec 14.4). No DOM or Tauri imports; Rust keeps the result and
 // lets only one clock run across all windows.
 
+import { reminderOf } from "./reminder";
 import type { Task } from "./tasks";
 
 export type Phase =
@@ -75,7 +76,8 @@ export function matched(
   const found: (Clock | undefined)[] = tasks.map(() => undefined);
   const give = (fits: (clock: Clock, task: Task) => boolean) => {
     tasks.forEach((task, at) => {
-      if (task.done || found[at]) return;
+      // A reminder has no clock: a clock whose task has become one is dropped.
+      if (task.done || found[at] || reminderOf(task.text)) return;
       const clock = [...spare].find((candidate) => fits(candidate, task));
       if (!clock) return;
       found[at] = clock;

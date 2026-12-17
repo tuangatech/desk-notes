@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- A reminder in a Focus is no longer a timed task: it has a bell and its time, and **no play button or clock**. It glows for 10 seconds after it rings (it glowed far longer) and its time stays filled until you tick it. On a ticked reminder the checkmark asks **Remind again?** and starts no clock.
+- A reminder's time is read more forgivingly: `[ 21:25] Sleep`, `[21:25]Sleep` and `[21.25] Sleep` work, and so do 12-hour times, `[9:30pm]` or `[9:30 PM]` (the chip shows 21:30).
+
 ## 0.5.1 (2026-12-16)
 
 - **Reminders in a Focus.** A task that starts with a time, `[14:30] Call Sam` (24 hours), is a reminder. At that time on each computer where the Focus is open, a friendly music-box ring sounds, the window comes in front of the others and the task glows until you tick it; a reminder still open rings again the next day. A time that passed up to 10 minutes ago rings when the computer wakes or the app starts. The card in **All notes** names the words, not the time. Write a reminder at least 5 minutes ahead if you use more than one computer.

@@ -25,6 +25,35 @@ describe("reminderOf", () => {
     expect(reminderOf("[23:59]   Late  ")).toEqual({ hour: 23, minute: 59, label: "Late" });
   });
 
+  it("reads 12-hour times with am or pm", () => {
+    const hm = (text: string) => {
+      const found = reminderOf(text);
+      return found && [found.hour, found.minute];
+    };
+    expect(hm("[9:30pm] Call")).toEqual([21, 30]);
+    expect(hm("[9:30 PM] Call")).toEqual([21, 30]);
+    expect(hm("[9:30am] Call")).toEqual([9, 30]);
+    expect(hm("[9:30 a.m.] Call")).toEqual([9, 30]);
+    expect(hm("[12:00am] Midnight")).toEqual([0, 0]);
+    expect(hm("[12:15 AM] Just after")).toEqual([0, 15]);
+    expect(hm("[12:00pm] Noon")).toEqual([12, 0]);
+    expect(hm("[1:05 Pm] Afternoon")).toEqual([13, 5]);
+    expect(reminderOf("[9:30pm] Call")?.label).toBe("Call");
+  });
+
+  it("forgives spaces in the brackets, a dot for the colon and no space before the words", () => {
+    for (const text of [
+      "[ 21:25] Sleep",
+      "[21:25 ] Sleep",
+      "[ 21:25 ] Sleep",
+      "[21:25]Sleep",
+      "[21.25] Sleep",
+      "[ 21 : 25 ]  Sleep",
+    ]) {
+      expect(reminderOf(text), text).toEqual({ hour: 21, minute: 25, label: "Sleep" });
+    }
+  });
+
   it("names a reminder with only a time", () => {
     expect(reminderOf("[14:30]")?.label).toBe("Reminder");
   });
@@ -36,8 +65,12 @@ describe("reminderOf", () => {
       "[24:00] Too late",
       "[14:60] No such minute",
       "[14:3] One digit",
-      "[14:30]Call",
+      "[13:00pm] Not 12-hour",
+      "[0:30am] No hour 0",
+      "[9:30xm] Not am or pm",
       "[1430] No colon",
+      "[9 30] No separator",
+      "[9:30 pm Call",
       "[x] done",
       "[ ] open",
     ]) {
@@ -88,14 +121,14 @@ describe("judge", () => {
   it("rings when the time comes, once, and stays due", () => {
     const first = judge(tasks, "n1", at(17, 14, 30, 1), {});
     expect(first.ring).toBe(true);
-    expect(first.standing).toEqual([null, "due"]);
+    expect(first.standing).toEqual([null, "rang"]);
     const next = judge(tasks, "n1", at(17, 14, 31, 1), first.rung);
     expect(next.ring).toBe(false);
-    expect(next.standing).toEqual([null, "due"]);
+    expect(next.standing).toEqual([null, "rang"]);
     // Later in the day, with nothing new: still due, still quiet.
     const late = judge(tasks, "n1", at(17, 20, 0), next.rung);
     expect(late.ring).toBe(false);
-    expect(late.standing).toEqual([null, "due"]);
+    expect(late.standing).toEqual([null, "rang"]);
   });
 
   it("rings a time that passed up to ten minutes ago, as after a sleep", () => {
@@ -109,19 +142,31 @@ describe("judge", () => {
     const first = judge(tasks, "n1", at(17, 14, 30, 5), {});
     const day = judge(tasks, "n1", at(18, 14, 30, 5), first.rung);
     expect(day.ring).toBe(true);
-    expect(day.standing).toEqual([null, "due"]);
+    expect(day.standing).toEqual([null, "rang"]);
   });
 
-  it("does not ring a ticked reminder, and forgets it so that running it again starts afresh", () => {
+  it("does not ring a ticked reminder, and keeps what it rang for", () => {
     const rang = judge(tasks, "n1", at(17, 14, 30, 5), {});
     const ticked = judge([open("Plain task"), done("[14:30] Call Sam")], "n1", at(17, 14, 35), rang.rung);
     expect(ticked.ring).toBe(false);
     expect(ticked.standing).toEqual([null, null]);
-    expect(ticked.rung).toEqual({});
-    // Un-ticked again half an hour later: not due until its next time.
-    const again = judge(tasks, "n1", at(17, 15, 0), ticked.rung);
+    expect(ticked.rung).toEqual(rang.rung);
+  });
+
+  it("does not ring at once when the tick is taken off to be reminded again", () => {
+    const rang = judge(tasks, "n1", at(17, 14, 30, 5), {});
+    // Ticked, and un-ticked five minutes later, still inside the ten minutes.
+    const again = judge(tasks, "n1", at(17, 14, 36), rang.rung);
     expect(again.ring).toBe(false);
-    expect(again.standing).toEqual([null, "waiting"]);
+    expect(again.standing).toEqual([null, "rang"]);
+    // It rings at its next time.
+    expect(judge(tasks, "n1", at(18, 14, 30, 5), again.rung).ring).toBe(true);
+  });
+
+  it("names the reminders that rang just now", () => {
+    const found = judge([open("[14:30] One"), open("[16:00] Two")], "n1", at(17, 14, 30, 2), {});
+    expect(found.fresh).toEqual(["n1|14:30|One"]);
+    expect(judge([open("[14:30] One")], "n1", at(17, 14, 31), found.rung).fresh).toEqual([]);
   });
 
   it("keeps the reminders of one Focus apart from another's, and by their words", () => {
@@ -135,7 +180,7 @@ describe("judge", () => {
     const two = [open("[14:30] One"), open("[14:30] Two")];
     const found = judge(two, "n1", at(17, 14, 30, 2), {});
     expect(found.ring).toBe(true);
-    expect(found.standing).toEqual(["due", "due"]);
+    expect(found.standing).toEqual(["rang", "rang"]);
     expect(judge(two, "n1", at(17, 14, 31), found.rung).ring).toBe(false);
   });
 
@@ -155,7 +200,7 @@ describe("standings", () => {
   it("reads without ringing", () => {
     const rung = { "n1|14:30|Call Sam": at(17, 14, 30) };
     expect(standings([open("[14:30] Call Sam"), done("[14:30] Call Sam")], "n1", at(17, 15, 0), rung)).toEqual([
-      "due",
+      "rang",
       null,
     ]);
   });
