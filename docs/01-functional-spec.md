@@ -624,6 +624,8 @@ A window of its own, in front, sized to the picture (at most 80 % of the screen;
 - [ ] Mac, no permission yet: macOS asks once; after a refusal, All notes says what to do and no blank picture is made. After the permission is given and the app restarted, it works.
 - [ ] No picture is found in the app's data folder, the logs, or the network traffic.
 
+**Where the checklist stands (2026-12-17).** Tried by hand on a Mac (one Retina screen, three screens attached, only the one All notes is on offered): the button, the picker over the screen, the editor opening in front and draggable, arrows, rectangles and text with colours and sizes, move and resize, Copy and paste, Save…, the question on closing, line width and dashes and their look, the text outline and the shadow. **Not tried:** anything on Windows (the capture, scaling at 150 %, negative screen coordinates, the dialogs, Alt+F4); a second screen or a 1080p screen; the picker over a full-screen app; refusing the permission and the message and button that follow; what an update does to the permission in the installed app; the guide lines, hints, Esc and pointing on Windows. No box above is ticked until both systems have been through it.
+
 ### 15.7 Chosen while writing (to be confirmed by the owner)
 
 - The rectangle is an outline with a light fill, not an outline only.
