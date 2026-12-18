@@ -14,6 +14,13 @@ a capture is going on, or while the delete question is open.
   with Ctrl+Shift+S held down (no repeat); a keyboard with AltGr still types its letters.
 - Open the PR ("Capture, a keyboard shortcut"), no AI text. Changelog and README are in the branch.
 
+## Request (Mac, 2026-12-17): `docs/capture-permission-check`, on top of `main` (after #55)
+
+One docs change (functional spec 15.6, the status note): the Mac check of refusing and then giving the
+Screen Recording permission passed, so it moves out of "Not tried anywhere". Open the PR ("Capture,
+permission check"), no AI text. After it, only the items under "Not tried anywhere" and on Windows remain.
+The earlier C4a and C5 branches are merged and gone, and so are their local copies on the Mac.
+
 ## Request (Mac, 2026-12-17): `docs/capture-release` (C5), on top of `feature/capture-hints`
 
 Docs only: README (a **Capture the screen** section with the Mac permission, a line in What it does,
