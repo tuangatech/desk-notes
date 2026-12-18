@@ -46,7 +46,7 @@ describe("which window may call which command", () => {
   it("puts each window label in one capability file", () => {
     const labels = capabilities.flatMap((c) => c.windows);
     expect(new Set(labels).size).toBe(labels.length);
-    expect(labels.sort()).toEqual(["capture", "main", "note-*", "notes", "shot-*"]);
+    expect(labels.sort()).toEqual(["capture", "clip", "main", "note-*", "notes", "shot-*"]);
   });
 
   it("keeps the All notes commands out of the note windows", () => {
@@ -90,5 +90,20 @@ describe("which window may call which command", () => {
     expect(forWindow("notes")).not.toContain("shot_image");
     expect(forWindow("note-*")).not.toContain("shot_image");
     expect(forWindow("capture")).not.toContain("shot_image");
+  });
+
+  it("gives the clipboard history window its four commands and no others of the app", () => {
+    expect(forWindow("clip").sort()).toEqual(["clip_clear", "clip_close", "clip_list", "clip_pick"]);
+    // Settings, in All notes, switches it on and off; nothing else may.
+    expect(forWindow("notes")).toEqual(expect.arrayContaining(["clip_state", "clip_switch"]));
+    for (const window of ["clip", "note-*", "capture", "shot-*"]) {
+      expect(forWindow(window), window).not.toContain("clip_switch");
+    }
+    for (const command of ["clip_list", "clip_pick", "clip_close", "clip_clear"]) {
+      expect(forWindow("notes"), command).not.toContain(command);
+      expect(forWindow("note-*"), command).not.toContain(command);
+      expect(forWindow("capture"), command).not.toContain(command);
+      expect(forWindow("shot-*"), command).not.toContain(command);
+    }
   });
 });

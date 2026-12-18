@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Clipboard history</title>
+    <link rel="stylesheet" href="/src/clip.css" />
+  </head>
+  <body>
+    <header>
+      <span>Clipboard history</span>
+      <button id="clear" type="button" title="Forget these texts">Clear</button>
+    </header>
+    <!-- One row for each text: its number (a blue circle on the newest) and its first lines. -->
+    <ul id="rows" role="listbox" aria-label="Recent copies"></ul>
+    <p id="empty" hidden>Nothing copied yet. Copy some text and it shows here.</p>
+    <script type="module" src="/src/clip.ts"></script>
+  </body>
+</html>

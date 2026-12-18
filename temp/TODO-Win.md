@@ -1,5 +1,24 @@
 # TODO for the Windows Claude session
 
+## Order for the clipboard PRs (Mac, 2026-12-18): read this first
+
+Two branches, **stacked**: `feature/clipboard-history` (H1, the Mac part) and `feature/clipboard-windows` (H2). H2 is H1 **plus exactly one commit** of its own, so H2's first commits are H1's. Tried on the Mac: squash-merging H1 and then moving H2 onto `main` replays only H2's own commit, with no conflict.
+
+1. **Open the PR for H1 first**, against `main` ("Clipboard history, Mac"). Do not open H2's PR yet: its diff would show H1's changes too. Let CI run on Windows and the Mac, fix what it says on H1 (that is where a Windows warning would first show), and merge it (squash, as before).
+2. **Then move H2 onto `main`:** `git fetch -p`, `git switch feature/clipboard-windows`, `git rebase --onto origin/main feature/clipboard-windows~1`, then `git push --force-with-lease`. `~1` is H2's parent, the last commit of H1, so this works whatever H1 looked like when you merged it. This is the one force push, on this branch only.
+3. **Open the PR for H2** against `main` ("Clipboard history, Windows and settings"), let CI run, and merge it (squash). The by-hand Windows checks (the second request below) are done on a build of H2, before the merge if you can.
+4. **Conflicts to expect only in text:** if `feature/capture-shortcut` or `docs/capture-permission-check` is merged in between, `CHANGELOG.md` (`## Unreleased`) and this file conflict at the top: keep both sides. Nothing else of the clipboard work touches them.
+5. **After each merge:** `git fetch -p`, pull `main`, delete the local branch and the remote one. No version bump or tag.
+
+## Request (Mac, 2026-12-18): `feature/clipboard-history` (H1), on top of `main` (0.6.0)
+
+Clipboard history, **Mac only for now** (spec section 16, design section 18): a thread watches the clipboard, the last 5 texts are kept in memory, **Ctrl+Cmd+V** opens a small window next to the caret to pick one, which is pasted. New: `src-tauri/src/clip.rs`, `pasteboard.rs`, `clip.html`, `src/clip.ts`, `src/clip-keys.ts`, `src/clip.css`, `capabilities/clipboard.json`; changed: `lib.rs`, `settings.rs`, `windows.rs`, `build.rs`, `all-notes.json`, `notes.html`, `src/notes.ts`, `src/api.ts`, `vite.config.ts`; new dependency `tauri-plugin-global-shortcut` 2.4.
+
+- **Checked on the Mac:** `cargo fmt`, `clippy -D warnings`, `cargo test` (156), `tsc`, `npm test` (368), build; **by hand by the owner** (the whole thing: the Settings switch, the watcher, the hotkey, the window next to the caret on three screens, Up/Down/Enter/1-5/mouse, paste with the Accessibility permission, the look). **Not tried:** a copy marked secret by a real password manager; the popup over a full-screen app; Windows.
+- **Please do on Windows (nothing of it should run there):** open the PR ("Clipboard history, Mac"), no AI text, and let CI show whether it **builds, lints and tests on Windows** (the Windows build has stubs in `pasteboard.rs` and `available()` is false; I could not lint for Windows from the Mac, so a dead-code or unused warning is the likely failure: fix it in place, with `#[cfg_attr(not(target_os = "macos"), allow(dead_code))]` where it is right). On the Windows test copy: **Settings has no Clipboard history section**, Ctrl+Cmd+V does nothing, nothing else changed.
+- `CHANGELOG.md` has an `## Unreleased` entry; if `feature/capture-shortcut` is merged first it has one too: merge the two lists under one heading.
+- Do not bump or tag a version.
+
 ## Request (Mac, 2026-12-17): `feature/capture-shortcut`, on top of `main` (0.6.0)
 
 The capture can be started from the keyboard in **All notes**: Cmd+Ctrl+S on a Mac, **Ctrl+Shift+S on

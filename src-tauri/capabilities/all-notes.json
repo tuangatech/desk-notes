@@ -27,6 +27,8 @@
     "allow-connection",
     "allow-restore-size",
     "allow-start-capture",
-    "allow-open-capture-settings"
+    "allow-open-capture-settings",
+    "allow-clip-state",
+    "allow-clip-switch"
   ]
 }
