@@ -37,7 +37,7 @@ Plain-text notes that stay on top of your windows and stay the same on your Wind
 
 ## Capture the screen
 
-The **camera** button in the **All notes** header (not shown in Settings) takes a still picture of the screen that All notes is on.
+The **camera** button in the **All notes** header (not shown in Settings) takes a still picture of the screen that All notes is on. With **All notes** in front, **Cmd+Ctrl+S** (Mac) or **Ctrl+Shift+S** (Windows) does the same.
 
 1. **All notes** hides and the screen goes dim. The mouse keeps its cross cursor, with two thin red lines running from it to the screen's edges. Drag over the area you want; **Esc**, a right click, a very small drag or leaving the window cancels.
 2. The area opens in an editor window, in front of the other windows. Tools (with their keys): **Select** (V), **Arrow** (A), **Rectangle** (R) and **Text** (T), six colours, three text sizes, and the **line width** and **dashes** of arrows and rectangles (what you pick is remembered for next time). Point at an arrow's line, a rectangle's edge or a text and it lights up; click to select it, drag to move it, drag a corner or an end to resize it. Hold **Alt** (Option on a Mac) to draw over a mark instead. **Delete** removes the selected mark. Hover over any button to see its name and shortcut.
@@ -113,6 +113,7 @@ Open them with the gear button in the **All notes** window: start at login (off 
 | Ctrl / Cmd with N | New note |
 | Ctrl / Cmd with W | Close (put away) the note |
 | Ctrl / Cmd with Enter | Tick or untick the checkbox on the line |
+| Cmd+Ctrl+S (Mac) / Ctrl+Shift+S (Windows) | In All notes: capture the screen |
 
 In the capture editor: V, A, R, T choose a tool; Ctrl / Cmd with C copies, S saves, Z undoes (with Shift, redoes), W closes; Esc lets go of a mark, then closes; Delete removes the selected mark.
 
