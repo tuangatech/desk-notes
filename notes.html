@@ -132,7 +132,11 @@
         </div>
         <div id="clip-body" hidden>
           <div class="card">
-            <label class="switch-row">Remember what I copy (Ctrl+Cmd+V) <input id="clip-on" type="checkbox" role="switch" /></label>
+            <label class="switch-row">Remember what I copy <input id="clip-on" type="checkbox" role="switch" /></label>
+            <div id="clip-more" hidden>
+              <div class="switch-row">Hotkey <button id="clip-key" type="button" class="key-button">Ctrl+Cmd+V</button></div>
+              <label class="switch-row">Paste when picked <input id="clip-paste" type="checkbox" role="switch" /></label>
+            </div>
           </div>
           <p class="hint">Keeps the last 5 texts you copy, in memory only: never saved, logged or sent, and forgotten when you switch it off or quit. Copies marked secret are left out.</p>
         </div>

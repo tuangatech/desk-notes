@@ -1,10 +1,11 @@
 //! Clipboard history, the Rust side (technical design 18, functional spec 16). A thread looks
 //! at the clipboard's change counter and keeps the last texts copied; a global hotkey shows a small
-//! window beside the pointer to pick one from, which is put back on the clipboard.
+//! window next to where the user is typing to pick one from, which is put back on the clipboard
+//! and pasted.
 //!
 //! The texts are held in memory only: never written to disk, never logged, never sent anywhere.
 //! The page gets a short preview of each, and the text itself goes to the clipboard in Rust.
-//! Everything is off until the owner switches it on (the tray), and switching off forgets the list.
+//! Everything is off until the owner switches it on (Settings), and switching off forgets the list.
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -12,8 +13,8 @@ use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use tauri::{
-    AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, PhysicalPosition, State, WebviewUrl,
-    WebviewWindow, WebviewWindowBuilder, Window, WindowEvent,
+    AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, PhysicalPosition, PhysicalSize,
+    State, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Window, WindowEvent,
 };
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
@@ -45,15 +46,74 @@ const RADIUS: f64 = 12.0;
 /// The gap kept between the window and the screen's edge, and from what it is placed beside, in points.
 const MARGIN: f64 = 8.0;
 
-/// The hotkey: Ctrl+Cmd+V. Cmd+Shift+V is "Paste and Match Style" in many programs, and a global
-/// hotkey would take it from all of them.
-fn hotkey() -> Shortcut {
-    Shortcut::new(Some(Modifiers::CONTROL | Modifiers::SUPER), Code::KeyV)
+/// The hotkey when the owner has not chosen one. Ctrl+Cmd+V on a Mac: Cmd+Shift+V is "Paste and
+/// Match Style" in many programs, and a global hotkey would take it from all of them. On Windows
+/// Win+V is the system's own history and Ctrl+Alt alone is AltGr (on many keyboards a way to type
+/// a letter), so Alt+Shift+V: no Ctrl, and with the V it is not the Alt+Shift that switches the
+/// keyboard layout.
+pub fn default_hotkey() -> &'static str {
+    if cfg!(target_os = "macos") {
+        "Control+Super+KeyV"
+    } else {
+        "Alt+Shift+KeyV"
+    }
 }
 
-/// Whether this system has clipboard history yet.
+/// A hotkey as written by the plugin (`Control+Super+KeyV`). One that is not a key combination,
+/// or has no Ctrl, Alt or Cmd in it (a bare letter would be taken from every program), is refused.
+pub fn parse_hotkey(text: &str) -> Result<Shortcut, String> {
+    let shortcut: Shortcut = text
+        .parse()
+        .map_err(|_| "That is not a combination of keys.".to_owned())?;
+    let strong = Modifiers::CONTROL | Modifiers::ALT | Modifiers::SUPER;
+    if !shortcut.mods.intersects(strong) {
+        return Err(if cfg!(target_os = "macos") {
+            "Use Ctrl, Option or Cmd with the key.".to_owned()
+        } else {
+            "Use Ctrl or Alt with the key.".to_owned()
+        });
+    }
+    Ok(shortcut)
+}
+
+/// The hotkey as the owner reads it: `Ctrl+Cmd+V` on a Mac, `Alt+Shift+V` on Windows.
+pub fn label(shortcut: &Shortcut, mac: bool) -> String {
+    let mods = shortcut.mods;
+    let mut parts: Vec<String> = Vec::new();
+    if mods.contains(Modifiers::CONTROL) {
+        parts.push("Ctrl".into());
+    }
+    if mods.contains(Modifiers::ALT) {
+        parts.push(if mac { "Option" } else { "Alt" }.into());
+    }
+    if mods.contains(Modifiers::SHIFT) {
+        parts.push("Shift".into());
+    }
+    if mods.contains(Modifiers::SUPER) {
+        parts.push(if mac { "Cmd" } else { "Win" }.into());
+    }
+    let key = format!("{:?}", shortcut.key);
+    let key = key
+        .strip_prefix("Key")
+        .or_else(|| key.strip_prefix("Digit"))
+        .unwrap_or(&key);
+    parts.push(key.to_owned());
+    parts.join("+")
+}
+
+/// Whether this system has clipboard history.
 pub fn available() -> bool {
-    cfg!(target_os = "macos")
+    cfg!(any(target_os = "macos", windows))
+}
+
+/// The hotkey in use: the owner's, or the default when none was chosen or it cannot be read.
+fn current_hotkey(app: &AppHandle) -> Shortcut {
+    settings::store(app)
+        .get()
+        .clipboard_hotkey
+        .and_then(|text| parse_hotkey(&text).ok())
+        .or_else(|| parse_hotkey(default_hotkey()).ok())
+        .unwrap_or_else(|| Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyV))
 }
 
 /// One remembered text.
@@ -205,25 +265,15 @@ enum Spot {
     Middle(Area),
 }
 
-/// Where the program that had the focus is working, in points (a Mac). The caret or text box
-/// needs the Accessibility permission; the program's window does not.
-fn find_spot(pid: Option<i32>) -> Option<Spot> {
-    let pid = pid?;
-    if let Some(area) = pasteboard::focus_rect(pid) {
+/// Where the program that had the focus is working, in the unit of the system (points on a Mac,
+/// physical pixels on Windows). The caret needs, on a Mac, the Accessibility permission; the
+/// program's window does not.
+fn find_spot(target: Option<pasteboard::Target>) -> Option<Spot> {
+    let target = target?;
+    if let Some(area) = pasteboard::focus_rect(target) {
         return Some(Spot::Beside(area));
     }
-    let window = xcap::Window::all().ok()?.into_iter().find(|window| {
-        window.pid().ok().and_then(|id| i32::try_from(id).ok()) == Some(pid)
-            && !window.is_minimized().unwrap_or(true)
-            && window.width().unwrap_or(0) >= 100
-            && window.height().unwrap_or(0) >= 100
-    })?;
-    Some(Spot::Middle((
-        f64::from(window.x().ok()?),
-        f64::from(window.y().ok()?),
-        f64::from(window.width().ok()?),
-        f64::from(window.height().ok()?),
-    )))
+    pasteboard::window_rect(target).map(Spot::Middle)
 }
 
 /// The state, managed by the app.
@@ -235,10 +285,12 @@ pub struct Clip {
     /// The change counter after the app's own write (a pick): that copy is not news.
     own: AtomicI64,
     /// The program that had the focus when the window was asked for.
-    before: Mutex<Option<i32>>,
+    before: Mutex<Option<pasteboard::Target>>,
     shown_at: Mutex<Option<Instant>>,
     /// macOS has been asked, in this run, to let the app press keys.
     asked: AtomicBool,
+    /// The hotkey that is registered now.
+    registered: Mutex<Option<Shortcut>>,
 }
 
 impl Default for Clip {
@@ -251,6 +303,7 @@ impl Default for Clip {
             before: Mutex::new(None),
             shown_at: Mutex::new(None),
             asked: AtomicBool::new(false),
+            registered: Mutex::new(None),
         }
     }
 }
@@ -308,29 +361,64 @@ pub fn switch(app: &AppHandle, on: bool) -> Result<(), String> {
 /// What `switch` does, without keeping the choice (the app's start uses it).
 pub fn set_enabled(app: &AppHandle, on: bool) -> Result<(), String> {
     let clip = app.state::<Clip>();
-    let shortcuts = app.global_shortcut();
     if on {
         if !available() {
-            return Err("clipboard history is not built for this system yet".into());
+            return Err("Clipboard history is not built for this system yet.".into());
         }
-        if !shortcuts.is_registered(hotkey()) {
-            shortcuts
-                .on_shortcut(hotkey(), |app, _, event| {
-                    if event.state == ShortcutState::Pressed {
-                        pressed(app);
-                    }
-                })
-                .map_err(|error| format!("Ctrl+Cmd+V could not be taken: {error}"))?;
-        }
+        register(app, current_hotkey(app))?;
         clip.seen.store(-1, Ordering::Release);
         clip.on.store(true, Ordering::Release);
     } else {
         clip.on.store(false, Ordering::Release);
-        let _ = shortcuts.unregister(hotkey());
+        release(app);
         clip.history().clear();
         hide(app, Then::Nothing);
     }
     Ok(())
+}
+
+/// Takes the hotkey (and lets go of the one held before).
+fn register(app: &AppHandle, shortcut: Shortcut) -> Result<(), String> {
+    release(app);
+    app.global_shortcut()
+        .on_shortcut(shortcut, |app, _, event| {
+            if event.state == ShortcutState::Pressed {
+                pressed(app);
+            }
+        })
+        .map_err(|_| {
+            format!(
+                "{} could not be taken: another program may use it.",
+                label(&shortcut, cfg!(target_os = "macos"))
+            )
+        })?;
+    *locked(&app.state::<Clip>().registered) = Some(shortcut);
+    Ok(())
+}
+
+/// Lets go of the hotkey, when one is held.
+fn release(app: &AppHandle) {
+    if let Some(shortcut) = locked(&app.state::<Clip>().registered).take() {
+        let _ = app.global_shortcut().unregister(shortcut);
+    }
+}
+
+/// Changes the hotkey, now when the list is on. A hotkey that cannot be taken leaves the old
+/// one. Returns the new one as the owner reads it.
+pub fn set_hotkey(app: &AppHandle, text: &str) -> Result<String, String> {
+    let shortcut = parse_hotkey(text)?;
+    let clip = app.state::<Clip>();
+    if clip.is_on() {
+        let old = *locked(&clip.registered);
+        if let Err(error) = register(app, shortcut) {
+            if let Some(old) = old {
+                let _ = register(app, old);
+            }
+            return Err(error);
+        }
+    }
+    settings::store(app).set_clipboard_hotkey(app, Some(text.to_owned()));
+    Ok(label(&shortcut, cfg!(target_os = "macos")))
 }
 
 /// Forgets the list.
@@ -421,24 +509,118 @@ fn round_corners(window: &WebviewWindow) {
     });
 }
 
-#[cfg(not(target_os = "macos"))]
+/// Windows 11 rounds the corners of a window when asked (a smaller radius than the Mac's, which
+/// `clip.css` follows); Windows 10 ignores the request and the window stays square.
+#[cfg(windows)]
+fn round_corners(window: &WebviewWindow) {
+    use ::windows::Win32::Graphics::Dwm::{
+        DWM_WINDOW_CORNER_PREFERENCE, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND,
+        DwmSetWindowAttribute,
+    };
+    let Ok(hwnd) = window.hwnd() else {
+        return;
+    };
+    let round: DWM_WINDOW_CORNER_PREFERENCE = DWMWCP_ROUND;
+    // SAFETY: the window's own handle, and a value of the size the attribute takes.
+    let _ = unsafe {
+        DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_WINDOW_CORNER_PREFERENCE,
+            (&raw const round).cast(),
+            std::mem::size_of::<DWM_WINDOW_CORNER_PREFERENCE>() as u32,
+        )
+    };
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
 fn round_corners(_window: &WebviewWindow) {}
+
+/// The screen with `point` on it, as (left, top, width, height) in the unit of the system, and
+/// how many of that unit make a point of the window (1 on a Mac, the screen's scale on Windows).
+fn screen_of(app: &AppHandle, point: (f64, f64)) -> Option<(Area, f64)> {
+    if cfg!(target_os = "macos") {
+        // `xcap` counts points, as the caret and the windows are, whatever each screen's scale.
+        let screen = xcap::Monitor::from_point(point.0 as i32, point.1 as i32).ok()?;
+        let area = (
+            f64::from(screen.x().ok()?),
+            f64::from(screen.y().ok()?),
+            f64::from(screen.width().ok()?),
+            f64::from(screen.height().ok()?),
+        );
+        return Some((area, 1.0));
+    }
+    let screen = app.monitor_from_point(point.0, point.1).ok()??;
+    let area = (
+        f64::from(screen.position().x),
+        f64::from(screen.position().y),
+        f64::from(screen.size().width),
+        f64::from(screen.size().height),
+    );
+    Some((area, screen.scale_factor()))
+}
+
+/// Puts the window where `spot` says, on that screen; false when the screen is not known.
+fn put_by(app: &AppHandle, window: &WebviewWindow, spot: Spot, size: (f64, f64)) -> bool {
+    let (Spot::Beside(area) | Spot::Middle(area)) = spot;
+    let Some((screen, scale)) = screen_of(app, (area.0 + area.2 / 2.0, area.1 + area.3 / 2.0))
+    else {
+        return false;
+    };
+    let (width, height) = (size.0 * scale, size.1 * scale);
+    let gap = MARGIN * scale;
+    let (x, y) = match spot {
+        Spot::Beside(near) => place_near(near, (width, height), screen, gap),
+        Spot::Middle(middle) => place_middle(middle, (width, height), screen, gap),
+    };
+    if cfg!(target_os = "macos") {
+        let _ = window.set_position(LogicalPosition::new(x, y));
+    } else {
+        // Both in physical pixels, so that the screen's scale does not matter where the window
+        // is now.
+        let _ = window.set_size(PhysicalSize::new(
+            width.round() as u32,
+            height.round() as u32,
+        ));
+        let _ = window.set_position(PhysicalPosition::new(x.round() as i32, y.round() as i32));
+    }
+    true
+}
+
+/// Beside the mouse pointer, when nothing is known of where the user is typing.
+fn put_by_pointer(app: &AppHandle, window: &WebviewWindow, size: (f64, f64)) {
+    let Ok(pointer) = app.cursor_position() else {
+        return;
+    };
+    let Ok(Some(screen)) = app.monitor_from_point(pointer.x, pointer.y) else {
+        return;
+    };
+    let scale = screen.scale_factor();
+    let area = (
+        f64::from(screen.position().x),
+        f64::from(screen.position().y),
+        f64::from(screen.size().width),
+        f64::from(screen.size().height),
+    );
+    let (x, y) = place_near(
+        (pointer.x, pointer.y, 0.0, 0.0),
+        (size.0 * scale, size.1 * scale),
+        area,
+        MARGIN * scale,
+    );
+    let _ = window.set_position(PhysicalPosition::new(x.round() as i32, y.round() as i32));
+}
 
 /// Opens the window next to where the user is typing, on that screen, sized for the rows there
 /// are. Where that is not known, beside the pointer.
 async fn show(app: &AppHandle) -> Result<(), String> {
     let clip = app.state::<Clip>();
     let rows = clip.history().len().max(1);
-    let pid = *locked(&clip.before);
+    let target = *locked(&clip.before);
     // The caret is asked of the other program before the window takes the focus; it may be slow.
-    let spot = if available() {
-        tauri::async_runtime::spawn_blocking(move || find_spot(pid))
-            .await
-            .ok()
-            .flatten()
-    } else {
-        None
-    };
+    let spot = tauri::async_runtime::spawn_blocking(move || find_spot(target))
+        .await
+        .ok()
+        .flatten();
     let window = match window_of(app) {
         Some(window) => window,
         None => build(app)?,
@@ -448,44 +630,8 @@ async fn show(app: &AppHandle) -> Result<(), String> {
         .set_size(LogicalSize::new(WIDTH, height))
         .map_err(|error| error.to_string())?;
     let size = (WIDTH, height);
-    let by_spot = spot.and_then(|spot| {
-        let point = match spot {
-            Spot::Beside(area) | Spot::Middle(area) => {
-                (area.0 + area.2 / 2.0, area.1 + area.3 / 2.0)
-            }
-        };
-        let screen = xcap::Monitor::from_point(point.0 as i32, point.1 as i32).ok()?;
-        let area = (
-            f64::from(screen.x().ok()?),
-            f64::from(screen.y().ok()?),
-            f64::from(screen.width().ok()?),
-            f64::from(screen.height().ok()?),
-        );
-        Some(match spot {
-            Spot::Beside(near) => place_near(near, size, area, MARGIN),
-            Spot::Middle(middle) => place_middle(middle, size, area, MARGIN),
-        })
-    });
-    if let Some((x, y)) = by_spot {
-        let _ = window.set_position(LogicalPosition::new(x, y));
-    } else if let Ok(pointer) = app.cursor_position()
-        && let Ok(Some(screen)) = app.monitor_from_point(pointer.x, pointer.y)
-    {
-        // Beside the pointer, in physical pixels.
-        let scale = screen.scale_factor();
-        let area = (
-            f64::from(screen.position().x),
-            f64::from(screen.position().y),
-            f64::from(screen.size().width),
-            f64::from(screen.size().height),
-        );
-        let (x, y) = place_near(
-            (pointer.x, pointer.y, 0.0, 0.0),
-            (size.0 * scale, size.1 * scale),
-            area,
-            MARGIN * scale,
-        );
-        let _ = window.set_position(PhysicalPosition::new(x.round() as i32, y.round() as i32));
+    if !spot.is_some_and(|spot| put_by(app, &window, spot, size)) {
+        put_by_pointer(app, &window, size);
     }
     *locked(&clip.shown_at) = Some(Instant::now());
     window.show().map_err(|error| error.to_string())?;
@@ -515,25 +661,25 @@ fn hide(app: &AppHandle, then: Then) {
         let _ = window.hide();
     }
     let before = locked(&app.state::<Clip>().before).take();
-    let (true, Some(pid)) = (then != Then::Nothing, before) else {
+    let (true, Some(target)) = (then != Then::Nothing, before) else {
         return;
     };
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         let _ = app.run_on_main_thread(move || {
-            if !pasteboard::restore(pid) {
+            if !pasteboard::restore(target) {
                 eprintln!("clipboard history: the focus could not be given back");
             }
         });
         if then == Then::Paste {
-            paste_into(&app, pid).await;
+            paste_into(&app, target).await;
         }
     });
 }
 
 /// Waits for the program to have the focus, then presses Cmd+V. Without the permission to press
 /// keys the text stays on the clipboard for the user to paste, and macOS is asked once.
-async fn paste_into(app: &AppHandle, pid: i32) {
+async fn paste_into(app: &AppHandle, target: pasteboard::Target) {
     if !pasteboard::trusted(false) {
         if !app.state::<Clip>().asked.swap(true, Ordering::AcqRel) {
             pasteboard::trusted(true);
@@ -544,7 +690,7 @@ async fn paste_into(app: &AppHandle, pid: i32) {
         return;
     }
     let start = Instant::now();
-    while pasteboard::frontmost() != Some(pid) {
+    while pasteboard::frontmost() != Some(target) {
         if start.elapsed() > FOCUS_WITHIN {
             eprintln!("clipboard history: the program did not take the focus; not pasted");
             return;
@@ -567,18 +713,23 @@ pub fn handle_event(window: &Window, event: &WindowEvent) {
     }
 }
 
-/// For Settings: whether this system has clipboard history, and whether it is on.
+/// For Settings: whether this system has clipboard history, whether it is on, the hotkey as the
+/// owner reads it, and whether a pick is pasted at once.
 #[derive(Serialize)]
 pub struct ClipState {
     pub available: bool,
     pub on: bool,
+    pub hotkey: String,
+    pub paste: bool,
 }
 
 #[tauri::command]
-pub async fn clip_state(clip: State<'_, Clip>) -> Result<ClipState, String> {
+pub async fn clip_state(app: AppHandle, clip: State<'_, Clip>) -> Result<ClipState, String> {
     Ok(ClipState {
         available: available(),
         on: clip.is_on(),
+        hotkey: label(&current_hotkey(&app), cfg!(target_os = "macos")),
+        paste: settings::store(&app).get().clipboard_paste,
     })
 }
 
@@ -586,6 +737,19 @@ pub async fn clip_state(clip: State<'_, Clip>) -> Result<ClipState, String> {
 #[tauri::command]
 pub async fn clip_switch(app: AppHandle, on: bool) -> Result<(), String> {
     switch(&app, on)
+}
+
+/// From Settings: another hotkey (`Control+Alt+KeyH`). Gives it as the owner reads it, or the
+/// reason it was refused; the old one stays then.
+#[tauri::command]
+pub async fn clip_set_hotkey(app: AppHandle, hotkey: String) -> Result<String, String> {
+    set_hotkey(&app, &hotkey)
+}
+
+/// From Settings: whether a pick is pasted at once.
+#[tauri::command]
+pub async fn clip_set_paste(app: AppHandle, on: bool) {
+    settings::store(&app).set_clipboard_paste(&app, on);
 }
 
 /// The texts, newest first, for the page.
@@ -611,7 +775,8 @@ pub async fn clip_pick(app: AppHandle, clip: State<'_, Clip>, id: u64) -> Result
         clip.own.store(count, Ordering::Release);
     }
     clip.history().add(&text);
-    hide(&app, Then::Paste);
+    let paste = settings::store(&app).get().clipboard_paste;
+    hide(&app, if paste { Then::Paste } else { Then::Back });
     Ok(())
 }
 
@@ -720,6 +885,35 @@ mod tests {
         let text = "é".repeat(500);
         let cut = preview(&text);
         assert_eq!(cut.chars().count(), 241);
+    }
+
+    #[test]
+    fn a_hotkey_is_read_as_the_plugin_writes_it() {
+        let shortcut = parse_hotkey("Control+Super+KeyV").unwrap();
+        assert_eq!(shortcut.key, Code::KeyV);
+        assert_eq!(shortcut.mods, Modifiers::CONTROL | Modifiers::SUPER);
+        assert!(parse_hotkey(default_hotkey()).is_ok());
+    }
+
+    #[test]
+    fn a_hotkey_needs_ctrl_alt_or_cmd_and_a_key() {
+        assert!(parse_hotkey("KeyV").is_err());
+        assert!(parse_hotkey("Shift+KeyV").is_err());
+        assert!(parse_hotkey("Control+Shift").is_err());
+        assert!(parse_hotkey("not a key").is_err());
+        assert!(parse_hotkey("Alt+Digit1").is_ok());
+        assert!(parse_hotkey("Control+F5").is_ok());
+    }
+
+    #[test]
+    fn a_hotkey_is_named_for_the_system_it_is_on() {
+        let shortcut = parse_hotkey("Control+Alt+Shift+Super+KeyH").unwrap();
+        assert_eq!(label(&shortcut, true), "Ctrl+Option+Shift+Cmd+H");
+        assert_eq!(label(&shortcut, false), "Ctrl+Alt+Shift+Win+H");
+        let digit = parse_hotkey("Control+Digit7").unwrap();
+        assert_eq!(label(&digit, true), "Ctrl+7");
+        let function = parse_hotkey("Control+F5").unwrap();
+        assert_eq!(label(&function, false), "Ctrl+F5");
     }
 
     const SCREEN: Area = (0.0, 0.0, 2000.0, 1200.0);

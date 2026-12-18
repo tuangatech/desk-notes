@@ -89,6 +89,8 @@ pub fn run() {
             shot::shot_save,
             clip::clip_state,
             clip::clip_switch,
+            clip::clip_set_hotkey,
+            clip::clip_set_paste,
             clip::clip_list,
             clip::clip_pick,
             clip::clip_close,
