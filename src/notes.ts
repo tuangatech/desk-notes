@@ -565,7 +565,7 @@ clipKey.addEventListener("click", () => {
     const chosen = chooseHotkey(event);
     if (chosen.kind === "waiting") return;
     if (chosen.kind === "refused") {
-      optionsMessage.textContent = "Press Ctrl, Alt or Cmd with a letter, a digit or F1 to F12.";
+      optionsMessage.textContent = `Press Ctrl, Alt or ${onMac ? "Cmd" : "Win"} with a letter, a digit or F1 to F12.`;
       return;
     }
     stopChoosing(previous);
