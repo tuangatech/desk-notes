@@ -1,5 +1,6 @@
 mod api;
 mod capture;
+mod clip;
 mod clocks;
 mod color;
 // Used on macOS only; built everywhere so its tests run everywhere.
@@ -8,6 +9,7 @@ mod drag;
 mod notes;
 mod notes_list;
 mod pace;
+mod pasteboard;
 mod restore;
 mod secrets;
 mod settings;
@@ -33,12 +35,16 @@ pub fn run() {
             tauri_plugin_window_state::Builder::new()
                 .with_state_flags(windows::REMEMBERED)
                 // The picker and the editors are made afresh each time, over a screen.
-                .with_filter(|label| label != "capture" && !label.starts_with(shot::PREFIX))
+                .with_filter(|label| {
+                    label != "capture" && label != clip::LABEL && !label.starts_with(shot::PREFIX)
+                })
                 .build(),
         )
         // The picture editor's Copy and Save…: used from Rust only, no page may call them.
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_dialog::init())
+        // Clipboard history's hotkey: used from Rust only, and taken only while the list is on.
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_autostart::init(
             MacosLauncher::LaunchAgent,
             None,
@@ -52,6 +58,7 @@ pub fn run() {
         .manage(windows::Flush::default())
         .manage(restore::Restore::default())
         .manage(capture::Shots::default())
+        .manage(clip::Clip::default())
         .on_window_event(windows::handle_event)
         .invoke_handler(tauri::generate_handler![
             state::read_note,
@@ -80,6 +87,12 @@ pub fn run() {
             shot::shot_image,
             shot::shot_copy,
             shot::shot_save,
+            clip::clip_state,
+            clip::clip_switch,
+            clip::clip_list,
+            clip::clip_pick,
+            clip::clip_close,
+            clip::clip_clear,
             notes_list::list_notes,
             notes_list::refresh_list,
             notes_list::would_set_aside,
@@ -102,6 +115,13 @@ pub fn run() {
             app.manage(clocks::load(handle));
             tray::create(app)?;
             windows::start(handle);
+            clip::start(handle);
+            if clip::available()
+                && settings::store(handle).get().clipboard_history
+                && let Err(error) = clip::set_enabled(handle, true)
+            {
+                eprintln!("clipboard history: {error}");
+            }
             Ok(())
         })
         .build(tauri::generate_context!())

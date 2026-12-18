@@ -14,6 +14,8 @@ export default defineConfig({
         capture: resolve(import.meta.dirname, "capture.html"),
         // The picture editor, one window for each captured picture.
         shot: resolve(import.meta.dirname, "shot.html"),
+        // The clipboard history window, opened by a hotkey.
+        clip: resolve(import.meta.dirname, "clip.html"),
       },
     },
   },

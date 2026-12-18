@@ -6,6 +6,8 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   appVersion,
   autostart,
+  clipState,
+  clipSwitch,
   connect,
   connection,
   deleteNote,
@@ -61,6 +63,8 @@ const toggle = element<HTMLButtonElement>("#connection-toggle");
 const backupsMessage = element("#backups-message");
 const saved = element("#token-saved");
 const autostartBox = element<HTMLInputElement>("#autostart");
+const clipRow = element("#clip-row");
+const clipBox = element<HTMLInputElement>("#clip-on");
 const optionsMessage = element("#options-message");
 const backups = element<HTMLButtonElement>("#backups");
 const minutesBox = element<HTMLSelectElement>("#focus-minutes");
@@ -383,6 +387,10 @@ function openSettings(): void {
     backupsMessage.textContent = "";
     unfolded = false;
     void showFocusSettings().catch(sayFocus);
+    void clipState().then((state) => {
+      clipRow.hidden = !state.available;
+      clipBox.checked = state.on;
+    }, () => {});
     void autostart.isEnabled().then((on) => {
       autostartBox.checked = on;
     }, (error: unknown) => {
@@ -463,6 +471,15 @@ autostartBox.addEventListener("change", () => {
   void done.catch((error: unknown) => {
     autostartBox.checked = !wanted;
     optionsMessage.textContent = error instanceof Error ? error.message : String(error);
+  });
+});
+
+clipBox.addEventListener("change", () => {
+  const wanted = clipBox.checked;
+  optionsMessage.textContent = "";
+  void clipSwitch(wanted).catch((error: unknown) => {
+    clipBox.checked = !wanted;
+    optionsMessage.textContent = typeof error === "string" ? error : "Clipboard history could not be switched.";
   });
 });
 

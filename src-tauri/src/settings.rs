@@ -101,6 +101,8 @@ pub struct Settings {
     pub list_placed: bool,
     /// What Andy knows this computer by (`X-Client`): a random id, made once.
     pub client: Option<String>,
+    /// Clipboard history (functional spec 16) is switched on. Off until the owner does it.
+    pub clipboard_history: bool,
     pub notes: BTreeMap<String, NoteSettings>,
 }
 
@@ -111,6 +113,7 @@ impl Default for Settings {
             focus: FocusSettings::default(),
             list_placed: false,
             client: None,
+            clipboard_history: false,
             notes: BTreeMap::new(),
         }
     }
@@ -151,6 +154,7 @@ pub fn parse(json: &str) -> Option<Settings> {
             .and_then(Value::as_str)
             .filter(|id| notes::is_uid(id))
             .map(str::to_owned),
+        clipboard_history: flag(value.get("clipboard_history"), false),
         notes: BTreeMap::new(),
     };
     match value.get("schema")?.as_u64()? {
@@ -215,6 +219,7 @@ pub fn to_json(settings: &Settings) -> String {
         "focus": settings.focus,
         "list_placed": settings.list_placed,
         "client": settings.client,
+        "clipboard_history": settings.clipboard_history,
         "notes": notes,
     })
     .to_string()
@@ -355,6 +360,12 @@ impl Store {
             self.write(app);
         }
         id
+    }
+
+    /// Keeps whether clipboard history is on.
+    pub fn set_clipboard_history(&self, app: &AppHandle, on: bool) {
+        self.lock().clipboard_history = on;
+        self.write(app);
     }
 
     /// Forgets a note's settings (it was deleted, or its server was left).

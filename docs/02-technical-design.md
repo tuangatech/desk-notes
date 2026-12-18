@@ -863,3 +863,44 @@ Each step is its own pull request.
 | C4 (built) | Copy, Save…, Close with the question; `tauri-plugin-clipboard-manager` 2.5.0 and `tauri-plugin-dialog` 2.9.0 (which bring `arboard`, `rfd` and `tauri-plugin-fs`), used from Rust only | The picture is pasted and saved with its marks. **Tried by hand on a Mac** (Copy and paste, Save…, the question on Close); not on Windows |
 | C4a (built) | Hints with the platform's shortcut, tool keys, red guide lines in the picker, pointing at marks with any tool, Esc closes with the question | `npm test` passes (`grabAt` 8 tests, `shot-hints` 7). Not yet tried by hand; not on Windows |
 | C5 (written) | README (a section on capture, with the permission), changelog, shortcuts | Docs only. **Checklist 15.6 walked through on a Mac by the owner and on Windows by the Windows session; the items not tried are under the checklist (spec 15.6)** |
+
+---
+
+## 18. Clipboard history
+
+What it does: [functional spec, section 16](01-functional-spec.md#16-clipboard-history). **Designed on 2026-12-18; the Mac part is built.**
+
+### 18.1 Parts and what was left out
+
+- `src-tauri/src/clip.rs`: the list (`History`: pure, tested), the state, the watcher thread, the hotkey, the window and the commands. `src-tauri/src/pasteboard.rs`: the few calls that differ by system (on a Mac, `NSPasteboard` and `NSRunningApplication` through `objc2`, which is already a dependency; elsewhere stubs for now).
+- New dependency: `tauri-plugin-global-shortcut` 2.4 (the official plugin, used from Rust only; 3.0 is an alpha). The plugin on a Mac registers a Carbon hotkey, which needs no permission.
+- **`tauri-plugin-clipboard-x` was not used.** It wraps `clipboard-rs` 0.2 (0.3.6 is current), exposes reading and writing of images, files and HTML to the page, and does not skip copies marked secret. What the app needs, a change counter and the text, is a few lines of `NSPasteboard`.
+- The page is `clip.html` + `src/clip.ts` + `src/clip-keys.ts` (pure: which key does what), with its own capability `capabilities/clipboard.json`.
+
+### 18.2 Rust
+
+- **Watcher:** one thread, started at launch, every 400 ms: when the list is on, it reads the pasteboard's change count (`NSPasteboard.changeCount`); when it differs from the last one seen, and was not made by the app's own pick, it reads the text and adds it. The first look after switching on takes what is on the clipboard then.
+- **`History`:** a `VecDeque` of `Item { id, text }`; `add` refuses blank and over-long text, moves a repeated text to the front and cuts to the capacity (5). Ids are never reused, so a pick of an old row cannot paste a new text.
+- **Skipped copies:** the pasteboard's type list is read first; a text with one of the three marker types is not read at all.
+- **The window:** label `clip`, made on first use (hidden, frameless, always on top, not in the Dock, on all spaces, no window-state), then shown and hidden. Its size follows the number of rows (`HEADER`, `ROW`, `PAD` in `clip.rs`, the same numbers as in `clip.css`). **Where:** `find_spot` asks the program that had the focus (Accessibility: the caret by `AXBoundsForRange`, else the focused box when it is at most 120 points tall; else, from `xcap`, that program's frontmost window), in points from the main screen's top left; the screen is `xcap`'s `Monitor::from_point`, so three screens of any scale agree. `place_near` (under the caret, above when there is no room) and `place_middle` are pure and tested; with no answer the pointer is used, in physical pixels. The window takes the focus. **Look:** a rounded card (12 points), a hairline edge, light and dark by the system's setting, a short fade-in; a frameless window is square on a Mac, so `round_corners` makes it clear and cuts its content view to the radius (public AppKit calls, so no private-API feature of Tauri). A lost focus hides it.
+- **Focus back and paste:** at the hotkey the frontmost program's process id is kept (`NSWorkspace`); a pick or Esc activates that program again. After a pick, once that program is frontmost (polled every 20 ms, up to 0.8 s) and 80 ms have passed, the app posts Cmd+V (`CGEventPost`, V with the Command flag). That needs the Accessibility permission (`AXIsProcessTrusted`); without it the text stays on the clipboard, and macOS is asked once per run (`AXIsProcessTrustedWithOptions`).
+- **Commands:** `clip_list` (rows: id and a short preview), `clip_pick(id)`, `clip_close`, `clip_clear`. The page gets the previews only; the text goes to the clipboard in Rust.
+- **On/off:** `Settings.clipboard_history` (default false) in `settings.json`; the Settings switch (commands `clip_state`, `clip_switch`, allowed to All notes only) changes it, registers or releases the hotkey, and a switch off clears the list.
+
+### 18.3 Risks, to try on a Mac first
+
+- The Accessibility permission is tied to the app's signature: a release signed ad hoc may lose it after an update, as the Screen Recording one may (section 17).
+- Newer macOS versions may ask the user to allow an app to read the clipboard without a paste ("Paste from Other Apps"). Reading the change count should not, reading the text may. **Not tried before this build.**
+- Giving the focus back to the previous program after a plain window hides; if it is not reliable, a non-activating panel (`tauri-nspanel`, third party) is the fallback.
+- Whether Ctrl+Cmd+V is already used by a program the owner has.
+
+### 18.4 Security
+
+- The list is in memory only and is neither written, logged nor sent. The page never gets a full text, and the commands are allowed to the `clip` window only. The hotkey and the watcher are off until the owner switches the list on, and a switch off clears it.
+
+### 18.5 Build order
+
+| Step | What | Done when |
+|---|---|---|
+| H1 (built, branch `feature/clipboard-history`) | Everything of 16 on a Mac: list, watcher, hotkey, window next to the caret, paste, the Settings switch | `cargo test`, `npm test` pass; **tried by hand on a Mac** |
+| H2 | Windows (`GetClipboardSequenceNumber`, the exclusion formats, `GetForegroundWindow`), a hotkey of one's own, "paste straight away" as a setting | Checklist 16.6 on both systems |
