@@ -103,6 +103,11 @@ pub struct Settings {
     pub client: Option<String>,
     /// Clipboard history (functional spec 16) is switched on. Off until the owner does it.
     pub clipboard_history: bool,
+    /// Its hotkey as the global-shortcut plugin writes it (`Control+Super+KeyV`); the system's
+    /// default when none.
+    pub clipboard_hotkey: Option<String>,
+    /// A pick is pasted at once (otherwise it is only put on the clipboard).
+    pub clipboard_paste: bool,
     pub notes: BTreeMap<String, NoteSettings>,
 }
 
@@ -114,6 +119,8 @@ impl Default for Settings {
             list_placed: false,
             client: None,
             clipboard_history: false,
+            clipboard_hotkey: None,
+            clipboard_paste: true,
             notes: BTreeMap::new(),
         }
     }
@@ -155,6 +162,12 @@ pub fn parse(json: &str) -> Option<Settings> {
             .filter(|id| notes::is_uid(id))
             .map(str::to_owned),
         clipboard_history: flag(value.get("clipboard_history"), false),
+        clipboard_hotkey: value
+            .get("clipboard_hotkey")
+            .and_then(Value::as_str)
+            .filter(|text| text.len() <= 64)
+            .map(str::to_owned),
+        clipboard_paste: flag(value.get("clipboard_paste"), true),
         notes: BTreeMap::new(),
     };
     match value.get("schema")?.as_u64()? {
@@ -220,6 +233,8 @@ pub fn to_json(settings: &Settings) -> String {
         "list_placed": settings.list_placed,
         "client": settings.client,
         "clipboard_history": settings.clipboard_history,
+        "clipboard_hotkey": settings.clipboard_hotkey,
+        "clipboard_paste": settings.clipboard_paste,
         "notes": notes,
     })
     .to_string()
@@ -368,6 +383,18 @@ impl Store {
         self.write(app);
     }
 
+    /// Keeps the hotkey of clipboard history (None: the default).
+    pub fn set_clipboard_hotkey(&self, app: &AppHandle, hotkey: Option<String>) {
+        self.lock().clipboard_hotkey = hotkey;
+        self.write(app);
+    }
+
+    /// Keeps whether a pick is pasted at once.
+    pub fn set_clipboard_paste(&self, app: &AppHandle, on: bool) {
+        self.lock().clipboard_paste = on;
+        self.write(app);
+    }
+
     /// Forgets a note's settings (it was deleted, or its server was left).
     pub fn forget(&self, app: &AppHandle, uid: &str) {
         let removed = self.lock().notes.remove(uid).is_some();
@@ -409,6 +436,25 @@ pub fn store(app: &AppHandle) -> tauri::State<'_, Store> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn clipboard_history_is_off_and_pastes_until_the_owner_says_otherwise() {
+        let settings = parse(r#"{"schema":2,"notes":{}}"#).unwrap();
+        assert!(!settings.clipboard_history);
+        assert_eq!(settings.clipboard_hotkey, None);
+        assert!(settings.clipboard_paste);
+    }
+
+    #[test]
+    fn the_clipboard_choices_are_written_and_read_back() {
+        let settings = Settings {
+            clipboard_history: true,
+            clipboard_hotkey: Some("Control+Alt+KeyH".into()),
+            clipboard_paste: false,
+            ..Settings::default()
+        };
+        assert_eq!(parse(&to_json(&settings)).unwrap(), settings);
+    }
 
     #[test]
     fn the_file_of_the_one_note_app_becomes_the_main_note() {

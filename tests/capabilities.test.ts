@@ -95,9 +95,11 @@ describe("which window may call which command", () => {
   it("gives the clipboard history window its four commands and no others of the app", () => {
     expect(forWindow("clip").sort()).toEqual(["clip_clear", "clip_close", "clip_list", "clip_pick"]);
     // Settings, in All notes, switches it on and off; nothing else may.
-    expect(forWindow("notes")).toEqual(expect.arrayContaining(["clip_state", "clip_switch"]));
+    expect(forWindow("notes")).toEqual(expect.arrayContaining(["clip_state", "clip_switch", "clip_set_hotkey", "clip_set_paste"]));
     for (const window of ["clip", "note-*", "capture", "shot-*"]) {
-      expect(forWindow(window), window).not.toContain("clip_switch");
+      for (const command of ["clip_switch", "clip_set_hotkey", "clip_set_paste"]) {
+        expect(forWindow(window), `${window} ${command}`).not.toContain(command);
+      }
     }
     for (const command of ["clip_list", "clip_pick", "clip_close", "clip_clear"]) {
       expect(forWindow("notes"), command).not.toContain(command);

@@ -30,6 +30,8 @@ const COMMANDS: &[&str] = &[
     "shot_save",
     "clip_state",
     "clip_switch",
+    "clip_set_hotkey",
+    "clip_set_paste",
     "clip_list",
     "clip_pick",
     "clip_close",

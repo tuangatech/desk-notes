@@ -25,6 +25,12 @@
   }
 }
 
+/* Windows 11 rounds a window's corners by 8 px, and the window has a background of its own. */
+:root[data-os="windows"] {
+  --radius: 8px;
+  background: var(--paper);
+}
+
 html,
 body {
   margin: 0;

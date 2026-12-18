@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Clipboard history (Mac).** Switch it on in **Settings > Clipboard history** (a folded section; it is off at first). The app then remembers the last **5 texts** you copy, in any program: in memory only, never saved, logged or sent anywhere, and forgotten when you switch it off or quit. Copies a program marks as secret (a password manager's) and blank ones are left out. **Ctrl+Cmd+V** opens a small window next to where you are typing, on that screen: pick with Up/Down and Enter, the keys 1 to 5, or the mouse, and the text is pasted for you. Pasting needs the **Accessibility** permission (macOS asks once; without it the text is only put on the clipboard for you to paste with Cmd+V). **Clear** forgets the list. Windows has its own history on Win+V; the app's list for Windows comes later.
+- **Clipboard history.** Switch it on in **Settings > Clipboard history** (a folded section; it is off at first). The app then remembers the last **5 texts** you copy, in any program: in memory only, never saved, logged or sent anywhere, and forgotten when you switch it off or quit. Copies a program marks as secret (a password manager's) and blank ones are left out. **Ctrl+Cmd+V** opens a small window next to where you are typing, on that screen: pick with Up/Down and Enter, the keys 1 to 5, or the mouse, and the text is pasted for you. Pasting needs the **Accessibility** permission (macOS asks once; without it the text is only put on the clipboard for you to paste with Cmd+V). **Clear** forgets the list. **Hotkey** and **Paste when picked** can be changed in Settings. Also on **Windows**, with **Alt+Shift+V** (Windows has its own history on Win+V too).
 
 ## 0.6.0 (2026-12-17)
 
