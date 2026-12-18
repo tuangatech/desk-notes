@@ -27,6 +27,7 @@ import {
   startCapture,
   wouldSetAside,
 } from "./api";
+import { captureTitle, isCaptureKey } from "./capture-key";
 import { captureNote } from "./capture-reply";
 import { element } from "./dom";
 import { type FocusCard, focusCard } from "./focus-card";
@@ -274,7 +275,13 @@ element("#add-focus").addEventListener("click", () => make(true));
 const captureButton = element<HTMLButtonElement>("#capture");
 const captureSettings = element<HTMLButtonElement>("#capture-settings");
 
-captureButton.addEventListener("click", () => {
+const onMac = /Mac/i.test(navigator.userAgent);
+captureButton.title = captureTitle(onMac);
+captureButton.setAttribute("aria-label", captureTitle(onMac));
+captureButton.setAttribute("aria-keyshortcuts", onMac ? "Control+Meta+S" : "Control+Shift+S");
+
+function capture(): void {
+  if (captureButton.disabled) return;
   status.textContent = "";
   captureSettings.hidden = true;
   showAddMenu(false);
@@ -290,7 +297,9 @@ captureButton.addEventListener("click", () => {
     .finally(() => {
       captureButton.disabled = false;
     });
-});
+}
+
+captureButton.addEventListener("click", capture);
 captureSettings.addEventListener("click", () => void openCaptureSettings().catch(say));
 
 // A click anywhere else, or on another window, puts the menu away.
@@ -529,6 +538,13 @@ backups.addEventListener("click", () => {
 });
 element("#releases").addEventListener("click", () => void openReleases().catch(() => {}));
 window.addEventListener("keydown", (event) => {
+  // The capture key does what the camera does, where the camera is: not in Settings, and not
+  // while the question about deleting a note is open.
+  if (isCaptureKey(event, onMac)) {
+    event.preventDefault();
+    if (page.hidden && asking === null) capture();
+    return;
+  }
   if (event.key !== "Escape" || event.isComposing) return;
   if (!addMenu.hidden) showAddMenu(false);
   else if (!page.hidden) closeSettings();
