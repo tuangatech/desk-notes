@@ -63,7 +63,11 @@ const toggle = element<HTMLButtonElement>("#connection-toggle");
 const backupsMessage = element("#backups-message");
 const saved = element("#token-saved");
 const autostartBox = element<HTMLInputElement>("#autostart");
-const clipRow = element("#clip-row");
+const clipSection = element("#clip-section");
+const clipHeading = element("#clip-heading");
+const clipToggle = element<HTMLButtonElement>("#clip-toggle");
+const clipBody = element("#clip-body");
+const clipStateText = element("#clip-state");
 const clipBox = element<HTMLInputElement>("#clip-on");
 const optionsMessage = element("#options-message");
 const backups = element<HTMLButtonElement>("#backups");
@@ -386,10 +390,12 @@ function openSettings(): void {
     focusMessage.textContent = "";
     backupsMessage.textContent = "";
     unfolded = false;
+    clipUnfolded = false;
     void showFocusSettings().catch(sayFocus);
     void clipState().then((state) => {
-      clipRow.hidden = !state.available;
+      clipSection.hidden = !state.available;
       clipBox.checked = state.on;
+      showClip(state.on);
     }, () => {});
     void autostart.isEnabled().then((on) => {
       autostartBox.checked = on;
@@ -474,13 +480,34 @@ autostartBox.addEventListener("change", () => {
   });
 });
 
+/** Whether the clipboard history switch shows (the section is folded until it is opened). */
+let clipUnfolded = false;
+
+/** Shows the section as folded or open, and "On" or "Off" in its heading. */
+function showClip(on: boolean): void {
+  clipBody.hidden = !clipUnfolded;
+  clipToggle.setAttribute("aria-expanded", String(clipUnfolded));
+  clipStateText.textContent = on ? "On" : "Off";
+  clipStateText.dataset.state = on ? "on" : "off";
+}
+
+// The whole heading line folds and unfolds, as the Andy connection's does.
+clipHeading.addEventListener("click", () => {
+  clipUnfolded = !clipUnfolded;
+  showClip(clipBox.checked);
+  if (clipUnfolded) clipBody.scrollIntoView({ block: "nearest" });
+});
+
 clipBox.addEventListener("change", () => {
   const wanted = clipBox.checked;
   optionsMessage.textContent = "";
-  void clipSwitch(wanted).catch((error: unknown) => {
-    clipBox.checked = !wanted;
-    optionsMessage.textContent = typeof error === "string" ? error : "Clipboard history could not be switched.";
-  });
+  void clipSwitch(wanted).then(
+    () => showClip(wanted),
+    (error: unknown) => {
+      clipBox.checked = !wanted;
+      optionsMessage.textContent = typeof error === "string" ? error : "Clipboard history could not be switched.";
+    },
+  );
 });
 
 for (const box of [minutesBox, charsBox, tasksBox]) box.addEventListener("change", chooseFocus);

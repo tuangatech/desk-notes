@@ -663,7 +663,7 @@ A window of its own, in front, sized to the picture (at most 80 % of the screen;
 
 ### 16.3 Settings
 
-**Settings > General** has a switch **Clipboard history (Ctrl+Cmd+V)**, **off** at first, shown on a Mac only. A hotkey of one's own and a count other than 5 come later.
+**Settings** has a section **Clipboard history**, **folded** until its heading is clicked (like the Andy connection), with **On** or **Off** at the right of the heading, and absent on a system without it. Inside, a switch **Remember what I copy (Ctrl+Cmd+V)**, **off** at first, and a line saying what is kept and that it stays in memory. A hotkey of one's own and a count other than 5 come later.
 
 ### 16.4 Privacy
 

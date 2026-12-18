@@ -89,8 +89,6 @@
       <h2>General</h2>
       <div class="card">
         <label class="switch-row">Start at login <input id="autostart" type="checkbox" role="switch" /></label>
-        <!-- A Mac only for now. Off until it is switched on. -->
-        <label id="clip-row" class="switch-row" hidden>Clipboard history (Ctrl+Cmd+V) <input id="clip-on" type="checkbox" role="switch" /></label>
       </div>
       <p id="options-message" class="message" role="status"></p>
       <h2 class="section">Focus</h2>
@@ -119,6 +117,26 @@
         </label>
       </div>
       <p id="focus-message" class="message" role="status"></p>
+      <!-- Clipboard history: folded until opened, and absent on a system without it. -->
+      <div id="clip-section" hidden>
+        <div id="clip-heading" class="heading-row folds">
+          <h2>
+            <button id="clip-toggle" type="button" aria-controls="clip-body" aria-expanded="false">
+              Clipboard history
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M4.5 6.5 8 10l3.5-3.5" />
+              </svg>
+            </button>
+          </h2>
+          <span id="clip-state" role="status">Off</span>
+        </div>
+        <div id="clip-body" hidden>
+          <div class="card">
+            <label class="switch-row">Remember what I copy (Ctrl+Cmd+V) <input id="clip-on" type="checkbox" role="switch" /></label>
+          </div>
+          <p class="hint">Keeps the last 5 texts you copy, in memory only: never saved, logged or sent, and forgotten when you switch it off or quit. Copies marked secret are left out.</p>
+        </div>
+      </div>
       <div class="heading-row">
         <h2>
           <button id="connection-toggle" type="button" aria-controls="connect-form" aria-expanded="false">

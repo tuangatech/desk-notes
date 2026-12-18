@@ -640,12 +640,14 @@ input[role="switch"]:focus-visible {
   rotate: 180deg;
 }
 
-#connection-state {
+#connection-state,
+#clip-state {
   font-size: 11px;
   color: var(--ink-soft);
 }
 
-#connection-state::before {
+#connection-state::before,
+#clip-state::before {
   content: "";
   display: inline-block;
   width: 7px;
@@ -655,7 +657,8 @@ input[role="switch"]:focus-visible {
   background: currentColor;
 }
 
-#connection-state[data-state="ok"] {
+#connection-state[data-state="ok"],
+#clip-state[data-state="on"] {
   color: var(--ok);
 }
 
@@ -666,6 +669,13 @@ input[role="switch"]:focus-visible {
 
 #connection-state[data-state="signed-out"] {
   color: var(--bad);
+}
+
+/* A line under a card that says what it does. */
+.hint {
+  margin: 6px 2px 0;
+  font-size: 11px;
+  color: var(--ink-soft);
 }
 
 form {
