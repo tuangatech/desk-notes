@@ -7,6 +7,9 @@ import { clipClear, clipClose, clipList, clipPick, type ClipRow } from "./api";
 import { element } from "./dom";
 import { firstChoice, keyAction } from "./clip-keys";
 
+// The corners follow the system: round on a Mac, smaller on Windows 11 (clip.css).
+if (/Windows/.test(navigator.userAgent)) document.documentElement.dataset.os = "windows";
+
 const list = element("#rows");
 const empty = element("#empty");
 const clear = element<HTMLButtonElement>("#clear");

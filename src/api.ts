@@ -97,10 +97,14 @@ export const shotSave = (png: ArrayBuffer, name: string): Promise<Saved> =>
   invoke<Saved>("shot_save", png, { headers: { "x-file-name": name } });
 /** One remembered text of clipboard history, as the window shows it: a short preview, never the text. */
 export type ClipRow = { id: number; preview: string };
-/** For Settings: whether this system has clipboard history, and whether it is on. */
-export const clipState = (): Promise<{ available: boolean; on: boolean }> => invoke("clip_state");
+/** For Settings: whether this system has clipboard history, whether it is on, its hotkey as the owner reads it, and whether a pick is pasted at once. */
+export type ClipState = { available: boolean; on: boolean; hotkey: string; paste: boolean };
+export const clipState = (): Promise<ClipState> => invoke<ClipState>("clip_state");
 /** Switches it on or off; rejects with the reason when it cannot be switched on. */
 export const clipSwitch = (on: boolean): Promise<void> => invoke("clip_switch", { on });
+/** Another hotkey (`Control+Alt+KeyH`); resolves to it as the owner reads it, rejects with the reason it was refused. */
+export const clipSetHotkey = (hotkey: string): Promise<string> => invoke<string>("clip_set_hotkey", { hotkey });
+export const clipSetPaste = (on: boolean): Promise<void> => invoke("clip_set_paste", { on });
 export const clipList = (): Promise<ClipRow[]> => invoke<ClipRow[]>("clip_list");
 /** Puts that text on the clipboard, closes the window and gives the focus back. */
 export const clipPick = (id: number): Promise<void> => invoke("clip_pick", { id });

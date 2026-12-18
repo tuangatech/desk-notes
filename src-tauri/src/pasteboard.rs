@@ -1,7 +1,9 @@
 //! The few calls of clipboard history that differ by system (technical design 18.2): the
 //! clipboard's change counter, the text on it, and which program has the focus. On a Mac they are
-//! `NSPasteboard`, `NSWorkspace` and `NSRunningApplication`, through `objc2`; elsewhere they do
-//! nothing yet.
+//! `NSPasteboard`, `NSWorkspace` and `NSRunningApplication`, through `objc2`; on Windows the
+//! clipboard functions and `SendInput`, through the `windows` crate.
+//!
+//! A program is named by a `Target`: its process id on a Mac, its window handle on Windows.
 //!
 //! What is read is handed back and never kept or logged here.
 
@@ -112,7 +114,7 @@ mod sys {
     }
 
     /// The process id of the program that has the focus, unless it is this app.
-    pub fn frontmost() -> Option<i32> {
+    pub fn frontmost() -> Option<isize> {
         autoreleasepool(|_| {
             let class = AnyClass::get(c"NSWorkspace")?;
             // SAFETY: plain getters; `processIdentifier` gives a pid_t (an int).
@@ -121,7 +123,9 @@ mod sys {
             let front: Option<Retained<AnyObject>> =
                 unsafe { msg_send![&*workspace?, frontmostApplication] };
             let pid: i32 = unsafe { msg_send![&*front?, processIdentifier] };
-            (pid > 0 && u32::try_from(pid).ok() != Some(std::process::id())).then_some(pid)
+            (pid > 0 && u32::try_from(pid).ok() != Some(std::process::id()))
+                .then(|| isize::try_from(pid).ok())
+                .flatten()
         })
     }
 
@@ -182,7 +186,8 @@ mod sys {
     /// Where the user is typing in the program: the caret, else the text box (when it is small),
     /// as (left, top, width, height) in points from the top left of the main screen. Needs the
     /// Accessibility permission; None without it, or when the program does not say.
-    pub fn focus_rect(pid: i32) -> Option<(f64, f64, f64, f64)> {
+    pub fn focus_rect(target: isize) -> Option<super::Rect> {
+        let pid = i32::try_from(target).ok()?;
         autoreleasepool(|_| {
             // SAFETY: `Create` gives an object we own.
             let app = Owned(unsafe { AXUIElementCreateApplication(pid) });
@@ -221,6 +226,23 @@ mod sys {
             let size = numbers::<2>(&attribute(&focused, c"AXSize")?, SIZE)?;
             (size[1] > 0.0 && size[1] <= BOX_MAX).then_some((at[0], at[1], size[0], size[1]))
         })
+    }
+
+    /// The program's frontmost window, in points. Needs no permission.
+    pub fn window_rect(target: isize) -> Option<super::Rect> {
+        let pid = u32::try_from(target).ok()?;
+        let window = xcap::Window::all().ok()?.into_iter().find(|window| {
+            window.pid().ok() == Some(pid)
+                && !window.is_minimized().unwrap_or(true)
+                && window.width().unwrap_or(0) >= 100
+                && window.height().unwrap_or(0) >= 100
+        })?;
+        Some((
+            f64::from(window.x().ok()?),
+            f64::from(window.y().ok()?),
+            f64::from(window.width().ok()?),
+            f64::from(window.height().ok()?),
+        ))
     }
 
     #[link(name = "ApplicationServices", kind = "framework")]
@@ -298,7 +320,10 @@ mod sys {
     }
 
     /// Gives the focus back to the program with this process id; whether it was accepted.
-    pub fn restore(pid: i32) -> bool {
+    pub fn restore(target: isize) -> bool {
+        let Ok(pid) = i32::try_from(target) else {
+            return false;
+        };
         autoreleasepool(|_| {
             let Some(class) = AnyClass::get(c"NSRunningApplication") else {
                 return false;
@@ -315,7 +340,245 @@ mod sys {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(windows)]
+mod sys {
+    use std::ffi::c_void;
+    use std::time::Duration;
+
+    use windows::Win32::Foundation::{HGLOBAL, HWND, POINT, RECT};
+    use windows::Win32::Graphics::Gdi::ClientToScreen;
+    use windows::Win32::System::DataExchange::{
+        CloseClipboard, GetClipboardData, GetClipboardSequenceNumber, IsClipboardFormatAvailable,
+        OpenClipboard, RegisterClipboardFormatW,
+    };
+    use windows::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
+    use windows::Win32::System::Threading::GetCurrentProcessId;
+    use windows::Win32::UI::Input::KeyboardAndMouse::{
+        INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_KEYUP, SendInput,
+        VIRTUAL_KEY, VK_CONTROL, VK_V,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GUITHREADINFO, GetForegroundWindow, GetGUIThreadInfo, GetWindowRect,
+        GetWindowThreadProcessId, IsIconic, IsWindow, SW_RESTORE, SetForegroundWindow, ShowWindow,
+    };
+    use windows::core::{PCWSTR, w};
+
+    use super::Copied;
+
+    /// `CF_UNICODETEXT`.
+    const UNICODE_TEXT: u32 = 13;
+    /// How often, and how long between tries, a clipboard that another program has open is tried.
+    const TRIES: u32 = 5;
+    const TRY_WAIT: Duration = Duration::from_millis(10);
+
+    fn registered(name: PCWSTR) -> u32 {
+        // SAFETY: `name` is a literal, NUL-ended wide string.
+        unsafe { RegisterClipboardFormatW(name) }
+    }
+
+    fn has(format: u32) -> bool {
+        // SAFETY: takes a format number and gives a result.
+        format != 0 && unsafe { IsClipboardFormatAvailable(format) }.is_ok()
+    }
+
+    /// The clipboard is open for this thread until this goes out of scope.
+    struct Open;
+
+    impl Open {
+        fn new() -> Option<Open> {
+            for _ in 0..TRIES {
+                // SAFETY: no owner window is needed to read.
+                if unsafe { OpenClipboard(None) }.is_ok() {
+                    return Some(Open);
+                }
+                std::thread::sleep(TRY_WAIT);
+            }
+            None
+        }
+    }
+
+    impl Drop for Open {
+        fn drop(&mut self) {
+            // SAFETY: the clipboard was opened by `new`, on this thread.
+            let _ = unsafe { CloseClipboard() };
+        }
+    }
+
+    /// The bytes of a clipboard format, while the clipboard is open (`_open` shows that).
+    fn bytes(_open: &Open, format: u32) -> Option<Vec<u8>> {
+        // SAFETY: the clipboard is open. The handle is the clipboard's own memory, locked
+        // while it is read and copied out, and not freed here.
+        unsafe {
+            let handle = GetClipboardData(format).ok()?;
+            let memory = HGLOBAL(handle.0);
+            let size = GlobalSize(memory);
+            let pointer = GlobalLock(memory);
+            if pointer.is_null() {
+                return None;
+            }
+            let copy = std::slice::from_raw_parts(pointer.cast::<u8>(), size).to_vec();
+            let _ = GlobalUnlock(memory);
+            Some(copy)
+        }
+    }
+
+    pub fn change_count() -> Option<i64> {
+        // SAFETY: takes nothing. 0 means the number could not be had.
+        let count = unsafe { GetClipboardSequenceNumber() };
+        (count != 0).then_some(i64::from(count))
+    }
+
+    pub fn read() -> Copied {
+        // A program says "not for monitors" (a password manager) with this format, or "not for
+        // the history" with a zero in the other.
+        if has(registered(w!(
+            "ExcludeClipboardContentFromMonitorProcessing"
+        ))) {
+            return Copied::Secret;
+        }
+        if !has(UNICODE_TEXT) {
+            return Copied::Other;
+        }
+        let Some(open) = Open::new() else {
+            return Copied::Other;
+        };
+        let history = registered(w!("CanIncludeInClipboardHistory"));
+        if has(history)
+            && bytes(&open, history)
+                .and_then(|value| value.get(..4).map(<[u8]>::to_vec))
+                .is_some_and(|value| value.iter().all(|byte| *byte == 0))
+        {
+            return Copied::Secret;
+        }
+        let Some(raw) = bytes(&open, UNICODE_TEXT) else {
+            return Copied::Other;
+        };
+        let units: Vec<u16> = raw
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|pair| u16::from_le_bytes(*pair))
+            .take_while(|unit| *unit != 0)
+            .collect();
+        // Text goes around as LF (CLAUDE.md); Windows writes CR LF.
+        Copied::Text(String::from_utf16_lossy(&units).replace("\r\n", "\n"))
+    }
+
+    fn handle(target: isize) -> HWND {
+        HWND(target as *mut c_void)
+    }
+
+    /// The window that has the focus, unless it is one of this app's.
+    pub fn frontmost() -> Option<isize> {
+        // SAFETY: takes nothing; the handle is only passed on to other calls.
+        let window = unsafe { GetForegroundWindow() };
+        if window.0.is_null() {
+            return None;
+        }
+        let mut process = 0_u32;
+        unsafe { GetWindowThreadProcessId(window, Some(&mut process)) };
+        (process != unsafe { GetCurrentProcessId() }).then_some(window.0 as isize)
+    }
+
+    /// Gives the focus back to the window; whether the system accepted it.
+    pub fn restore(target: isize) -> bool {
+        let window = handle(target);
+        // SAFETY: a window handle that no longer exists makes these calls fail, nothing worse.
+        unsafe {
+            if !IsWindow(Some(window)).as_bool() {
+                return false;
+            }
+            if IsIconic(window).as_bool() {
+                let _ = ShowWindow(window, SW_RESTORE);
+            }
+            SetForegroundWindow(window).as_bool()
+        }
+    }
+
+    /// Nothing is asked of the user on Windows to press keys.
+    pub fn trusted(_ask: bool) -> bool {
+        true
+    }
+
+    fn key(code: VIRTUAL_KEY, up: bool) -> INPUT {
+        INPUT {
+            r#type: INPUT_KEYBOARD,
+            Anonymous: INPUT_0 {
+                ki: KEYBDINPUT {
+                    wVk: code,
+                    wScan: 0,
+                    dwFlags: if up {
+                        KEYEVENTF_KEYUP
+                    } else {
+                        KEYBD_EVENT_FLAGS(0)
+                    },
+                    time: 0,
+                    dwExtraInfo: 0,
+                },
+            },
+        }
+    }
+
+    /// Presses Ctrl+V in the window that has the focus.
+    pub fn paste() {
+        let inputs = [
+            key(VK_CONTROL, false),
+            key(VK_V, false),
+            key(VK_V, true),
+            key(VK_CONTROL, true),
+        ];
+        // SAFETY: four well-formed inputs and the size of one.
+        unsafe { SendInput(&inputs, std::mem::size_of::<INPUT>() as i32) };
+    }
+
+    /// The text caret of the window, in physical pixels of the screen; only the programs that
+    /// use the system's caret say where it is.
+    pub fn focus_rect(target: isize) -> Option<super::Rect> {
+        let window = handle(target);
+        // SAFETY: the structure is the size it says; `ClientToScreen` is given a point we own.
+        unsafe {
+            let thread = GetWindowThreadProcessId(window, None);
+            let mut info = GUITHREADINFO {
+                cbSize: std::mem::size_of::<GUITHREADINFO>() as u32,
+                ..Default::default()
+            };
+            GetGUIThreadInfo(thread, &mut info).ok()?;
+            if info.hwndCaret.0.is_null() {
+                return None;
+            }
+            let caret = info.rcCaret;
+            let mut corner = POINT {
+                x: caret.left,
+                y: caret.top,
+            };
+            if !ClientToScreen(info.hwndCaret, &mut corner).as_bool() || caret.bottom <= caret.top {
+                return None;
+            }
+            Some((
+                f64::from(corner.x),
+                f64::from(corner.y),
+                f64::from(caret.right - caret.left),
+                f64::from(caret.bottom - caret.top),
+            ))
+        }
+    }
+
+    /// The window, in physical pixels of the screen.
+    pub fn window_rect(target: isize) -> Option<super::Rect> {
+        let mut rect = RECT::default();
+        // SAFETY: `rect` is ours; a bad handle makes the call fail.
+        unsafe { GetWindowRect(handle(target), &mut rect) }.ok()?;
+        let (width, height) = (rect.right - rect.left, rect.bottom - rect.top);
+        (width >= 100 && height >= 100).then_some((
+            f64::from(rect.left),
+            f64::from(rect.top),
+            f64::from(width),
+            f64::from(height),
+        ))
+    }
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
 mod sys {
     use super::Copied;
 
@@ -327,11 +590,11 @@ mod sys {
         Copied::Other
     }
 
-    pub fn frontmost() -> Option<i32> {
+    pub fn frontmost() -> Option<isize> {
         None
     }
 
-    pub fn restore(_pid: i32) -> bool {
+    pub fn restore(_target: isize) -> bool {
         false
     }
 
@@ -341,7 +604,11 @@ mod sys {
 
     pub fn paste() {}
 
-    pub fn focus_rect(_pid: i32) -> Option<(f64, f64, f64, f64)> {
+    pub fn focus_rect(_target: isize) -> Option<super::Rect> {
+        None
+    }
+
+    pub fn window_rect(_target: isize) -> Option<super::Rect> {
         None
     }
 }
@@ -356,18 +623,26 @@ pub fn read() -> Copied {
     sys::read()
 }
 
-/// The program that has the focus, as a process id.
-pub fn frontmost() -> Option<i32> {
+/// A place on the screen: left, top, width, height. In points on a Mac, in physical pixels on
+/// Windows.
+pub type Rect = (f64, f64, f64, f64);
+
+/// A program that has the focus, named for `restore`: its process id on a Mac, its window
+/// handle on Windows.
+pub type Target = isize;
+
+/// The program that has the focus, unless it is this app.
+pub fn frontmost() -> Option<Target> {
     sys::frontmost()
 }
 
-/// Gives the focus back to a program found by `frontmost`.
-pub fn restore(pid: i32) -> bool {
-    sys::restore(pid)
+/// Gives the focus back to a program found by `frontmost`; whether the system accepted.
+pub fn restore(target: Target) -> bool {
+    sys::restore(target)
 }
 
-/// Whether the app may press keys for the user (Mac: the Accessibility permission). With `ask`,
-/// the system asks the user when it is not so.
+/// Whether the app may press keys for the user (a Mac: the Accessibility permission, which
+/// `ask` has the system ask for). Always so on Windows.
 pub fn trusted(ask: bool) -> bool {
     sys::trusted(ask)
 }
@@ -377,7 +652,12 @@ pub fn paste() {
     sys::paste()
 }
 
-/// Where the user is typing in that program, as (left, top, width, height) in points.
-pub fn focus_rect(pid: i32) -> Option<(f64, f64, f64, f64)> {
-    sys::focus_rect(pid)
+/// Where the user is typing in that program: the caret, or on a Mac a small text box.
+pub fn focus_rect(target: Target) -> Option<Rect> {
+    sys::focus_rect(target)
+}
+
+/// The program's window, when it is big enough to be one.
+pub fn window_rect(target: Target) -> Option<Rect> {
+    sys::window_rect(target)
 }

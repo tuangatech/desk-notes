@@ -6,6 +6,8 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   appVersion,
   autostart,
+  clipSetHotkey,
+  clipSetPaste,
   clipState,
   clipSwitch,
   connect,
@@ -29,6 +31,7 @@ import {
 } from "./api";
 import { captureTitle, isCaptureKey } from "./capture-key";
 import { captureNote } from "./capture-reply";
+import { chooseHotkey } from "./clip-hotkey";
 import { element } from "./dom";
 import { type FocusCard, focusCard } from "./focus-card";
 import { type ApiResult, deleteProblem, problem } from "./reply";
@@ -70,6 +73,9 @@ const clipToggle = element<HTMLButtonElement>("#clip-toggle");
 const clipBody = element("#clip-body");
 const clipStateText = element("#clip-state");
 const clipBox = element<HTMLInputElement>("#clip-on");
+const clipMore = element("#clip-more");
+const clipKey = element<HTMLButtonElement>("#clip-key");
+const clipPaste = element<HTMLInputElement>("#clip-paste");
 const optionsMessage = element("#options-message");
 const backups = element<HTMLButtonElement>("#backups");
 const minutesBox = element<HTMLSelectElement>("#focus-minutes");
@@ -405,6 +411,8 @@ function openSettings(): void {
       clipSection.hidden = !state.available;
       clipBox.checked = state.on;
       showClip(state.on);
+      clipKey.textContent = state.hotkey;
+      clipPaste.checked = state.paste;
     }, () => {});
     void autostart.isEnabled().then((on) => {
       autostartBox.checked = on;
@@ -489,13 +497,14 @@ autostartBox.addEventListener("change", () => {
   });
 });
 
-/** Whether the clipboard history switch shows (the section is folded until it is opened). */
+/** Whether the clipboard history rows show (the section is folded until it is opened). */
 let clipUnfolded = false;
 
-/** Shows the section as folded or open, and "On" or "Off" in its heading. */
+/** Shows the section as folded or open, and "On" or "Off" in its heading; the hotkey and paste rows show while it is on. */
 function showClip(on: boolean): void {
   clipBody.hidden = !clipUnfolded;
   clipToggle.setAttribute("aria-expanded", String(clipUnfolded));
+  clipMore.hidden = !on;
   clipStateText.textContent = on ? "On" : "Off";
   clipStateText.dataset.state = on ? "on" : "off";
 }
@@ -507,16 +516,71 @@ clipHeading.addEventListener("click", () => {
   if (clipUnfolded) clipBody.scrollIntoView({ block: "nearest" });
 });
 
+const clipFail = (error: unknown, fallback: string): void => {
+  optionsMessage.textContent = typeof error === "string" ? error : fallback;
+};
+
 clipBox.addEventListener("change", () => {
   const wanted = clipBox.checked;
   optionsMessage.textContent = "";
   void clipSwitch(wanted).then(
-    () => showClip(wanted),
+    () => {
+      showClip(wanted);
+      // The hotkey shown is the one in use.
+      if (wanted) void clipState().then((state) => (clipKey.textContent = state.hotkey), () => {});
+    },
     (error: unknown) => {
       clipBox.checked = !wanted;
-      optionsMessage.textContent = typeof error === "string" ? error : "Clipboard history could not be switched.";
+      clipFail(error, "Clipboard history could not be switched.");
     },
   );
+});
+
+clipPaste.addEventListener("change", () => {
+  void clipSetPaste(clipPaste.checked).catch((error: unknown) => clipFail(error, "That could not be kept."));
+});
+
+// The hotkey is chosen by pressing it: click, press the keys, Esc to leave it as it is.
+let choosing: ((event: KeyboardEvent) => void) | null = null;
+/** What the button said before the choice began. */
+let previous = "";
+
+function stopChoosing(shown: string): void {
+  if (choosing) document.removeEventListener("keydown", choosing, true);
+  choosing = null;
+  clipKey.textContent = shown;
+  clipKey.classList.remove("choosing");
+}
+
+clipKey.addEventListener("click", () => {
+  if (choosing) return;
+  previous = clipKey.textContent ?? "";
+  optionsMessage.textContent = "";
+  clipKey.textContent = "Press the keys…";
+  clipKey.classList.add("choosing");
+  choosing = (event: KeyboardEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.key === "Escape") return stopChoosing(previous);
+    const chosen = chooseHotkey(event);
+    if (chosen.kind === "waiting") return;
+    if (chosen.kind === "refused") {
+      optionsMessage.textContent = "Press Ctrl, Alt or Cmd with a letter, a digit or F1 to F12.";
+      return;
+    }
+    stopChoosing(previous);
+    void clipSetHotkey(chosen.hotkey).then(
+      (label) => {
+        clipKey.textContent = label;
+      },
+      (error: unknown) => clipFail(error, "That hotkey could not be used."),
+    );
+  };
+  document.addEventListener("keydown", choosing, true);
+});
+// Leaving the button leaves the choice.
+clipKey.addEventListener("blur", () => {
+  if (choosing) stopChoosing(previous);
 });
 
 for (const box of [minutesBox, charsBox, tasksBox]) box.addEventListener("change", chooseFocus);
