@@ -1,5 +1,19 @@
 # TODO for the Windows Claude session
 
+## Request (Mac, 2026-12-17): `feature/capture-shortcut`, on top of `main` (0.6.0)
+
+The capture can be started from the keyboard in **All notes**: Cmd+Ctrl+S on a Mac, **Ctrl+Shift+S on
+Windows** (`src/capture-key.ts`, used in `src/notes.ts`; the camera's tooltip names the keys). Ctrl+Alt was
+avoided because it is AltGr on some keyboards. Not a global shortcut. It does nothing in Settings, while
+a capture is going on, or while the delete question is open.
+
+- **Checked on the Mac:** `tsc`, `npm test` (367, 6 new), build; by hand, the owner pressed Cmd+Ctrl+S in
+  All notes and the capture started. **Not tried:** Windows.
+- **Please check on Windows:** Ctrl+Shift+S in All notes starts the capture (not Win+Shift+S, which is the
+  system's own snip); the tooltip says `Ctrl+Shift+S`; nothing happens in Settings, in a note window, or
+  with Ctrl+Shift+S held down (no repeat); a keyboard with AltGr still types its letters.
+- Open the PR ("Capture, a keyboard shortcut"), no AI text. Changelog and README are in the branch.
+
 ## Request (Mac, 2026-12-17): `docs/capture-release` (C5), on top of `feature/capture-hints`
 
 Docs only: README (a **Capture the screen** section with the Mac permission, a line in What it does,

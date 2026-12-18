@@ -557,7 +557,7 @@ In **Settings**, under **Focus**. Kept on each computer, the same for every Focu
 
 ### 15.1 Taking a picture
 
-1. **Capture** (a camera icon) in the header of **All notes**, between **+ New** and the gear. It is not on a note's window.
+1. **Capture** (a camera icon) in the header of **All notes**, between **+ New** and the gear. It is not on a note's window. The keys **Cmd+Ctrl+S** (Mac) or **Ctrl+Shift+S** (Windows) do the same while All notes is the window in front; they do nothing in Settings, while a capture is going on, or while the question about deleting a note is open. (Ctrl+Alt is avoided: on some keyboards it is AltGr, which types letters.) The button's hint names the keys. They are not global: they work only with All notes in front.
 2. **All notes** hides, so that it is not in the picture. The notes stay where they are, so a note can be captured.
 3. The screen All notes was on goes still and dim: a frozen picture of it, the size of the screen, with a thin hint at the top, **Drag to choose an area. Esc cancels.** Nothing on the screen moves meanwhile. The mouse keeps the system's cross cursor, and two thin red lines run from it to the edges of the screen, so that the corner of the area can be seen before the drag starts. The lines go when the drag starts.
 4. The user drags a rectangle. While dragging, the chosen area is clear and the rest stays dim, with its size in pixels beside it. Letting go opens the editor on that area. A drag smaller than 8 × 8 px, or **Esc**, a click outside a drag, or the picture's window losing focus, cancels, and **All notes** comes back.
@@ -611,6 +611,7 @@ A window of its own, in front, sized to the picture (at most 80 % of the screen;
 
 ### 15.6 Acceptance checklist
 
+- [ ] The capture keys (Cmd+Ctrl+S, Ctrl+Shift+S) start a capture from All notes, and do nothing in Settings.
 - [ ] **Capture** in All notes hides it, shows the dimmed screen, and a drag opens the editor on that area, on Windows and on a Mac.
 - [ ] The picture has the area's real pixels, on a scaled or Retina screen as well as at 100 %, and on a second screen.
 - [ ] Esc, a click, a tiny drag and a lost focus cancel and bring All notes back.
