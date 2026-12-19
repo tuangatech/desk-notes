@@ -992,11 +992,13 @@ textarea::placeholder {
   position: absolute;
   z-index: -1;
   inset: 0;
-  background: repeating-linear-gradient(
-    to bottom,
-    transparent 0 21px,
-    color-mix(in srgb, var(--dots) 55%, transparent) 21px 22px
-  );
+  /* As far apart as the lines of a title, and placed so that text sits on them on a card. */
+  background: linear-gradient(
+      to bottom,
+      transparent 20px,
+      color-mix(in srgb, var(--dots) 55%, transparent) 20px
+    )
+    0 10px / 100% 21px;
 }
 
 .row[data-kind="reminder"]::before {
