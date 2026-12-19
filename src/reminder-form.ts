@@ -13,7 +13,7 @@ export function reminderForm(
   /** A line was added or changed: it may be due already. */
   written: () => void,
 ) {
-  const add = element("#add-reminder");
+  const add = element("#write-reminder");
   const form = element<HTMLFormElement>("#reminder-form");
   const what = element<HTMLInputElement>("#reminder-what");
   const repeatBox = element<HTMLSelectElement>("#reminder-repeat");
