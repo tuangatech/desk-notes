@@ -912,7 +912,7 @@ What it does: [functional spec, section 16](01-functional-spec.md#16-clipboard-h
 
 ### 19.1 Andy
 
-Andy takes `reminder` as a third `kind`, with every rule of 16.1. No database change: the column takes any text, and items are lines of the note. Its web pages learn to make, label and keep the kind. Andy goes live first; until then a save that creates a Reminder is answered `422`.
+Andy takes `reminder` as a third `kind`, with every rule of 16.1. No database change: the column takes any text, items are lines of the note, and Andy does not read the schedules. Its web pages learn to make, label and keep the kind. Andy goes live first; until then a save that creates a Reminder is answered `422`.
 
 ### 19.2 The kind in the app
 
@@ -930,21 +930,49 @@ Andy takes `reminder` as a third `kind`, with every rule of 16.1. No database ch
 
 ### 19.3 The window
 
-- `focus.ts` is split: one module for what both lists share (the two views, rows, ticking), one for what only a Focus has (clock, dial, limits) and one for what only a Reminder has (when to look at the clock, ringing, glow).
-- `reminder.ts`, `chime.ts`, `bring_forward` and the store of what has rung are unchanged.
+- `focus.ts` is split: one module for what both lists share (the two views, rows, ticking), one for what only a Focus has (clock, dial, limits) and one for what only a Reminder has (when to look at the clock, ringing, glow, the form).
+- `chime.ts` and `bring_forward` are kept.
 - The special cases for a reminder leave the Focus: `matched` in `clock.ts`, the missing play button and the "Remind again?" question.
 - `limits.ts` applies to a Focus only. `public/sticky-focus.js` still says which lines are items, and is not changed.
-- `focus-card.ts` gets the card of a Reminder (functional spec 17.6).
+- `focus-card.ts` gets the card of a Reminder (functional spec 17.8).
 - The paper is CSS on `data-kind="reminder"`: the Focus's paper colour with ruled lines in the dot colour.
 
-### 19.4 Testing
+### 19.4 Schedules
 
-vitest: the card of a Reminder (rung, next, none with a time, all done), and a Focus task that starts with a time is an ordinary task. `cargo test`: the kind's name, `settings.json`, the list and a save with `reminder`. By hand against a local Andy that takes the kind: a ring, **Remind again?**, the three kinds side by side.
+A new `schedule.ts`, with no DOM, is the one place that knows the syntax:
 
-### 19.5 Build order
+| Function | Gives |
+|---|---|
+| `read(text)` | the schedule and the words, `unreadable`, or none |
+| `write(schedule)` | the bracket, as the form and the year-filling write it |
+| `last(now, schedule)`, `next(now, schedule)` | the times, built from local `Date` parts, so they follow the computer's clock and daylight saving |
+| `describe(schedule)` | the words of the chip |
+
+- `reminder.ts` judges with these in place of its hour and minute. Its key uses `write(schedule)`, so another spelling of the same schedule does not ring again.
+- The store of what has rung also keeps when a key was first seen, which the missed rules need (17.6). Records of a dated item are kept as long as the item is in the text, not 3 days.
+- The year is written into the textarea by the same `input` path as a tick, when editing ends or text arrives, and only in a window that can be edited. Two computers write the same text, which Andy takes as no change (Andy spec 5).
+- The form (`reminder-form.ts`, markup in `index.html`) writes the line by that path too. The web view's own date and time pickers are tried first on both systems; a list to pick from is the fallback.
+
+### 19.5 Ringing with the window closed
+
+No watcher and no second reader of schedules: **a closed Reminder keeps a hidden window**, which syncs and rings as an open one does. The app already makes hidden windows for notes with unsent text (`open_kept_notes`).
+
+- `release_note` does not destroy a Reminder's window.
+- At the start, and when a list round brings a Reminder that has no window, Rust makes a hidden one.
+- When it rings, `bring_forward` also marks the note open. With the setting off, it shows the window behind the others and does not raise it.
+- To try first, on both systems: how late a hidden window's timers run (15.7), macOS App Nap included; that it may play a sound with no click since it was made; the memory of several hidden windows.
+
+### 19.6 Testing
+
+vitest: reading every form of 17.3 and writing it back; `last` and `next` over midnight, month ends, a 29 February and a daylight-saving change; the missed rules; the card. A Focus task that starts with a time is an ordinary task. `cargo test`: the kind's name, `settings.json`, the list and a save with `reminder`. By hand against a local Andy that takes the kind: a ring, a ring with the window closed, **Remind again?**, the form, the three kinds side by side.
+
+### 19.7 Build order
 
 | Step | What | Done when |
 |---|---|---|
 | R0 | Andy takes `reminder`, and its web pages (Andy repo) | The list returns it |
-| R1 | The kind, the menus, the Reminder window with ringing; a Focus stops reading times. One pull request, so that reminders always ring somewhere | A Reminder rings on both computers |
-| R2 | The paper and the card in All notes | The items of functional spec 17.9 |
+| R1 | The kind, the menus, the Reminder window with the ringing of today (a time only); a Focus stops reading times. One pull request, so that reminders always ring somewhere | A Reminder rings on both computers |
+| R2 | The paper and the card in All notes | The three kinds are told apart |
+| R3 | Schedules: days, dates and repeats, chips, **not read**, the missed rules | The table of 17.3 rings as written |
+| R4 | The form | It writes each sort |
+| R5 | Ringing with the window closed, and its setting | The items of 17.11 |
