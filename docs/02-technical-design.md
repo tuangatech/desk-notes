@@ -1,6 +1,6 @@
 # DeskNotes: Technical Design
 
-**Status:** build steps 1 to 7 done, v0.6.0 released on 2026-12-17; v0.3.0 installed and tried on a Mac (a few Mac checks are open, section 13); several notes and snapping built (section 15); Focus: built (section 16); screen capture designed, a Mac spike done (section 17) · **Last updated:** 2026-12-17
+**Status:** build steps 1 to 7 done, v0.6.0 released on 2026-12-17; v0.3.0 installed and tried on a Mac (a few Mac checks are open, section 13); several notes and snapping built (section 15); Focus: built (section 16); screen capture designed, a Mac spike done (section 17); a third kind of note, Reminder (section 19), designed, not built · **Last updated:** 2026-12-19
 
 Related: [functional spec](01-functional-spec.md) · [Andy sticky spec](03-andy-spec.md)
 
@@ -710,7 +710,7 @@ Each step is its own pull request.
 
 ### 16.8 Reminders
 
-Functional spec 14.9. Built as F6, in the Focus window only: no Andy change, no new command to fetch text.
+Functional spec 14.9. Built as F6, in the Focus window only: no Andy change, no new command to fetch text. Section 19 moves it to a window of its own kind.
 
 - **Parsing** (`reminder.ts`, no DOM): `reminderOf(text)` reads `[H:MM] words` from a task's text (what `tasksOf` leaves of a line, after bullet and box). One case-insensitive pattern, `^\[ *(\d{1,2}) *[:.] *(\d{2}) *(?:([ap])\.?m\.?)? *\] *(.*)$`, takes spaces in the brackets, a dot for the colon, an optional am or pm and no space before the words; with am or pm the hour must be 1 to 12 and becomes `hour % 12` plus 12 for pm. The text is never rewritten. `lastTime(now, reminder)` is the latest time up to now that the hour and minute fell on, built with local `Date` parts, so that it is this computer's clock and follows the daylight-saving change.
 - **Judging** (`judge`, pure): a reminder whose last time is at most 10 minutes (`CATCH_UP_MS`) before now, and that this computer has not rung for, rings. Ringing records the time in the store, by the key `uid|HH:MM|words`, and names the key in `fresh`. A done task is skipped and its record is kept, so that taking the tick off ("Remind again?") does not ring at once. Records older than 3 days are dropped. `standings` reads the same store without ringing, for drawing: "rang" when the record equals the last time, else "waiting".
@@ -905,3 +905,46 @@ What it does: [functional spec, section 16](01-functional-spec.md#16-clipboard-h
 |---|---|---|
 | H1 (built, branch `feature/clipboard-history`) | Everything of 16 on a Mac: list, watcher, hotkey, window next to the caret, paste, the Settings switch | `cargo test`, `npm test` pass; **tried by hand on a Mac** |
 | H2 (built, branch `feature/clipboard-windows`, on top of H1) | Windows, a hotkey of one's own, **Paste when picked** as a setting | `cargo test`, `npm test`; the Windows layer was type-checked and linted for `x86_64-pc-windows-msvc` in a scratch crate on the Mac, **never run**. Checklist 16.6 on Windows is the Windows session's |
+
+## 19. Reminder
+
+**Designed, not built.** The behaviour is in [functional spec section 17](01-functional-spec.md#17-reminder).
+
+### 19.1 Andy
+
+Andy takes `reminder` as a third `kind`, with every rule of 16.1. No database change: the column takes any text, and items are lines of the note. Its web pages learn to make, label and keep the kind. Andy goes live first; until then a save that creates a Reminder is answered `422`.
+
+### 19.2 The kind in the app
+
+| Where | Change |
+|---|---|
+| `notes.rs` | `Kind::Reminder`, named `reminder`. An unknown name is still a note |
+| `color.rs` | A Reminder's window uses the Focus papers |
+| `windows.rs` | The first title is **New reminder** |
+| `new_note_command`, `api.ts` `newNote` | Take the kind from All notes in place of the `focus` flag |
+| `tray.rs`, `notes.html` | **New reminder** |
+| `state.rs`, `notes_list.rs` | The whole text goes to the card for a Reminder, as for a Focus |
+| `api.ts` `start()`, `main.ts` | Know `reminder`; its box is the plain textarea, as a Focus's |
+
+`settings.json`, the list and every save carry the kind already (16.1), and `color.js` sets it on the page.
+
+### 19.3 The window
+
+- `focus.ts` is split: one module for what both lists share (the two views, rows, ticking), one for what only a Focus has (clock, dial, limits) and one for what only a Reminder has (when to look at the clock, ringing, glow).
+- `reminder.ts`, `chime.ts`, `bring_forward` and the store of what has rung are unchanged.
+- The special cases for a reminder leave the Focus: `matched` in `clock.ts`, the missing play button and the "Remind again?" question.
+- `limits.ts` applies to a Focus only. `public/sticky-focus.js` still says which lines are items, and is not changed.
+- `focus-card.ts` gets the card of a Reminder (functional spec 17.6).
+- The paper is CSS on `data-kind="reminder"`: the Focus's paper colour with ruled lines in the dot colour.
+
+### 19.4 Testing
+
+vitest: the card of a Reminder (rung, next, none with a time, all done), and a Focus task that starts with a time is an ordinary task. `cargo test`: the kind's name, `settings.json`, the list and a save with `reminder`. By hand against a local Andy that takes the kind: a ring, **Remind again?**, the three kinds side by side.
+
+### 19.5 Build order
+
+| Step | What | Done when |
+|---|---|---|
+| R0 | Andy takes `reminder`, and its web pages (Andy repo) | The list returns it |
+| R1 | The kind, the menus, the Reminder window with ringing; a Focus stops reading times. One pull request, so that reminders always ring somewhere | A Reminder rings on both computers |
+| R2 | The paper and the card in All notes | The items of functional spec 17.9 |
