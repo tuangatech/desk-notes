@@ -187,6 +187,8 @@ export function itemOf(
   now: number,
   /** The sign of a repeating one was clicked after it rang. */
   seen: () => void,
+  /** The chip was clicked, to change the line; null when it cannot be changed. */
+  change: (() => void) | null,
 ): HTMLElement {
   const row = rowFor(task);
   row.classList.add("item");
@@ -199,8 +201,9 @@ export function itemOf(
   words.append(span("what", reminder?.label ?? task.text));
   if (reminder) {
     // The bell says when it rings: how the line was read.
-    const chip = span("at", chipText(reminder, now, task.done));
-    chip.prepend(icon("bell", BELL));
+    const text = chipText(reminder, now, task.done);
+    const chip = change ? button("at", `Change: ${text}`, change) : span("at", "");
+    chip.append(icon("bell", BELL), text);
     words.append(chip);
   } else if (isUnread(task.text)) {
     const chip = span("at unread", "not read");

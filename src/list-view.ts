@@ -53,6 +53,8 @@ export type ListBehaviour = {
   textSet?(): void;
   /** The window is looked at again, or has new text: time may have passed. */
   look?(): void;
+  /** After each drawing: whether its cards are what is shown. */
+  drawn?(shown: boolean): void;
   /** Starts or stops its timers: they run only while the window is of this kind. */
   schedule(): void;
 };
@@ -179,7 +181,10 @@ export function listView(
     drawProgress();
     if (showing) drawCards(behaviour);
     if (writing) behaviour.counter?.();
-    for (const one of Object.values(behaviours)) one.schedule();
+    for (const one of Object.values(behaviours)) {
+      one.drawn?.(showing && one === behaviour);
+      one.schedule();
+    }
   }
 
   function redraw(): void {

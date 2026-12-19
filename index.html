@@ -112,6 +112,46 @@
       <p id="limits" hidden><span id="length"></span><span id="count"></span></p>
       <p id="status" role="status"></p>
     </main>
+    <!-- A Reminder only: a form that writes a line, for those who do not remember how to type
+         a schedule. Beside "+" at the bottom, and over the window when open. -->
+    <button id="add-reminder" type="button" hidden>Add reminder</button>
+    <form id="reminder-form" aria-label="Reminder" novalidate hidden>
+      <label class="field">What <input id="reminder-what" type="text" autocomplete="off" /></label>
+      <div class="often" role="radiogroup" aria-label="How often">
+        <label><input type="radio" name="often" value="once" checked /> Once</label>
+        <label><input type="radio" name="often" value="repeat" /> Repeat</label>
+      </div>
+      <label class="field" data-show="repeat"
+        >Repeat
+        <select id="reminder-repeat">
+          <option value="daily">Every day</option>
+          <option value="weekday">Weekdays</option>
+          <option value="days">Chosen days</option>
+          <option value="monthly">Monthly</option>
+          <option value="yearly">Yearly</option>
+        </select>
+      </label>
+      <div class="days" data-show="days" role="group" aria-label="Days">
+            <button type="button" data-day="1" aria-pressed="false" aria-label="Monday">M</button>
+            <button type="button" data-day="2" aria-pressed="false" aria-label="Tuesday">T</button>
+            <button type="button" data-day="3" aria-pressed="false" aria-label="Wednesday">W</button>
+            <button type="button" data-day="4" aria-pressed="false" aria-label="Thursday">T</button>
+            <button type="button" data-day="5" aria-pressed="false" aria-label="Friday">F</button>
+            <button type="button" data-day="6" aria-pressed="false" aria-label="Saturday">S</button>
+            <button type="button" data-day="0" aria-pressed="false" aria-label="Sunday">S</button>
+      </div>
+      <label class="field" data-show="month"
+        >Day <input id="reminder-of-month" type="number" min="1" max="31"
+      /></label>
+      <label class="field" data-show="date">Date <input id="reminder-date" type="date" /></label>
+      <label class="field">At <input id="reminder-time" type="time" /></label>
+      <p class="writes">Writes: <code id="reminder-writes"></code></p>
+      <p id="reminder-problem" role="alert"></p>
+      <div class="actions">
+        <button id="reminder-cancel" type="button">Cancel</button>
+        <button id="reminder-add" type="submit">Add</button>
+      </div>
+    </form>
     <!-- Floats at the bottom left, in a strip of its own under the text; last in the page, so that
          Tab from the note comes to it. -->
     <button id="new-note" type="button" title="New note (Ctrl+N)" aria-label="New note">

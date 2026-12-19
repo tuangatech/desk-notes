@@ -15,6 +15,7 @@ import {
   standings,
   untilNextMinute,
 } from "./reminder";
+import { reminderForm } from "./reminder-form";
 import { withYear } from "./schedule";
 import { type Task, tasksOf } from "./tasks";
 
@@ -36,6 +37,12 @@ export function reminderItems(
   /** The wait before years are written into the text: not while it is being put there. */
   let filling: ReturnType<typeof setTimeout> | undefined;
   const isReminder = () => host.kind() === "reminder";
+
+  const form = reminderForm(
+    editor,
+    (edit) => host.write(edit),
+    () => look(),
+  );
 
   /** A click on the repeat sign of one that has rung. */
   function seen(task: Task): void {
@@ -77,7 +84,8 @@ export function reminderItems(
         const until = reminder ? glowing.get(keyOf(uid, reminder)) : undefined;
         const glows = standing[at] === "rang" && until !== undefined && until > now;
         const state = glows ? "glow" : standing[at];
-        return itemOf(task, actions, task === asked, state, now, () => seen(task));
+        const change = editor.readOnly ? null : () => form.open(task);
+        return itemOf(task, actions, task === asked, state, now, () => seen(task), change);
       }),
     );
     return [list];
@@ -133,6 +141,7 @@ export function reminderItems(
     marks: false,
     counts: (task) => !comesRound(task.text),
     cards,
+    drawn: (shown) => form.offer(shown),
     look,
     schedule,
   };
