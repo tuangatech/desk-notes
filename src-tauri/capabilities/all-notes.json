@@ -23,6 +23,8 @@
     "allow-open-web",
     "allow-focus-settings",
     "allow-set-focus-settings",
+    "allow-reminders-front",
+    "allow-set-reminders-front",
     "allow-connect",
     "allow-connection",
     "allow-restore-size",

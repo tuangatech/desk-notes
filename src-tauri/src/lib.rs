@@ -71,6 +71,8 @@ pub fn run() {
             windows::set_font_size,
             windows::focus_settings,
             windows::set_focus_settings,
+            windows::reminders_front,
+            windows::set_reminders_front,
             windows::new_note_command,
             windows::open_note_command,
             windows::open_all_notes,
