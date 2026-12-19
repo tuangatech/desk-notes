@@ -692,7 +692,7 @@ A window of its own, in front, sized to the picture (at most 80 % of the screen;
 
 ## 17. Reminder
 
-**Designed on 2026-12-19, not built.** A third kind of note beside Note and Focus: a list of things to be reminded of. Owner's request, 2026-12-19: the three kinds are apart, a Focus and a Reminder each hold several items, and **+ New** offers all three.
+**Designed on 2026-12-19, not built.** A third kind of note beside Note and Focus: a list of things to be reminded of. Owner's requests, 2026-12-19: the three kinds are apart, a Focus and a Reminder each hold several items, **+ New** offers all three, a reminder can repeat, and a form can write it for people who do not remember how to type it.
 
 When it is built, it replaces what section 14 says about reminders (14.2, 14.9 and their items in 14.8), and every list of two kinds becomes a list of three.
 
@@ -707,66 +707,143 @@ When it is built, it replaces what section 14 says about reminders (14.2, 14.9 a
 
 - Each line with something left after its indentation, bullet or number, and checkbox is one item, as a task of a Focus is (14.2).
 - No limit on the number of items or their length. A list longer than the window scrolls.
-- An item that starts with a time, `[14:30] Call Sam`, **rings** at that time. The time is read as in 14.9, with all its forms.
-- An item without a time is a plain item: it can be ticked and never rings.
-- A ticked item has `[x]` at the start of its line.
+- An item that starts with a schedule in brackets, `[3pm] Call Sam`, **rings** (17.3). With no words it is called "Reminder".
+- An item without one is a plain item: it can be ticked and never rings.
 
-### 17.3 The window
+### 17.3 The schedule
+
+| Typed | Which sort | Rings |
+|---|---|---|
+| `[3pm] Call Sam` | to-do | at the next 3 PM, and again each day until ticked |
+| `[1/15 3pm] Renew passport` | to-do | once, on that date |
+| `[Fri 3pm] Send timesheet` | repeats | every Friday |
+| `[Tue Thu 3pm] Standup` | repeats | every Tuesday and Thursday |
+| `[weekday 3pm] Stretch` | repeats | Monday to Friday (holidays are not known) |
+| `[daily 9am] Pills` | repeats | every day |
+| `[1st 9am] Pay rent` | repeats | every month on the 1st |
+| `[yearly 1/15] Mum's birthday` | repeats | every year |
+
+**A time or a date is a to-do. A day of the week, `weekday`, `daily`, a day of the month or `yearly` repeats.** So `[Fri 3pm]` is every Friday; this Friday only is written with its date.
+
+It is read forgivingly, because a schedule that is not read never rings:
+
+- **Time:** `3pm`, `3:30pm`, `3 PM`, `3 p.m.`, `15:00`, `15.00`. An hour without minutes needs am or pm. A schedule with a day and no time rings at 9:00.
+- **Date:** month first, `1/15` or `Jan 15`, with or without a year (`1/15/2027`, `Jan 15 2027`).
+- **Days:** short or full names (`Tue`, `Tuesday`), one or more. `weekday` or `weekdays`; `daily` or `day`.
+- **Day of the month:** `1st` to `31st`. In a month without that day, its last day.
+- Capitals, extra spaces and commas do not matter, `and`, `at` and `every` are ignored, and the time may come before or after the day.
+
+**The year.** A date typed without a year gets one when the editing is done, or when the list arrives from another device: that of the next time it falls (a time passed 10 minutes ago or less is still now). The line then says which year was meant, and a missed one stays in view. This is the only change the app makes to typed text.
+
+**Not read.** A bracket with a digit, a day name, `daily` or `weekday` that cannot be read, `[Thr 3pm]`, leaves a plain item marked **not read**. Any other bracket is just part of the words.
+
+### 17.4 The window
 
 The two views of a Focus (14.3), with no clock.
 
-- **Showing:** the items as rows, in the order of the text. A row has its circle, its words and, with a time, a chip with a bell and the time. There is no play button, no dial and nothing at the top.
-- The header says **1 of 5 done**, without the mark for each item.
+- **Showing:** the items as rows, in the order of the text. A row has its circle, its words and, under them, a chip with a bell that says how the schedule was read: `15:00`, `Jan 15 15:00`, `every Tue, Thu 15:00`, `every weekday 15:00`, `every day 09:00`, `monthly on the 1st 09:00`, `yearly Jan 15 09:00`. A date of another year shows its year. There is no play button, no dial and nothing at the top.
+- **A repeating item** has a repeat sign in place of the circle: there is nothing to tick. `[x]` typed in front of it switches it off; it is then struck through, and its circle asks **Remind again?** to switch it on.
+- The header says **1 of 3 done**, counting the items that can be ticked, without the mark for each. With none, it says nothing.
 - **Editing:** the lines as plain text, without the counts of a Focus. A new, empty Reminder opens in editing.
 - **Paper:** the light shade of the note's colour that a Focus uses, with faint ruled lines in place of the dots, so the three kinds are told apart. The same on its card in **All notes**.
 
-### 17.4 Ringing
+### 17.5 The form
 
-As 14.9, now in Reminder windows: the ring, the window coming in front, the glow of the row, the filled chip until ticked, the next day's ring, and the ten minutes after a missed time.
+**Add reminder**, a button with those words in the showing view, opens a form inside the window. It only writes a line of text, so anything it makes can also be typed.
 
-- It still rings only while the app runs and the window is open on that computer.
-- The circle marks an item done, with the chime of 14.4. On a ticked item with a time it asks **Remind again?**; one without a time is unticked at once.
-- A Reminder is on top when pinned, and for the moment it rings.
+```
+What   [ Standup                 ]
+       ( ) Once    (*) Repeat
+Repeat [ Chosen days           v ]
+        M  [T]  W  [T]  F  S  S
+At     [ 3:00 PM ]
 
-### 17.5 What a Focus becomes
+Writes: [Tue Thu 3pm] Standup
+                  [Cancel] [Add]
+```
+
+- **Once:** a date (today at first) and a time.
+- **Repeat:** every day, weekdays, chosen days, monthly (a day of the month) or yearly (a date), and a time (9:00 at first).
+- **Writes** shows the line as it will be, which teaches the syntax.
+- **Add** puts the line at the end. Enter adds, Escape cancels.
+- A click on a row's chip opens the same form filled in. **Save** rewrites that line, keeping its bullet and box.
+- The button is not **+**, which already makes a new window.
+
+### 17.6 Ringing
+
+The sound, the window coming in front and the glow of the row are those of 14.9.
+
+- **A to-do** that rang keeps its chip filled until ticked. The circle marks it done, with the chime of 14.4. On a ticked item with a schedule it asks **Remind again?**; one without is unticked at once.
+- **A repeating item** that rang keeps its chip filled until its repeat sign is clicked, on that computer only, or until it rings again.
+- **Missed** (the computer slept, or the app was not running):
+
+| Sort | A missed one |
+|---|---|
+| A time only | rings if it passed 10 minutes ago or less; else at its next time |
+| Repeating | rings when the app next looks, until the end of that day, if this computer knew of it before its time |
+| A date | rings once on each computer when the app next looks, however late. A day or more late, its chip says **Missed** |
+
+- A reminder just typed, added or received, whose time has passed, rings only if that was 10 minutes ago or less (a date: whatever it says above).
+
+**With its window closed.** A Reminder rings whether its window is open or not: at its time the window opens and comes in front. This is every Reminder, also one never opened on this computer. To stop one, tick it, switch it off or delete it. The app must still be running: **Start at login** helps (6.4). With the app quit, nothing rings, and the iPhone never does.
+
+A Reminder is on top when pinned, and for the moment it rings.
+
+### 17.7 What a Focus becomes
 
 A Focus has timed tasks only. A time in brackets is part of the task's text: the task has **play**, a clock and no bell, and nothing rings.
 
 **Reminders typed into a Focus stop ringing with this change, with no message.** Move them by hand into a Reminder.
 
-### 17.6 All notes
+### 17.8 All notes
 
-The card of a Reminder names one item, with its time: the first that has rung and is still open, else the open one whose time comes next, else the first not done, else **All done**. Under it, **1 of 5**. As with a Focus, a card without the whole text on this computer names the first item. An empty one says **Empty reminder**.
+The card of a Reminder names one item, with its chip's words: the first that has rung and is still open, else the one whose time comes next, else the first plain item not done, else **All done**. Under it, the count of 17.4. As with a Focus, a card without the whole text on this computer names the first item. An empty one says **Empty reminder**.
 
-### 17.7 Andy, the iPhone and other computers
+### 17.9 Settings
 
-- Andy must store the kind `reminder`. It refuses it today, so a new Reminder would stay **Not saved**: Andy is updated first. The database does not change.
-- The iPhone page shows the text and can make a Reminder. It does not ring.
+In **Settings**, under **Reminders**, kept on each computer:
+
+| Setting | Choices | Default |
+|---|---|---|
+| Come to the front when a reminder rings | on, off | on |
+
+Off: it sounds and glows where it is, and a closed window opens behind the others. The sound follows the computer's volume, and a day with no time is 9:00, with no setting for either. The three settings of 14.5 are of a Focus only.
+
+### 17.10 Andy, the iPhone and other computers
+
+- Andy must store the kind `reminder`. It refuses it today, so a new Reminder would stay **Not saved**: Andy is updated first. The database does not change, and Andy does not read the schedules.
+- The iPhone page shows the text and can make a Reminder. It has no form and does not ring.
 - A computer with an older app shows a Reminder as a plain note, which does not ring. Update both.
-- Andy's own Reminders (with their Telegram messages) are another thing, and these do not appear there.
+- Andy's own Reminders (with their Telegram messages) are another thing, and these do not appear there. Use those for a date that must reach the phone.
 
-### 17.8 Settings
-
-None of its own. The three settings of 14.5 are of a Focus only.
-
-### 17.9 Acceptance checklist
+### 17.11 Acceptance checklist
 
 - [ ] **+ New** and the tray offer the three kinds; **New reminder** makes a Reminder, which is one on the other computer too.
 - [ ] **+** and Ctrl+N in a Reminder make a Reminder.
 - [ ] A Reminder holds more than 5 items and items of more than 50 characters; the list scrolls.
-- [ ] An item with a time shows a chip and rings at that time; one without shows no chip and never rings. No item has a play button.
-- [ ] The reminder items of 14.8 hold in a Reminder window.
+- [ ] Every line of the table in 17.3 is read as it says, shows that in its chip and rings at its time; `[Thr 3pm]` says **not read** and `[draft]` does not.
+- [ ] A date without a year gets one after editing, the same on both computers, with no conflict notice.
+- [ ] A repeating item has nothing to tick; its repeat sign clears a ring; `[x]` switches it off.
+- [ ] The form writes each sort, and its line reads back as chosen; a click on a chip changes that line only.
+- [ ] A closed Reminder rings at its time and its window opens, also one never opened on this computer.
+- [ ] A dated reminder missed overnight rings when the app next runs; a missed weekly one rings only that day.
+- [ ] A reminder added after its time of day does not ring at once.
+- [ ] The setting keeps the window from coming in front.
 - [ ] A Focus task `[14:30] Call Sam` has a play button and a clock, shows its text as written, and does not ring.
 - [ ] The paper of a Reminder is told apart from a Note and a Focus in all seven colours, with text that is easy to read.
-- [ ] The card in **All notes** names the item of 17.6 with its time.
+- [ ] The card in **All notes** names the item of 17.8.
 - [ ] The iPhone page makes a Reminder and shows its text.
 
-### 17.10 Chosen while writing (to be confirmed by the owner)
+### 17.12 Chosen while writing (to be confirmed by the owner)
 
+- Every Reminder rings on every computer once its window can be closed, also one never opened there.
+- The rules for a missed reminder (17.6).
+- Dates are month first; a short month uses its last day.
+- When a bracket is marked **not read**.
 - Items keep the order of the text; they are not sorted by time.
-- The header has the count without a mark for each item.
+- The header counts only what can be ticked, without a mark for each.
 - Ruled lines as the paper of a Reminder.
-- A ticked item without a time is unticked with no question.
-- What the card names (17.6).
+- A ticked item without a schedule is unticked with no question.
+- What the card names (17.8).
 
-Not built: dates, repeating other than daily, a snooze, ringing for a Reminder whose window is closed.
+Not built: every other week, the first Monday of a month, "in 20 minutes", "tomorrow", day names in other languages, a snooze, more than one time in an item.
