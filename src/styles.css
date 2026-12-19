@@ -448,7 +448,7 @@ body #new-note:is(:hover, :focus-visible) {
 }
 
 /* Beside "+", at the other end of its strip. */
-#add-reminder {
+#write-reminder {
   position: fixed;
   right: 8px;
   bottom: 5px;
@@ -464,7 +464,7 @@ body #new-note:is(:hover, :focus-visible) {
   font-size: 12px;
 }
 
-#add-reminder:is(:hover, :focus-visible) {
+#write-reminder:is(:hover, :focus-visible) {
   background: var(--paper-edge);
 }
 
