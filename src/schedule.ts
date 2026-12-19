@@ -340,9 +340,14 @@ export function withYear(text: string, now: number): string | null {
   const year = yearOf(now, schedule);
   const bracket = text.slice(0, text.indexOf("]") + 1);
   const numbers = /\d{1,2}\/\d{1,2}(?![\d/])/;
-  const written = /[a-z]{3,}\.?\s*\d{1,2}(?:st|nd|rd|th)?(?![\d:a-z])/i;
+  // A month's name, so that the 3 of "every 3 p.m." is not taken for a day.
+  const written =
+    /\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s*\d{1,2}(?:st|nd|rd|th)?(?![\d:a-z])/i;
   const added = numbers.test(bracket)
     ? bracket.replace(numbers, `$&/${year}`)
     : bracket.replace(written, `$& ${year}`);
-  return added === bracket ? null : added + text.slice(bracket.length);
+  // Only a line that then says that year: anything else is left as it was typed.
+  const result = read(added);
+  const said = result && result !== "unreadable" ? result.schedule : null;
+  return said?.type === "date" && said.year === year ? added + text.slice(bracket.length) : null;
 }

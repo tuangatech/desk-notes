@@ -521,10 +521,23 @@ body #new-note:is(:hover, :focus-visible) {
   padding-left: 60px;
 }
 
+#reminder-form .often label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+}
+
 #reminder-form .often input {
-  margin: 0 2px 0 0;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  padding: 0;
   accent-color: var(--accent);
-  vertical-align: -1px;
+}
+
+#reminder-form input + label {
+  margin-top: 0;
 }
 
 #reminder-form .days {

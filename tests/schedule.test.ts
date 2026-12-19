@@ -190,6 +190,8 @@ describe("the year of a date", () => {
     expect(withYear("[January 15] x", now)).toBe("[January 15 2027] x");
     expect(withYear("[jan.15 at 3pm] x", now)).toBe("[jan.15 2027 at 3pm] x");
     expect(of(withYear("[Jan 15 3pm] x", now)!)).toMatchObject({ year: 2027 });
+    expect(withYear("[every 3 p.m. Jan 15] x", now)).toBe("[every 3 p.m. Jan 15 2027] x");
+    expect(withYear("[and 3 pm, Sept 5] x", now)).toBe("[and 3 pm, Sept 5 2027] x");
   });
 
   it("is added only where it is missing", () => {
