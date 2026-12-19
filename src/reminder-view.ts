@@ -5,6 +5,8 @@ import { itemOf } from "./cards";
 import { ring } from "./chime";
 import type { ListActions, ListBehaviour, ListHost } from "./list-view";
 import {
+  answered,
+  comesRound,
   judge,
   keyOf,
   loadRung,
@@ -13,6 +15,7 @@ import {
   standings,
   untilNextMinute,
 } from "./reminder";
+import { withYear } from "./schedule";
 import { type Task, tasksOf } from "./tasks";
 
 /** How long a reminder's row glows after it rings. */
@@ -30,11 +33,41 @@ export function reminderItems(
   let reminding: ReturnType<typeof setTimeout> | undefined;
   /** The reminders whose rows glow now, by key, until the time given. */
   const glowing = new Map<string, number>();
+  /** The wait before years are written into the text: not while it is being put there. */
+  let filling: ReturnType<typeof setTimeout> | undefined;
   const isReminder = () => host.kind() === "reminder";
+
+  /** A click on the repeat sign of one that has rung. */
+  function seen(task: Task): void {
+    const reminder = reminderOf(task.text);
+    if (!reminder) return;
+    saveRung(answered(loadRung(), keyOf(uid, reminder)));
+    host.draw();
+  }
+
+  /** The open items with a date and no year, as the edits that write it, the last line first. */
+  function years(): ListEdit[] {
+    const now = Date.now();
+    const lines = editor.value.split("\n");
+    return tasksOf(editor.value)
+      .filter((task) => !task.done && withYear(task.text, now) !== null)
+      .flatMap((task) => {
+        const line = lines[task.line];
+        const [box] = window.StickyList.boxes(line);
+        // The schedule's bracket is the first one, or the first after the box.
+        const at = line.indexOf("[", box === undefined ? 0 : box + 3);
+        const added = at < 0 ? null : withYear(line.slice(at), now);
+        if (added === null) return [];
+        const before = lines.slice(0, task.line);
+        const start = before.reduce((sum, one) => sum + one.length + 1, 0);
+        return [{ from: start + at, to: start + line.length, insert: added }];
+      })
+      .reverse();
+  }
 
   function cards(tasks: Task[], asked: Task | null, actions: ListActions): Node[] {
     const now = Date.now();
-    const standing = standings(tasks, uid, now, loadRung());
+    const standing = standings(tasks, uid, loadRung());
     const list = document.createElement("ul");
     list.className = "tasks";
     list.setAttribute("aria-label", "Reminders");
@@ -43,7 +76,8 @@ export function reminderItems(
         const reminder = reminderOf(task.text);
         const until = reminder ? glowing.get(keyOf(uid, reminder)) : undefined;
         const glows = standing[at] === "rang" && until !== undefined && until > now;
-        return itemOf(task, actions, task === asked, glows ? "glow" : standing[at]);
+        const state = glows ? "glow" : standing[at];
+        return itemOf(task, actions, task === asked, state, now, () => seen(task));
       }),
     );
     return [list];
@@ -53,6 +87,16 @@ export function reminderItems(
   function look(): void {
     // What is being typed is not a reminder yet; it is looked at when the editing is done.
     if (!isReminder() || !host.ready() || host.editing()) return;
+    // First the years: the line is what says which date was meant.
+    if (!editor.readOnly && years().length > 0) {
+      clearTimeout(filling);
+      filling = setTimeout(() => {
+        if (!isReminder() || editor.readOnly || host.editing()) return;
+        for (const edit of years()) host.write(edit);
+        look();
+      });
+      return;
+    }
     const before = loadRung();
     const found = judge(tasksOf(editor.value), uid, Date.now(), before);
     if (JSON.stringify(found.rung) !== JSON.stringify(before)) saveRung(found.rung);
@@ -87,6 +131,7 @@ export function reminderItems(
     label: "Reminders",
     none: "No reminders yet",
     marks: false,
+    counts: (task) => !comesRound(task.text),
     cards,
     look,
     schedule,

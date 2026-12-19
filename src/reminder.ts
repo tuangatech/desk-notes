@@ -1,84 +1,64 @@
-// Reminders (functional spec 14.9, 17): an item that starts with a time, `[14:30] Call
-// Sam`, is due at that time on this computer's clock. The text is the same on every computer,
-// so each one works out for itself when it is due. No DOM; only the small store at the end
-// touches `localStorage`.
+// When a reminder rings (functional spec 17.6): an item that starts with a schedule is due on
+// this computer's clock. The text is the same on every computer, so each one works out for
+// itself when it is due. No DOM; only the small store at the end touches `localStorage`.
 
+import { describe, JUST_NOW_MS, last, read, repeats, type Schedule, write } from "./schedule";
 import type { Task } from "./tasks";
 
 export type Reminder = {
-  hour: number;
-  minute: number;
-  /** What the task says after the time. */
+  schedule: Schedule;
+  /** What the line says after the schedule. */
   label: string;
 };
 
 /** Seen from an open reminder: its time has not come, or it has rung and is still open. */
 export type Standing = "waiting" | "rang";
 
-/**
- * The time, as a task's text starts with it. A task is the end of its line, so no box. It is
- * forgiving: spaces inside the brackets, a dot for the colon, "am" or "pm" in any case (also
- * "a.m."), and the words with or without a space after the bracket.
- */
-const TIME = /^\[ *(\d{1,2}) *[:.] *(\d{2}) *(?:([ap])\.?m\.?)? *\] *(.*)$/i;
+/** What this computer knows of one reminder. Times are in ms since 1970. */
+export type Seen = {
+  /** When it first found this reminder, and when it last did. */
+  seen: number;
+  used: number;
+  /** The time it last rang for. */
+  rang: number | null;
+  /** The ring that was answered, by a tick or a click: its chip is no longer filled. */
+  cleared: number | null;
+  /** It was ticked, or switched off, when last looked at. */
+  done: boolean;
+};
 
-/** A time that passed up to this long ago still rings when this computer finds it: it was
- *  asleep, or the app had not started. */
-export const CATCH_UP_MS = 10 * 60 * 1000;
-/** The ring of a reminder is kept this long, so that the store does not grow. */
-const KEEP_MS = 3 * 24 * 60 * 60 * 1000;
+/** What this computer knows of each reminder, by its key. It is not shared. */
+export type Rung = Record<string, Seen>;
+
+/** What is not in any note that has been looked at for this long is dropped. */
+const FORGET_MS = 400 * 24 * 60 * 60 * 1000;
 
 const MINUTE_MS = 60 * 1000;
 
-/** The reminder a task's text holds, or null for any other task. */
+/** The reminder a line's text holds, or null for any other line. */
 export function reminderOf(text: string): Reminder | null {
-  const found = TIME.exec(text);
-  if (!found) return null;
-  let hour = Number(found[1]);
-  const minute = Number(found[2]);
-  const half = found[3]?.toLowerCase();
-  if (half) {
-    // A 12-hour time: 12 am is midnight and 12 pm is noon.
-    if (hour < 1 || hour > 12) return null;
-    hour = (hour % 12) + (half === "p" ? 12 : 0);
-  }
-  if (hour > 23 || minute > 59) return null;
-  return { hour, minute, label: found[4].trim() || "Reminder" };
+  const found = read(text);
+  if (!found || found === "unreadable") return null;
+  return { schedule: found.schedule, label: found.words || "Reminder" };
 }
 
-/** `09:05`, the way the card shows a time. */
-export function timeText(reminder: Reminder): string {
-  return `${String(reminder.hour).padStart(2, "0")}:${String(reminder.minute).padStart(2, "0")}`;
+/** A date that passed this long ago, and is still open, was missed. */
+const MISSED_MS = 24 * 60 * 60 * 1000;
+
+/** A line that looks like it has a schedule, which is not understood. */
+export const isUnread = (text: string): boolean => read(text) === "unreadable";
+
+/** Whether there is nothing to tick on this line: its schedule comes round by itself. */
+export function comesRound(text: string): boolean {
+  const reminder = reminderOf(text);
+  return reminder !== null && repeats(reminder.schedule);
 }
 
-/** The latest time up to `now` that the reminder's hour and minute fell on, in ms. */
-export function lastTime(now: number, reminder: Reminder): number {
-  const day = new Date(now);
-  const at = (back: number) =>
-    new Date(
-      day.getFullYear(),
-      day.getMonth(),
-      day.getDate() - back,
-      reminder.hour,
-      reminder.minute,
-    ).getTime();
-  const today = at(0);
-  return today <= now ? today : at(1);
-}
-
-/** The next time after `now` that the reminder's hour and minute fall on, in ms. */
-export function nextTime(now: number, reminder: Reminder): number {
-  const day = new Date(now);
-  const at = (on: number) =>
-    new Date(
-      day.getFullYear(),
-      day.getMonth(),
-      day.getDate() + on,
-      reminder.hour,
-      reminder.minute,
-    ).getTime();
-  const today = at(0);
-  return today > now ? today : at(1);
+/** What the chip of a reminder says. One that is ticked was not missed. */
+export function chipText({ schedule }: Reminder, now: number, done = false): string {
+  const at = schedule.type === "date" && !done ? last(now, schedule) : null;
+  const text = describe(schedule, now);
+  return at !== null && now - at >= MISSED_MS ? `Missed ${text}` : text;
 }
 
 /** How long until the next whole minute, a moment after it so that the clock has turned. */
@@ -86,15 +66,25 @@ export function untilNextMinute(now: number): number {
   return MINUTE_MS - (now % MINUTE_MS) + 250;
 }
 
-/**
- * What this computer has done about each reminder: the time of the last turn it rang for, by
- * the reminder's key. It is not shared; a tick shared through the text is what ends a reminder.
- */
-export type Rung = Record<string, number>;
-
-/** One reminder of one note. Two reminders of a note differ in their time or their words. */
+/** One reminder of one note. Two of a note differ in their schedule or their words. */
 export function keyOf(uid: string, reminder: Reminder): string {
-  return `${uid}|${timeText(reminder)}|${reminder.label}`;
+  return `${uid}|${write(reminder.schedule)}|${reminder.label}`;
+}
+
+/** Filled: it has rung and nothing has answered that ring yet. */
+const filled = (entry: Seen | undefined): boolean =>
+  entry !== undefined && entry.rang !== null && entry.cleared !== entry.rang;
+
+const sameDay = (a: number, b: number): boolean =>
+  new Date(a).toDateString() === new Date(b).toDateString();
+
+/** Whether a time that has come, and has not rung here, should ring now. */
+function due(schedule: Schedule, entry: Seen, time: number, now: number): boolean {
+  // A date is a to-do that nobody has ticked: it rings once, however late.
+  if (schedule.type === "date") return true;
+  if (now - time <= JUST_NOW_MS) return true;
+  // One that repeats, and was known before its time, rings later the same day.
+  return repeats(schedule) && entry.seen < time && sameDay(time, now);
 }
 
 export type Judgement = {
@@ -104,7 +94,7 @@ export type Judgement = {
   ring: boolean;
   /** The keys of the reminders that rang just now. */
   fresh: string[];
-  /** What this computer has rung for, after this. */
+  /** What this computer knows, after this. */
   rung: Rung;
 };
 
@@ -112,22 +102,19 @@ export type Judgement = {
 export function standings(
   tasks: Pick<Task, "text" | "done">[],
   uid: string,
-  now: number,
   rung: Rung,
 ): (Standing | null)[] {
   return tasks.map((task) => {
     const reminder = task.done ? null : reminderOf(task.text);
     if (!reminder) return null;
-    return rung[keyOf(uid, reminder)] === lastTime(now, reminder) ? "rang" : "waiting";
+    return filled(rung[keyOf(uid, reminder)]) ? "rang" : "waiting";
   });
 }
 
 /**
- * Looks at the clock. A reminder whose time has come, or passed up to ten minutes ago, and
- * that this computer has not rung for, rings once. It stays open until it is ticked, and rings
- * again at its time on the next day if it still is. What was rung for is kept when the task is
- * ticked, so that taking the tick off, to be reminded again, does not ring at once: it rings at
- * its next time.
+ * Looks at the clock. A reminder whose time has come rings once on this computer, or, when it
+ * was missed, as `due` says. A tick answers its ring, so that taking the tick off, to be
+ * reminded again, does not fill the chip or ring at once: it rings at its next time.
  */
 export function judge(
   tasks: Pick<Task, "text" | "done">[],
@@ -135,31 +122,73 @@ export function judge(
   now: number,
   before: Rung,
 ): Judgement {
+  const own = `${uid}|`;
   const rung: Rung = {};
-  for (const [key, at] of Object.entries(before)) if (now - at < KEEP_MS) rung[key] = at;
+  for (const [key, entry] of Object.entries(before)) {
+    // What this note no longer holds is gone; what another note holds is that note's.
+    if (!key.startsWith(own) && now - entry.used < FORGET_MS) rung[key] = entry;
+  }
   const fresh: string[] = [];
   for (const task of tasks) {
     const reminder = reminderOf(task.text);
-    if (!reminder || task.done) continue;
+    if (!reminder) continue;
     const key = keyOf(uid, reminder);
-    const time = lastTime(now, reminder);
-    if (rung[key] !== time && now - time <= CATCH_UP_MS) {
-      rung[key] = time;
-      fresh.push(key);
+    const entry: Seen = {
+      ...(rung[key] ?? before[key] ?? { seen: now, rang: null, cleared: null, done: false }),
+      used: now,
+    };
+    rung[key] = entry;
+    if (task.done) {
+      entry.done = true;
+      entry.cleared = entry.rang;
+      continue;
     }
+    // Switched on again: a time that passed while it was off is not rung late.
+    if (entry.done) {
+      entry.done = false;
+      entry.seen = now;
+    }
+    const time = last(now, reminder.schedule);
+    if (time === null || entry.rang === time || !due(reminder.schedule, entry, time, now)) continue;
+    entry.rang = time;
+    fresh.push(key);
   }
-  return { standing: standings(tasks, uid, now, rung), ring: fresh.length > 0, fresh, rung };
+  return { standing: standings(tasks, uid, rung), ring: fresh.length > 0, fresh, rung };
+}
+
+/** A click on the sign of a repeating reminder that has rung: it is seen. */
+export function answered(rung: Rung, key: string): Rung {
+  const entry = rung[key];
+  return entry ? { ...rung, [key]: { ...entry, cleared: entry.rang } } : rung;
 }
 
 const STORE = "desknotes-rung";
 
-/** What this computer has rung for, from the last time: it outlives the window. */
+const isTime = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value);
+
+/** What this computer knows from the last time: it outlives the window. */
 export function loadRung(): Rung {
   try {
     const value: unknown = JSON.parse(localStorage.getItem(STORE) ?? "{}");
     if (typeof value !== "object" || value === null) return {};
     return Object.fromEntries(
-      Object.entries(value).filter(([, at]) => typeof at === "number" && Number.isFinite(at)),
+      Object.entries(value as Record<string, Partial<Seen> | null>).flatMap(([key, entry]) =>
+        entry && isTime(entry.seen) && isTime(entry.used)
+          ? [
+              [
+                key,
+                {
+                  seen: entry.seen,
+                  used: entry.used,
+                  rang: isTime(entry.rang) ? entry.rang : null,
+                  cleared: isTime(entry.cleared) ? entry.cleared : null,
+                  done: entry.done === true,
+                },
+              ],
+            ]
+          : [],
+      ),
     );
   } catch {
     return {};
@@ -170,6 +199,6 @@ export function saveRung(rung: Rung): void {
   try {
     localStorage.setItem(STORE, JSON.stringify(rung));
   } catch {
-    // Without a store, the reminder would ring once more after a restart.
+    // Without a store, a reminder would ring once more after a restart.
   }
 }

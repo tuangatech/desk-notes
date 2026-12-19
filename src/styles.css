@@ -1167,6 +1167,33 @@ textarea::placeholder {
   stroke: none;
 }
 
+/* Looks like a time, and can't be read: it will not ring. */
+.task .at.unread {
+  border: 1px dashed currentColor;
+  background: none;
+  color: var(--bad);
+}
+
+/* The sign of a repeating reminder, where a to-do has its circle. */
+.task .mark.repeats {
+  border: 0;
+  color: var(--faint);
+}
+
+.task .mark.repeats:disabled {
+  opacity: 1;
+}
+
+.task .mark.repeats svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.5;
+}
+
+.task.rang .mark.repeats {
+  color: var(--accent);
+}
+
 .task.done .at {
   background: none;
   color: var(--faint);

@@ -4,7 +4,7 @@
 
 import { type Clock, goneOf, leftOf, timeText } from "./clock";
 import type { ListActions } from "./list-view";
-import { reminderOf, type Standing, timeText as atText } from "./reminder";
+import { chipText, comesRound, isUnread, reminderOf, type Standing } from "./reminder";
 import type { Task } from "./tasks";
 
 export type CardActions = ListActions & {
@@ -37,6 +37,9 @@ const CHECK = "M3 8.5l3.5 3.5L13 4.5";
 const PLAY = "M5 3.2l8 4.8-8 4.8z";
 const BELL =
   "M8 1.5a.9.9 0 0 1 .9.9v.4A4 4 0 0 1 12 6.7v2.4l1.2 1.7a.5.5 0 0 1-.4.8H3.2a.5.5 0 0 1-.4-.8L4 9.1V6.7a4 4 0 0 1 3.1-3.9v-.4A.9.9 0 0 1 8 1.5ZM6.5 13h3a1.5 1.5 0 0 1-3 0Z";
+/** Two arrows going round: a reminder that repeats. */
+const REPEAT =
+  "M3 7.5V7a3 3 0 0 1 3-3h7M11 2l2 2-2 2M13 8.5V9a3 3 0 0 1-3 3H3M5 14l-2-2 2-2";
 const PAUSE = "M4.5 3h2.4v10H4.5zM9.1 3h2.4v10H9.1z";
 
 function button(kind: string, label: string, pressed: () => void): HTMLButtonElement {
@@ -165,6 +168,14 @@ export function rowOf(
   return row;
 }
 
+/** In place of the circle of a repeating one: once it has rung, a click says it is seen. */
+function repeatOf(rang: boolean, pressed: () => void): HTMLButtonElement {
+  const sign = button("mark repeats", rang ? "Seen" : "Repeats", pressed);
+  sign.disabled = !rang;
+  sign.append(icon("", REPEAT));
+  return sign;
+}
+
 /** An item of a Reminder. */
 export function itemOf(
   task: Task,
@@ -173,6 +184,9 @@ export function itemOf(
   asking: boolean,
   /** An open reminder: not rung yet, rung and still open, or rung just now. */
   standing: Standing | "glow" | null,
+  now: number,
+  /** The sign of a repeating one was clicked after it rang. */
+  seen: () => void,
 ): HTMLElement {
   const row = rowFor(task);
   row.classList.add("item");
@@ -184,15 +198,21 @@ export function itemOf(
   words.className = "words";
   words.append(span("what", reminder?.label ?? task.text));
   if (reminder) {
-    // The bell says when it rings.
-    const chip = span("at", atText(reminder));
+    // The bell says when it rings: how the line was read.
+    const chip = span("at", chipText(reminder, now, task.done));
     chip.prepend(icon("bell", BELL));
-    chip.title = `Rings at ${atText(reminder)}, and again each day until it is ticked`;
+    words.append(chip);
+  } else if (isUnread(task.text)) {
+    const chip = span("at unread", "not read");
+    chip.title = "This looks like a time, but it can't be read, so it will not ring";
     words.append(chip);
   }
 
   if (!task.done) {
-    row.append(circleOf(task, actions), words);
+    const mark = comesRound(task.text)
+      ? repeatOf(standing === "rang" || standing === "glow", seen)
+      : circleOf(task, actions);
+    row.append(mark, words);
     return row;
   }
   row.classList.add("done");
