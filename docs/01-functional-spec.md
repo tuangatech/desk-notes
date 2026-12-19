@@ -1,6 +1,6 @@
 # DeskNotes: Functional Spec
 
-**Status:** build steps 1 to 7 done, v0.6.0 released on 2026-12-17; v0.3.0 installed and tried on a Mac (connect, snapping, window places, the editor, Focus, All notes; a few Mac checks are open, technical design section 13); several notes, snapping and size snapping built (section 13); Focus: built (section 14); the two-speed timer (6.3) built, released in 0.5.0; screen capture with an image editor (section 15) built and released in 0.6.0; clipboard history (section 16) designed, the Mac part built on a branch · **Owner:** Tuan · **Last updated:** 2026-12-17
+**Status:** build steps 1 to 7 done, v0.6.0 released on 2026-12-17; v0.3.0 installed and tried on a Mac (connect, snapping, window places, the editor, Focus, All notes; a few Mac checks are open, technical design section 13); several notes, snapping and size snapping built (section 13); Focus: built (section 14); the two-speed timer (6.3) built, released in 0.5.0; screen capture with an image editor (section 15) built and released in 0.6.0; clipboard history (section 16) built, not yet released; a third kind of note, Reminder (section 17), designed, not built · **Owner:** Tuan · **Last updated:** 2026-12-19
 
 Related: [technical design](02-technical-design.md) · [Andy sticky spec](03-andy-spec.md) (the server and its API)
 
@@ -431,6 +431,8 @@ W2 (header), W3 and W11 (pin and colour become per note, and the colour is share
 
 **Designed on 2026-12-12 and built: Andy's part and the app's.** There are two kinds of note. A **Note** is what sections 1 to 13 describe. A **Focus** is a very short task list with a countdown clock. The kind is chosen when the note is made and never changes. The main note is always a Note.
 
+A third kind, **Reminder**, is designed and not built ([section 17](#17-reminder)). Until it is, a Focus holds reminders as described in 14.9.
+
 ### 14.1 Making one
 
 - In **All notes**, **+** shows **New note** and **New focus**. The tray menu has both too (14.7).
@@ -535,7 +537,7 @@ In **Settings**, under **Focus**. Kept on each computer, the same for every Focu
 
 ### 14.9 Reminders
 
-**Designed and built on 2026-12-16.** A task can be a reminder: it starts with a time, in 24 hours, and the words follow.
+**Designed and built on 2026-12-16.** A task can be a reminder: it starts with a time, in 24 hours, and the words follow. [Section 17](#17-reminder), when built, moves reminders out of Focus into a kind of their own; the rules for the time and the ringing stay.
 
 ```
 [14:30] Call Sam
@@ -687,3 +689,84 @@ A window of its own, in front, sized to the picture (at most 80 % of the screen;
 - [ ] The hotkey can be changed in Settings and the new one works at once; the old one no longer does; one that another program holds is refused; **Paste when picked** off puts the text on the clipboard only.
 - [ ] Windows: the same, with Alt+Shift+V (also: it does not switch the keyboard layout); the window opens on the screen being worked on (also at 125 % and 150 % on a second screen), under the caret where the program uses the system's, else in the middle of its window; a copy from a password manager (KeePass, 1Password, the Windows credential dialogs) is not listed.
 - [ ] No macOS question about the clipboard appears; no text is found in the logs or the data folder.
+
+## 17. Reminder
+
+**Designed on 2026-12-19, not built.** A third kind of note beside Note and Focus: a list of things to be reminded of. Owner's request, 2026-12-19: the three kinds are apart, a Focus and a Reminder each hold several items, and **+ New** offers all three.
+
+When it is built, it replaces what section 14 says about reminders (14.2, 14.9 and their items in 14.8), and every list of two kinds becomes a list of three.
+
+### 17.1 Making one
+
+- In **All notes**, **+ New** shows **New note**, **New focus** and **New reminder**.
+- The tray menu is **Show all, New note, New focus, New reminder, All notes, Quit**.
+- In a window, **+** (and Ctrl+N, Cmd+N on a Mac) makes the same kind, so **+** in a Reminder makes a Reminder.
+- The kind never changes. The limit of 20 counts all three.
+
+### 17.2 Items
+
+- Each line with something left after its indentation, bullet or number, and checkbox is one item, as a task of a Focus is (14.2).
+- No limit on the number of items or their length. A list longer than the window scrolls.
+- An item that starts with a time, `[14:30] Call Sam`, **rings** at that time. The time is read as in 14.9, with all its forms.
+- An item without a time is a plain item: it can be ticked and never rings.
+- A ticked item has `[x]` at the start of its line.
+
+### 17.3 The window
+
+The two views of a Focus (14.3), with no clock.
+
+- **Showing:** the items as rows, in the order of the text. A row has its circle, its words and, with a time, a chip with a bell and the time. There is no play button, no dial and nothing at the top.
+- The header says **1 of 5 done**, without the mark for each item.
+- **Editing:** the lines as plain text, without the counts of a Focus. A new, empty Reminder opens in editing.
+- **Paper:** the light shade of the note's colour that a Focus uses, with faint ruled lines in place of the dots, so the three kinds are told apart. The same on its card in **All notes**.
+
+### 17.4 Ringing
+
+As 14.9, now in Reminder windows: the ring, the window coming in front, the glow of the row, the filled chip until ticked, the next day's ring, and the ten minutes after a missed time.
+
+- It still rings only while the app runs and the window is open on that computer.
+- The circle marks an item done, with the chime of 14.4. On a ticked item with a time it asks **Remind again?**; one without a time is unticked at once.
+- A Reminder is on top when pinned, and for the moment it rings.
+
+### 17.5 What a Focus becomes
+
+A Focus has timed tasks only. A time in brackets is part of the task's text: the task has **play**, a clock and no bell, and nothing rings.
+
+**Reminders typed into a Focus stop ringing with this change, with no message.** Move them by hand into a Reminder.
+
+### 17.6 All notes
+
+The card of a Reminder names one item, with its time: the first that has rung and is still open, else the open one whose time comes next, else the first not done, else **All done**. Under it, **1 of 5**. As with a Focus, a card without the whole text on this computer names the first item. An empty one says **Empty reminder**.
+
+### 17.7 Andy, the iPhone and other computers
+
+- Andy must store the kind `reminder`. It refuses it today, so a new Reminder would stay **Not saved**: Andy is updated first. The database does not change.
+- The iPhone page shows the text and can make a Reminder. It does not ring.
+- A computer with an older app shows a Reminder as a plain note, which does not ring. Update both.
+- Andy's own Reminders (with their Telegram messages) are another thing, and these do not appear there.
+
+### 17.8 Settings
+
+None of its own. The three settings of 14.5 are of a Focus only.
+
+### 17.9 Acceptance checklist
+
+- [ ] **+ New** and the tray offer the three kinds; **New reminder** makes a Reminder, which is one on the other computer too.
+- [ ] **+** and Ctrl+N in a Reminder make a Reminder.
+- [ ] A Reminder holds more than 5 items and items of more than 50 characters; the list scrolls.
+- [ ] An item with a time shows a chip and rings at that time; one without shows no chip and never rings. No item has a play button.
+- [ ] The reminder items of 14.8 hold in a Reminder window.
+- [ ] A Focus task `[14:30] Call Sam` has a play button and a clock, shows its text as written, and does not ring.
+- [ ] The paper of a Reminder is told apart from a Note and a Focus in all seven colours, with text that is easy to read.
+- [ ] The card in **All notes** names the item of 17.6 with its time.
+- [ ] The iPhone page makes a Reminder and shows its text.
+
+### 17.10 Chosen while writing (to be confirmed by the owner)
+
+- Items keep the order of the text; they are not sorted by time.
+- The header has the count without a mark for each item.
+- Ruled lines as the paper of a Reminder.
+- A ticked item without a time is unticked with no question.
+- What the card names (17.6).
+
+Not built: dates, repeating other than daily, a snooze, ringing for a Reminder whose window is closed.
