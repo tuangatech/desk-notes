@@ -1,4 +1,4 @@
-# DeskNotes: Technical Design
+# Desktop Toolkit: Technical Design
 
 **Status:** build steps 1 to 7 done, v0.6.0 released on 2026-12-17; v0.3.0 installed and tried on a Mac (a few Mac checks are open, section 13); several notes and snapping built (section 15); Focus: built (section 16); screen capture designed, a Mac spike done (section 17); a third kind of note, Reminder (section 19), built, not yet released · **Last updated:** 2026-12-19
 
@@ -633,6 +633,8 @@ Size snapping: if the size changed, the movement of each outer edge goes to the 
 
 ## 16. Focus
 
+Section 20 changes this: one Focus, no limit on the number of tasks, and adding a task from the showing view. Not built.
+
 **Built: F0 to F5 (16.7).** The behaviour is in [functional spec section 14](01-functional-spec.md#14-focus); the server is [Andy spec 13.8](03-andy-spec.md#138-focus-notes-v14), built and deployed (tried against a local copy only). The sync rules and `sticky-list.js` do not change.
 
 ### 16.1 The kind of a note
@@ -880,7 +882,7 @@ What it does: [functional spec, section 16](01-functional-spec.md#16-clipboard-h
 ### 18.2 Rust
 
 - **Watcher:** one thread, started at launch, every 400 ms: when the list is on, it reads the pasteboard's change count (`NSPasteboard.changeCount`); when it differs from the last one seen, and was not made by the app's own pick, it reads the text and adds it. The first look after switching on takes what is on the clipboard then.
-- **`History`:** a `VecDeque` of `Item { id, text }`; `add` refuses blank and over-long text, moves a repeated text to the front and cuts to the capacity (5). Ids are never reused, so a pick of an old row cannot paste a new text.
+- **`History`:** a `VecDeque` of `Item { id, text }`; `add` refuses blank and over-long text, moves a repeated text to the front and cuts to the capacity (12, from section 20; 5 until then). Ids are never reused, so a pick of an old row cannot paste a new text.
 - **Skipped copies:** on a Mac the pasteboard's type list is read first; a text with one of the three marker types is not read at all. On Windows the format `ExcludeClipboardContentFromMonitorProcessing` is looked for without opening the clipboard, and `CanIncludeInClipboardHistory` (a DWORD, 0 = no) once it is open; text is `CF_UNICODETEXT`, with CR LF turned into LF. A clipboard another program holds open is tried 5 times, 10 ms apart.
 - **The window:** label `clip`, made on first use (hidden, frameless, always on top, not in the Dock, on all spaces, no window-state), then shown and hidden. Its size follows the number of rows (`HEADER`, `ROW`, `PAD` in `clip.rs`, the same numbers as in `clip.css`). **Where:** `find_spot` asks the program that had the focus (a Mac, Accessibility: the caret by `AXBoundsForRange`, else the focused box when it is at most 120 points tall; Windows: the system caret, which many programs do not use; else that program's frontmost window, from `xcap` on a Mac and `GetWindowRect` on Windows). A Mac counts points from the main screen's top left, and the screen is `xcap`'s `Monitor::from_point`, so three screens of any scale agree; Windows counts physical pixels, the screen is Tauri's `monitor_from_point`, and the window is sized in physical pixels (width and height times that screen's scale) so that the screen it was on before does not matter. `place_near` (under the caret, above when there is no room) and `place_middle` are pure and tested; with no answer the pointer is used, in physical pixels. The window takes the focus. **Look:** a rounded card (12 points), a hairline edge, light and dark by the system's setting, a short fade-in; a frameless window is square on a Mac, so `round_corners` makes it clear and cuts its content view to the radius (public AppKit calls, so no private-API feature of Tauri). A lost focus hides it.
 - **Focus back and paste:** at the hotkey the frontmost program is kept as a `Target` (a Mac: its process id from `NSWorkspace`; Windows: its window handle from `GetForegroundWindow`, left out when it is one of this app's); a pick or Esc activates that program again. On Windows the same is done with `SetForegroundWindow` and Ctrl+V by `SendInput`, which needs no permission (and does nothing to a window of a program running as administrator). After a pick, once that program is frontmost (polled every 20 ms, up to 0.8 s) and 80 ms have passed, the app posts Cmd+V (`CGEventPost`, V with the Command flag). That needs the Accessibility permission (`AXIsProcessTrusted`); without it the text stays on the clipboard, and macOS is asked once per run (`AXIsProcessTrustedWithOptions`).
@@ -978,3 +980,50 @@ vitest: reading every form of 17.3 and writing it back; `last` and `next` over m
 | R3 | Schedules: days, dates and repeats, chips, **not read**, the missed rules | The table of 17.3 rings as written |
 | R4 | The form | It writes each sort |
 | R5 | Ringing with the window closed, and its setting | The items of 17.11 |
+
+## 20. My desk, one Focus, one Reminders
+
+**Designed on 2026-12-19, not built.** The behaviour is in [functional spec section 18](01-functional-spec.md#18-my-desk-one-focus-one-reminders-desktop-toolkit). The pages, commands and labels keep their names in the code (`notes.html`, `NOTES`).
+
+### 20.1 One of each
+
+- Two fixed ids, `focus` and `reminders`, as the main note has `main`. Andy takes any id of lowercase letters, digits and dashes (Andy spec 13.1), so two computers that make one offline make the same note. No change to the API.
+- A new command, `open_list(kind)`, for the two rows and the two tray items, finds the note in this order: the fixed id, listed or with a local copy; the id remembered in `settings.json` (`focus_uid`, `reminders_uid`), if still listed; the listed note of that kind changed last, which is then remembered; else the fixed id, made as a new note is (`new_note`'s path, `open` and `kind` set).
+- `new_note` makes Notes only. All notes draws the two rows from the notes found above and leaves those out of the cards. Their windows are titled **Focus** and **Reminders** while empty.
+- **A deleted one** answers `410`. For these two ids the app must not take that for "gone": the window stays, empty, with version 0, and the first save with text brings the note back (Andy keeps the old text as a backup). This is the one change to `sync.ts`, and it needs tests.
+- The kind of a note cannot change, so a note that Andy already holds under `focus` or `reminders` with another kind is opened as what it is. Nothing makes one today.
+
+### 20.2 Adding a task
+
+- `index.html` gets a one-line form like the reminder form's; `focus.ts` writes the line by the same `input` path (`host.write`), so the local copy and sync need nothing new.
+- The limit is checked with `sticky-focus.js` on the line, not with `maxlength`, which would count an emoji as 2 or more.
+- The box's words are saved before the window closes, on the path that already flushes the note.
+- `main.ts`: the new-note button and Ctrl+N belong to Note windows only; in the other two Ctrl+N opens the form.
+
+### 20.3 No limit on tasks
+
+- `settings.json`: `focus.tasks` is no longer read or written; an old value is ignored.
+- `limits.ts` passes `{ tasks: Infinity, chars }` to `sticky-focus.js`, which is still copied unchanged. When Andy removes its own task limit, copy the file again.
+- The count under the editing view shows the line's length only.
+
+### 20.4 Clipboard history
+
+- `COUNT` in `clip.rs` becomes 12. `clip-keys.ts` already takes 1 to 9.
+- The window is 626 points tall with 12 rows (`HEADER + 12 × ROW + PAD`). Its height is cut to the screen's free height less the margin, and the list scrolls, keeping the chosen row in view (`clip.css`, `clip.ts`).
+- The hint in `notes.html` says 12.
+
+### 20.5 The name
+
+- `productName` and the window titles in `tauri.conf.json` and the code; the README.
+- The identifier `com.andy.desknotes` stays: the settings, local copies and keychain entry hang on it.
+- **To try first:** the Windows installer names its folder, uninstall entry and probably the start-at-login entry after the product, so the new one may install beside the old. Either the installer removes the old one, or those names stay as they are. On a Mac the app file is renamed, and the old one must be removed; the Screen Recording and Accessibility permissions may have to be given again.
+
+### 20.6 Build order
+
+| Step | What | Done when |
+|---|---|---|
+| D0 | Andy: no task limit on the web, and its **+ New** opens `focus` and `reminders` (Andy repo) | The web page takes a fourth task and opens the same two |
+| D1 | No task limit; 12 clipboard texts | The two items of 18.7 |
+| D2 | My desk: the two rows, one of each, the tray | One of each on both computers |
+| D3 | **+ Focus** and **+ Reminder** | The items of 18.4 |
+| D4 | The name | An update over 0.6.0 keeps everything and leaves one app |
