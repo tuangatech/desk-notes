@@ -39,6 +39,8 @@ export type ListBehaviour = {
   none: string;
   /** The header has a mark for each task beside the count. */
   marks: boolean;
+  /** Which ones the header counts; without it, all. */
+  counts?(task: Task): boolean;
   /** The showing view, for a list that is not empty. `asked` is the done one being asked about. */
   cards(tasks: Task[], asked: Task | null, actions: ListActions): Node[];
   /** Draws the counts of the editing view; without it there are none. */
@@ -51,6 +53,8 @@ export type ListBehaviour = {
   textSet?(): void;
   /** The window is looked at again, or has new text: time may have passed. */
   look?(): void;
+  /** After each drawing: whether its cards are what is shown. */
+  drawn?(shown: boolean): void;
   /** Starts or stops its timers: they run only while the window is of this kind. */
   schedule(): void;
 };
@@ -118,7 +122,8 @@ export function listView(
 
   /** "1 of 3 done" in the header, with a mark for each task where the kind has them. */
   function drawProgress(): void {
-    const tasks = tasksOf(editor.value);
+    const counts = current()?.counts;
+    const tasks = tasksOf(editor.value).filter((task) => counts?.(task) ?? true);
     const done = tasks.filter((task) => task.done).length;
     progress.hidden = !isList(kind) || editing || tasks.length === 0;
     tally.textContent = `${done} of ${tasks.length} done`;
@@ -176,7 +181,10 @@ export function listView(
     drawProgress();
     if (showing) drawCards(behaviour);
     if (writing) behaviour.counter?.();
-    for (const one of Object.values(behaviours)) one.schedule();
+    for (const one of Object.values(behaviours)) {
+      one.drawn?.(showing && one === behaviour);
+      one.schedule();
+    }
   }
 
   function redraw(): void {
