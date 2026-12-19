@@ -206,6 +206,7 @@ fn create_note(
         .title(match view.kind {
             Kind::Note => "New note",
             Kind::Focus => "New focus",
+            Kind::Reminder => "New reminder",
         })
         .inner_size(NOTE_SIZE.0, NOTE_SIZE.1)
         .always_on_top(view.pinned)
@@ -303,12 +304,11 @@ pub fn new_note(app: &AppHandle, kind: Kind) -> Result<String, String> {
 pub async fn new_note_command(
     app: AppHandle,
     window: WebviewWindow,
-    focus: Option<bool>,
+    kind: Option<String>,
 ) -> Result<String, String> {
     let kind = match notes::uid_of(window.label()) {
         Some(uid) => notes_list::kind_of(&app, uid),
-        None if focus == Some(true) => Kind::Focus,
-        None => Kind::Note,
+        None => Kind::named(kind.as_deref()),
     };
     new_note(&app, kind)
 }

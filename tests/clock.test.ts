@@ -6,17 +6,14 @@ import focusRules from "../public/sticky-focus.js?raw";
 import listRules from "../public/sticky-list.js?raw";
 import {
   type Clock,
-  doneEdit,
   followed,
   goneOf,
   leftOf,
-  matched,
   paused,
-  reopenEdit,
   started,
   timeText,
 } from "../src/clock";
-import { tasksOf } from "../src/tasks";
+import { doneEdit, reopenEdit, tasksOf } from "../src/tasks";
 
 const page = {} as Window;
 
@@ -111,13 +108,8 @@ describe("a clock and the text", () => {
     expect(follow(run("Reply"), "[x] Reply", 1).clocks).toEqual([]);
   });
 
-  it("is dropped when its task is edited into a reminder", () => {
-    expect(follow(run("Reply"), "[21:25] Reply", 1)).toEqual({ clocks: [], changed: true });
-  });
-
-  it("is not given to a reminder by the line it is on", () => {
-    const clocks = run("Reply");
-    expect(matched(clocks, tasksOf("[21:25] Sleep"), null)).toEqual([undefined]);
+  it("stays with a task that is edited to start with a time: a Focus has no reminders", () => {
+    expect(where(follow(run("Reply"), "[21:25] Reply", 1).clocks)).toEqual([["[21:25] Reply", 0]]);
   });
 });
 

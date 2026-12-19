@@ -17,6 +17,8 @@ pub enum Kind {
     Note,
     /// A very short task list.
     Focus,
+    /// A list of things to be reminded of.
+    Reminder,
 }
 
 impl Kind {
@@ -25,13 +27,20 @@ impl Kind {
         match self {
             Kind::Note => "note",
             Kind::Focus => "focus",
+            Kind::Reminder => "reminder",
         }
+    }
+
+    /// A list of one item on each line: its card in All notes needs the whole text.
+    pub fn is_list(self) -> bool {
+        matches!(self, Kind::Focus | Kind::Reminder)
     }
 
     /// A missing name, or one this version does not have, is a note.
     pub fn named(name: Option<&str>) -> Kind {
         match name {
             Some("focus") => Kind::Focus,
+            Some("reminder") => Kind::Reminder,
             _ => Kind::Note,
         }
     }
@@ -157,7 +166,7 @@ mod tests {
 
     #[test]
     fn a_kind_goes_by_andys_name_and_anything_else_is_a_note() {
-        for kind in [Kind::Note, Kind::Focus] {
+        for kind in [Kind::Note, Kind::Focus, Kind::Reminder] {
             assert_eq!(Kind::named(Some(kind.name())), kind);
         }
         for name in [None, Some("Focus"), Some("list"), Some("")] {
