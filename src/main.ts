@@ -37,21 +37,24 @@ import { checkboxes, textareaBoxes } from "./checkbox";
 import { colorPicker } from "./color";
 import { element } from "./dom";
 import { listKeys, type TextBox } from "./editor";
-import { focusView, type Kind } from "./focus";
+import { focusTasks } from "./focus";
+import { isList, type Kind, NEW_NAMES } from "./kind";
+import { listView } from "./list-view";
 import { noteEditor } from "./note-editor";
 import { options } from "./options";
 import { isColor } from "./preferences";
+import { reminderItems } from "./reminder-view";
 import { movedCursor } from "./reply";
 import { restoreOnDoubleClick } from "./restore";
 import { Session } from "./session";
 import { isRoutine } from "./sync";
 
-// A Note is typed in CodeMirror, which gives its first line a heading; a Focus in a textarea.
+// A Note is typed in CodeMirror, which gives its first line a heading; a list in a textarea.
 const plain = element<HTMLTextAreaElement>("#note");
 const richHost = element("#rich");
 const rich = noteEditor(richHost, element<HTMLStyleElement>("#editor-style").nonce ?? "");
 /** The box in use, which holds the note. */
-let editor: TextBox = startOptions().kind === "focus" ? plain : rich.box;
+let editor: TextBox = isList(startOptions().kind) ? plain : rich.box;
 richHost.hidden = editor !== rich.box;
 const status = element("#status");
 const window_ = getCurrentWindow();
@@ -73,18 +76,17 @@ function showText(text: string): void {
     movedCursor(value, text, selectionEnd),
   );
   editor.scrollTop = scrollTop;
-  focus.textSet();
+  list.textSet();
   titled();
 }
 
 /** The window's name, in the taskbar and Alt+Tab, is the note's first line. */
 function titled(): void {
   const first = editor.value.split("\n").find((line) => line.trim() !== "");
-  const none = focus.isFocus ? "New focus" : "New note";
-  void window_.setTitle(first ? first.trim().slice(0, 60) : none).catch(() => {});
+  void window_.setTitle(first ? first.trim().slice(0, 60) : NEW_NAMES[list.kind]).catch(() => {});
 }
 
-/** `quiet` lets a Focus leave the line out while nothing is wrong. */
+/** `quiet` lets a list leave the line out while nothing is wrong. */
 function showStatus(text: string): void {
   status.textContent = text;
   status.classList.toggle("quiet", isRoutine(text));
@@ -115,7 +117,7 @@ const session = new Session(
         box.readOnly = !editable;
         box.placeholder = editable ? "Type your note" : "";
       }
-      if (changed) focus.editableChanged();
+      if (changed) list.editableChanged();
     },
     status: (message) => {
       lastStatus = message;
@@ -136,13 +138,12 @@ const colors = colorPicker(
 );
 
 // Before the listener that saves: what a Focus cuts off is not saved.
-const focus = focusView(
-  plain,
-  colors.isOpen,
-  (clocks) => void writeClocks(clocks).catch(say),
-  uid,
-  () => void bringForward().catch(() => {}),
-);
+const list = listView(plain, colors.isOpen);
+const focus = focusTasks(list.host, (clocks) => void writeClocks(clocks).catch(say));
+list.use({
+  focus: focus.behaviour,
+  reminder: reminderItems(list.host, uid, () => void bringForward().catch(() => {})),
+});
 const deleteRow = element("#delete-row");
 const confirmRow = element("#confirm-row");
 if (uid === "main") deleteRow.hidden = true;
@@ -234,13 +235,13 @@ window.addEventListener("blur", () => {
 window.addEventListener("online", () => session.wake());
 
 function show(view: { kind: Kind; color: string; pinned: boolean; font_size: number }): void {
-  const next: TextBox = view.kind === "focus" ? plain : rich.box;
+  const next: TextBox = isList(view.kind) ? plain : rich.box;
   if (next !== editor) {
     next.value = editor.value;
     editor = next;
   }
   richHost.hidden = editor !== rich.box;
-  focus.show(view.kind);
+  list.show(view.kind);
   extras.show(view);
   rich.measure();
   colors.show(isColor(view.color) ? view.color : "blue");
@@ -280,10 +281,10 @@ async function start(): Promise<void> {
   await focusSettings().then(focus.settings, say);
   await readClocks().then(focus.clocks, say);
   await session.start();
-  focus.loaded();
+  list.loaded();
   titled();
-  // A new, empty Focus is there to be written.
-  if (startOptions().isNew || session.isBlankNew) focus.edit();
+  // A new, empty list is there to be written.
+  if (startOptions().isNew || session.isBlankNew) list.edit();
   editor.focus();
 }
 

@@ -4,7 +4,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import focusRules from "../public/sticky-focus.js?raw";
 import listRules from "../public/sticky-list.js?raw";
 import type { Clock, Phase } from "../src/clock";
-import { focusCard } from "../src/focus-card";
+import { focusCard, reminderCard } from "../src/focus-card";
+import { keyOf, lastTime, reminderOf } from "../src/reminder";
 
 const page = {} as Window;
 
@@ -33,6 +34,7 @@ describe("the card of a Focus", () => {
       title: "Review comments",
       done: false,
       progress: { done: 1, of: 3 },
+      at: null,
     });
   });
 
@@ -48,6 +50,7 @@ describe("the card of a Focus", () => {
       title: "All done",
       done: false,
       progress: { done: 2, of: 2 },
+      at: null,
     });
   });
 
@@ -56,19 +59,59 @@ describe("the card of a Focus", () => {
       title: "Finish infra change",
       done: true,
       progress: null,
+      at: null,
     });
     expect(focusCard("Stretch", null).done).toBe(false);
   });
 
-  it("names a reminder by what it says, without its time", () => {
+  it("shows a task that starts with a time as written: a Focus has no reminders", () => {
     expect(focusCard("", { text: "[ ] [14:30] Call Sam\n[ ] Stretch", clocks: [] }).title).toBe(
-      "Call Sam",
+      "[14:30] Call Sam",
     );
-    expect(focusCard("[14:30] Call Sam", null).title).toBe("Call Sam");
   });
 
   it("names nothing for a Focus with no task", () => {
     expect(focusCard("", null).title).toBeNull();
     expect(focusCard("[ ]", { text: "[ ] ", clocks: [] }).title).toBeNull();
+  });
+});
+
+describe("the card of a Reminder", () => {
+  const now = new Date(2026, 11, 19, 12, 0).getTime();
+  const card = (text: string, rung = {}) => reminderCard("", { text }, "r-1", now, rung);
+  const rungFor = (line: string) => {
+    const reminder = reminderOf(line)!;
+    return { [keyOf("r-1", reminder)]: lastTime(now, reminder) };
+  };
+
+  it("names the one whose time comes next, today before tomorrow", () => {
+    expect(card("[9:00] Pills\n[15:00] Call Sam\nMilk")).toEqual({
+      title: "Call Sam",
+      done: false,
+      progress: { done: 0, of: 3 },
+      at: "15:00",
+    });
+  });
+
+  it("names one that has rung and is still open first", () => {
+    expect(card("[9:00] Pills\n[15:00] Call Sam", rungFor("[9:00] Pills"))).toMatchObject({
+      title: "Pills",
+      at: "09:00",
+    });
+  });
+
+  it("names an item without a time when no reminder is open, and says when all are done", () => {
+    expect(card("[x] [15:00] Call Sam\nMilk")).toMatchObject({ title: "Milk", at: null });
+    expect(card("[x] Milk")).toMatchObject({ title: "All done", progress: { done: 1, of: 1 } });
+  });
+
+  it("has only the first line without a copy, and nothing for an empty one", () => {
+    expect(reminderCard("[15:00] Call Sam", null, "r-1", now, {})).toEqual({
+      title: "Call Sam",
+      done: false,
+      progress: null,
+      at: "15:00",
+    });
+    expect(reminderCard("", null, "r-1", now, {}).title).toBeNull();
   });
 });

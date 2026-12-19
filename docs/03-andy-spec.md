@@ -1,13 +1,13 @@
 # Sticky Note — Spec
 
-**Status:** v1.5 — built, including note history (marked v1.1 below), multiple notes (section 13), a shared colour per note (section 13.7) and a second kind of note, Focus (section 13.8), and a server-chosen wait between checks (section 13.9); the page's save, poll, conflict, offline-draft and signed-out paths were checked in a real browser  
-**Owner:** Tuan · **Last updated:** 2026-12-12
+**Status:** v1.7 — built, including note history (marked v1.1 below), multiple notes (section 13), a shared colour per note (section 13.7) and a second kind of note, Focus (section 13.8), a server-chosen wait between checks (section 13.9) the look of the web pages taken from the DeskNotes web (section 13.10) and a third kind, Reminder (section 13.11); the page's save, poll, conflict, offline-draft and signed-out paths were checked in a real browser  
+**Owner:** Tuan · **Last updated:** 2026-12-17
 
 ---
 
 ## 1. Purpose and decisions
 
-Plain-text notes (up to 20, v1.2, each with a shared colour, v1.3, and a kind, Note or Focus, v1.4) that live in Andy and are shown in sticky-note windows on the owner's Windows and Mac laptops (a separate desktop app, in its own repo) and on a web page in the web viewer (including the iPhone). Andy is only the storage and the API.
+Plain-text notes (up to 20, v1.2, each with a shared colour, v1.3, and a kind, Note or Focus, v1.4, or Reminder, v1.7) that live in Andy and are shown in sticky-note windows on the owner's Windows and Mac laptops (a separate desktop app, in its own repo) and on a web page in the web viewer (including the iPhone). Andy is only the storage and the API.
 
 | Decision | Choice |
 |---|---|
@@ -236,8 +236,8 @@ Middleware change in `webapp/main.py`: for the exact API paths above, allow the 
 
 ## 8. Web viewer page
 
-- Nav item **Sticky** (after Net Worth, before Gallery) opening `/sticky`, the list of notes (section 13.6). The editor below is the page of one note, `/sticky/notes/{uid}`.
-- The note page: one large textarea (plain text), a status label ("Saved · just now", same style as the other autosave forms; no "last saved by" line), and a collapsed **Backups (N)** section (time, device, size, first 60 characters; see below).
+- Nav item **Sticky** (after Net Worth, before Gallery) opening `/sticky`, the list of notes (section 13.6). The sticky pages themselves do not show the app menu (section 13.10). The editor below is the page of one note, `/sticky/notes/{uid}`.
+- The note page: one large textarea (plain text) on the note's coloured paper, a status line ("Saved · just now"; no "last saved by" line), and a collapsed **Backups (N)** section under it (time, device, size, first 60 characters; see below). Its look is section 13.10.
 - Uses the cadence and offline rules of section 6 through `/api/sticky/notes/{uid}` and polls while the tab is visible, as often as `X-Poll-Seconds` says (section 13.9).
 - `GET /sticky/backups/{id}`: the backup text, read-only, with a **Restore** button. `POST /sticky/backups/{id}/restore`: backs up the note's current text, then makes the backup current and redirects to the note page.
 - Not a list screen, so the list-screen layout rules do not apply; the page reuses the form button styles.
@@ -664,7 +664,7 @@ STICKY_API_TOKEN=dev-sticky-token-0123456789abcdefghij python -m uvicorn webapp.
 | Conflicts, history | Sections 4 and 5, applied to **each note on its own** |
 | Delete | Soft (`archived = 1`). **Delete forever** is a web-only button that removes the note and its backups |
 | Colour (v1.3) | A colour name per note, shared by every computer; `null` until one is picked. Changing it is **not an edit** (section 13.7) |
-| Kind (v1.4) | `note`, or `focus` (a very short task list). Chosen when the note is made and **never changed**; `main` is always a `note` (section 13.8) |
+| Kind (v1.4) | `note`, `focus` (a very short task list) or, since v1.7, `reminder` (a list the desktop app rings, section 13.11). Chosen when the note is made and **never changed**; `main` is always a `note` (section 13.8) |
 | `/api/sticky` | Stays, permanently, as the `main` note, so an app that knows one note keeps working. `main` cannot be deleted |
 
 ### 13.2 Database
@@ -699,7 +699,7 @@ Same credentials, headers and body rules as section 4. All errors are JSON `{"er
 
 | Call | Does |
 |---|---|
-| `GET /api/sticky/notes` | `200 {"notes": [{uid, title, version, updated_at, device, color, kind}]}` (`color` is a string or `null`, `kind` is `"note"` or `"focus"`; both are present on every entry): the notes not deleted, newest change first, with one `ETag` for the whole list (`304` when nothing changed). The `ETag` is an opaque string: send it back as it came |
+| `GET /api/sticky/notes` | `200 {"notes": [{uid, title, version, updated_at, device, color, kind}]}` (`color` is a string or `null`, `kind` is `"note"`, `"focus"` or `"reminder"`; both are present on every entry): the notes not deleted, newest change first, with one `ETag` for the whole list (`304` when nothing changed). The `ETag` is an opaque string: send it back as it came |
 | `GET /api/sticky/notes/{uid}` | One note, as `GET /api/sticky`, with its `kind` |
 | `PUT /api/sticky/notes/{uid}` | Save, as `PUT /api/sticky`, with an optional `kind` that counts only when the save creates the note (v1.4, section 13.8). The first non-blank save to an unknown uid creates the note, so creating works offline and a retry cannot make a duplicate |
 | `PATCH /api/sticky/notes/{uid}` | Set the colour, `{"color": "yellow"}` (v1.3, section 13.7) |
@@ -739,20 +739,20 @@ Same credentials, headers and body rules as section 4. All errors are JSON `{"er
 
 | Page | Shows |
 |---|---|
-| `/sticky` | The notes, newest change first: title, time, device. `+ New` (blue) in the header, hidden at 20 notes; **Show deleted**. Tapping a row opens it |
-| `/sticky/notes/{uid}` | The editor and backups of that note, a back link, and **Delete** (not on `main`) |
-| `/sticky/new` | Redirects to a note page with a fresh uid. Nothing is stored until something is typed |
+| `/sticky` | The notes, the main note first and then newest change first, as coloured cards (section 13.10). **+ New** (a note, a Focus or a Reminder) in the header, hidden at 20 notes; **Show deleted** in the menu next to it. Tapping a card opens it |
+| `/sticky/notes/{uid}` | The editor and backups of that note, a back link, a colour menu with **Delete…** (not on `main`) |
+| `/sticky/new` | Redirects to a note page with a fresh uid; `?kind=focus` for a Focus, `?kind=reminder` for a Reminder. Nothing is stored until something is typed |
 
 **Why not tabs:** 20 tabs do not fit on an iPhone, and switching notes inside one page means moving timers, drafts and a request in flight from one note to another, an easy way to save text into the wrong note. A page per note reuses one script. The cost is one extra tap, and no switching while offline.
 
 - No search, filter or per-row **Edit** button, unlike other list screens: there are at most 20 rows and the row already opens the editor.
 - Drafts are kept per note (`andy_sticky_draft:{uid}`); a draft saved by the one-note page moves to `main` (`webapp/static/sticky-drafts.js`).
-- An unsent draft does not wait until its note is opened again: the list page marks it **Unsaved** and pushes it.
+- An unsent draft does not wait until its note is opened again: the list page marks its card **Not saved** and pushes it.
 - A **deleted** note's page is read-only, with **Restore** (refused while 20 notes exist) and **Delete forever**.
 - **Delete** sends unsent text first and does nothing if that fails. **Delete** and **Delete forever** remove this browser's draft, so the list cannot send it back.
 - Backup pages keep `/sticky/backups/{id}`; **Delete all** is `POST /sticky/notes/{uid}/backups/delete-all`.
-- A Focus is labelled **Focus** in the list and on its page, which applies its limits (section 13.8). **+ New** makes a Note.
-- The web pages do not show or change the colour (they could later). A colour change does change the list's `ETag`, so an open web list reloads once; harmless.
+- A Focus has a dotted paper in the list and on its page, which applies its limits (section 13.8). **New note**, **New focus** and **New reminder** are in the **+ New** menu; a Reminder has ruled paper (section 13.11).
+- The web pages show each note in its colour and change it (section 13.10). A colour change changes the list's `ETag`, so another open web list reloads once.
 
 ### 13.7 Colour per note (v1.3)
 
@@ -781,11 +781,11 @@ Why: with several notes the colour is how the owner tells them apart, so it is t
 
 ### 13.8 Focus notes (v1.4)
 
-There are two kinds of note. A **Note** is what the rest of this spec describes. A **Focus** is a very short task list, one task per line, at most **3 tasks of 30 characters**; the desktop app shows each line as a card with a countdown clock. A done task has a ticked box, `[x]`, at the start of its line (section 8). Andy stores the kind so that every computer and the web page agree; clocks and the app's limit settings stay on each computer.
+There are three kinds of note (the third, Reminder, is section 13.11). A **Note** is what the rest of this spec describes. A **Focus** is a very short task list, one task per line, at most **3 tasks of 30 characters**; the desktop app shows each line as a card with a countdown clock. A done task has a ticked box, `[x]`, at the start of its line (section 8). Andy stores the kind so that every computer and the web page agree; clocks and the app's limit settings stay on each computer.
 
 **API**
 
-- `kind` is `"note"` or `"focus"`, in every list entry and in each note's `GET`. The list's `ETag` covers it.
+- `kind` is `"note"`, `"focus"` or `"reminder"`, in every list entry and in each note's `GET`. The list's `ETag` covers it.
 - `PUT /api/sticky/notes/{uid}` takes an optional `kind`. It counts **only when this save creates the note** (also one that was deleted forever and is saved again) and is ignored for a note that exists, so the kind cannot change. Missing means `note`.
 - Any other value, `null` included, is `422` and nothing is saved, also for an existing note.
 - `main` is always a `note`: `kind` is ignored there, whatever it holds, on both `/api/sticky` and `/api/sticky/notes/main`.
@@ -832,3 +832,42 @@ A change can only come from another device, and only while someone is using it. 
 - So the first change from a device that was quiet can take up to 5 minutes to show on another, unless a window there is clicked or shown.
 
 **Web page** (`webapp/static/sticky-poll.js`, tested under node): the id is kept in `localStorage` (`andy_sticky_client`). Opening a page, showing it, and a focus after it had lost the focus count as becoming active. The list page reloads itself when another device changes something; that load does **not** send `X-Active`, or an untouched screen would count as in use. Both pages ask at once when opened, shown or focused. A hidden page asks nothing.
+
+### 13.10 The look of the web pages (v1.6)
+
+The pages follow the DeskNotes web (`desknotes-server`: `src/web`, `public/site.css`), so the browser and the desktop app look alike. Only the look: the save, poll, offline and conflict rules of sections 6, 13.5 and 13.9 are unchanged, and DeskNotes has nothing to do.
+
+| | |
+|---|---|
+| Frame | `sticky/base.html` and `static/sticky.css` (no Tailwind, no CDN, light only) instead of the app menu, as the gallery does. The list's menu has **Back to Andy** |
+| `/sticky` | A header (the Andy logo, which goes to the home page, then **Notes**, **+ New** menu with **New note**, **New focus** and **New reminder**, a menu with **Show deleted** and **Back to Andy**), then one column of cards, each in its note's colour. The main note first, tagged **Main**; the others newest change first. A card shows its title and the time (today: the time of day; this year: "Dec 14"; Eastern Time, `to_et_when`). A Focus card has a dotted paper and shows the task it is at (the first not ticked, else "All done") with a bar and "1 of 3". A card with text not sent yet says **Not saved**. At 20 notes **+ New** is gone and a line says why |
+| `/sticky/notes/{uid}` | The whole page is the note's paper (a card on a desktop, the full screen on a phone). Header: **‹ Notes** (44 px tall, label always shown) and a palette button. The palette menu: 7 colours (yellow, green, pink, purple, blue, gray, charcoal), **All notes**, **Backups (N)** (opens the section under the text) and **Delete…** (not on `main`; asks first). **+** floats at the bottom left. The status line stays at the bottom of the window. The textarea grows with its text and the page scrolls, as before |
+| Colour | Picked from the menu and sent with `PATCH /api/sticky/notes/{uid}` at once. A note not stored yet keeps the pick in its draft (`color`) and sends it after its first save; the list page sends it for a draft it saves. A name the palette does not know, or none, is drawn blue. A colour changed on another device shows when the page is next loaded (the list reloads itself) |
+| Focus | `/sticky/new?kind=focus`. The page is a textarea in the dotted paper with the limits hint, as in 13.8. **Not yet in the web pages:** the task panel (circles to tick, ▶ and a clock) and the editing view of the DeskNotes web |
+| Deleted | A bar at the top of the page says so, with **Restore** and **Delete forever**; the list shows such cards dimmed under **Show deleted** |
+| Backups | Still under the text on the note page, and `/sticky/backups/{id}` in the same frame |
+| Not copied | The big first line (DeskNotes uses CodeMirror, which needs a build step that Andy does not have), dark mode, the account page |
+
+**Tests:** `tests/test_features.py`: `test_sticky_pages` (cards with colour, kind and the main note first, the Focus card, the palette, an unknown colour, `?kind=focus`, deleted note, backup frame, the time on a card, the 20-note cap) and `test_sticky_tasks_script` (`static/sticky-tasks.js` under node gives the same card text as `focus_summary` in `routers/sticky.py` for 15 texts).
+
+### 13.11 Reminder notes (v1.7)
+
+A third kind, beside **Note** and **Focus**: a **Reminder** is a list, one reminder on each line, starting with its time in brackets (`[3pm] Call Sam`, `[Tue Thu 3pm] Standup`). The desktop app rings them. Andy stores, shows and edits the text; it does not read the times and rings nothing. It has **nothing to do with the `reminders` table**, `routers/reminders.py` or `scripts/check-reminders.py`.
+
+**Data and API.** No migration: `sticky_note.kind` has no `CHECK`, and the lines are `content`. `kind` is `"note"`, `"focus"` or `"reminder"`, and any other value is `422` `kind must be note, focus or reminder`. No new endpoint, field or header. Every rule of 13.8 holds: set only by the save that creates the note, ignored for `main`, kept through delete, restore and backups, taken again after delete forever. Neither the server nor the editors limit a Reminder (up to the size of any note).
+
+**Web pages**
+
+| | |
+|---|---|
+| New | **+ New** has **New reminder** (bell icon), `/sticky/new?kind=reminder` |
+| Card | The first line not ticked, else **All done**, as written with its time in brackets; **New reminder** with no line. No count and no bar: a repeating reminder is never ticked. As for a Focus, the card reads the first 2,000 characters |
+| Page | The textarea with the hint "One reminder on each line. They ring in the desktop app."; no typing limits; **+** makes another Reminder |
+| Paper | The pale colours of a Focus, with faint ruled lines in place of the dots |
+| Drafts | A draft remembers `reminder`, and both pages send it |
+
+`static/sticky-focus.js` does not change. `static/sticky-tasks.js` `summary(text, kind)` and `focus_summary(text, kind)` give the card text of both kinds.
+
+**Rollout.** Andy goes live **before** the desktop app that has Reminders: until then a new one is refused with `422` and stays **Not saved**. Older desktop apps show a Reminder as a plain note and do not change its kind.
+
+**Tests:** `tests/test_features.py`: `test_sticky_reminder`, and `test_sticky_tasks_script` compares both kinds.

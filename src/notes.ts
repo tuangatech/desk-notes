@@ -33,7 +33,9 @@ import { captureTitle, isCaptureKey } from "./capture-key";
 import { captureNote } from "./capture-reply";
 import { chooseHotkey } from "./clip-hotkey";
 import { element } from "./dom";
-import { type FocusCard, focusCard } from "./focus-card";
+import { type Card, focusCard, reminderCard } from "./focus-card";
+import { isList, type Kind } from "./kind";
+import { loadRung } from "./reminder";
 import { type ApiResult, deleteProblem, problem } from "./reply";
 import { restoreOnDoubleClick } from "./restore";
 import { when } from "./when";
@@ -101,23 +103,27 @@ function answer(kind: string, label: string, chosen: () => void): HTMLButtonElem
   return button;
 }
 
-const cardOf = (row: Row): FocusCard | null =>
-  row.kind === "focus" ? focusCard(row.title, row.focus) : null;
+const cardOf = (row: Row): Card | null => {
+  if (!isList(row.kind)) return null;
+  return row.kind === "focus"
+    ? focusCard(row.title, row.focus)
+    : reminderCard(row.title, row.focus, row.uid, Date.now(), loadRung());
+};
 
-/** What a card is called: a note by its first line, a Focus by the task it is at. */
+/** What a card is called: a note by its first line, a list by the line it is at. */
 const nameOf = (row: Row): string => {
   const card = cardOf(row);
   return card ? (card.title ?? "") : row.title;
 };
 
-/** A mark for each task and the count, as far as a Focus has got. */
-function progressOf({ done, of }: { done: number; of: number }): HTMLElement {
+/** The count, and for a Focus a mark for each task: how far a list has got. */
+function progressOf({ done, of }: { done: number; of: number }, marked: boolean): HTMLElement {
   const steps = document.createElement("span");
   steps.className = "steps";
   const marks = document.createElement("span");
   marks.setAttribute("aria-hidden", "true");
   marks.append(
-    ...Array.from({ length: of <= MOST_MARKS ? of : 0 }, (_, at) => {
+    ...Array.from({ length: marked && of <= MOST_MARKS ? of : 0 }, (_, at) => {
       const mark = document.createElement("i");
       mark.classList.toggle("on", at < done);
       return mark;
@@ -180,9 +186,15 @@ function rowOf(row: Row): HTMLElement {
   const text = document.createElement("span");
   text.className = name ? "title-text" : "title-text empty";
   text.classList.toggle("done", card?.done === true);
-  text.textContent = name || (card ? "Empty focus" : "Empty note");
+  text.textContent = name || `Empty ${row.kind}`;
   open.append(text, meta);
-  if (card?.progress) meta.append(progressOf(card.progress));
+  if (card?.at) {
+    const at = document.createElement("span");
+    at.className = "due";
+    at.textContent = card.at;
+    meta.append(at);
+  }
+  if (card?.progress) meta.append(progressOf(card.progress, row.kind === "focus"));
   if (row.unsent) {
     const badge = document.createElement("span");
     badge.className = "badge";
@@ -267,15 +279,16 @@ function showAddMenu(open: boolean): void {
   add.setAttribute("aria-expanded", String(open));
 }
 
-function make(focus: boolean): void {
+function make(kind: Kind): void {
   showAddMenu(false);
   status.textContent = "";
-  void newNote(focus).catch(say);
+  void newNote(kind).catch(say);
 }
 
 add.addEventListener("click", () => showAddMenu(addMenu.hidden !== false));
-element("#add-note").addEventListener("click", () => make(false));
-element("#add-focus").addEventListener("click", () => make(true));
+element("#add-note").addEventListener("click", () => make("note"));
+element("#add-focus").addEventListener("click", () => make("focus"));
+element("#add-reminder").addEventListener("click", () => make("reminder"));
 // ---- Capture the screen ----
 
 const captureButton = element<HTMLButtonElement>("#capture");

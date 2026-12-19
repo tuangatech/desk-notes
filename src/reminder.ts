@@ -1,4 +1,4 @@
-// Reminders in a Focus (functional spec 14.9): a task that starts with a time, `[14:30] Call
+// Reminders (functional spec 14.9, 17): an item that starts with a time, `[14:30] Call
 // Sam`, is due at that time on this computer's clock. The text is the same on every computer,
 // so each one works out for itself when it is due. No DOM; only the small store at the end
 // touches `localStorage`.
@@ -64,6 +64,21 @@ export function lastTime(now: number, reminder: Reminder): number {
     ).getTime();
   const today = at(0);
   return today <= now ? today : at(1);
+}
+
+/** The next time after `now` that the reminder's hour and minute fall on, in ms. */
+export function nextTime(now: number, reminder: Reminder): number {
+  const day = new Date(now);
+  const at = (on: number) =>
+    new Date(
+      day.getFullYear(),
+      day.getMonth(),
+      day.getDate() + on,
+      reminder.hour,
+      reminder.minute,
+    ).getTime();
+  const today = at(0);
+  return today > now ? today : at(1);
 }
 
 /** How long until the next whole minute, a moment after it so that the clock has turned. */

@@ -1,21 +1,16 @@
-// The tasks of a Focus in its showing view (functional spec 14.3): the one whose clock runs or
-// is paused at the top with a large dial, the others as the rows of a list.
+// The cards of the showing view. Of a Focus (functional spec 14.3): the task whose clock runs
+// or is paused at the top with a large dial, the others as the rows of a list. Of a Reminder
+// (17.4): a row for each item, with its time under its words.
 
 import { type Clock, goneOf, leftOf, timeText } from "./clock";
+import type { ListActions } from "./list-view";
 import { reminderOf, type Standing, timeText as atText } from "./reminder";
 import type { Task } from "./tasks";
 
-export type CardActions = {
-  /** Null when nothing can be started or ticked: the note has not arrived. */
+export type CardActions = ListActions & {
+  /** Null when nothing can be started: the note has not arrived. */
   start: ((task: Task) => void) | null;
   pause: () => void;
-  /** The circle of an open task was clicked. */
-  tick: ((task: Task) => void) | null;
-  /** The checkmark of a done task was clicked. */
-  ask: ((task: Task) => void) | null;
-  /** The answers to "Run this again?". */
-  again: (task: Task) => void;
-  cancel: () => void;
 };
 
 const NAMESPACE = "http://www.w3.org/2000/svg";
@@ -73,22 +68,6 @@ export function showTime(hero: Element, clock: Clock, now: number): void {
   hero.classList.toggle("ending", left <= clock.total / 10);
 }
 
-/** What a task says: for a reminder, what comes after its time (the time is a chip of its own). */
-export function nameOf(task: Task): string {
-  return reminderOf(task.text)?.label ?? task.text;
-}
-
-/** The time of a reminder, small, where its row has its clock's time. */
-function chipOf(task: Task): HTMLSpanElement | null {
-  const reminder = reminderOf(task.text);
-  if (!reminder) return null;
-  // The bell says it is a reminder and not a timed task.
-  const chip = span("at", atText(reminder));
-  chip.prepend(icon("bell", BELL));
-  chip.title = `Rings at ${atText(reminder)}, and again each day until it is ticked`;
-  return chip;
-}
-
 /** The task whose clock runs or is paused: the dial is the button that pauses it or goes on. */
 export function heroOf(task: Task, clock: Clock, actions: CardActions, now: number): HTMLElement {
   const hero = document.createElement("div");
@@ -114,25 +93,46 @@ export function heroOf(task: Task, clock: Clock, actions: CardActions, now: numb
 
   const words = document.createElement("div");
   words.className = "words";
-  words.append(span("what", nameOf(task)), span("left", ""));
+  words.append(span("what", task.text), span("left", ""));
   hero.append(dial, words);
   showTime(hero, clock, now);
   return hero;
 }
 
-/** The question under a done task, part of its row as in All notes: no pop-up of the web view. */
-function questionOf(task: Task, actions: CardActions): HTMLElement {
-  const reminder = reminderOf(task.text) !== null;
+/** The question under a done one, part of its row as in All notes: no pop-up of the web view. */
+function questionOf(question: string, task: Task, actions: ListActions): HTMLElement {
   const box = document.createElement("div");
   box.className = "again";
   const yes = button("yes", "OK", () => actions.again(task));
   yes.textContent = "OK";
   const no = button("no", "Cancel", actions.cancel);
   no.textContent = "Cancel";
-  box.append(span("", reminder ? "Remind again?" : "Run this again?"), yes, no);
+  box.append(span("", question), yes, no);
   return box;
 }
 
+function rowFor(task: Task): HTMLLIElement {
+  const row = document.createElement("li");
+  row.className = "task";
+  row.dataset.line = String(task.line);
+  return row;
+}
+
+/** The checkmark of a done one. */
+function checkOf(label: string, pressed: (() => void) | null): HTMLButtonElement {
+  const check = button("mark", label, () => pressed?.());
+  check.disabled = !pressed;
+  check.append(icon("", CHECK));
+  return check;
+}
+
+function circleOf(task: Task, actions: ListActions): HTMLButtonElement {
+  const mark = button("mark", "Mark done", () => actions.tick?.(task));
+  mark.disabled = !actions.tick;
+  return mark;
+}
+
+/** A task of a Focus that is not at the top. */
 export function rowOf(
   task: Task,
   /** The clock of a task stopped part way. */
@@ -141,42 +141,70 @@ export function rowOf(
   now: number,
   /** This done task's row is asking whether to run it again. */
   asking = false,
-  /** An open reminder: not rung yet, rung and still open, or rung just now. */
-  standing: Standing | "glow" | null = null,
 ): HTMLElement {
-  const row = document.createElement("li");
-  row.className = "task";
-  row.dataset.line = String(task.line);
-  const what = span("what", nameOf(task));
-  const at = chipOf(task);
-  if (standing === "rang" || standing === "glow") row.classList.add("rang");
-  if (standing === "glow") row.classList.add("glow");
+  const row = rowFor(task);
+  const what = span("what", task.text);
 
   if (task.done) {
     row.classList.add("done");
-    const check = button("mark", at ? "Remind again?" : "Run this again?", () => actions.ask?.(task));
-    check.disabled = !actions.ask;
-    check.append(icon("", CHECK));
-    row.append(check, what);
-    if (at) row.append(at);
+    row.append(checkOf("Run this again?", actions.ask && (() => actions.ask?.(task))), what);
     if (asking) {
       row.classList.add("asking");
-      row.append(questionOf(task, actions));
+      row.append(questionOf("Run this again?", task, actions));
     }
     return row;
   }
 
-  const mark = button("mark", "Mark done", () => actions.tick?.(task));
-  mark.disabled = !actions.tick;
-  row.append(mark, what);
-  if (at) row.append(at);
+  row.append(circleOf(task, actions), what);
   // Stopped part way: what is left of its time.
   if (clock) row.append(span("left", timeText(leftOf(clock, now))));
-  // A reminder has no clock: its time is its chip, and there is nothing to start.
-  if (at) return row;
   const play = button("play", "Start", () => actions.start?.(task));
   play.disabled = !actions.start;
   play.append(icon("", PLAY));
   row.append(play);
+  return row;
+}
+
+/** An item of a Reminder. */
+export function itemOf(
+  task: Task,
+  actions: ListActions,
+  /** This done item's row is asking whether to be reminded again. */
+  asking: boolean,
+  /** An open reminder: not rung yet, rung and still open, or rung just now. */
+  standing: Standing | "glow" | null,
+): HTMLElement {
+  const row = rowFor(task);
+  row.classList.add("item");
+  if (standing === "rang" || standing === "glow") row.classList.add("rang");
+  if (standing === "glow") row.classList.add("glow");
+
+  const reminder = reminderOf(task.text);
+  const words = document.createElement("div");
+  words.className = "words";
+  words.append(span("what", reminder?.label ?? task.text));
+  if (reminder) {
+    // The bell says when it rings.
+    const chip = span("at", atText(reminder));
+    chip.prepend(icon("bell", BELL));
+    chip.title = `Rings at ${atText(reminder)}, and again each day until it is ticked`;
+    words.append(chip);
+  }
+
+  if (!task.done) {
+    row.append(circleOf(task, actions), words);
+    return row;
+  }
+  row.classList.add("done");
+  // With nothing to be reminded of, the tick comes off with no question.
+  const press = reminder ? actions.ask : actions.tick && actions.again;
+  row.append(
+    checkOf(reminder ? "Remind again?" : "Not done", press && (() => press(task))),
+    words,
+  );
+  if (asking && reminder) {
+    row.classList.add("asking");
+    row.append(questionOf("Remind again?", task, actions));
+  }
   return row;
 }

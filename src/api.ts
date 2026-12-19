@@ -10,7 +10,8 @@ import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
 import type { Files } from "./buffer";
 import type { CaptureStarted } from "./capture-reply";
 import type { Clock } from "./clock";
-import type { FocusSettings, Kind } from "./focus";
+import type { FocusSettings } from "./focus";
+import { type Kind, kindNamed } from "./kind";
 import type { Area } from "./picker";
 import type { ApiResult, ListRound } from "./reply";
 import type { Server } from "./session";
@@ -59,9 +60,9 @@ export const noteState = (): Promise<NoteView> => invoke<NoteView>("note_state")
 export const setPinned = (pinned: boolean): Promise<void> => invoke("set_pinned", { pinned });
 export const setColor = (color: string): Promise<void> => invoke("set_color", { color });
 export const setFontSize = (size: number): Promise<void> => invoke("set_font_size", { size });
-/** `focus` counts from All notes only: a note window makes a note of its own kind. */
-export const newNote = (focus = false): Promise<string> =>
-  invoke<string>("new_note_command", { focus });
+/** `kind` counts from All notes only: a note window makes a note of its own kind. */
+export const newNote = (kind: Kind = "note"): Promise<string> =>
+  invoke<string>("new_note_command", { kind });
 export const openNote = (uid: string): Promise<void> => invoke("open_note_command", { uid });
 export const openAllNotes = (): Promise<void> => invoke("open_all_notes");
 export const focusSettings = (): Promise<FocusSettings> =>
@@ -128,13 +129,13 @@ export const appVersion = (): Promise<string> => getVersion();
 export const autostart = { isEnabled, enable, disable };
 
 /** What Rust sets in the window before the page loads. */
-export function start(): { color: string; kind: "note" | "focus"; isNew: boolean } {
+export function start(): { color: string; kind: Kind; isNew: boolean } {
   const given = (
     window as unknown as { __DESKNOTES__?: { color?: string; kind?: string; isNew?: boolean } }
   ).__DESKNOTES__;
   return {
     color: given?.color ?? "blue",
-    kind: given?.kind === "focus" ? "focus" : "note",
+    kind: kindNamed(given?.kind),
     isNew: given?.isNew === true,
   };
 }
