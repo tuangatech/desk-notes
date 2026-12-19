@@ -26,6 +26,8 @@ import {
   restoreSize,
   type Row,
   setFocusSettings,
+  setRemindersFront,
+  remindersFront,
   startCapture,
   wouldSetAside,
 } from "./api";
@@ -84,6 +86,7 @@ const minutesBox = element<HTMLSelectElement>("#focus-minutes");
 const charsBox = element<HTMLSelectElement>("#focus-chars");
 const tasksBox = element<HTMLSelectElement>("#focus-tasks");
 const focusMessage = element("#focus-message");
+const frontBox = element<HTMLInputElement>("#reminders-front");
 
 const say = (error: unknown) => {
   status.textContent = error instanceof Error ? error.message : String(error);
@@ -420,6 +423,10 @@ function openSettings(): void {
     unfolded = false;
     clipUnfolded = false;
     void showFocusSettings().catch(sayFocus);
+    void remindersFront().then(
+      (on) => (frontBox.checked = on),
+      () => {},
+    );
     void clipState().then((state) => {
       clipSection.hidden = !state.available;
       clipBox.checked = state.on;
@@ -498,6 +505,11 @@ form.addEventListener("submit", (event) => {
     message.textContent = problemText ?? "";
     if (problemText === null) closeSettings();
   })();
+});
+
+frontBox.addEventListener("change", () => {
+  const wanted = frontBox.checked;
+  void setRemindersFront(wanted).catch(() => (frontBox.checked = !wanted));
 });
 
 autostartBox.addEventListener("change", () => {

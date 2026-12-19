@@ -70,6 +70,10 @@ export const focusSettings = (): Promise<FocusSettings> =>
 /** From All notes only. */
 export const setFocusSettings = (focus: FocusSettings): Promise<void> =>
   invoke("set_focus_settings", { focus });
+/** Whether a reminder that rings brings its window to the front. From All notes only. */
+export const remindersFront = (): Promise<boolean> => invoke<boolean>("reminders_front");
+export const setRemindersFront = (on: boolean): Promise<void> =>
+  invoke("set_reminders_front", { on });
 /** The clocks of this window's note, which Rust keeps. */
 export const readClocks = (): Promise<Clock[]> => invoke<Clock[]>("read_clocks");
 export const writeClocks = (clocks: Clock[]): Promise<void> => invoke("write_clocks", { clocks });

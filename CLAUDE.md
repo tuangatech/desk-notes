@@ -4,7 +4,7 @@
 
 DeskNotes: one plain-text note in a small always-on-top window on Windows and Mac. The note is stored in Andy (separate repo, `../andy`, on Railway); this repo is only the desktop client. The iPhone uses Andy's `/sticky` page, so nothing is built for it here.
 
-**Status:** v0.6.0 released on 2026-12-17 (v0.1.0 went out as Sticky Note; the app was then renamed). Steps 1 to 7 of the technical design's section 11 (window and tray, local buffer, connection and Settings, sync, list helpers, pin, text size, start at login, Open backups, release workflow) are done; the installed app works on Windows and, tried by hand on 2026-12-12, on a Mac; the Mac checks still open are in the technical design, section 13. What is below and not yet built is the plan.
+**Status:** v0.6.0 released on 2026-12-17 (v0.1.0 went out as Sticky Note; the app was then renamed). Steps 1 to 7 of the technical design's section 11 (window and tray, local buffer, connection and Settings, sync, list helpers, pin, text size, start at login, Open backups, release workflow) are done; the installed app works on Windows and, tried by hand on 2026-12-12, on a Mac; the Mac checks still open are in the technical design, section 13. A third kind of note, **Reminder** (functional spec 17, technical design 19), is built, not yet released and not tried on a Mac. What is below and not yet built is the plan.
 
 | Document | Content |
 |---|---|
@@ -29,7 +29,7 @@ For the desktop app, 02 wins over section 12 of 03.
 - `sync.ts` has no DOM or Tauri imports. Drop a poll reply that a save has overtaken; polled text never replaces unsent typing.
 - The editor is read only until a connection is set up and its note has arrived. Offline or a rejected token stays editable.
 - `public/sticky-list.js` and `public/sticky-focus.js` are copied unchanged from Andy. Fix list or limit behaviour there, then copy again. They are loaded by script tags: do not import them.
-- The note is plain text: a `textarea` (Focus), CodeMirror (Note) or `textContent`, never HTML. No remote code.
+- The note is plain text: a `textarea` (Focus, Reminder), CodeMirror (Note) or `textContent`, never HTML. No remote code.
 - A Note is typed in CodeMirror (`src/note-editor.ts`), which gives the first line its heading size. Its commands do not all look at read only: check any new key binding.
 - App icon: `design/app-icon.svg` (Windows), `design/app-icon-mac.png` (macOS padding).
 - No updater in the app: a version tag publishes installers in this repo, and the owner runs them by hand.

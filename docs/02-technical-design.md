@@ -1,6 +1,6 @@
 # DeskNotes: Technical Design
 
-**Status:** build steps 1 to 7 done, v0.6.0 released on 2026-12-17; v0.3.0 installed and tried on a Mac (a few Mac checks are open, section 13); several notes and snapping built (section 15); Focus: built (section 16); screen capture designed, a Mac spike done (section 17); a third kind of note, Reminder (section 19), designed, not built · **Last updated:** 2026-12-19
+**Status:** build steps 1 to 7 done, v0.6.0 released on 2026-12-17; v0.3.0 installed and tried on a Mac (a few Mac checks are open, section 13); several notes and snapping built (section 15); Focus: built (section 16); screen capture designed, a Mac spike done (section 17); a third kind of note, Reminder (section 19), built, not yet released · **Last updated:** 2026-12-19
 
 Related: [functional spec](01-functional-spec.md) · [Andy sticky spec](03-andy-spec.md)
 
@@ -908,7 +908,7 @@ What it does: [functional spec, section 16](01-functional-spec.md#16-clipboard-h
 
 ## 19. Reminder
 
-**Designed, not built.** The behaviour is in [functional spec section 17](01-functional-spec.md#17-reminder).
+**Built on 2026-12-19**, tried on Windows against a local Andy; not on a Mac. The behaviour is in [functional spec section 17](01-functional-spec.md#17-reminder).
 
 ### 19.1 Andy
 
@@ -930,7 +930,7 @@ Andy takes `reminder` as a third `kind`, with every rule of 16.1. No database ch
 
 ### 19.3 The window
 
-- `focus.ts` is split: one module for what both lists share (the two views, rows, ticking), one for what only a Focus has (clock, dial, limits) and one for what only a Reminder has (when to look at the clock, ringing, glow, the form).
+- `list-view.ts` has what both lists share (the two views, header, ticking), `focus.ts` what only a Focus has (clock, dial, limits) and `reminder-view.ts` what only a Reminder has (when to look at the clock, ringing, glow). `kind.ts` names the kinds.
 - `chime.ts` and `bring_forward` are kept.
 - The special cases for a reminder leave the Focus: `matched` in `clock.ts`, the missing play button and the "Remind again?" question.
 - `limits.ts` applies to a Focus only. `public/sticky-focus.js` still says which lines are items, and is not changed.
@@ -951,7 +951,7 @@ A new `schedule.ts`, with no DOM, is the one place that knows the syntax:
 - `reminder.ts` judges with these in place of its hour and minute. Its key uses `write(schedule)`, so another spelling of the same schedule does not ring again.
 - The store of what has rung also keeps when a key was first seen, which the missed rules need (17.6). Records of a dated item are kept as long as the item is in the text, not 3 days.
 - The year is written into the textarea by the same `input` path as a tick, when editing ends or text arrives, and only in a window that can be edited. Two computers write the same text, which Andy takes as no change (Andy spec 5).
-- The form (`reminder-form.ts`, markup in `index.html`) writes the line by that path too. The web view's own date and time pickers are tried first on both systems; a list to pick from is the fallback.
+- The form (`reminder-form.ts`, markup in `index.html`; what it writes is in `reminder-choice.ts`, with no DOM) writes the line by that path too. It uses the web view's own date and time pickers, not yet tried on a Mac.
 
 ### 19.5 Ringing with the window closed
 
@@ -960,7 +960,9 @@ No watcher and no second reader of schedules: **a closed Reminder keeps a hidden
 - `release_note` does not destroy a Reminder's window.
 - At the start, and when a list round brings a Reminder that has no window, Rust makes a hidden one.
 - When it rings, `bring_forward` also marks the note open. With the setting off, it shows the window behind the others and does not raise it.
-- To try first, on both systems: how late a hidden window's timers run (15.7), macOS App Nap included; that it may play a sound with no click since it was made; the memory of several hidden windows.
+- `windows::keep_reminders` makes the hidden windows, at the start and after each round of the list. **Show all** and the tray click leave them alone.
+- **Tried on Windows (2026-12-19):** two windows hidden for 11 and 12 minutes rang at their minute, their one-minute timers a few milliseconds late; the audio engine ran (not listened to); each hidden window took about 35 to 50 MB of private memory.
+- **Still to try on a Mac:** the same, App Nap included.
 
 ### 19.6 Testing
 

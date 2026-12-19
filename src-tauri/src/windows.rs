@@ -63,6 +63,15 @@ pub fn note_windows<R: Runtime>(app: &AppHandle<R>) -> Vec<(String, WebviewWindo
         .collect()
 }
 
+/// The windows of the notes that are open: not those kept hidden, to send what is unsent or
+/// to ring the reminders of a closed Reminder.
+fn open_windows(app: &AppHandle) -> Vec<(String, WebviewWindow)> {
+    let settings = settings::store(app).get();
+    let mut windows = note_windows(app);
+    windows.retain(|(uid, _)| settings.note(uid).open);
+    windows
+}
+
 fn window_of(app: &AppHandle, uid: &str) -> Option<WebviewWindow> {
     app.get_webview_window(&notes::label_of(uid))
 }
@@ -361,7 +370,7 @@ pub async fn open_all_notes(app: AppHandle) {
 
 /// Shows every open note, brings it forward, and gives it the focus one at a time.
 pub fn show_all(app: &AppHandle) {
-    let open: Vec<_> = note_windows(app);
+    let open = open_windows(app);
     if open.is_empty() {
         let _ = open_note(app, notes::MAIN);
         return;
@@ -384,7 +393,7 @@ fn hide_all(app: &AppHandle) {
 
 pub fn toggle_from_tray(app: &AppHandle) {
     let settings = settings::store(app).get();
-    let state: Vec<(bool, bool, bool)> = note_windows(app)
+    let state: Vec<(bool, bool, bool)> = open_windows(app)
         .iter()
         .map(|(uid, window)| {
             (
@@ -408,15 +417,40 @@ pub fn set_pinned(app: AppHandle, window: WebviewWindow, pinned: bool) -> Result
     Ok(())
 }
 
-/// A reminder is due: the window comes in front of the others, and comes out of a minimise. It
-/// does not ask for the keyboard (the system may give it to a window that was minimised). It
-/// stays above the others for a moment so that it can pass the ones that are on top, then goes
-/// back to where it belongs (on top only when pinned or its clock runs).
+/// A reminder is due: the window of a closed note opens, comes out of a minimise, and comes in
+/// front of the others. It does not ask for the keyboard (the system may give it to a window
+/// that was minimised). It stays above the others for a moment so that it can pass the ones that
+/// are on top, then goes back to where it belongs (on top only when pinned or its clock runs).
+/// With "Come to the front" off, a window that is there stays where it is, and one that was
+/// closed opens behind the others.
 #[tauri::command]
 pub fn bring_forward(app: AppHandle, window: WebviewWindow) -> Result<(), String> {
     let uid = notes::uid_of(window.label())
         .ok_or("this window has no note")?
         .to_owned();
+    let settings = settings::store(&app).get();
+    let there = window.is_visible().unwrap_or(false) && !window.is_minimized().unwrap_or(false);
+    if !settings.note(&uid).open {
+        // A note never opened here has no settings yet: its kind goes in with them.
+        let kind = notes_list::kind_of(&app, &uid);
+        settings::store(&app).update(&app, &uid, |note| {
+            note.open = true;
+            note.kind = kind;
+        });
+        let _ = app.emit_to(window.label(), "opened", ());
+        list_changed(&app);
+    }
+    if !settings.reminders_front {
+        if !there {
+            let _ = window.unminimize();
+            let _ = window.show();
+            // To the back and free again: it can be raised like any other.
+            let _ = window.set_always_on_bottom(true);
+            let _ = window.set_always_on_bottom(false);
+            keep_on_top(&app, &uid);
+        }
+        return Ok(());
+    }
     let _ = window.unminimize();
     let _ = window.show();
     let _ = window.set_always_on_top(true);
@@ -457,6 +491,17 @@ pub fn set_focus_settings(app: AppHandle, focus: FocusSettings) -> Result<(), St
     Ok(())
 }
 
+#[tauri::command]
+pub fn reminders_front(app: AppHandle) -> bool {
+    settings::store(&app).get().reminders_front
+}
+
+/// From the Settings page.
+#[tauri::command]
+pub fn set_reminders_front(app: AppHandle, on: bool) {
+    settings::store(&app).set_reminders_front(&app, on);
+}
+
 /// The window's note was put away: it is hidden now, and destroyed once nothing is unsent.
 fn put_away(window: &Window) {
     let app = window.app_handle();
@@ -470,14 +515,17 @@ fn put_away(window: &Window) {
     let _ = app.emit_to(window.label(), "closing", ());
 }
 
-/// A closed note has nothing left to send: its window goes.
+/// A closed note has nothing left to send: its window goes, unless it is a Reminder's, which
+/// stays hidden to ring.
+
 #[tauri::command]
 pub fn release_note(app: AppHandle, window: WebviewWindow) {
     let Some(uid) = notes::uid_of(window.label()) else {
         return;
     };
     // A note opened again meanwhile keeps its window.
-    if !settings::store(&app).get().note(uid).open {
+    let rings = notes_list::kind_of(&app, uid) == Kind::Reminder;
+    if !rings && !settings::store(&app).get().note(uid).open {
         let _ = window.destroy();
     }
 }
@@ -648,9 +696,41 @@ pub fn start(app: &AppHandle) {
         // With no connection only All notes is open, and it shows the Settings page itself.
         if app.state::<Api>().server_url().is_ok() {
             open_kept_notes(&app);
+            keep_reminders(&app);
         }
         notes_list::start(&app);
     });
+}
+
+/// Every Reminder that is closed gets a hidden window, so that it rings (functional spec
+/// 17.6), also one never opened on this computer. Called at the start and after each round of
+/// the list, which may bring a new one.
+pub fn keep_reminders(app: &AppHandle) {
+    let settings = settings::store(app).get();
+    let listed = app.state::<List>().entries();
+    let uids = listed
+        .iter()
+        .map(|entry| &entry.uid)
+        .chain(settings.notes.keys())
+        .filter(|uid| notes_list::kind_of(app, uid) == Kind::Reminder)
+        // One only in the settings, with no text here, was thrown away.
+        .filter(|uid| {
+            listed.iter().any(|entry| &entry.uid == *uid)
+                || notes_list::local_note(app, uid).is_some()
+        });
+    for uid in uids {
+        if window_of(app, uid).is_some() {
+            continue;
+        }
+        let open = settings.note(uid).open && settings.notes.contains_key(uid);
+        if open {
+            // It comes back with the other open notes.
+            continue;
+        }
+        if let Err(error) = create_note(app, uid, true, false, None) {
+            eprintln!("could not keep a reminder's window: {error}");
+        }
+    }
 }
 
 /// The open notes come back, and a note put away with unsent text gets a hidden window, so

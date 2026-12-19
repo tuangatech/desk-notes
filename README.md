@@ -15,17 +15,30 @@ Plain-text notes that stay on top of your windows and stay the same on your Wind
 - Keeps working offline and sends your text later.
 - If two devices edit at once, the replaced text is kept as a backup you can restore.
 - Bullets, numbered lists and tickable `[ ]` checkboxes continue on Enter.
-- **Focus**, a second kind of note for a very short task list: a few short tasks (3 of 40 characters unless changed in Settings), each with a countdown clock (20 minutes unless changed) and a chime when it is done. The one you are on stands at the top with a large dial. A task that starts with a time, such as `[14:30] Call Sam`, is a **reminder** that rings and lights up at that time.
+- **Focus**, a second kind of note for a very short task list: a few short tasks (3 of 40 characters unless changed in Settings), each with a countdown clock (20 minutes unless changed) and a chime when it is done. The one you are on stands at the top with a large dial. 
+- **Reminder**, a third kind, for things to be reminded of: at a time, on a date, or again and again (`[Tue Thu 3pm] Standup`). It rings also with its window closed, while DeskNotes is running.
 - **Capture** (the camera in **All notes**): drag over part of the screen, mark it with arrows, rectangles and text, then copy it or save it as a PNG. The picture is never sent anywhere (see below).
 - The text size is adjustable.
-- Settings (Andy address and token, start at login, the Focus settings) are in the **All notes** window.
+- Settings (Andy address and token, start at login, the Focus and Reminder settings) are in the **All notes** window.
 - A note let go near another note or a screen edge snaps into place, and a resized one takes the width or height of a note beside it.
 
 ## How to use
 
 - **New note:** **+** at the bottom left of a note, or Ctrl+N (Cmd+N on Mac), or **New note** in the tray (menu bar) menu.
 - **New focus:** in **All notes**, **+** then **New focus**, or **New focus** in the tray menu; **+** in a Focus makes another. Type one task on each line, then press the check in its header (or Esc). The pencil goes back to editing, where `[x]` marks a task done. Press **play** on a task to start its clock and click the dial to pause it. Click a task's circle to mark it done (a short chime sounds), and a done task's checkmark to run it again.
-- **Reminder:** in a Focus, start a task with a time, `[14:30] Call Sam`, `[9:05] Pills` or `[9:30pm] Sleep` (24 or 12 hours; spaces inside the brackets are fine). At that time on each computer where that Focus is open, a soft ring sounds, the window comes to the front and the task glows until you tick it. A reminder still open rings again the next day, and one whose time passed up to 10 minutes ago rings when the computer wakes or the app starts. Write it at least 5 minutes ahead if you use more than one computer, because the others check for changes only every 5 minutes while no device is in use.
+- **New reminder:** in **All notes**, **+** then **New reminder**, or **New reminder** in the tray menu. Write one item on each line, or press **Add reminder** and fill in the form. A line that starts with a time in brackets rings:
+
+  | You type | It rings |
+  |---|---|
+  | `[3pm] Call Sam` | at the next 3 PM, and each day until you tick it |
+  | `[1/15 3pm] Renew passport` | once, on 15 January (the app adds the year) |
+  | `[Tue Thu 3pm] Standup` | every Tuesday and Thursday |
+  | `[weekday 3pm] Stretch` | Monday to Friday |
+  | `[daily 9am] Pills` | every day |
+  | `[1st 9am] Pay rent` | every month on the 1st |
+  | `[yearly 1/15] Mum's birthday` | every year, at 9:00 |
+
+  The chip under an item says how it was read, and **not read** means it will not ring; click a chip to change it. A ringing to-do stays marked until you tick it, a repeating one until you click its repeat sign. It rings with its window closed (the window opens and comes to the front, unless switched off in Settings), but not when DeskNotes is quit, and never on the iPhone. Every computer rings by its own clock. Write it at least 5 minutes ahead if you use more than one computer, because the others check for changes only every 5 minutes while no device is in use.
 - **Colour:** the **palette** button in a note's header, then pick one. Every computer shows it.
 - **Checkbox:** type `[ ]` and a space at the start of a line (or after `-` or `1.`). Click the box, or press Ctrl+Enter (Cmd+Enter on Mac), to tick or untick it. Enter starts the next one; Enter on an empty one ends the list.
 - **Lists:** Tab and Shift+Tab indent and outdent a list line.
@@ -102,7 +115,7 @@ The app has no disconnect button. To take the token off a computer, delete the `
 
 ## Settings
 
-Open them with the gear button in the **All notes** window: start at login (off by default), the three settings of Focus (task time, characters in a task, tasks in a Focus), Andy address and token (**Connect** once you have typed one), the version and a link to the releases. The back arrow or Esc returns to the list.
+Open them with the gear button in the **All notes** window: start at login (off by default), the three settings of Focus (task time, characters in a task, tasks in a Focus), whether a ringing reminder comes to the front, Andy address and token (**Connect** once you have typed one), the version and a link to the releases. The back arrow or Esc returns to the list.
 
 ## Shortcuts
 
@@ -131,7 +144,7 @@ Versions are `MAJOR.MINOR.PATCH`, set in `package.json` only. A version tag make
 
 ## iPhone
 
-No app to install. Open `https://andy-service-production.up.railway.app/sticky` in Safari, sign in, then use Share → **Add to Home Screen**. The page lists your notes, and a tap on a `[ ]` box ticks it. A Focus shows there as plain text, with its limit of 3 tasks of 30 characters; it has no clock or reminders there. You will be asked to sign in again every 7 days, and the page cannot be opened without a signal.
+No app to install. Open `https://andy-service-production.up.railway.app/sticky` in Safari, sign in, then use Share → **Add to Home Screen**. The page lists your notes, and a tap on a `[ ]` box ticks it. A Focus shows there as plain text, with its limit of 3 tasks of 30 characters and no clock. A Reminder shows as plain text too and does not ring. You will be asked to sign in again every 7 days, and the page cannot be opened without a signal.
 
 ## Build from source
 

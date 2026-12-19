@@ -472,6 +472,7 @@ async fn settle(app: &AppHandle, epoch: u64, result: &ApiResult) -> u16 {
         }
         // After the colours: taking one can make a note's settings, which need the kind.
         take_kinds(app, &entries);
+        windows::keep_reminders(app);
     }
     200
 }
