@@ -25,8 +25,8 @@ Plain-text notes that stay on top of your windows and stay the same on your Wind
 ## How to use
 
 - **New note:** **+** at the bottom left of a note, or Ctrl+N (Cmd+N on Mac), or **New note** in the tray (menu bar) menu.
-- **Focus:** click **Focus** at the top of **My desk**, or **Focus** in the tray menu. Type one task on each line, then press the check in its header (or Esc). The pencil goes back to editing, where `[x]` marks a task done. Press **play** on a task to start its clock and click the dial to pause it. Click a task's circle to mark it done (a short chime sounds), and a done task's checkmark to run it again.
-- **Reminders:** click **Reminders** in **My desk**, or **Reminders** in the tray menu. Write one item on each line, or press **Add reminder** and fill in the form. A line that starts with a time in brackets rings:
+- **Focus:** click **Focus** at the top of **My desk**, or **Focus** in the tray menu. **+ Focus** at the bottom left opens a box for one task: type it and press **Save** or Enter. The **pencil** in the header shows all the lines, to change or remove them, where `[x]` marks a task done. Press **play** on a task to start its clock and click the dial to pause it. Click a task's circle to mark it done (a short chime sounds), and a done task's checkmark to run it again.
+- **Reminders:** click **Reminders** in **My desk**, or **Reminders** in the tray menu. Press **+ Reminder** at the bottom left and fill in the form, or press the **pencil** and write one item on each line. A line that starts with a time in brackets rings:
 
   | You type | It rings |
   |---|---|
@@ -123,7 +123,7 @@ Open them with the gear button in the **My desk** window: start at login (off by
 |---|---|
 | Ctrl / Cmd with + or − | Bigger or smaller text |
 | Ctrl / Cmd with 0 | Default text size |
-| Ctrl / Cmd with N | New note (from a note) |
+| Ctrl / Cmd with N | New note; in Focus or Reminders, add an item |
 | Ctrl / Cmd with W | Close (put away) the note |
 | Ctrl / Cmd with Enter | Tick or untick the checkbox on the line |
 | Cmd+Ctrl+S (Mac) / Ctrl+Shift+S (Windows) | In My desk: capture the screen |

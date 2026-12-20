@@ -32,6 +32,12 @@ export function lengthAt(text: string, pos: number): number {
   return window.StickyFocus.taskLengths(text.slice(start, end === -1 ? text.length : end))[0] ?? 0;
 }
 
+/** The edit that puts a line at the end of the text. */
+export function appendEdit(text: string, line: string): ListEdit {
+  const gap = text === "" || text.endsWith("\n") ? "" : "\n";
+  return { from: text.length, to: text.length, insert: gap + line };
+}
+
 /** The edit that makes a done task open again: its ticked box goes, with the space after it. */
 export function reopenEdit(text: string, task: Task): ListEdit {
   const lines = text.split("\n");

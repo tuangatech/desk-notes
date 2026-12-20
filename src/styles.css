@@ -431,15 +431,18 @@ body #new-note:is(:hover, :focus-visible) {
   opacity: 1;
 }
 
-/* At the bottom left, where a Note has its "+". */
-#write-reminder {
+/* "+ Focus" and "+ Reminder", at the bottom left, where a Note has its "+". */
+.add-item {
   position: fixed;
   left: 8px;
   bottom: 5px;
   z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
   width: auto;
   height: 26px;
-  padding: 0 12px;
+  padding: 0 12px 0 8px;
   border-radius: 13px;
   background: var(--paper-bar);
   color: var(--ink);
@@ -448,8 +451,32 @@ body #new-note:is(:hover, :focus-visible) {
   font-size: 12px;
 }
 
-#write-reminder:is(:hover, :focus-visible) {
+.add-item:is(:hover, :focus-visible) {
   background: var(--paper-edge);
+}
+
+/* The box of "+ Focus" takes a strip of its own under the list, which gets shorter. */
+#task-form {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 8px 7px;
+  background: var(--paper-bar);
+}
+
+#task-what {
+  box-sizing: border-box;
+  width: 100%;
+  height: 32px;
+  padding: 0 9px;
+  border: 2px solid var(--accent);
+  border-radius: 9px;
+  outline: none;
+  background: var(--field);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--note-size, 14px);
 }
 
 /* The form of a reminder lies over the list, under the title bar. */
@@ -562,31 +589,37 @@ body #new-note:is(:hover, :focus-visible) {
   display: none;
 }
 
-#reminder-form .actions {
+:is(#reminder-form, #task-form) .actions {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
 }
 
-#reminder-form .actions button {
+:is(#reminder-form, #task-form) .actions button {
   width: auto;
   height: 28px;
   padding: 0 14px;
   background: var(--paper-bar);
   font: inherit;
+  font-size: 13px;
 }
 
-#reminder-form .actions button:hover {
+:is(#reminder-form, #task-form) .actions button:hover {
   background: var(--paper-edge);
 }
 
-#reminder-form .actions button[type="submit"] {
+/* The strip is the color of a button: Cancel is lighter on it. */
+#task-form .actions button {
+  background: var(--paper);
+}
+
+:is(#reminder-form, #task-form) .actions button[type="submit"] {
   background: var(--accent);
   color: var(--field);
 }
 
-/* A Focus being edited has no "+", and no strip. */
-body:has(#new-note:not([hidden]), #write-reminder:not([hidden])) main {
+/* A list being edited has no button to add, and no strip. */
+body:has(#new-note:not([hidden]), .add-item:not([hidden])) main {
   padding-bottom: 32px;
 }
 

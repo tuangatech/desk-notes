@@ -2,11 +2,18 @@
 // a paste is cut, by public/sticky-focus.js, as on Andy's page. There is no limit on how many
 // tasks. Text from elsewhere is never cut.
 
+/** The textarea of a Focus, or the box of "+ Focus". */
+type Box = HTMLElement & {
+  value: string;
+  selectionEnd: number | null;
+  setSelectionRange(start: number, end: number): void;
+};
+
 /**
  * Listen before whatever saves the text: an edit of which nothing is left stops there.
  */
 export function limitTyping(
-  editor: HTMLTextAreaElement,
+  editor: Box,
   active: () => boolean,
   limits: { chars: number },
 ) {
@@ -17,7 +24,7 @@ export function limitTyping(
 
   /** Cuts the edit back to what is allowed; true when nothing of it is left. */
   function check(): boolean {
-    const fit = window.StickyFocus.limit(kept, editor.value, editor.selectionEnd, {
+    const fit = window.StickyFocus.limit(kept, editor.value, editor.selectionEnd ?? editor.value.length, {
       tasks: Infinity,
       chars: limits.chars,
     });

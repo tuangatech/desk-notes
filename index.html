@@ -112,9 +112,29 @@
       <p id="limits" hidden><span id="length"></span></p>
       <p id="status" role="status"></p>
     </main>
+    <!-- A Focus only: a task typed on one line, added at the end of the list. The button is at
+         the bottom left, where a Note has its "+"; the box takes its place while open. -->
+    <button id="write-task" class="add-item" type="button" title="Add a task (Ctrl+N)" aria-label="Add a task" hidden>
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M8 3.5v9M3.5 8h9" />
+      </svg>
+      Focus
+    </button>
+    <form id="task-form" aria-label="New task" hidden>
+      <input id="task-what" type="text" aria-label="Task" autocomplete="off" spellcheck="false" />
+      <div class="actions">
+        <button id="task-cancel" type="button">Cancel</button>
+        <button type="submit">Save</button>
+      </div>
+    </form>
     <!-- A Reminder only: a form that writes a line, for those who do not remember how to type
-         a schedule. Beside "+" at the bottom, and over the window when open. -->
-    <button id="write-reminder" type="button" hidden>Add reminder</button>
+         a schedule. Its button is at the same place, and it lies over the window when open. -->
+    <button id="write-reminder" class="add-item" type="button" title="Add a reminder (Ctrl+N)" aria-label="Add a reminder" hidden>
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M8 3.5v9M3.5 8h9" />
+      </svg>
+      Reminder
+    </button>
     <form id="reminder-form" aria-label="Reminder" novalidate hidden>
       <label class="field">What <input id="reminder-what" type="text" autocomplete="off" /></label>
       <div class="often" role="radiogroup" aria-label="How often">
