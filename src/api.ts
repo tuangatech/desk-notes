@@ -111,18 +111,24 @@ export const shotCopy = (frame: ArrayBuffer): Promise<void> => invoke("shot_copy
 export const shotSave = (png: ArrayBuffer, name: string): Promise<Saved> =>
   invoke<Saved>("shot_save", png, { headers: { "x-file-name": name } });
 /** One remembered text of clipboard history, as the window shows it: a short preview, never the text. */
-export type ClipRow = { id: number; preview: string };
-/** For Settings: whether this system has clipboard history, whether it is on, its hotkey as the owner reads it, and whether a pick is pasted at once. */
-export type ClipState = { available: boolean; on: boolean; hotkey: string; paste: boolean };
+export type ClipRow = { id: number; preview: string; star: boolean };
+/** The two lists of the clipboard window. */
+export type ClipTab = "history" | "favorites";
+/** For Settings: whether this system has clipboard history, whether it is on, its hotkey as the owner reads it, whether a pick is pasted at once, and how many favorites are saved. */
+export type ClipState = { available: boolean; on: boolean; hotkey: string; paste: boolean; favorites: number };
 export const clipState = (): Promise<ClipState> => invoke<ClipState>("clip_state");
 /** Switches it on or off; rejects with the reason when it cannot be switched on. */
 export const clipSwitch = (on: boolean): Promise<void> => invoke("clip_switch", { on });
 /** Another hotkey (`Control+Alt+KeyH`); resolves to it as the owner reads it, rejects with the reason it was refused. */
 export const clipSetHotkey = (hotkey: string): Promise<string> => invoke<string>("clip_set_hotkey", { hotkey });
 export const clipSetPaste = (on: boolean): Promise<void> => invoke("clip_set_paste", { on });
-export const clipList = (): Promise<ClipRow[]> => invoke<ClipRow[]>("clip_list");
+export const clipList = (tab: ClipTab): Promise<ClipRow[]> => invoke<ClipRow[]>("clip_list", { tab });
 /** Puts that text on the clipboard, closes the window and gives the focus back. */
-export const clipPick = (id: number): Promise<void> => invoke("clip_pick", { id });
+export const clipPick = (id: number, tab: ClipTab): Promise<void> => invoke("clip_pick", { id, tab });
+/** Stars or unstars a row; gives that tab's rows as they are now. Rejects with the reason when there are 12 favorites already. */
+export const clipStar = (id: number, tab: ClipTab, on: boolean): Promise<ClipRow[]> => invoke<ClipRow[]>("clip_star", { id, tab, on });
+/** From Settings: forgets every favorite. */
+export const clipFavoritesClear = (): Promise<void> => invoke("clip_favorites_clear");
 export const clipClose = (): Promise<void> => invoke("clip_close");
 export const clipClear = (): Promise<ClipRow[]> => invoke<ClipRow[]>("clip_clear");
 /** A double-click on the header: the normal size back, if the system made the window fill the screen. */

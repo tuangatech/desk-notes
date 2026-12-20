@@ -6,6 +6,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   appVersion,
   autostart,
+  clipFavoritesClear,
   clipSetHotkey,
   clipSetPaste,
   clipState,
@@ -83,6 +84,7 @@ const clipBox = element<HTMLInputElement>("#clip-on");
 const clipMore = element("#clip-more");
 const clipKey = element<HTMLButtonElement>("#clip-key");
 const clipPaste = element<HTMLInputElement>("#clip-paste");
+const favClear = element<HTMLButtonElement>("#fav-clear");
 const optionsMessage = element("#options-message");
 const backups = element<HTMLButtonElement>("#backups");
 const minutesBox = element<HTMLSelectElement>("#focus-minutes");
@@ -467,6 +469,7 @@ function openSettings(): void {
       showClip(state.on);
       clipKey.textContent = state.hotkey;
       clipPaste.checked = state.paste;
+      showFavorites(state.favorites);
     }, () => {});
     void autostart.isEnabled().then((on) => {
       autostartBox.checked = on;
@@ -590,6 +593,34 @@ clipBox.addEventListener("change", () => {
     (error: unknown) => {
       clipBox.checked = !wanted;
       clipFail(error, "Clipboard history could not be switched.");
+    },
+  );
+});
+
+/** The Favorites row: how many are saved, and a button to forget them (it asks first). */
+let favAsk = 0;
+function showFavorites(count: number): void {
+  window.clearTimeout(favAsk);
+  favClear.disabled = count === 0;
+  favClear.dataset.count = String(count);
+  favClear.classList.remove("choosing");
+  favClear.textContent = count === 0 ? "None saved" : `Clear ${count} saved`;
+}
+
+favClear.addEventListener("click", () => {
+  const count = Number(favClear.dataset.count ?? "0");
+  if (!favClear.classList.contains("choosing")) {
+    favClear.classList.add("choosing");
+    favClear.textContent = `Click again to delete ${count}`;
+    favAsk = window.setTimeout(() => showFavorites(count), 4000);
+    return;
+  }
+  window.clearTimeout(favAsk);
+  void clipFavoritesClear().then(
+    () => showFavorites(0),
+    (error: unknown) => {
+      showFavorites(count);
+      clipFail(error, "The favorites could not be cleared.");
     },
   );
 });
