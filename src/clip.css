@@ -11,6 +11,7 @@
   --soft: #86868b;
   --hover: rgb(0 0 0 / 6%);
   --choice: #2a73c5;
+  --gold: #e8a800;
   color-scheme: light dark;
 }
 
@@ -22,6 +23,7 @@
     --soft: #98989f;
     --hover: rgb(255 255 255 / 9%);
     --choice: #3a82db;
+    --gold: #ffc233;
   }
 }
 
@@ -77,7 +79,7 @@ header {
   height: var(--header);
   flex: none;
   box-sizing: border-box;
-  padding: 0 10px 0 16px;
+  padding: 0 10px 0 8px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -103,6 +105,22 @@ header button:hover {
   color: var(--ink);
 }
 
+#tabs {
+  display: flex;
+  gap: 2px;
+}
+
+/* The tab that shows, in the ink; the other waits in the grey. */
+#tabs button {
+  font-weight: 600;
+  padding: 4px 10px;
+}
+
+#tabs button[aria-selected="true"] {
+  color: var(--ink);
+  background: var(--hover);
+}
+
 #rows {
   list-style: none;
   margin: 0;
@@ -112,10 +130,14 @@ header button:hover {
   /* Only on a screen too short for them all (clip.rs). */
   overflow-y: auto;
   scroll-padding: var(--pad) 0;
+  /* A thin bar, past the 8 rows the window shows (clip.rs, SHOWN). */
   scrollbar-width: thin;
+  scrollbar-color: rgb(128 128 128 / 50%) transparent;
 }
 
 #rows li {
+  --row-bg: var(--paper);
+  position: relative;
   height: var(--row);
   box-sizing: border-box;
   padding: 0 12px 0 10px;
@@ -126,6 +148,7 @@ header button:hover {
 }
 
 #rows li[aria-selected="true"] {
+  --row-bg: var(--choice);
   background: var(--choice);
   color: #fff;
 }
@@ -183,4 +206,67 @@ li[aria-selected="true"] .number.newest {
   display: flex;
   align-items: center;
   color: var(--soft);
+}
+
+/* The star, at the far right of a row, over the end of the text, which fades under it. An empty
+ * one shows on the chosen row only; a gold one always. */
+.star {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 48px;
+  padding: 0 12px 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  border: 0;
+  border-radius: 0 8px 8px 0;
+  background: linear-gradient(to right, transparent, var(--row-bg) 55%);
+  color: var(--soft);
+  opacity: 0;
+}
+
+.star svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.3;
+  stroke-linejoin: round;
+}
+
+li[aria-selected="true"] .star {
+  opacity: 1;
+  color: rgb(255 255 255 / 85%);
+}
+
+.star:hover svg {
+  stroke-width: 1.8;
+}
+
+li .star.on {
+  opacity: 1;
+  color: var(--gold);
+}
+
+li .star.on svg {
+  fill: var(--gold);
+}
+
+#toast[hidden] {
+  display: none;
+}
+
+#toast {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: 10px;
+  margin: 0;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  color: var(--paper);
+  background: var(--ink);
 }

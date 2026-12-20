@@ -1,14 +1,12 @@
 # TODO for the Windows Claude session
 
-## Order for the clipboard PRs (Mac, 2026-12-18): read this first
+## Request (Mac, 2026-12-19): `feature/clipboard-favorites`, on top of `main` (after #68)
 
-Two branches, **stacked**: `feature/clipboard-history` (H1, the Mac part) and `feature/clipboard-windows` (H2). H2 is H1 **plus exactly one commit** of its own, so H2's first commits are H1's. Tried on the Mac: squash-merging H1 and then moving H2 onto `main` replays only H2's own commit, with no conflict.
+Favorites in the clipboard window (spec 16.7, design 18.6): a star on each row (or Cmd+D, **Ctrl+D on Windows**), two tabs **History** and **Favorites** (Tab, Left, Right switch), up to 12 favorites in the order they were starred, **saved in plain text** in `favorites.json` in the app data folder (the first clipboard text on disk), the window shows 8 rows and scrolls with a thin bar, **Clear** forgets the history only, **Settings > Clipboard history > Favorites** has **Clear N saved** (asks first). New: `src-tauri/src/favorites.rs`; changed: `clip.rs`, `state.rs` (`favorites.json` in `FIXED`), `lib.rs`, `build.rs`, the two capability files, `src/clip.ts`, `clip-keys.ts`, `clip.css`, `clip.html`, `api.ts`, `notes.ts`, `notes.html`, `styles.css`, docs, changelog.
 
-1. **Open the PR for H1 first**, against `main` ("Clipboard history, Mac"). Do not open H2's PR yet: its diff would show H1's changes too. Let CI run on Windows and the Mac, fix what it says on H1 (that is where a Windows warning would first show), and merge it (squash, as before).
-2. **Then move H2 onto `main`:** `git fetch -p`, `git switch feature/clipboard-windows`, `git rebase --onto origin/main feature/clipboard-windows~1`, then `git push --force-with-lease`. `~1` is H2's parent, the last commit of H1, so this works whatever H1 looked like when you merged it. This is the one force push, on this branch only.
-3. **Open the PR for H2** against `main` ("Clipboard history, Windows and settings"), let CI run, and merge it (squash). The by-hand Windows checks (the second request below) are done on a build of H2, before the merge if you can.
-4. **Conflicts to expect only in text:** if `feature/capture-shortcut` or `docs/capture-permission-check` is merged in between, `CHANGELOG.md` (`## Unreleased`) and this file conflict at the top: keep both sides. Nothing else of the clipboard work touches them.
-5. **After each merge:** `git fetch -p`, pull `main`, delete the local branch and the remote one. No version bump or tag.
+- **Checked on the Mac:** `cargo fmt`, `clippy -D warnings`, `cargo test` (176), `tsc`, `npm test` (440), build; by hand by the owner on a Mac. **Never run on Windows.**
+- **Please do:** open the PR ("Clipboard history, favorites"), no AI text; CI on both systems. Then by hand on Windows: the star and **Ctrl+D** star and unstar (a click on the star must not paste); Favorites lists them in star order, also after copying one again; they are still there after quitting and starting the app; Clear leaves them; a 13th star is refused with a message; with more than 8 texts the list scrolls with a thin bar and the window is as high on both tabs, at 125 % and 150 % too; `favorites.json` is in the app data folder and nothing of it in the log.
+- Do not bump or tag a version.
 
 ## Request (Mac, 2026-12-18): `feature/clipboard-windows` (H2), on top of `feature/clipboard-history` (H1)
 

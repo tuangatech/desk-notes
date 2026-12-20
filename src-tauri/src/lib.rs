@@ -3,6 +3,7 @@ mod capture;
 mod clip;
 mod clocks;
 mod color;
+mod favorites;
 // Used on macOS only; built everywhere so its tests run everywhere.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 mod drag;
@@ -98,6 +99,8 @@ pub fn run() {
             clip::clip_pick,
             clip::clip_close,
             clip::clip_clear,
+            clip::clip_star,
+            clip::clip_favorites_clear,
             notes_list::list_notes,
             notes_list::refresh_list,
             notes_list::would_set_aside,
@@ -120,6 +123,7 @@ pub fn run() {
             app.manage(clocks::load(handle));
             tray::create(app)?;
             windows::start(handle);
+            clip::load_favorites(handle);
             clip::start(handle);
             if clip::available()
                 && settings::store(handle).get().clipboard_history

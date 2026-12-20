@@ -10,6 +10,7 @@
     "allow-clip-list",
     "allow-clip-pick",
     "allow-clip-close",
-    "allow-clip-clear"
+    "allow-clip-clear",
+    "allow-clip-star"
   ]
 }

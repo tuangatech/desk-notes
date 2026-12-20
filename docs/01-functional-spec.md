@@ -650,7 +650,7 @@ A window of its own, in front, sized to the picture (at most 80 % of the screen;
 
 ## 16. Clipboard history
 
-**Designed on 2026-12-18; built for a Mac and for Windows (Windows not yet tried by hand).** The app remembers the last texts the user copied, in any program, and a hotkey shows them in a small window to pick one from. Owner's choices, 2026-12-18: the last 12 texts (5 at first; raised on 2026-12-19); **Ctrl+Cmd+V** on a Mac (Cmd+Shift+V is "Paste and Match Style" in many programs, and a global hotkey would take it from all of them), **Alt+Shift+V** on Windows (Win+V is the system's own list, and Ctrl+Alt alone is AltGr on many keyboards; Alt+Shift alone switches the keyboard layout, but not with a letter pressed too), both changeable; pick with the mouse or with Up/Down and Enter. **Favorites (16.7) were designed on 2026-12-19 and are not built; where 16.1 to 16.5 differ, 16.7 wins.**
+**Designed on 2026-12-18; built for a Mac and for Windows (Windows not yet tried by hand).** The app remembers the last texts the user copied, in any program, and a hotkey shows them in a small window to pick one from. Owner's choices, 2026-12-18: the last 12 texts (5 at first; raised on 2026-12-19); **Ctrl+Cmd+V** on a Mac (Cmd+Shift+V is "Paste and Match Style" in many programs, and a global hotkey would take it from all of them), **Alt+Shift+V** on Windows (Win+V is the system's own list, and Ctrl+Alt alone is AltGr on many keyboards; Alt+Shift alone switches the keyboard layout, but not with a letter pressed too), both changeable; pick with the mouse or with Up/Down and Enter. **Favorites (16.7) were designed and built on 2026-12-19 (not yet tried by hand); where 16.1 to 16.5 differ, 16.7 wins.**
 
 ### 16.1 What is remembered
 
@@ -693,7 +693,7 @@ A window of its own, in front, sized to the picture (at most 80 % of the screen;
 
 ### 16.7 Favorites
 
-**Designed on 2026-12-19, not built.** Owner's choices: a star on each text, two tabs, a window that shows 8 rows.
+**Designed on 2026-12-19, built the same day, not yet tried by hand.** Owner's choices: a star on each text, two tabs, a window that shows 8 rows.
 
 - **Star.** Each row has a star at the far right, over the end of the text (which fades under it). Empty: click to make the text a **favorite**; it turns **gold**. Click again to undo. The empty star shows on the pointed or chosen row only; a gold one always. A click on the star does not pick the row. **Cmd+D** (Windows: **Ctrl+D**) stars or unstars the chosen row. A text is a favorite by its exact text, so a favorite copied again stays one.
 - **Tabs.** The title bar has **History** and **Favorites** in place of the title, and **Clear** at the far right. **Tab**, **Left** and **Right** switch; it always opens on History. In Favorites the first row is chosen (the "second row" rule is for History, where row 1 is on the clipboard already). Up/Down, Enter, 1 to 9, the mouse and Esc work as in 16.2. Nothing starred: the tab says so.
