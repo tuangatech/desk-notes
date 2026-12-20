@@ -950,6 +950,7 @@ Andy takes `reminder` as a third `kind`, with every rule of 16.1. No database ch
 - The special cases for a reminder leave the Focus: `matched` in `clock.ts`, the missing play button and the "Remind again?" question.
 - `limits.ts` applies to a Focus only. `public/sticky-focus.js` still says which lines are items, and is not changed.
 - `focus-card.ts` gets the card of a Reminder (functional spec 17.8).
+- The count of a Reminder, in its header (`tally` in `list-view.ts`) and on its row and cards, is `countOf` and `countWords` in `reminder.ts`: every item, with the ticked ones that do not repeat as done.
 - The paper is CSS on `data-kind="reminder"`: the Focus's paper colour, with no lines (20.7).
 
 ### 19.4 Schedules
@@ -1029,7 +1030,7 @@ vitest: reading every form of 17.3 and writing it back; `last` and `next` over m
 
 - `COUNT` in `clip.rs` becomes 12. `clip-keys.ts` already takes 1 to 9.
 - The window is 626 points tall with 12 rows (`HEADER + 12 × ROW + PAD`). Its height is cut to the screen's free height less the margin, and the list scrolls, keeping the chosen row in view (`clip.css`, `clip.ts`).
-- The hint in `notes.html` says 12.
+- The history's switch stands on its section's heading in `notes.html`; a click on it does not fold the section, and switching on opens it, so that the hotkey is seen.
 
 ### 20.5 The name
 

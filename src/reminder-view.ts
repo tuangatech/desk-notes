@@ -6,7 +6,8 @@ import { ring } from "./chime";
 import type { ListActions, ListBehaviour, ListHost } from "./list-view";
 import {
   answered,
-  comesRound,
+  countOf,
+  countWords,
   judge,
   keyOf,
   loadRung,
@@ -145,7 +146,7 @@ export function reminderItems(
     label: "Reminders",
     none: "No reminders yet",
     marks: false,
-    counts: (task) => !comesRound(task.text),
+    tally: (tasks) => countWords(countOf(tasks)),
     cards,
     drawn: (shown) => {
       form.offer(shown);

@@ -54,6 +54,21 @@ export function comesRound(text: string): boolean {
   return reminder !== null && repeats(reminder.schedule);
 }
 
+/**
+ * How many reminders a list holds, and how many of them are ticked off. All of them are
+ * counted; what comes round by itself is never done, so one typed `[x]` (switched off) is not.
+ */
+export function countOf(tasks: Pick<Task, "text" | "done">[]): { done: number; of: number } {
+  const done = tasks.filter((task) => task.done && !comesRound(task.text)).length;
+  return { done, of: tasks.length };
+}
+
+/** "3 reminders", or "3 reminders, 1 done". */
+export function countWords({ done, of }: { done: number; of: number }): string {
+  const all = `${of} ${of === 1 ? "reminder" : "reminders"}`;
+  return done > 0 ? `${all}, ${done} done` : all;
+}
+
 /** What the chip of a reminder says. One that is ticked was not missed. */
 export function chipText({ schedule }: Reminder, now: number, done = false): string {
   const at = schedule.type === "date" && !done ? last(now, schedule) : null;

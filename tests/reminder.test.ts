@@ -3,6 +3,8 @@ import {
   answered,
   chipText,
   comesRound,
+  countOf,
+  countWords,
   isUnread,
   judge,
   keyOf,
@@ -50,6 +52,20 @@ describe("reminderOf", () => {
     expect(comesRound("[daily 9am] Pills")).toBe(true);
     expect(comesRound("[3pm] Call")).toBe(false);
     expect(comesRound("Call")).toBe(false);
+  });
+});
+
+describe("the count of a list", () => {
+  it("counts what comes round too, and never as done", () => {
+    const tasks = [open("[9:00] Pills"), open("[daily 11am] ABC"), open("Milk")];
+    expect(countOf(tasks)).toEqual({ done: 0, of: 3 });
+    expect(countOf([done("Milk"), done("[daily 11am] ABC")])).toEqual({ done: 1, of: 2 });
+  });
+
+  it("says how many there are, and how many are done when some are", () => {
+    expect(countWords({ done: 0, of: 1 })).toBe("1 reminder");
+    expect(countWords({ done: 0, of: 3 })).toBe("3 reminders");
+    expect(countWords({ done: 2, of: 3 })).toBe("3 reminders, 2 done");
   });
 });
 

@@ -106,7 +106,7 @@
       <p id="focus-message" class="message" role="status"></p>
       <h2 class="section">Reminders</h2>
       <div class="card">
-        <label class="switch-row">Come to the front when a reminder rings <input id="reminders-front" type="checkbox" role="switch" /></label>
+        <label class="switch-row">Come to front when it rings <input id="reminders-front" type="checkbox" role="switch" /></label>
       </div>
       <!-- Clipboard history: folded until opened, and absent on a system without it. -->
       <div id="clip-section" hidden>
@@ -119,18 +119,18 @@
               </svg>
             </button>
           </h2>
-          <span id="clip-state" role="status">Off</span>
+          <input id="clip-on" type="checkbox" role="switch" />
         </div>
+        <label id="clip-caption" class="hint" for="clip-on">Remember what I copy</label>
         <div id="clip-body" hidden>
           <div class="card">
-            <label class="switch-row">Remember what I copy <input id="clip-on" type="checkbox" role="switch" /></label>
             <div id="clip-more" hidden>
               <div class="switch-row">Hotkey <button id="clip-key" type="button" class="key-button">Ctrl+Cmd+V</button></div>
               <label class="switch-row">Paste when picked <input id="clip-paste" type="checkbox" role="switch" /></label>
             </div>
             <div class="switch-row">Favorites <button id="fav-clear" type="button" class="key-button" disabled>None saved</button></div>
           </div>
-          <p class="hint">Keeps the last 12 texts you copy, in memory only: never saved, logged or sent, and forgotten when you switch it off or quit. Copies marked secret are left out. The exception is a <strong>favorite</strong>, a text you star in the window: it is saved on this computer in plain text, so do not star a password.</p>
+          <p class="hint">Only favorites are saved on this computer, as plain text. Don't star a password.</p>
         </div>
       </div>
       <div class="heading-row">

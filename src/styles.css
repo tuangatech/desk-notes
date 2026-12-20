@@ -734,9 +734,24 @@ h2 {
   background: var(--field);
 }
 
-/* The rows under the switch of clipboard history, and the line that says what it does. */
-#clip-more {
-  border-top: 1px solid var(--paper);
+/* The switch of clipboard history stands on its heading line, with what it does under it. */
+#clip-heading {
+  align-items: center;
+}
+
+#clip-heading h2 {
+  margin: 0;
+}
+
+/* In line with the switches inside the cards. */
+#clip-on {
+  margin-right: 11px;
+}
+
+#clip-caption {
+  display: block;
+  width: fit-content;
+  margin: 1px 0 8px;
 }
 
 .hint {
@@ -766,7 +781,7 @@ h2 {
 }
 
 /* The Favorites row of the clipboard history section: set off from the rows above it. */
-.switch-row:has(#fav-clear) {
+#clip-more:not([hidden]) + .switch-row {
   border-top: 1px solid var(--paper);
 }
 
@@ -862,14 +877,12 @@ input[role="switch"]:focus-visible {
   rotate: 180deg;
 }
 
-#connection-state,
-#clip-state {
+#connection-state {
   font-size: 11px;
   color: var(--ink-soft);
 }
 
-#connection-state::before,
-#clip-state::before {
+#connection-state::before {
   content: "";
   display: inline-block;
   width: 7px;
@@ -879,8 +892,7 @@ input[role="switch"]:focus-visible {
   background: currentColor;
 }
 
-#connection-state[data-state="ok"],
-#clip-state[data-state="on"] {
+#connection-state[data-state="ok"] {
   color: var(--ok);
 }
 
@@ -1142,9 +1154,16 @@ textarea::placeholder {
   display: flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
   white-space: nowrap;
   font-size: 11px;
   font-variant-numeric: tabular-nums;
+}
+
+/* In the narrowest window the words are cut short; the buttons stay whole. */
+#tally {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 #segments {
@@ -1623,6 +1642,11 @@ textarea::placeholder {
 
 .row.home .meta {
   font-size: 12px;
+}
+
+/* An empty row has its marks beside its name. */
+.row.home .head .badge {
+  font-size: 11px;
 }
 
 .row.home .line {

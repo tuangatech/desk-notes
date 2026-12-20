@@ -2,7 +2,7 @@
 // (functional spec 13.3, 17.8). No DOM or Tauri imports.
 
 import { type Clock, matched } from "./clock";
-import { chipText, comesRound, reminderOf, type Rung, standings } from "./reminder";
+import { chipText, countOf, reminderOf, type Rung, standings } from "./reminder";
 import { next } from "./schedule";
 import { tasksOf } from "./tasks";
 
@@ -84,12 +84,9 @@ export function reminderCard(
     soonest?.task ??
     open.find((task) => !reminderOf(task.text)) ??
     open[0];
-  // What comes round by itself is never done, so it is not counted.
-  const ticked = tasks.filter((task) => !comesRound(task.text));
-  const done = ticked.filter((task) => task.done).length;
   return {
     ...NOTHING,
     ...(current ? named(current.text, now) : { title: "All done" }),
-    progress: ticked.length > 0 ? { done, of: ticked.length } : null,
+    progress: countOf(tasks),
   };
 }

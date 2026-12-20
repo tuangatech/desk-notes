@@ -104,6 +104,10 @@ describe("the card of a Reminder", () => {
     expect(card("[x] Milk")).toMatchObject({ title: "All done", progress: { done: 1, of: 1 } });
   });
 
+  it("counts one that repeats", () => {
+    expect(card("[daily 11am] Stretch").progress).toEqual({ done: 0, of: 1 });
+  });
+
   it("has only the first line without a copy, and nothing for an empty one", () => {
     expect(reminderCard("[15:00] Call Sam", null, "r-1", now, {})).toEqual({
       title: "Call Sam",

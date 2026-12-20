@@ -667,7 +667,7 @@ A window of its own, in front, sized to the picture (at most 80 % of the screen;
 
 ### 16.3 Settings
 
-**Settings** has a section **Clipboard history**, **folded** until its heading is clicked (like the Andy connection), with **On** or **Off** at the right of the heading, and absent on a system without it. Inside, a switch **Remember what I copy**, **off** at first, and a line saying what is kept and that it stays in memory. Switched on, two more rows show: **Hotkey**, a button that shows the keys; click it, press the new keys (Ctrl, Alt or Cmd with a letter, a digit or F1 to F12) and they are in use at once; Esc leaves it as it was; a combination another program already holds is refused with a message and the old one stays. And **Paste when picked**, on at first. A count other than 12 comes later.
+**Settings** has a section **Clipboard history**, absent on a system without it. Its heading has the **switch** at the right, **off** at first, with **Remember what I copy** under it. The heading folds and unfolds the rest (it is folded at first, like the Andy connection; the switch does not fold it): the **Favorites** row and a line saying that only favorites are saved on this computer. Switched on, the section opens and two more rows show: **Hotkey**, a button that shows the keys; click it, press the new keys (Ctrl, Alt or Cmd with a letter, a digit or F1 to F12) and they are in use at once; Esc leaves it as it was; a combination another program already holds is refused with a message and the old one stays. And **Paste when picked**, on at first. A count other than 12 comes later.
 
 ### 16.4 Privacy
 
@@ -701,7 +701,7 @@ A window of its own, in front, sized to the picture (at most 80 % of the screen;
 - **Pick.** As in 16.2 point 4. A picked favorite also moves to the top of History if the same text is there; it is not added if it is not.
 - **Clear** empties the **History** only, and is hidden on the Favorites tab. A favorite is removed by its gold star, or all of them by **Clear favorites** in Settings (asks first).
 - **Saved.** Favorites are written in plain text to `favorites.json` in the app's data folder (atomic, like `buffer.json`), because a favorite that is gone at quit is no use. They stay when the history is switched off or the app quits; they are never logged or sent anywhere. A secret copy (16.1) is never listed, so it cannot be starred; a password copied by hand can, and would be saved in plain text, which the Settings line says.
-- **Settings.** In the **Clipboard history** section, a line says favorites are saved on this computer, and a row **Favorites** shows their number with **Clear favorites**. It shows also while the history is off.
+- **Settings.** In the **Clipboard history** section, a line says only favorites are saved on this computer, in plain text, and a row **Favorites** shows their number with **Clear favorites**. It shows also while the history is off.
 - **The window.** It is as high as 8 rows, the title bar included, and not higher: with more texts the list scrolls under a **thin scroll bar**, the chosen row stays in view, and the height does not change between tabs (it follows the longer list, up to 8 rows).
 - **Checklist.** [ ] A star turns gold on a click and on Cmd+D / Ctrl+D, and a click on it does not paste. [ ] Favorites lists them in star order, also after copying one again. [ ] They are still there after quitting and starting the app, and after switching the history off and on. [ ] Clear does not remove them; **Clear favorites** does, after a question. [ ] A 13th star is refused. [ ] With more than 8 texts the list scrolls with a thin bar and the window height is the same on both tabs. [ ] Tab, Left and Right switch the tabs; Favorites starts on row 1. [ ] Windows: the same, with Ctrl+D.
 
@@ -758,7 +758,7 @@ The two views of a Focus (14.3), with no clock.
 
 - **Showing:** the items as rows, in the order of the text. A row has its circle, its words and, under them, a chip with a bell that says how the schedule was read: `15:00`, `Jan 15 15:00`, `every Tue, Thu 15:00`, `every weekday 15:00`, `every day 09:00`, `monthly on the 1st 09:00`, `yearly Jan 15 09:00`. A date of another year shows its year. There is no play button, no dial and nothing at the top.
 - **A repeating item** has a repeat sign in place of the circle: there is nothing to tick. `[x]` typed in front of it switches it off; it is then struck through, and its circle asks **Remind again?** to switch it on.
-- The header says **1 of 3 done**, counting the items that can be ticked, without the mark for each. With none, it says nothing.
+- The header says how many items there are, **3 reminders**, and how many are ticked when some are, **3 reminders, 1 done**, with no mark for each. A repeating item is counted, and never as done: it cannot be ticked, so a count of **done** out of all of them could not be finished (owner, 2026-12-20). With no item, it says nothing.
 - **Editing:** the lines as plain text, without the counts of a Focus. An empty one opens in the showing view.
 - **Paper:** the light shade of the note's colour that a Focus uses, with no pattern (the ruled lines it had at first were taken away on 2026-12-19). The header of its window starts with a bell (18.9), so the three kinds are told apart.
 
@@ -812,7 +812,7 @@ A Focus has timed tasks only. A time in brackets is part of the task's text: the
 
 ### 17.8 My desk
 
-The row of **Reminders** (18.2) names one item, with its chip's words: the first that has rung and is still open, else the one whose time comes next, else the first plain item not done, else **All done**. Under it, the count of 17.4. Without the whole text on this computer it names the first item. An empty one says **Nothing to remember yet**.
+The row of **Reminders** (18.2) names one item, with its chip's words: the first that has rung and is still open, else the one whose time comes next, else the first plain item not done, else **All done**. Under it, the count of 17.4. Without the whole text on this computer it names the first item. An empty one is the row's name alone.
 
 ### 17.9 Settings
 
@@ -820,7 +820,7 @@ In **Settings**, under **Reminders**, kept on each computer:
 
 | Setting | Choices | Default |
 |---|---|---|
-| Come to the front when a reminder rings | on, off | on |
+| Come to front when it rings | on, off | on |
 
 Off: it sounds and glows where it is, and a closed window opens behind the others. The sound follows the computer's volume, and a day with no time is 9:00, with no setting for either. The two settings of 14.5 are of a Focus only.
 
@@ -885,7 +885,7 @@ Not built: every other week, the first Monday of a month, "in 20 minutes", "tomo
 
 - The window that was **All notes**. Its header has **My desk**, capture, the gear and hide; **+ Note** (which makes a Note at once, with no menu) is at the bottom left (18.9).
 - At the top, two rows that are always there, also before anything is in them: **Focus** with a play sign, then **Reminders** with a bell. Each has its colour on a plain paper (18.9), and stays in place while the notes under it scroll.
-- Under each name, one line about it: for Focus the task it is at (13.3) and **1 of 7** (the marks as on a card: none above 8 tasks); for Reminders the item and time of 17.8 and its count. With nothing in them: **Nothing to do yet** and **Nothing to remember yet**.
+- Under each name, one line about it: for Focus the task it is at (13.3) and **1 of 7** (the marks as on a card: none above 8 tasks); for Reminders the item and time of 17.8 and its count (**3 reminders**). With nothing in one, its row is its name alone, so it is lower (owner, 2026-12-20); the dot and **Not saved** then stand beside the name.
 - A dot when the window is open on screen, and **Not saved** when it has unsent text, as on a card.
 - A click opens the window. There is no **Delete** on these two rows.
 - Under them, the notes, as in 13.3.
