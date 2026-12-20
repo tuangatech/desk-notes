@@ -1,5 +1,15 @@
 # TODO for the Windows Claude session
 
+## Result (Windows, 2026-12-19): favorites tried, PR https://github.com/tuangatech/desk-notes/pull/71
+
+`main` merged into the branch (only `CHANGELOG.md` conflicted). One fix on top: showing the window took the history lock and then the favorites lock while `clip_star` takes them the other way round, so the two could have deadlocked. `cargo fmt`, `clippy`, `cargo test` (176), `tsc` and `vitest` (441) pass.
+
+Tried on a debug test copy at 150 %, all passing: the star by click (does not paste) and by a real Ctrl+D (star and unstar); Favorites newest star first, unchanged after copying one again; Tab, Left, Right; kept after quit and start, and after history off and on; Clear empties the history only; the 13th star refused with the message; 8 rows with a thin bar, same height on both tabs; a picked favorite pasted into another program's window and moved to the top of History; Settings **Clear N saved** asks first; a damaged `favorites.json` is kept aside; no test text in the log.
+
+Not tried: 125 %, **Paste when picked** off.
+
+Seen, not from this branch: a pick made while typing in one of the app's own windows only puts the text on the clipboard, because `frontmost()` leaves out the app's own windows (design 18). The functional spec (16.2 point 4) says it is pasted where the focus was.
+
 ## Request (Mac, 2026-12-19): `feature/clipboard-favorites`, on top of `main` (after #68)
 
 Favorites in the clipboard window (spec 16.7, design 18.6): a star on each row (or Cmd+D, **Ctrl+D on Windows**), two tabs **History** and **Favorites** (Tab, Left, Right switch), up to 12 favorites in the order they were starred, **saved in plain text** in `favorites.json` in the app data folder (the first clipboard text on disk), the window shows 8 rows and scrolls with a thin bar, **Clear** forgets the history only, **Settings > Clipboard history > Favorites** has **Clear N saved** (asks first). New: `src-tauri/src/favorites.rs`; changed: `clip.rs`, `state.rs` (`favorites.json` in `FIXED`), `lib.rs`, `build.rs`, the two capability files, `src/clip.ts`, `clip-keys.ts`, `clip.css`, `clip.html`, `api.ts`, `notes.ts`, `notes.html`, `styles.css`, docs, changelog.
