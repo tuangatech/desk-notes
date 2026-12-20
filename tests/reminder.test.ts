@@ -5,6 +5,7 @@ import {
   chipText,
   comesRound,
   countWords,
+  finished,
   isUnread,
   judge,
   keyOf,
@@ -104,6 +105,19 @@ describe("what the app ticks by itself", () => {
     const alone = judge(repeating, "n1", at(17, 9, 0), {}).fresh;
     expect(alone).toHaveLength(1);
     expect(anyOnce(repeating, "n1", alone)).toBe(false);
+  });
+});
+
+describe("what Clear done takes from the Reminders", () => {
+  const list = [
+    { line: 0, text: "[9:00] Pills", done: true },
+    { line: 1, text: "[daily 9:00] Stretch", done: true },
+    { line: 2, text: "Milk", done: true },
+    { line: 3, text: "[10:00] Call", done: false },
+  ];
+
+  it("is every ticked line but a repeating one, which a tick only switches off", () => {
+    expect(finished(list).map((task) => task.line)).toEqual([0, 2]);
   });
 });
 

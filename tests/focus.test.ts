@@ -8,7 +8,7 @@ import listRules from "../public/sticky-list.js?raw";
 import settingsPage from "../notes.html?raw";
 import keptByRust from "../src-tauri/src/settings.rs?raw";
 import { limitTyping } from "../src/limits";
-import { appendEdit, lengthAt, tasksOf } from "../src/tasks";
+import { appendEdit, lengthAt, tasksOf, without } from "../src/tasks";
 
 const page = {} as Window;
 
@@ -178,5 +178,13 @@ describe("a line added at the end", () => {
     expect(added("Email")).toBe("Email\nStretch");
     expect(added("Email\n")).toBe("Email\nStretch");
     expect(added("[x] Email\n\n")).toBe("[x] Email\n\nStretch");
+  });
+});
+
+describe("the lines Clear done removes", () => {
+  it("takes whole lines and leaves the others as they were", () => {
+    expect(without("[x] a\nb\n\n[x] c\nd", [{ line: 0 }, { line: 3 }])).toBe("b\n\nd");
+    expect(without("a\n[x] b\n", [{ line: 1 }])).toBe("a\n");
+    expect(without("[x] a", [{ line: 0 }])).toBe("");
   });
 });

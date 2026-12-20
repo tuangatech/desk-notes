@@ -448,6 +448,50 @@ body #new-note:is(:hover, :focus-visible) {
   background: var(--paper-edge);
 }
 
+/* "Clear done" and its Undo, at the bottom right: quieter than the button that adds. */
+#clear-bar {
+  position: fixed;
+  right: 8px;
+  bottom: 5px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  height: 26px;
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--ink-soft);
+}
+
+#clear-bar button {
+  width: auto;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 13px;
+  font: inherit;
+  color: inherit;
+}
+
+#clear-bar button:is(:hover, :focus-visible) {
+  background: var(--paper-bar);
+  color: var(--ink);
+}
+
+#cleared {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+#clear-bar #undo-clear {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* The box of "+ Focus" has its own buttons there. */
+body:has(#task-form:not([hidden])) #clear-bar {
+  display: none;
+}
+
 /* The box of "+ Focus" takes a strip of its own under the list, which gets shorter. */
 #task-form {
   display: flex;
@@ -612,7 +656,7 @@ body #new-note:is(:hover, :focus-visible) {
 }
 
 /* A list being edited has no button to add, and no strip. */
-body:has(#new-note:not([hidden]), .add-item:not([hidden])) main {
+body:has(#new-note:not([hidden]), .add-item:not([hidden]), #clear-bar:not([hidden])) main {
   padding-bottom: 32px;
 }
 

@@ -3,6 +3,7 @@
 // What only one of them does is in focus.ts and reminder-view.ts.
 
 import { chime, readyChime } from "./chime";
+import { clearDone } from "./clear-done";
 import { element } from "./dom";
 import { isList, type Kind, type ListKind } from "./kind";
 import { doneEdit, reopenEdit, type Task, tasksOf } from "./tasks";
@@ -43,6 +44,8 @@ export type ListBehaviour = {
   marks: boolean;
   /** What the header says of them all; without it, how many are done. */
   tally?(tasks: Task[]): string;
+  /** The lines "Clear done" takes; without it, every ticked one. */
+  clearable?(tasks: Task[]): Task[];
   /** The showing view, for a list that is not empty. `asked` is the done one being asked about. */
   cards(tasks: Task[], asked: Task | null, actions: ListActions): Node[];
   /** Draws the counts of the editing view; without it there are none. */
@@ -107,6 +110,12 @@ export function listView(
       if (list) list.scrollTop = list.scrollHeight;
     },
   };
+
+  const clearing = clearDone(
+    editor,
+    (edit) => host.write(edit),
+    () => draw(),
+  );
 
   function ask(task: Task | null): void {
     asking = task;
@@ -194,6 +203,8 @@ export function listView(
     newButton.hidden = isList(kind);
     pinButton.hidden = writing;
     drawProgress();
+    const tasks = showing ? tasksOf(editor.value) : [];
+    clearing.offer(showing, behaviour?.clearable?.(tasks) ?? tasks.filter((task) => task.done));
     if (showing) drawCards(behaviour);
     if (writing) behaviour.counter?.();
     for (const one of Object.values(behaviours)) {

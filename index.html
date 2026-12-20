@@ -179,6 +179,14 @@
         <button id="reminder-add" type="submit">Add</button>
       </div>
     </form>
+    <!-- A Focus and a Reminders: the ticked lines go, with a moment to take them back. -->
+    <div id="clear-bar" hidden>
+      <button id="clear-done" type="button" hidden>Clear done</button>
+      <span id="cleared" role="status" hidden>
+        <span id="cleared-count"></span>
+        <button id="undo-clear" type="button">Undo</button>
+      </span>
+    </div>
     <!-- Floats at the bottom left, in a strip of its own under the text; last in the page, so that
          Tab from the note comes to it. -->
     <button id="new-note" type="button" title="New note (Ctrl+N)" aria-label="New note">

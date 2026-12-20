@@ -935,6 +935,7 @@ Each of the two windows has one button that adds, at the bottom left. The pencil
 - [ ] A computer with an older Focus shows it in the **Focus** row; a second one stays a card and can be deleted.
 - [ ] Neither row offers Delete, nor does the window of what stands in it, the fixed two or an older one; a Focus window and a Reminder window have one add button each.
 - [ ] **+ Focus**: type, Enter, the task is there and reaches the other computer; Escape drops it; closing the window with words in the box keeps them.
+- [ ] **Clear done** removes the ticked lines of a Focus or of the Reminders, a ticked repeating reminder excepted; **Undo** puts them back within 8 seconds, on every computer.
 - [ ] A Focus of 12 tasks scrolls, ticks and runs a clock on any of them, and shows its count with no marks, in the window and in **My desk**.
 - [ ] The twelfth copied text is in the list, the thirteenth pushes out the oldest; the window fits the screen.
 - [ ] The update to **Desktop Toolkit** keeps the connection, the notes and the settings, and leaves one app installed.
@@ -948,7 +949,7 @@ Each of the two windows has one button that adds, at the bottom left. The pencil
 - Words left in the **+ Focus** box are saved when the window is closed.
 - The number keys stop at 9.
 
-Not asked for and not in: a **Clear done** button, which would help now that a Focus only grows; reminders sorted by time.
+Not asked for and not in: reminders sorted by time. A **Clear done** button came later (18.10).
 
 ### 18.9 The footer, plain rows and signs in the windows
 
@@ -959,3 +960,14 @@ Not asked for and not in: a **Clear done** button, which would help now that a F
 - **A divider between items.** In the editing view of a Reminders a thin line (the text's colour at a low strength, a little in from each side) is drawn under each item, that is, under each line of the text that is not blank, except the last. It is at the item's end, not at each wrapped row, and it scrolls with the text. It is not a pattern of the paper: it follows the text. Nothing is drawn in the showing view, which has its own rows.
 - **Signs in the windows.** The header of a Focus window and of a Reminder window starts, at the left, with the same small sign as its row (a purple play, an orange bell), before the progress bar of a Focus (**1 of 3**) or the "Editing" title. It is not a button and does not take the mouse, so the header still drags the window.
 - The drawing in 18.2 (`design/mockups/my-desk.png`) still shows the old header and the dotted rows (and the Focus and Reminders windows with their patterns), and is not redrawn.
+
+### 18.10 Clear done
+
+Asked for by the owner on 2026-12-20, now that rung reminders tick themselves and a Focus has no limit.
+
+- A Focus and a Reminders window have **Clear done** at the **bottom right**, across from the button that adds. It is there while the list is shown, can be changed, and has a ticked line to remove.
+- It removes those lines from the text, on every computer. It asks nothing first. In its place **2 cleared** and **Undo** stay for 8 seconds.
+- **Undo** puts the text back as it was. It goes earlier if the text changes in any other way (a task added, a change from another device), so that it cannot take that change away.
+- In the Reminders, a ticked **repeating** item stays: its tick means switched off, not finished.
+- Nothing is cleared by itself.
+- After **Undo** is gone, the lines are only in Andy's backups, and a small change may have none (7).

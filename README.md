@@ -25,7 +25,7 @@ Plain-text notes that stay on top of your windows and stay the same on your Wind
 ## How to use
 
 - **New note:** **+** at the bottom left of a note, or Ctrl+N (Cmd+N on Mac), or **New note** in the tray (menu bar) menu.
-- **Focus:** click **Focus** at the top of **My desk**, or **Focus** in the tray menu. **+ Focus** at the bottom left opens a box for one task: type it and press **Save** or Enter. The **pencil** in the header shows all the lines, to change or remove them, where `[x]` marks a task done. Press **play** on a task to start its clock and click the dial to pause it. Click a task's circle to mark it done (a short chime sounds), and a done task's checkmark to run it again.
+- **Focus:** click **Focus** at the top of **My desk**, or **Focus** in the tray menu. **+ Focus** at the bottom left opens a box for one task: type it and press **Save** or Enter. The **pencil** in the header shows all the lines, to change or remove them, where `[x]` marks a task done. Press **play** on a task to start its clock and click the dial to pause it. Click a task's circle to mark it done (a short chime sounds), and a done task's checkmark to run it again. **Clear done** at the bottom right removes the ticked lines, here and in Reminders, with **Undo** for a few seconds (a ticked repeating reminder stays: it is only switched off).
 - **Reminders:** click **Reminders** in **My desk**, or **Reminders** in the tray menu. Press **+ Reminder** at the bottom left and fill in the form, or press the **pencil** and write one item on each line. A line that starts with a time in brackets rings:
 
   | You type | It rings |

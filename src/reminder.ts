@@ -65,6 +65,14 @@ export function countWords(open: number): string {
 }
 
 /**
+ * The lines "Clear done" takes from the Reminders: the ticked ones, but not one that repeats,
+ * where a tick says it is switched off and not that it is finished with.
+ */
+export function finished(tasks: Task[]): Task[] {
+  return tasks.filter((task) => task.done && !comesRound(task.text));
+}
+
+/**
  * The open one-time reminders that have rung here. The app ticks them: the tick says it has
  * rung, not that anything was done.
  */

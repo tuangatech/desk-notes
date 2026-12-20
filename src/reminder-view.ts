@@ -8,6 +8,7 @@ import {
   answered,
   anyOnce,
   countWords,
+  finished,
   type Judgement,
   judge,
   keyOf,
@@ -185,6 +186,7 @@ export function reminderItems(
     none: "No reminders yet",
     marks: false,
     tally: (tasks) => countWords(openCount(tasks)),
+    clearable: finished,
     cards,
     drawn: (shown) => {
       form.offer(shown);

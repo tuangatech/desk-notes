@@ -1063,3 +1063,12 @@ Spec 18.9. All in `notes.html`, `index.html`, `src/notes.ts` and `src/styles.css
 - **No patterns:** the `::before` rules of the rows and of the windows (`:root[data-kind=…] body::before`, the Reminders textarea's lines), the `--dots` colours and `public/focus-dots.svg` are gone. The `--paper` colours stay.
 - **Dividers (Reminders, editing view):** `src/item-lines.ts` lays the text out in a hidden copy (one block for each line, the textarea's own width, font and padding), reads where each non-blank line ends and sets the textarea's `background` to one 1 px gradient for each of those, `local` so that they scroll with the text. It looks again after typing and `follow`/`textSet` of the Reminders behaviour, when the textarea changes size (`ResizeObserver`), and when the text size changes (`--note-size`). Nothing is drawn for a Focus or a Note.
 - **Signs:** `index.html` has the two `.chip` signs (the ones of the rows, `chip focus`, `chip reminder`) at the start of the header, with the class `kind-sign`; CSS shows the one that fits `:root[data-kind]` and nothing for a Note. `pointer-events: none`, so the header's drag region still works.
+
+### 20.8 Clear done
+
+Spec 18.10. No Rust.
+
+- `src/clear-done.ts` owns `#clear-bar` in `index.html`; `list-view.ts` calls its `offer(shown, lines)` at each drawing. The lines are the ticked ones, or what the kind's `clearable` says (`finished` in `reminder.ts`: not a repeating reminder).
+- Clearing is one edit, written as typing is (`without` in `tasks.ts`), so it is saved and synced like any other. No new request and no `latest()` first: it is the person's own click, on the list they see.
+- **Undo** keeps the text before and after in memory and is dropped once the editor holds anything but the text after. It puts the old text back with an `input` event of type `historyUndo`, so that the Focus limit does not cut a long line that came from another computer.
+- CSS hides the bar while the **+ Focus** box is open; the reminder form lies over it.
