@@ -19,7 +19,7 @@ const PAPERS: [(&str, u32); 7] = [
     ("charcoal", 0x4a4a4a),
 ];
 
-/// The same colors as the paper of a Focus, which is lighter and has dots.
+/// The same colors as the paper of a Focus, which is lighter.
 const FOCUS_PAPERS: [(&str, u32); 7] = [
     ("yellow", 0xfffbe0),
     ("green", 0xeefaea),
@@ -39,7 +39,7 @@ pub fn is_known(name: &str) -> bool {
 pub fn paper(name: &str, kind: Kind) -> Color {
     let papers = match kind {
         Kind::Note => &PAPERS,
-        // A Reminder has the Focus papers, with lines in place of the dots.
+        // A Reminder has the Focus papers.
         Kind::Focus | Kind::Reminder => &FOCUS_PAPERS,
     };
     let of = |wanted: &str| papers.iter().find(|(known, _)| *known == wanted);

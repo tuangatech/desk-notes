@@ -18,12 +18,6 @@
       </button>
       <span id="title" class="title">My desk</span>
       <div class="buttons">
-        <button id="add" type="button" title="New note" aria-label="New note">
-          <svg viewBox="0 0 16 16" aria-hidden="true">
-            <path d="M8 3.5v9M3.5 8h9" />
-          </svg>
-          New
-        </button>
         <button id="capture" type="button" title="Capture the screen" aria-label="Capture the screen">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M3.5 8.5h3.7L8.7 6h6.6l1.5 2.5h3.7V19h-17z" />
@@ -55,6 +49,15 @@
       <!-- Shown with the permission message of the capture (a Mac). -->
       <button id="capture-settings" type="button" class="status-action" hidden>Open System Settings</button>
     </main>
+    <!-- Under the list, at the left: the one thing that is made here (a header is for tools). -->
+    <footer id="desk-bar">
+      <button id="add" type="button" title="New note" aria-label="New note">
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M8 3.5v9M3.5 8h9" />
+        </svg>
+        Note
+      </button>
+    </footer>
     <!-- The signs of the two rows. -->
     <template id="focus-sign">
       <span class="chip focus">
