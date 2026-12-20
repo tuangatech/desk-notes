@@ -313,7 +313,7 @@ The header has **palette**, **pin** and **−** on the right. It has no title an
 | Control | Does |
 |---|---|
 | **+** | Opens a new note beside this one, blue and pinned |
-| **Palette** | A small menu: the seven colours, then **My desk** and **Delete…** (not on the main note, the Focus or the Reminders), each with an icon. **Delete…** asks in its own row, with **Delete** and **Keep**; an empty note is deleted without asking |
+| **Palette** | A small menu: the seven colours, then **My desk** and **Delete…** (not on the main note, nor on what stands in the Focus or Reminders row, 18.3), each with an icon. **Delete…** asks in its own row, with **Delete** and **Keep**; an empty note is deleted without asking |
 | **Pin** | Keeps this note on top |
 | **−** | Closes this note |
 
@@ -483,7 +483,7 @@ A third kind, **Reminder**, is apart ([section 17](#17-reminder)). A Focus has n
 - It counts down from the task time (14.5).
 - **One clock at a time.** Starting another task stops the running one, which keeps the time it has left.
 - In the last tenth of the time the clock turns red. At zero the task is marked done.
-- **Chime:** a short, wooden-sounding chime of two rising notes (about a second) sounds when a task is marked done here, by the clock reaching zero or by a click on its circle. A tick typed in editing, or one that arrives from another device, is silent. There is no setting for it: the computer's volume, or its mute for the app, is what quiets it.
+- **Chime:** a short, wooden-sounding chime of two rising notes (about a second) sounds when a task is marked done here, by the clock reaching zero or by a click on its circle. A one-time reminder has it after its ring (17.6). A tick typed in editing, or one that arrives from another device, is silent. There is no setting for it: the computer's volume, or its mute for the app, is what quiets it.
 - While a clock is running its window is always on top. When it is paused, done or stopped, the pin setting applies again. The pin setting itself is not changed.
 - Closing the window or quitting pauses the clock. While the computer sleeps the time keeps running.
 
@@ -530,7 +530,7 @@ In **Settings**, under **Focus**. Kept on each computer and taken by open window
 - [ ] The forms people type work too: `[ 21:25] Sleep`, `[21:25 ] Sleep`, `[21:25]Sleep` and `[21.25] Sleep` are all a reminder at 21:25.
 - [ ] 12-hour times work: `[9:30pm]` and `[9:30 PM]` ring at 21:30 and the chip says 21:30; `[9:30am]` at 09:30; `[12:00am]` at 00:00; `[12:00pm]` at 12:00.
 - [ ] A reminder has a bell and its time, and no play button, no clock and no place at the top; a clock that was running on a task made into a reminder stops.
-- [ ] At its time, an open reminder rings (a music-box "ding, dong, ding", twice) and its window comes in front of the others, on each computer where that Focus is open. Its row glows for 10 seconds; a one-time reminder is then ticked by the app, a repeating one keeps its chip filled until its sign is clicked.
+- [ ] At its time, an open reminder rings (a music-box "ding, dong, ding", twice) and its window comes in front of the others, on each computer where that Focus is open. Its row glows for 10 seconds; a one-time reminder has the done chime after the ring and is then ticked by the app, a repeating one keeps its chip filled until its sign is clicked.
 - [ ] Ticking the reminder, on either computer, ends the filled chip; it does not ring again that day.
 - [ ] A one-time reminder that rang is ticked, without a line through it, on every computer; it does not ring again the next day. With no network it is ticked once the network is back. On a ticked one the checkmark asks **Remind again?**; yes takes the tick off and starts no clock, and it rings at its next time, not at once.
 - [ ] A reminder whose time passed 10 minutes ago or less rings when the computer wakes, or when the app starts; an older one does not.
@@ -788,7 +788,7 @@ Writes: [Tue Thu 3pm] Standup
 
 The sound, the window coming in front and the glow of the row are those of 14.9.
 
-- **A one-time reminder** that rang is **ticked by the app**: the tick says it has rung, not that anything was done. There is no line through it and no chime of a finished task. The tick is in the text, so it reaches every computer, and one that was asleep does not ring it. Before writing it the app asks Andy for the latest text, so that it does not write over a change from another device; with no network it waits, the chip filled, and tries again each minute.
+- **A one-time reminder** that rang is **ticked by the app**: the tick says it has rung, not that anything was done. There is no line through it. The app is the reminder, so ringing is its job done: the chime of 14.4 follows the ring, 3 seconds in, after its last "ding" (owner, 2026-12-20). A repeating one has the ring only. The tick is in the text, so it reaches every computer, and one that was asleep does not ring it. Before writing it the app asks Andy for the latest text, so that it does not write over a change from another device; with no network it waits, the chip filled, and tries again each minute.
 - **Ticking by hand.** The circle ticks an item before it rings, with the chime of 14.4. On a ticked item with a schedule it asks **Remind again?**; one without is unticked at once. Taking the tick off a date that has passed does not ring it: change its time with a click on its chip, which takes the tick off too.
 - **A repeating item** that rang keeps its chip filled until its repeat sign is clicked, on that computer only, or until it rings again.
 - **Missed** (the computer slept, or the app was not running):
@@ -895,7 +895,7 @@ Not built: every other week, the first Monday of a month, "in 20 minutes", "tomo
 
 - There is one of each, the same on every computer. It is made the first time it is opened. It counts towards the limit of 20; with 20 notes and none of it yet, opening says so.
 - It cannot be deleted from the app: empty it with the pencil. Its window's menu has no **Delete…**. If it is deleted on the web page, its window stays, empty, its row says there is nothing, and the next task typed brings it back. The window then says that another device changed it, and the notice opens the backup with the old list.
-- **Focus and Reminder notes made before this.** While there is no Focus of the fixed id (technical design 20.1), the row takes the one changed last, as Andy's page does, so that the phone and the computers open the same one. The same for Reminders. One that fills a row is still an ordinary note: the row offers no **Delete**, its window does, and deleting it hands the row to the next. The others stay as ordinary cards, with **Delete**, until the owner deletes them. Nothing is merged or deleted by the app.
+- **Focus and Reminder notes made before this.** While there is no Focus of the fixed id (technical design 20.1), the row takes the one changed last, as Andy's page does, so that the phone and the computers open the same one. The same for Reminders. One that fills a row is not deleted from the app either: neither its row nor its window offers **Delete** (owner, 2026-12-20). The others stay as ordinary cards, with **Delete**, until the owner deletes them. Nothing is merged or deleted by the app.
 - **New note** is the only thing that can be made any number of times. **+** in a Note window makes a Note, as now.
 - The tray menu is **Show all, New note, Focus, Reminders, My desk, Quit**.
 
@@ -933,7 +933,7 @@ Each of the two windows has one button that adds, at the bottom left. The pencil
 - [ ] **My desk** has **Focus** and **Reminders** at the top, also on a new account, and **+ Note** at the bottom left makes a Note in one click.
 - [ ] Opening each the first time makes it; the other computer opens the same one, also when both made it while offline.
 - [ ] A computer with an older Focus shows it in the **Focus** row; a second one stays a card and can be deleted.
-- [ ] Neither row offers Delete, nor does the window of the fixed two; a Focus window and a Reminder window have one add button each.
+- [ ] Neither row offers Delete, nor does the window of what stands in it, the fixed two or an older one; a Focus window and a Reminder window have one add button each.
 - [ ] **+ Focus**: type, Enter, the task is there and reaches the other computer; Escape drops it; closing the window with words in the box keeps them.
 - [ ] A Focus of 12 tasks scrolls, ticks and runs a clock on any of them, and shows its count with no marks, in the window and in **My desk**.
 - [ ] The twelfth copied text is in the list, the thirteenth pushes out the oldest; the window fits the screen.

@@ -184,6 +184,16 @@ pub fn note_state(window: WebviewWindow) -> Result<View, String> {
     Ok(view)
 }
 
+/// Whether this window's menu has Delete. Asked each time the menu opens, as the row of the
+/// Focus or of the Reminders can pass to another note.
+#[tauri::command]
+pub fn delete_offered(window: WebviewWindow) -> Result<bool, String> {
+    let app = window.app_handle();
+    let uid = notes::uid_of(window.label()).ok_or("this window has no note")?;
+    let row = notes_list::home(app, notes_list::kind_of(app, uid));
+    Ok(!notes::is_kept(uid, row.as_deref()))
+}
+
 fn builder<'a>(
     app: &'a AppHandle,
     label: &str,

@@ -73,6 +73,18 @@ export function rungOnce(tasks: Task[], uid: string, rung: Rung): Task[] {
   return tasks.filter((task, at) => standing[at] === "rang" && !comesRound(task.text));
 }
 
+/** Whether one of the reminders that just rang, by key, rings only once. */
+export function anyOnce(
+  tasks: Pick<Task, "text" | "done">[],
+  uid: string,
+  keys: string[],
+): boolean {
+  return tasks.some((task) => {
+    const reminder = task.done ? null : reminderOf(task.text);
+    return reminder !== null && !repeats(reminder.schedule) && keys.includes(keyOf(uid, reminder));
+  });
+}
+
 /** What the chip of a reminder says. One that is ticked was not missed. */
 export function chipText({ schedule }: Reminder, now: number, done = false): string {
   const at = schedule.type === "date" && !done ? last(now, schedule) : null;

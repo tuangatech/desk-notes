@@ -6,6 +6,7 @@ import { ring } from "./chime";
 import type { ListActions, ListBehaviour, ListHost } from "./list-view";
 import {
   answered,
+  anyOnce,
   countWords,
   type Judgement,
   judge,
@@ -131,7 +132,7 @@ export function reminderItems(
   }
 
   function announce(fresh: string[]): void {
-    ring();
+    ring(anyOnce(tasksOf(editor.value), uid, fresh));
     bringForward();
     // The row glows for a few seconds, then rests as a reminder that has rung.
     for (const key of fresh) {

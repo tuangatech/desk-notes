@@ -10,6 +10,7 @@ import {
   noteDeleted,
   noteState,
   noteUid,
+  deleteOffered,
   onClocks,
   onClosing,
   onConnectionChanged,
@@ -38,7 +39,7 @@ import { colorPicker } from "./color";
 import { element } from "./dom";
 import { listKeys, type TextBox } from "./editor";
 import { focusTasks } from "./focus";
-import { isFixed, isList, type Kind, NEW_NAMES } from "./kind";
+import { isList, type Kind, NEW_NAMES } from "./kind";
 import { listView } from "./list-view";
 import { noteEditor } from "./note-editor";
 import { options } from "./options";
@@ -151,9 +152,21 @@ list.use({
 });
 const deleteRow = element("#delete-row");
 const confirmRow = element("#confirm-row");
-/** The main note, the Focus and the Reminders are not deleted. */
-const undeletable = uid === "main" || isFixed(uid);
-deleteRow.hidden = undeletable;
+/** The main note, and what stands in the Focus or Reminders row of My desk, are not deleted. */
+let deletable = false;
+
+function drawDelete(): void {
+  if (!deletable) confirmRow.hidden = true;
+  deleteRow.hidden = !deletable || !confirmRow.hidden;
+}
+
+async function offerDelete(): Promise<void> {
+  deletable = await deleteOffered();
+  drawDelete();
+}
+
+drawDelete();
+element("#colors").addEventListener("click", () => void offerDelete().catch(say));
 
 /** Deletes this note: the unsent text goes first, and nothing is deleted if that fails. */
 async function deleteThisNote(): Promise<void> {
@@ -202,11 +215,11 @@ deleteRow.addEventListener("click", () => {
 });
 element("#keep").addEventListener("click", () => {
   confirmRow.hidden = true;
-  deleteRow.hidden = undeletable;
+  drawDelete();
 });
 element("#delete-yes").addEventListener("click", () => {
   confirmRow.hidden = true;
-  deleteRow.hidden = undeletable;
+  drawDelete();
   colors.close();
   void deleteThisNote().catch(say);
 });
@@ -289,6 +302,7 @@ async function start(): Promise<void> {
   });
   // Before the note is shown, so that its size does not jump.
   await noteState().then(show, say);
+  await offerDelete().catch(say);
   await focusSettings().then(focus.settings, say);
   await readClocks().then(focus.clocks, say);
   await session.start();

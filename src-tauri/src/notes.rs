@@ -16,6 +16,12 @@ pub fn is_fixed(uid: &str) -> bool {
     uid == FOCUS || uid == REMINDERS
 }
 
+/// True when the app does not offer to delete a note: the main one, the two it always has,
+/// and `row`, the one that stands in the row of its kind (functional spec 18.3).
+pub fn is_kept(uid: &str, row: Option<&str>) -> bool {
+    uid == MAIN || is_fixed(uid) || row == Some(uid)
+}
+
 /// The note a row at the top of My desk stands for, chosen as Andy's page chooses it (spec
 /// 18.3): the one of the fixed id, else the one of that kind changed last, else the fixed id,
 /// which is not made yet. `notes` are those Andy lists, newest change first, then those with
@@ -199,6 +205,19 @@ mod tests {
         for name in [None, Some("Focus"), Some("list"), Some("")] {
             assert_eq!(Kind::named(name), Kind::Note, "{name:?}");
         }
+    }
+
+    #[test]
+    fn what_stands_in_a_row_is_not_deleted() {
+        assert!(is_kept(MAIN, None));
+        assert!(is_kept(FOCUS, Some(FOCUS)));
+        // The fixed one, also before the list has it and another still has the row.
+        assert!(is_kept(REMINDERS, Some("older")));
+        // An older one that fills the row, and one that does not.
+        assert!(is_kept("older", Some("older")));
+        assert!(!is_kept("another", Some("older")));
+        // A Note has no row.
+        assert!(!is_kept("note", None));
     }
 
     #[test]

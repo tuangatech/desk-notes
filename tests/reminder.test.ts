@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   answered,
+  anyOnce,
   chipText,
   comesRound,
   countWords,
@@ -93,6 +94,16 @@ describe("what the app ticks by itself", () => {
     const again = judge(tasks, "n1", at(17, 9, 1), rung);
     expect(again.ring).toBe(false);
     expect(rungOnce(tasks, "n1", again.rung)).toEqual([]);
+  });
+
+  it("has the done chime after a ring only when one that rang rings once", () => {
+    const tasks = list("[9:00] Pills", "[daily 9:00] Stretch", "[10:00] Call");
+    const { fresh } = judge(tasks, "n1", at(17, 9, 0), {});
+    expect(anyOnce(tasks, "n1", fresh)).toBe(true);
+    const repeating = list("[daily 9:00] Stretch", "[10:00] Call");
+    const alone = judge(repeating, "n1", at(17, 9, 0), {}).fresh;
+    expect(alone).toHaveLength(1);
+    expect(anyOnce(repeating, "n1", alone)).toBe(false);
   });
 });
 

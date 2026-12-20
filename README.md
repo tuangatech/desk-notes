@@ -38,14 +38,14 @@ Plain-text notes that stay on top of your windows and stay the same on your Wind
   | `[1st 9am] Pay rent` | every month on the 1st |
   | `[yearly 1/15] Mum's birthday` | every year, at 9:00 |
 
-  The chip under an item says how it was read, and **not read** means it will not ring; click a chip to change it. A one-time reminder is ticked for you once it has rung; a repeating one stays marked until you click its repeat sign. It rings with its window closed (the window opens and comes to the front, unless switched off in Settings), but not when Desktop Toolkit is quit, and never on the iPhone. Every computer rings by its own clock. Write it at least 5 minutes ahead if you use more than one computer, because the others check for changes only every 5 minutes while no device is in use.
+  The chip under an item says how it was read, and **not read** means it will not ring; click a chip to change it. A one-time reminder is ticked for you once it has rung, and a short chime follows its ring; a repeating one stays marked until you click its repeat sign. It rings with its window closed (the window opens and comes to the front, unless switched off in Settings), but not when Desktop Toolkit is quit, and never on the iPhone. Every computer rings by its own clock. Write it at least 5 minutes ahead if you use more than one computer, because the others check for changes only every 5 minutes while no device is in use.
 - **Colour:** the **palette** button in a note's header, then pick one. Every computer shows it.
 - **Checkbox:** type `[ ]` and a space at the start of a line (or after `-` or `1.`). Click the box, or press Ctrl+Enter (Cmd+Enter on Mac), to tick or untick it. Enter starts the next one; Enter on an empty one ends the list.
 - **Lists:** Tab and Shift+Tab indent and outdent a list line.
 - **Show all:** right-click the tray (menu bar) icon → **Show all** brings every note to the front. A left click does the same, or hides them all if they are all showing and pinned.
 - **Pin:** the pin button turns staying on top on or off for one note.
 - **Close:** **−** puts a note away without deleting it. Open it again from **My desk**, which opens with the app; hide it with its **−** and bring it back from the tray.
-- **Delete:** the **palette** button → **Delete…** in the note, or point at its card in **My desk** and click the bin. A note with no text is deleted at once; any other asks first. The first note, labelled **Main**, cannot be deleted, and neither can Focus and Reminders. To restore a deleted note, use **Show deleted** on the web page.
+- **Delete:** the **palette** button → **Delete…** in the note, or point at its card in **My desk** and click the bin. A note with no text is deleted at once; any other asks first. The first note, labelled **Main**, cannot be deleted, and neither can what is in the Focus and Reminders rows. To restore a deleted note, use **Show deleted** on the web page.
 - **Normal size:** double-click the header of a note (not a button) to give back its normal size when the system has made it fill the screen. On a Mac a drag to the top edge does that, and a note has no title bar to undo it.
 
 ## Capture the screen

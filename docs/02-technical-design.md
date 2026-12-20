@@ -511,6 +511,7 @@ One writer for each file.
 | `new_note()`, `open_note(uid)` | Creates or focuses a window; `new_note` makes a Note |
 | `open_list(kind)` | The Focus or the Reminders, from **My desk** and the tray (20.1) |
 | `delete_note(uid?)` | A note window deletes its own; only `notes` may name one |
+| `delete_offered()` | Whether this window's menu has **Delete…**: not for `main`, the two fixed ids, or the note in the row of its kind (20.1). Asked each time the menu opens |
 | `set_pinned`, `set_color`, `set_font_size` | Rust writes `settings.json` and tells the windows. `set_color` also sends the colour (15.5) |
 | `open_web(backup_id?)` | `/sticky`, or one backup |
 | `quit_ready()` | Replaces `quit_app` |
@@ -518,7 +519,7 @@ One writer for each file.
 - A uid is `[a-z0-9-]{1,36}`, **lowercase only**: Windows and macOS do not tell `Main` from `main` in file names, and Andy answers `422` to anything else. A new note gets a lowercase hyphenated UUID (36 characters). The uid is checked before it is used in a file name or an address.
 - `connect` tests `GET /api/sticky/notes` and saves only on a `200` whose body has a `notes` array, so an Andy without section 13 is refused. The reply is an object, `{"notes": [...]}`, so `ApiResult` can keep reading objects only.
 - The list's `ETag` is an opaque hex string, not a version number. `api.rs` takes `if_none_match: Option<u64>` and keeps no response header but `Retry-After`: the list call has to read the `ETag` header, keep it as a string and send it back as it came.
-- Two capability files: `note.json` for `main` and `note-*` (its own note's files, `note_state`, `set_*`, `sticky_*`, `connection`, `new_note_command`, `open_all_notes`, `open_web`, `release_note`, `note_deleted`, `flushed`), and `all-notes.json` for `notes` (`list_notes`, `refresh_list`, `would_set_aside`, `open_note_command`, `open_list_command`, `new_note_command`, `delete_note`, `connect`, `connection`, `open_releases`, the autostart calls and the version). A note window cannot connect, list or delete other notes, and All notes cannot read or save a note's text.
+- Two capability files: `note.json` for `main` and `note-*` (its own note's files, `note_state`, `delete_offered`, `set_*`, `sticky_*`, `connection`, `new_note_command`, `open_all_notes`, `open_web`, `release_note`, `note_deleted`, `flushed`), and `all-notes.json` for `notes` (`list_notes`, `refresh_list`, `would_set_aside`, `open_note_command`, `open_list_command`, `new_note_command`, `delete_note`, `connect`, `connection`, `open_releases`, the autostart calls and the version). A note window cannot connect, list or delete other notes, and All notes cannot read or save a note's text.
 
 Replies for several notes that differ from the one-note table in section 6 ([Andy spec 13.3](03-andy-spec.md#133-api)):
 
@@ -951,6 +952,7 @@ Andy takes `reminder` as a third `kind`, with every rule of 16.1. No database ch
 - `limits.ts` applies to a Focus only. `public/sticky-focus.js` still says which lines are items, and is not changed.
 - `focus-card.ts` gets the card of a Reminder (functional spec 17.8).
 - The count of a Reminder, in its header (`tally` in `list-view.ts`) and on its row, is `openCount` and `countWords` in `reminder.ts`: the items not ticked; nothing for none.
+- **The done chime after a ring.** When one that rang rings only once (`anyOnce`), `ring()` also plays the chime of a done task, 3 s after the ring starts (`DONE_AFTER`), so that the two are not heard over each other. It does not wait for the tick, which may have to wait for the network.
 - **The app ticks a one-time reminder that has rung** (`rungOnce`, and `tickRung` in `reminder-view.ts`, after each `judge`). It writes by itself, so it first calls `Session.latest()` (`Sync.latest`): a check with Andy that must succeed, unless there is unsent text. When it fails, the look of the next minute tries again. It waits while the form or the editing view is open, then judges once more, so that the ticked line is known and **Remind again?** is not ticked straight back. Two computers that tick at once save the same text, which Andy takes without a new version.
 - The paper is CSS on `data-kind="reminder"`: the Focus's paper colour, with no lines (20.7).
 
@@ -1010,6 +1012,7 @@ vitest: reading every form of 17.3 and writing it back; `last` and `next` over m
   - One made here is read all the same, at the start and once it is listed: another computer may have made it. Text typed before that is sent and replaces the other, which Andy keeps as a backup.
   - `410`, or `404 no such note`, with nothing unsent does not close the window: the copy is set aside, the note is emptied (version 0, `created_here`), and the first text typed brings it back.
 - `keep_reminders` makes no hidden window for a Reminder with no text here that is not on the list.
+- **Delete.** A note window asks `delete_offered` when it starts and each time its menu opens (`notes::is_kept`): no for `main`, for the two fixed ids, and for an older Focus or Reminders that stands in its row now.
 - The kind of a note cannot change, so a note that Andy already holds under `focus` or `reminders` with another kind is opened as what it is. Nothing makes one today.
 
 ### 20.2 Adding a task
