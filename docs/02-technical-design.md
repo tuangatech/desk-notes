@@ -1005,6 +1005,7 @@ vitest: reading every form of 17.3 and writing it back; `last` and `next` over m
 - `settings.json`: `focus.tasks` is no longer read or written; an old value is ignored.
 - `limits.ts` passes `{ tasks: Infinity, chars }` to `sticky-focus.js`, which is still copied unchanged. When Andy removes its own task limit, copy the file again.
 - The count under the editing view shows the line's length only.
+- The progress marks need no change: `list-view.ts` (`MOST_SEGMENTS`) and `notes.ts` (`MOST_MARKS`) already draw none above 8 tasks.
 
 ### 20.4 Clipboard history
 

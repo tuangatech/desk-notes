@@ -357,7 +357,7 @@ The header has **palette**, **pin** and **−** on the right. It has no title an
 Open from the start, and from the palette's menu or the tray once hidden. It does not wait for the keychain: if macOS asks first whether the app may use it, My desk is there with its cards, and the notes open after the answer. Its header has the title **My desk**, a soft **+ New** pill, the gear and **hide**. **+ New** makes a Note, with no menu. **Focus** and **Reminders** are two rows of their own at the top (18.2); the menu entries that open it keep the name **My desk**. It stays above the notes while open. The first time, it stands in the bottom right of the main screen, just above the taskbar or the Dock; after that, where it was last left.
 
 - One card for each note: the main note first, then the others, newest change first. The card is in the note's colour, with its first line (up to two rows of it) and under it: when Andy last stored the text, a dot when the note is open on screen, and **Not saved** when it has unsent text. The time comes first, so it stands at the same place on every card. The time is the time for today, else the date, with the year when it is not this one; nothing for a note Andy does not have yet. With unsent text it is still the time of the last save. The window itself, Settings included, is white, whatever the notes' colours: a gray note would be lost on a grey page.
-- A note's card is headed by its first line. A **Focus** card names the task the Focus is at, without its box: the one whose clock runs or is paused, else the first not done, else **All done**. Under it are a mark for each task and **1 of 3**. This needs the whole text on this computer: a Focus never opened here, or changed elsewhere since, shows its first task instead, struck through if ticked, with no count.
+- A note's card is headed by its first line. A **Focus** card names the task the Focus is at, without its box: the one whose clock runs or is paused, else the first not done, else **All done**. Under it are **1 of 3** and, while there are 8 tasks or fewer, a mark for each. This needs the whole text on this computer: a Focus never opened here, or changed elsewhere since, shows its first task instead, struck through if ticked, with no count.
 - Clicking a card opens the note, or brings it forward. A card under the pointer also shows **Delete** (a bin) in its top right corner, except the main note's: Andy does not delete that one. That card is labelled **Main**, in its bottom right corner, where it takes no room from the title. **Delete** first asks inside the card, with **Delete** and **Cancel** (Escape cancels); an empty note is deleted at once. The question is part of the page: a web view's own pop-up is cut off in a window this narrow, and macOS shows none. With no answer from the server, the note stays and the window says so.
 - The gear shows the Settings page in this window, with a back arrow. It is the page of 6.4 without **Always on top**, with an **Open backups** button at the bottom (unavailable without a connection).
 - At first run this window opens on Settings, and the main note opens once connected.
@@ -871,7 +871,7 @@ Not built: every other week, the first Monday of a month, "in 20 minutes", "tomo
 
 - The window that was **All notes**. Its header has **My desk**, **+ New** (which makes a Note at once, with no menu), capture, the gear and hide.
 - At the top, two rows that are always there, also before anything is in them: **Focus** with a play sign, then **Reminders** with a bell. Each has its paper (dots, ruled lines) and its colour, and stays in place while the notes under it scroll.
-- Under each name, one line about it: for Focus the task it is at (13.3) and **1 of 7**; for Reminders the item and time of 17.8 and its count. With nothing in them: **Nothing to do yet** and **Nothing to remember yet**.
+- Under each name, one line about it: for Focus the task it is at (13.3) and **1 of 7** (the marks as on a card: none above 8 tasks); for Reminders the item and time of 17.8 and its count. With nothing in them: **Nothing to do yet** and **Nothing to remember yet**.
 - A dot when the window is open on screen, and **Not saved** when it has unsent text, as on a card.
 - A click opens the window. There is no **Delete** on these two rows.
 - Under them, the notes, as in 13.3.
@@ -904,7 +904,7 @@ Each of the two windows has one button that adds, at the bottom left. The pencil
 ### 18.5 No limit on tasks
 
 - A Focus takes any number of tasks. **Tasks in a Focus** leaves Settings. The characters in a task stay limited (14.5).
-- The header counts **1 of 7 done**, with a mark for each task while there are 8 or fewer.
+- The header counts **1 of 7 done**, with a mark for each task while there are 8 or fewer. Above 8 there is only the count, such as **4 of 25 done** in the header and **4 of 25** on the row in **My desk** and on a card: a bar of 25 pieces would be slivers. The app does this already, and Andy's page follows the same rule.
 - Done tasks stay until they are removed with the pencil.
 - The web page stops at 3 tasks until Andy is changed. Until then a longer list is shown whole there, and no task can be added on the iPhone once there are 3.
 
@@ -919,7 +919,7 @@ Each of the two windows has one button that adds, at the bottom left. The pencil
 - [ ] A computer with an older Focus shows it in the **Focus** row; a second one stays a card and can be deleted.
 - [ ] Neither row nor its window offers Delete; a Focus window and a Reminder window have one add button each.
 - [ ] **+ Focus**: type, Enter, the task is there and reaches the other computer; Escape drops it; closing the window with words in the box keeps them.
-- [ ] A Focus of 12 tasks scrolls, ticks and runs a clock on any of them.
+- [ ] A Focus of 12 tasks scrolls, ticks and runs a clock on any of them, and shows its count with no marks, in the window and in **My desk**.
 - [ ] The twelfth copied text is in the list, the thirteenth pushes out the oldest; the window fits the screen.
 - [ ] The update to **Desktop Toolkit** keeps the connection, the notes and the settings, and leaves one app installed.
 
