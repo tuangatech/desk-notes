@@ -11,7 +11,7 @@ import type { Files } from "./buffer";
 import type { CaptureStarted } from "./capture-reply";
 import type { Clock } from "./clock";
 import type { FocusSettings } from "./focus";
-import { type Kind, kindNamed } from "./kind";
+import { type Kind, kindNamed, type ListKind } from "./kind";
 import type { Area } from "./picker";
 import type { ApiResult, ListRound } from "./reply";
 import type { Server } from "./session";
@@ -19,7 +19,7 @@ import type { Server } from "./session";
 /** What a note window needs to draw itself, from Rust. */
 export type NoteView = { kind: Kind; color: string; pinned: boolean; font_size: number };
 
-/** A row of the All notes window. */
+/** A row of the My desk window. */
 export type Row = {
   uid: string;
   kind: Kind;
@@ -34,6 +34,15 @@ export type Row = {
   open: boolean;
   /** When Andy last stored the text, in UTC; null for a note it does not have. */
   updatedAt: string | null;
+};
+
+/** What My desk shows: the two rows at the top, and a card for each other note. */
+export type Desk = {
+  focus: Row;
+  reminders: Row;
+  notes: Row[];
+  /** There are as many notes as Andy takes. */
+  full: boolean;
 };
 
 /** The window's own note file; the names are the one-note app's and are not used. */
@@ -60,9 +69,10 @@ export const noteState = (): Promise<NoteView> => invoke<NoteView>("note_state")
 export const setPinned = (pinned: boolean): Promise<void> => invoke("set_pinned", { pinned });
 export const setColor = (color: string): Promise<void> => invoke("set_color", { color });
 export const setFontSize = (size: number): Promise<void> => invoke("set_font_size", { size });
-/** `kind` counts from All notes only: a note window makes a note of its own kind. */
-export const newNote = (kind: Kind = "note"): Promise<string> =>
-  invoke<string>("new_note_command", { kind });
+export const newNote = (): Promise<string> => invoke<string>("new_note_command");
+/** From My desk only: the Focus, or the Reminders, made the first time. */
+export const openList = (kind: ListKind): Promise<void> =>
+  invoke("open_list_command", { kind });
 export const openNote = (uid: string): Promise<void> => invoke("open_note_command", { uid });
 export const openAllNotes = (): Promise<void> => invoke("open_all_notes");
 export const focusSettings = (): Promise<FocusSettings> =>
@@ -118,7 +128,7 @@ export const clipClear = (): Promise<ClipRow[]> => invoke<ClipRow[]>("clip_clear
 /** A double-click on the header: the normal size back, if the system made the window fill the screen. */
 export const restoreSize = (): Promise<boolean> => invoke<boolean>("restore_size");
 export const refreshList = (): Promise<void> => invoke("refresh_list");
-export const listNotes = (): Promise<Row[]> => invoke<Row[]>("list_notes");
+export const listNotes = (): Promise<Desk> => invoke<Desk>("list_notes");
 /** From All notes only. Resolves to the server's status (0 with no answer), or 202 when the note's own window will delete it. */
 export const deleteNote = (uid: string): Promise<number> => invoke<number>("delete_note", { uid });
 export const wouldSetAside = (address: string): Promise<boolean> =>
@@ -165,3 +175,5 @@ export const onFlush = (handler: () => void) => on("flush", handler);
 export const onClosing = (handler: () => void) => on("closing", handler);
 export const onOpened = (handler: () => void) => on("opened", handler);
 export const onDeleteRequest = (handler: () => void) => on("delete-request", handler);
+/** For My desk: something a tray item could not do. */
+export const onSay = (handler: (message: string) => void) => on("say", handler);

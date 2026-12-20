@@ -1,4 +1,4 @@
-// The All notes window: the list of notes, and the Settings page (start at login and the
+// The My desk window: the Focus, the Reminders, the list of notes, and the Settings page (start at login and the
 // connection to Andy).
 
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -18,12 +18,15 @@ import {
   newNote,
   onList,
   onListChangedLocally,
+  onSay,
   openCaptureSettings,
+  openList,
   openNote,
   openReleases,
   openWeb,
   refreshList,
   restoreSize,
+  type Desk,
   type Row,
   setFocusSettings,
   setRemindersFront,
@@ -36,19 +39,19 @@ import { captureNote } from "./capture-reply";
 import { chooseHotkey } from "./clip-hotkey";
 import { element } from "./dom";
 import { type Card, focusCard, reminderCard } from "./focus-card";
-import { isList, type Kind } from "./kind";
+import { isList, type ListKind } from "./kind";
 import { loadRung } from "./reminder";
 import { type ApiResult, deleteProblem, problem } from "./reply";
 import { restoreOnDoubleClick } from "./restore";
 import { when } from "./when";
 
 const DEFAULT_ADDRESS = "https://andy-service-production.up.railway.app";
-const MAX_NOTES = 20;
 /** Past this many tasks a card counts them without a mark for each. */
 const MOST_MARKS = 8;
 
 const window_ = getCurrentWindow();
 restoreOnDoubleClick(element("header"), restoreSize);
+const lists = element("#lists");
 const rows = element("#rows");
 const trashIcon = element<HTMLTemplateElement>("#trash-icon");
 const empty = element("#empty");
@@ -56,7 +59,6 @@ const status = element("#status");
 const listPage = element("#list-page");
 const page = element("#settings");
 const add = element<HTMLButtonElement>("#add");
-const addMenu = element("#add-menu");
 const back = element<HTMLButtonElement>("#back");
 const title = element("#title");
 const gear = element("#open-settings");
@@ -157,6 +159,69 @@ function questionOf(row: Row): HTMLElement {
   return box;
 }
 
+/** The dot of a window that is open, and what has not reached Andy. */
+function marksOf(row: Row): HTMLElement[] {
+  const marks: HTMLElement[] = [];
+  if (row.open) {
+    const dot = document.createElement("span");
+    dot.className = "on-screen";
+    dot.title = "Open on screen";
+    marks.push(dot);
+  }
+  if (row.unsent) {
+    const badge = document.createElement("span");
+    badge.className = "badge";
+    badge.textContent = "Not saved";
+    marks.push(badge);
+  }
+  return marks;
+}
+
+const LISTS: Record<ListKind, { name: string; nothing: string }> = {
+  focus: { name: "Focus", nothing: "Nothing to do yet" },
+  reminder: { name: "Reminders", nothing: "Nothing to remember yet" },
+};
+
+/** The row of the Focus or of the Reminders: its name, and one line about it. */
+function listRow(kind: ListKind, row: Row): HTMLElement {
+  const item = document.createElement("li");
+  item.className = "row home";
+  item.dataset.color = row.color;
+  item.dataset.kind = kind;
+  const open = document.createElement("button");
+  open.type = "button";
+  open.className = "open";
+  const head = document.createElement("span");
+  head.className = "head";
+  const name = document.createElement("span");
+  name.className = "title-text";
+  name.textContent = LISTS[kind].name;
+  head.append(element<HTMLTemplateElement>(`#${kind}-sign`).content.cloneNode(true), name);
+  const card = cardOf({ ...row, kind });
+  const meta = document.createElement("span");
+  meta.className = "meta";
+  const line = document.createElement("span");
+  line.className = "line";
+  line.classList.toggle("done", card?.done === true);
+  line.textContent = card?.title ?? LISTS[kind].nothing;
+  meta.append(line);
+  if (card?.at) {
+    const at = document.createElement("span");
+    at.className = "due";
+    at.textContent = card.at;
+    meta.append(at);
+  }
+  if (card?.progress) meta.append(progressOf(card.progress, kind === "focus"));
+  meta.append(...marksOf(row));
+  open.append(head, meta);
+  open.addEventListener("click", () => {
+    status.textContent = "";
+    void openList(kind).catch(say);
+  });
+  item.append(open);
+  return item;
+}
+
 /** A note in the list: a card in the note's color. */
 function rowOf(row: Row): HTMLElement {
   const item = document.createElement("li");
@@ -176,13 +241,8 @@ function rowOf(row: Row): HTMLElement {
   // The time comes first, so that it stands at the same place on every card.
   const time = document.createElement("span");
   time.textContent = when(row.updatedAt, new Date());
-  meta.append(time);
-  if (row.open) {
-    const dot = document.createElement("span");
-    dot.className = "on-screen";
-    dot.title = "Open on screen";
-    meta.append(dot);
-  }
+  const [dot, badge] = [marksOf({ ...row, unsent: false }), marksOf({ ...row, open: false })];
+  meta.append(time, ...dot);
   const card = cardOf(row);
   const name = nameOf(row);
   const text = document.createElement("span");
@@ -197,12 +257,7 @@ function rowOf(row: Row): HTMLElement {
     meta.append(at);
   }
   if (card?.progress) meta.append(progressOf(card.progress, row.kind === "focus"));
-  if (row.unsent) {
-    const badge = document.createElement("span");
-    badge.className = "badge";
-    badge.textContent = "Not saved";
-    meta.append(badge);
-  }
+  meta.append(...badge);
   // "Main" says why this card has no delete button.
   if (row.uid === "main") {
     const tag = document.createElement("span");
@@ -241,7 +296,7 @@ async function ask(uid: string | null): Promise<void> {
 async function wantRemove(uid: string): Promise<void> {
   let row: Row | undefined;
   try {
-    row = (await listNotes()).find((one) => one.uid === uid);
+    row = (await listNotes()).notes.find((one) => one.uid === uid);
   } catch (error) {
     say(error);
     return;
@@ -262,35 +317,24 @@ async function remove_(row: Row): Promise<void> {
 }
 
 async function showList(): Promise<void> {
-  let all: Row[];
+  let desk: Desk;
   try {
-    all = await listNotes();
+    desk = await listNotes();
   } catch (error) {
     say(error);
     return;
   }
-  rows.replaceChildren(...all.map(rowOf));
-  empty.hidden = all.length > 0;
-  add.disabled = all.length >= MAX_NOTES;
-  add.title = add.disabled ? "20 notes already" : "New";
-  if (add.disabled) showAddMenu(false);
+  lists.replaceChildren(listRow("focus", desk.focus), listRow("reminder", desk.reminders));
+  rows.replaceChildren(...desk.notes.map(rowOf));
+  empty.hidden = desk.notes.length > 0;
+  add.disabled = desk.full;
+  add.title = desk.full ? "20 notes already" : "New note";
 }
 
-function showAddMenu(open: boolean): void {
-  addMenu.hidden = !open;
-  add.setAttribute("aria-expanded", String(open));
-}
-
-function make(kind: Kind): void {
-  showAddMenu(false);
+add.addEventListener("click", () => {
   status.textContent = "";
-  void newNote(kind).catch(say);
-}
-
-add.addEventListener("click", () => showAddMenu(addMenu.hidden !== false));
-element("#add-note").addEventListener("click", () => make("note"));
-element("#add-focus").addEventListener("click", () => make("focus"));
-element("#add-reminder").addEventListener("click", () => make("reminder"));
+  void newNote().catch(say);
+});
 // ---- Capture the screen ----
 
 const captureButton = element<HTMLButtonElement>("#capture");
@@ -305,7 +349,6 @@ function capture(): void {
   if (captureButton.disabled) return;
   status.textContent = "";
   captureSettings.hidden = true;
-  showAddMenu(false);
   captureButton.disabled = true;
   void startCapture()
     .then((answer) => {
@@ -322,13 +365,6 @@ function capture(): void {
 
 captureButton.addEventListener("click", capture);
 captureSettings.addEventListener("click", () => void openCaptureSettings().catch(say));
-
-// A click anywhere else, or on another window, puts the menu away.
-document.addEventListener("pointerdown", (event) => {
-  const target = event.target as Node;
-  if (!addMenu.contains(target) && !add.contains(target)) showAddMenu(false);
-});
-window.addEventListener("blur", () => showAddMenu(false));
 
 // ---- Settings ----
 
@@ -437,7 +473,6 @@ function openSettings(): void {
       optionsMessage.textContent = error instanceof Error ? error.message : String(error);
     });
   }
-  showAddMenu(false);
   listPage.hidden = true;
   page.hidden = false;
   back.hidden = false;
@@ -463,7 +498,7 @@ function closeSettings(): void {
   add.hidden = false;
   gear.hidden = false;
   captureButton.hidden = false;
-  title.textContent = "Notes";
+  title.textContent = "My desk";
   void showList();
 }
 
@@ -632,8 +667,7 @@ window.addEventListener("keydown", (event) => {
     return;
   }
   if (event.key !== "Escape" || event.isComposing) return;
-  if (!addMenu.hidden) showAddMenu(false);
-  else if (!page.hidden) closeSettings();
+  if (!page.hidden) closeSettings();
   else if (asking !== null) void ask(null);
 });
 
@@ -650,6 +684,7 @@ async function start(): Promise<void> {
     void showList();
   });
   await onListChangedLocally(() => void showList());
+  await onSay(say);
   // The cards first: the next line waits while macOS asks about the keychain.
   await showList();
   saveAddress = await connection().catch(() => null);

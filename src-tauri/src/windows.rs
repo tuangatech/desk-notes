@@ -214,8 +214,8 @@ fn create_note(
     let mut window = builder(app, &notes::label_of(uid), "index.html")
         .title(match view.kind {
             Kind::Note => "New note",
-            Kind::Focus => "New focus",
-            Kind::Reminder => "New reminder",
+            Kind::Focus => "Focus",
+            Kind::Reminder => "Reminders",
         })
         .inner_size(NOTE_SIZE.0, NOTE_SIZE.1)
         .always_on_top(view.pinned)
@@ -279,14 +279,14 @@ fn live_notes(app: &AppHandle) -> usize {
     listed.len() + only_here
 }
 
-/// Makes a note beside the one in use. Nothing is sent until something is typed.
-pub fn new_note(app: &AppHandle, kind: Kind) -> Result<String, String> {
-    if live_notes(app) >= MAX_NOTES {
-        return Err(format!("{MAX_NOTES} notes already"));
-    }
-    let uid = notes::new_uid();
-    // Beside the note in use, if there is one.
-    let at = note_windows(app)
+/// True with as many notes as Andy takes.
+pub fn is_full(app: &AppHandle) -> bool {
+    live_notes(app) >= MAX_NOTES
+}
+
+/// Where a note made now opens: beside the note in use, if there is one.
+fn beside(app: &AppHandle) -> Option<LogicalPosition<f64>> {
+    note_windows(app)
         .into_iter()
         .find(|(_, window)| window.is_focused().unwrap_or(false))
         .and_then(|(_, window)| {
@@ -296,30 +296,69 @@ pub fn new_note(app: &AppHandle, kind: Kind) -> Result<String, String> {
                 f64::from(place.x) / scale + CASCADE,
                 f64::from(place.y) / scale + CASCADE,
             ))
-        });
-    settings::store(app).update(app, &uid, |note| {
+        })
+}
+
+/// Makes the window of a note that is not on Andy's list, as one made here. Nothing is sent
+/// until something is typed.
+fn make_note(app: &AppHandle, uid: &str, kind: Kind) -> Result<(), String> {
+    let at = beside(app);
+    settings::store(app).update(app, uid, |note| {
         note.open = true;
         note.kind = kind;
     });
-    create_note(app, &uid, false, true, at)?;
+    create_note(app, uid, false, true, at)?;
     list_changed(app);
+    Ok(())
+}
+
+/// Makes a Note. A Focus and the Reminders are not made like this: there is one of each.
+pub fn new_note(app: &AppHandle) -> Result<String, String> {
+    if is_full(app) {
+        return Err(format!("{MAX_NOTES} notes already"));
+    }
+    let uid = notes::new_uid();
+    make_note(app, &uid, Kind::Note)?;
     Ok(uid)
+}
+
+/// Opens the Focus, or the Reminders, making it the first time (functional spec 18.3).
+pub fn open_list(app: &AppHandle, kind: Kind) -> Result<(), String> {
+    let uid = notes_list::home(app, kind).ok_or("not a list")?;
+    if notes_list::listed_kind(app, &uid).is_some() || window_of(app, &uid).is_some() {
+        return open_note(app, &uid);
+    }
+    // One with a copy here has its place among the 20 already, or Andy takes it back above it.
+    if notes_list::local_note(app, &uid).is_none() && is_full(app) {
+        return Err(format!("{MAX_NOTES} notes already"));
+    }
+    make_note(app, &uid, kind)
 }
 
 // A command that makes a window is async: on Windows a synchronous one waits for the window on
 // the very thread that has to make it, and the new window never loads.
-/// A note window makes a note of its own kind. All notes says which kind it wants.
 #[tauri::command]
-pub async fn new_note_command(
+pub async fn new_note_command(app: AppHandle) -> Result<String, String> {
+    new_note(&app)
+}
+
+/// From a row of My desk.
+#[tauri::command]
+pub async fn open_list_command(
     app: AppHandle,
     window: WebviewWindow,
-    kind: Option<String>,
-) -> Result<String, String> {
-    let kind = match notes::uid_of(window.label()) {
-        Some(uid) => notes_list::kind_of(&app, uid),
-        None => Kind::named(kind.as_deref()),
-    };
-    new_note(&app, kind)
+    kind: String,
+) -> Result<(), String> {
+    if window.label() != NOTES {
+        return Err("not allowed".to_string());
+    }
+    open_list(&app, Kind::named(Some(&kind)))
+}
+
+/// Says something in My desk, for a tray item that could not do what it names.
+pub fn say_on_desk(app: &AppHandle, message: &str) {
+    open_notes_window(app);
+    let _ = app.emit_to(NOTES, "say", message);
 }
 
 #[tauri::command]
@@ -568,8 +607,8 @@ pub async fn delete_note(
     if window.label() != NOTES {
         return Err("not allowed".to_string());
     }
-    if uid == notes::MAIN || !notes::is_uid(&uid) {
-        return Err("the main note cannot be deleted".to_string());
+    if uid == notes::MAIN || notes::is_fixed(&uid) || !notes::is_uid(&uid) {
+        return Err("this note cannot be deleted".to_string());
     }
     if let Some(note) = window_of(&app, &uid) {
         app.emit_to(note.label(), "delete-request", ())
@@ -713,10 +752,11 @@ pub fn keep_reminders(app: &AppHandle) {
         .map(|entry| &entry.uid)
         .chain(settings.notes.keys())
         .filter(|uid| notes_list::kind_of(app, uid) == Kind::Reminder)
-        // One only in the settings, with no text here, was thrown away.
+        // One only in the settings, with no text here, has nothing to ring: thrown away, or
+        // the Reminders after it was deleted elsewhere.
         .filter(|uid| {
             listed.iter().any(|entry| &entry.uid == *uid)
-                || notes_list::local_note(app, uid).is_some()
+                || notes_list::local_note(app, uid).is_some_and(|(text, _)| !text.trim().is_empty())
         });
     for uid in uids {
         if window_of(app, uid).is_some() {

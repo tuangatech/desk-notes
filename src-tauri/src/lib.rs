@@ -75,6 +75,7 @@ pub fn run() {
             windows::set_reminders_front,
             windows::new_note_command,
             windows::open_note_command,
+            windows::open_list_command,
             windows::open_all_notes,
             windows::release_note,
             windows::note_deleted,

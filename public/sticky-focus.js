@@ -1,13 +1,13 @@
 // webapp/static/sticky-focus.js
-// The limits of a Focus note, at most 3 tasks of 30 characters, applied while typing (spec: _docs/10.sticky-note.md section 13.8).
+// The limit of a Focus note, at most 30 characters a task (any number of tasks), applied while typing (spec: _docs/10.sticky-note.md section 13.8).
 // Pure functions, no DOM, so the rules can be tested under node (tests/test_features.py). The server never applies them.
 // The desktop app copies this file unchanged and passes each computer's own limits as {tasks, chars}; the web page uses the defaults.
 (function (root) {
-  const MAX_TASKS = 3;
+  const MAX_TASKS = Infinity;  // no limit; a caller may still pass one
   const MAX_CHARS = 30;
   // Indentation, then perhaps a bullet or number, then perhaps a checkbox: none of it counts towards a task's length
   const MARKER = /^[ \t]*(?:(?:[-*•]|\d{1,3}[.)]) )?(?:\[[ xX]\](?: |$))?/;
-  const LONGEST_PASTE = 500;  // characters of one insert that are tried; far more than a Focus holds
+  const LONGEST_PASTE = 2000;  // how much of a refused paste is tried, so the search stays quick; a paste that breaks no limit is kept whole, however long
 
   /** The length of each task in `text`: a line with something left after its marker, counted in characters (an accented letter or an emoji is 1). */
   function taskLengths(text) {

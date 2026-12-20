@@ -14,6 +14,10 @@ export const kindNamed = (name: unknown): Kind =>
 /** What a new, empty one is called. */
 export const NEW_NAMES: Record<Kind, string> = {
   note: "New note",
-  focus: "New focus",
-  reminder: "New reminder",
+  focus: "Focus",
+  reminder: "Reminders",
 };
+
+/** The one Focus and the one Reminders have these ids (functional spec 18.3): they are not
+ * deleted from the app. notes.rs has them too. */
+export const isFixed = (uid: string): boolean => uid === "focus" || uid === "reminders";

@@ -507,7 +507,8 @@ One writer for each file.
 | `sticky_get`, `sticky_put` | As today, on `/api/sticky/notes/{uid}` |
 | `read_note`, `write_note`, `set_aside_note` | The window's own file (replace `read_state` and `write_state` for the note) |
 | `list_notes()` | The last list, plus local notes with unsent text that are not on it |
-| `new_note()`, `open_note(uid)` | Creates or focuses a window |
+| `new_note()`, `open_note(uid)` | Creates or focuses a window; `new_note` makes a Note |
+| `open_list(kind)` | The Focus or the Reminders, from **My desk** and the tray (20.1) |
 | `delete_note(uid?)` | A note window deletes its own; only `notes` may name one |
 | `set_pinned`, `set_color`, `set_font_size` | Rust writes `settings.json` and tells the windows. `set_color` also sends the colour (15.5) |
 | `open_web(backup_id?)` | `/sticky`, or one backup |
@@ -516,7 +517,7 @@ One writer for each file.
 - A uid is `[a-z0-9-]{1,36}`, **lowercase only**: Windows and macOS do not tell `Main` from `main` in file names, and Andy answers `422` to anything else. A new note gets a lowercase hyphenated UUID (36 characters). The uid is checked before it is used in a file name or an address.
 - `connect` tests `GET /api/sticky/notes` and saves only on a `200` whose body has a `notes` array, so an Andy without section 13 is refused. The reply is an object, `{"notes": [...]}`, so `ApiResult` can keep reading objects only.
 - The list's `ETag` is an opaque hex string, not a version number. `api.rs` takes `if_none_match: Option<u64>` and keeps no response header but `Retry-After`: the list call has to read the `ETag` header, keep it as a string and send it back as it came.
-- Two capability files: `note.json` for `main` and `note-*` (its own note's files, `note_state`, `set_*`, `sticky_*`, `connection`, `new_note_command`, `open_all_notes`, `open_web`, `release_note`, `note_deleted`, `flushed`), and `all-notes.json` for `notes` (`list_notes`, `refresh_list`, `would_set_aside`, `open_note_command`, `new_note_command`, `delete_note`, `connect`, `connection`, `open_releases`, the autostart calls and the version). A note window cannot connect, list or delete other notes, and All notes cannot read or save a note's text.
+- Two capability files: `note.json` for `main` and `note-*` (its own note's files, `note_state`, `set_*`, `sticky_*`, `connection`, `new_note_command`, `open_all_notes`, `open_web`, `release_note`, `note_deleted`, `flushed`), and `all-notes.json` for `notes` (`list_notes`, `refresh_list`, `would_set_aside`, `open_note_command`, `open_list_command`, `new_note_command`, `delete_note`, `connect`, `connection`, `open_releases`, the autostart calls and the version). A note window cannot connect, list or delete other notes, and All notes cannot read or save a note's text.
 
 Replies for several notes that differ from the one-note table in section 6 ([Andy spec 13.3](03-andy-spec.md#133-api)):
 
@@ -983,14 +984,18 @@ vitest: reading every form of 17.3 and writing it back; `last` and `next` over m
 
 ## 20. My desk, one Focus, one Reminders
 
-**Designed on 2026-12-19. Step D1 (20.3, 20.4) is built, not yet released; the rest is not built.** The behaviour is in [functional spec section 18](01-functional-spec.md#18-my-desk-one-focus-one-reminders-desktop-toolkit). The pages, commands and labels keep their names in the code (`notes.html`, `NOTES`).
+**Designed on 2026-12-19. Steps D0 to D2 (20.1, 20.3, 20.4) are built, not yet released; D3 and D4 are not.** The behaviour is in [functional spec section 18](01-functional-spec.md#18-my-desk-one-focus-one-reminders-desktop-toolkit). The pages, commands and labels keep their names in the code (`notes.html`, `NOTES`).
 
 ### 20.1 One of each
 
 - Two fixed ids, `focus` and `reminders`, as the main note has `main`. Andy takes any id of lowercase letters, digits and dashes (Andy spec 13.1), so two computers that make one offline make the same note. No change to the API.
-- A new command, `open_list(kind)`, for the two rows and the two tray items, finds the note in this order: the fixed id, listed or with a local copy; the id remembered in `settings.json` (`focus_uid`, `reminders_uid`), if still listed; the listed note of that kind changed last, which is then remembered; else the fixed id, made as a new note is (`new_note`'s path, `open` and `kind` set).
-- `new_note` makes Notes only. All notes draws the two rows from the notes found above and leaves those out of the cards. Their windows are titled **Focus** and **Reminders** while empty.
-- **A deleted one** answers `410`. For these two ids the app must not take that for "gone": the window stays, empty, with version 0, and the first save with text brings the note back (Andy keeps the old text as a backup). This is the one change to `sync.ts`, and it needs tests.
+- `notes::home_of` says which note a row stands for, as Andy's page chooses (Andy spec 13.12): the fixed id, listed or with unsent text here; else the note of that kind changed last, listed or with unsent text here; else the fixed id, not made yet. Nothing is remembered.
+- The two rows (`open_list_command`) and the two tray items open it. One that is not on the list is made as a new note is (`created_here`), so nothing is sent until something is typed. `new_note` makes Notes only, and only a Note window has **+**.
+- `list_notes` answers `{ focus, reminders, notes, full }`: the two rows are taken out of the cards, and are there, empty, when there is nothing.
+- **In `sync.ts`, for the two fixed ids only**, with tests:
+  - One made here is read all the same, at the start and once it is listed: another computer may have made it. Text typed before that is sent and replaces the other, which Andy keeps as a backup.
+  - `410`, or `404 no such note`, with nothing unsent does not close the window: the copy is set aside, the note is emptied (version 0, `created_here`), and the first text typed brings it back.
+- `keep_reminders` makes no hidden window for a Reminder with no text here that is not on the list.
 - The kind of a note cannot change, so a note that Andy already holds under `focus` or `reminders` with another kind is opened as what it is. Nothing makes one today.
 
 ### 20.2 Adding a task

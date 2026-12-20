@@ -85,7 +85,7 @@
   color-scheme: dark;
 }
 
-/* The All notes window is white, so that each note stands out in its own color; a gray one
+/* The My desk window is white, so that each note stands out in its own color; a gray one
    would be lost on gray. */
 :root[data-window="notes"] {
   --paper: #fff;
@@ -267,12 +267,6 @@ svg {
   padding: 6px;
 }
 
-#add-menu {
-  top: 46px;
-  right: 58px;
-  width: 164px;
-}
-
 #palette .swatches {
   display: flex;
   justify-content: space-between;
@@ -323,23 +317,13 @@ svg {
   color: var(--bad);
 }
 
-#add-menu .menu-row {
-  height: 38px;
-  padding: 0 7px;
-}
-
-/* The icon of a new note or Focus, on a square of its own colour. */
+/* The sign of the Focus or of the Reminders, on a square of its own colour. */
 .chip {
   display: grid;
   place-items: center;
   width: 25px;
   height: 25px;
   border-radius: 7px;
-}
-
-.chip.note {
-  background: #dcefff;
-  color: #1f6fbd;
 }
 
 .chip.focus {
@@ -447,10 +431,10 @@ body #new-note:is(:hover, :focus-visible) {
   opacity: 1;
 }
 
-/* Beside "+", at the other end of its strip. */
+/* At the bottom left, where a Note has its "+". */
 #write-reminder {
   position: fixed;
-  right: 8px;
+  left: 8px;
   bottom: 5px;
   z-index: 1;
   width: auto;
@@ -602,7 +586,7 @@ body #new-note:is(:hover, :focus-visible) {
 }
 
 /* A Focus being edited has no "+", and no strip. */
-body:has(#new-note:not([hidden])) main {
+body:has(#new-note:not([hidden]), #write-reminder:not([hidden])) main {
   padding-bottom: 32px;
 }
 
@@ -1618,7 +1602,7 @@ textarea::placeholder {
   color: var(--bad);
 }
 
-/* The All notes window: each note is a card in its own color. */
+/* The My desk window: each note is a card in its own color. */
 :root[data-window="notes"] header {
   height: 52px;
   padding: 0 8px 0 16px;
@@ -1646,8 +1630,7 @@ textarea::placeholder {
   font-weight: 600;
 }
 
-#add:hover:enabled,
-#add[aria-expanded="true"] {
+#add:hover:enabled {
   background: var(--paper-edge);
   color: var(--ink);
 }
@@ -1655,6 +1638,56 @@ textarea::placeholder {
 #add:disabled {
   background: var(--paper-edge);
   color: var(--disabled-ink);
+}
+
+/* The Focus and the Reminders stay put; the notes scroll under them. */
+#lists {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 2px 10px 16px;
+  list-style: none;
+}
+
+.row.home .head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.row.home .meta {
+  font-size: 12px;
+}
+
+.row.home .line {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row.home .line.done {
+  text-decoration: line-through;
+}
+
+.row.home .meta > :not(.line) {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* In a window made very low the two rows scroll with the notes, so that the notes can be
+   reached. */
+@media (max-height: 340px) {
+  #list-page {
+    overflow-y: auto;
+  }
+
+  #list-page > ul {
+    flex: none;
+    overflow: visible;
+  }
 }
 
 #rows {

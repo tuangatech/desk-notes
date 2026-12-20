@@ -4,7 +4,7 @@
 
 import { chime, readyChime } from "./chime";
 import { element } from "./dom";
-import { isList, type Kind, type ListKind, NEW_NAMES } from "./kind";
+import { isList, type Kind, type ListKind } from "./kind";
 import { doneEdit, reopenEdit, type Task, tasksOf } from "./tasks";
 
 /** Past this many tasks, from elsewhere, the header counts them without a mark for each. */
@@ -176,7 +176,8 @@ export function listView(
     doneButton.hidden = !writing;
     editingTitle.hidden = !writing;
     counter.hidden = !writing || !behaviour.counter;
-    newButton.hidden = writing;
+    // Only a Note window makes another note: there is one Focus and one Reminders.
+    newButton.hidden = isList(kind);
     pinButton.hidden = writing;
     drawProgress();
     if (showing) drawCards(behaviour);
@@ -251,8 +252,6 @@ export function listView(
           window.addEventListener(type, readyChime, { once: true, capture: true });
         }
       }
-      newButton.title = `${NEW_NAMES[kind]} (Ctrl+N)`;
-      newButton.setAttribute("aria-label", NEW_NAMES[kind]);
       redraw();
     },
     /** The app put text in the editor. */

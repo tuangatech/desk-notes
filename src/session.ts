@@ -2,6 +2,7 @@
 // engine that goes with it. A window has one. No DOM or Tauri imports.
 
 import { type Files, loadNote, type Note, NoteWriter } from "./buffer";
+import { isFixed } from "./kind";
 import type { ApiResult, ListRound, ServerNote } from "./reply";
 import { Sync, type SyncServer } from "./sync";
 
@@ -245,6 +246,11 @@ export class Session {
       pollEvery: null,
       isMain: this.options.uid === "main",
       gone: () => this.screen.gone(),
+      fixed: isFixed(this.options.uid),
+      setAside: async () => {
+        if (!(await this.writer.flush())) throw new Error("Not saved on this computer");
+        await this.files.setAside("buffer.json");
+      },
     });
     return this.sync.start();
   }
