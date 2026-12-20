@@ -30,6 +30,8 @@ export type ListHost = {
   /** Changes the text the same way as typing, so that it is saved. */
   write(edit: ListEdit): void;
   draw(): void;
+  /** Scrolls the list to its end, where a line was just added. */
+  showLast(): void;
 };
 
 /** What one kind of list does in its own way. */
@@ -57,6 +59,10 @@ export type ListBehaviour = {
   drawn?(shown: boolean): void;
   /** Starts or stops its timers: they run only while the window is of this kind. */
   schedule(): void;
+  /** What the button that adds, and Ctrl+N, do. */
+  add(): void;
+  /** Writes words still in a box of its own, before the box goes. */
+  keepWords?(): void;
 };
 
 export function listView(
@@ -96,6 +102,10 @@ export function listView(
       editor.dispatchEvent(new Event("input", { bubbles: true }));
     },
     draw: () => draw(),
+    showLast() {
+      const list = cards.querySelector(".tasks");
+      if (list) list.scrollTop = list.scrollHeight;
+    },
   };
 
   function ask(task: Task | null): void {
@@ -162,7 +172,11 @@ export function listView(
       again,
       cancel: () => ask(null),
     };
+    // The list is made anew each time: it stays where it was scrolled to.
+    const at = cards.querySelector(".tasks")?.scrollTop ?? 0;
     cards.replaceChildren(...behaviour.cards(tasks, asked, actions));
+    const list = cards.querySelector(".tasks");
+    if (list) list.scrollTop = at;
   }
 
   function draw(): void {
@@ -197,7 +211,14 @@ export function listView(
     current()?.look?.();
   }
 
+  /** Words still in a box are written into the text. */
+  function keepWords(): void {
+    current()?.keepWords?.();
+  }
+
   function setEditing(on: boolean): void {
+    // Before the view changes, so that the editing view has them.
+    if (on) keepWords();
     editing = on;
     asking = null;
     draw();
@@ -274,10 +295,11 @@ export function listView(
     editableChanged(): void {
       if (isList(kind)) redraw();
     },
-    /** Opens the editing view: a new list starts in it. */
-    edit(): void {
-      if (isList(kind)) setEditing(true);
+    /** Ctrl+N: what the window's button that adds does. */
+    add(): void {
+      current()?.add();
     },
+    keepWords,
     redraw,
     get isList(): boolean {
       return isList(kind);

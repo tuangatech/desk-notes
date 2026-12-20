@@ -41,7 +41,10 @@ export function reminderItems(
   const form = reminderForm(
     editor,
     (edit) => host.write(edit),
-    () => look(),
+    (added) => {
+      if (added) host.showLast();
+      look();
+    },
   );
 
   /** A click on the repeat sign of one that has rung. */
@@ -142,6 +145,7 @@ export function reminderItems(
     counts: (task) => !comesRound(task.text),
     cards,
     drawn: (shown) => form.offer(shown),
+    add: () => form.start(),
     look,
     schedule,
   };

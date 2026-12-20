@@ -1,17 +1,17 @@
-// The form of a reminder, over the list of a Reminder (functional spec 17.5). What it writes is
-// decided in reminder-choice.ts.
+// The form of a reminder, over the list of a Reminder (functional spec 17.5), opened by
+// "+ Reminder" and by a click on a chip. What it writes is decided in reminder-choice.ts.
 
 import { element } from "./dom";
 import { type Choice, choiceOf, lineOf, newChoice, type Repeat, scheduleOf } from "./reminder-choice";
 import { read } from "./schedule";
-import type { Task } from "./tasks";
+import { appendEdit, type Task } from "./tasks";
 
 export function reminderForm(
   editor: HTMLTextAreaElement,
   /** Changes the text the same way as typing. */
   write: (edit: ListEdit) => void,
   /** A line was added or changed: it may be due already. */
-  written: () => void,
+  written: (added: boolean) => void,
 ) {
   const add = element("#write-reminder");
   const form = element<HTMLFormElement>("#reminder-form");
@@ -103,9 +103,9 @@ export function reminderForm(
     }
     if (editor.readOnly) return;
     const text = editor.value;
+    const added = !changing;
     if (!changing) {
-      const gap = text === "" || text.endsWith("\n") ? "" : "\n";
-      write({ from: text.length, to: text.length, insert: gap + line });
+      write(appendEdit(text, line));
     } else {
       const lines = text.split("\n");
       const at = placeOf(lines, changing);
@@ -119,7 +119,7 @@ export function reminderForm(
       write({ from, to: start + lines[at].length, insert: line });
     }
     close();
-    written();
+    written(added);
   }
 
   /** Where the schedule's bracket starts on a line: the first one, or the first after the box. */
@@ -128,10 +128,14 @@ export function reminderForm(
     return line.indexOf("[", box === undefined ? 0 : box + 3);
   }
 
-  add.addEventListener("click", () => {
+  /** What the button and Ctrl+N do: an empty form, unless one is open. */
+  function start(): void {
+    if (add.hidden || !form.hidden) return;
     changing = null;
     show(newChoice(Date.now()));
-  });
+  }
+
+  add.addEventListener("click", start);
   form.addEventListener("input", draw);
   form.addEventListener("change", draw);
   for (const day of dayButtons) {
@@ -155,6 +159,7 @@ export function reminderForm(
       add.hidden = !shown || editor.readOnly;
       if (!shown) close();
     },
+    start,
     /** A chip was clicked: the form with that line in it. */
     open(task: Task): void {
       const found = read(task.text);

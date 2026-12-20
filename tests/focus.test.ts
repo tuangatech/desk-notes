@@ -8,7 +8,7 @@ import listRules from "../public/sticky-list.js?raw";
 import settingsPage from "../notes.html?raw";
 import keptByRust from "../src-tauri/src/settings.rs?raw";
 import { limitTyping } from "../src/limits";
-import { lengthAt, tasksOf } from "../src/tasks";
+import { appendEdit, lengthAt, tasksOf } from "../src/tasks";
 
 const page = {} as Window;
 
@@ -164,5 +164,19 @@ describe("the settings of Focus", () => {
     const values = [...box.matchAll(/value="(\d+)"/g)].map((option) => option[1]);
     expect(values).toEqual(offered?.split(", "));
     expect(/value="(\d+)" selected/.exec(box)?.[1]).toBe(chosen);
+  });
+});
+
+describe("a line added at the end", () => {
+  const added = (text: string) => {
+    const edit = appendEdit(text, "Stretch");
+    return text.slice(0, edit.from) + edit.insert + text.slice(edit.to);
+  };
+
+  it("is on a line of its own", () => {
+    expect(added("")).toBe("Stretch");
+    expect(added("Email")).toBe("Email\nStretch");
+    expect(added("Email\n")).toBe("Email\nStretch");
+    expect(added("[x] Email\n\n")).toBe("[x] Email\n\nStretch");
   });
 });

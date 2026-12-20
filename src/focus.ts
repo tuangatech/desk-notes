@@ -1,5 +1,6 @@
-// What only a Focus does in its window: a clock for each task, one at a time, and the limit
-// while it is typed in (functional spec 14.3, 14.4). The rest of the view is list-view.ts.
+// What only a Focus does in its window: a clock for each task, one at a time, the limit while
+// it is typed in, and "+ Focus" (functional spec 14.3, 14.4, 18.4). The rest of the view is
+// list-view.ts.
 
 import { chime, readyChime } from "./chime";
 import { heroOf, rowOf, showTime } from "./cards";
@@ -7,6 +8,7 @@ import { type Clock, followed, leftOf, matched, paused, started } from "./clock"
 import { element } from "./dom";
 import { limitTyping } from "./limits";
 import type { ListActions, ListBehaviour, ListHost } from "./list-view";
+import { taskForm } from "./task-form";
 import { doneEdit, lengthAt, type Task, tasksOf } from "./tasks";
 
 /** The settings of Focus, which Rust keeps (functional spec 14.5): a task's time and length. */
@@ -37,6 +39,7 @@ export function focusTasks(
   const isFocus = () => host.kind() === "focus";
   // First, so that what it cuts is not saved.
   const typing = limitTyping(editor, isFocus, limits);
+  const box = taskForm(editor, limits, (edit) => host.write(edit), () => host.showLast());
 
   function keep(next: Clock[]): void {
     clocks = next;
@@ -141,6 +144,9 @@ export function focusTasks(
     },
     textSet: () => typing.reset(),
     schedule: watch,
+    drawn: (shown) => box.offer(shown),
+    add: () => box.start(),
+    keepWords: () => box.keep(),
   };
 
   return {
