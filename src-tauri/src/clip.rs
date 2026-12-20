@@ -3,15 +3,16 @@
 //! window next to where the user is typing to pick one from, which is put back on the clipboard
 //! and pasted.
 //!
-//! The texts are held in memory only: never written to disk, never logged, never sent anywhere.
+//! The history is held in memory only: never written to disk, never logged, never sent anywhere.
+//! The one exception is the favorites (`favorites.rs`), the texts the owner starred, which are saved.
 //! The page gets a short preview of each, and the text itself goes to the clipboard in Rust.
-//! Everything is off until the owner switches it on (Settings), and switching off forgets the list.
+//! Everything is off until the owner switches it on (Settings), and switching off forgets the history.
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::{
     AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Monitor, PhysicalPosition,
     PhysicalSize, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Window, WindowEvent,
@@ -19,8 +20,9 @@ use tauri::{
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
+use crate::favorites::Favorites;
 use crate::pasteboard::{self, Copied};
-use crate::settings;
+use crate::{settings, state};
 
 /// The label of the window, and the page it shows.
 pub const LABEL: &str = "clip";
@@ -33,6 +35,11 @@ const CHECK_EVERY: Duration = Duration::from_millis(400);
 /// A window that loses the focus this soon after it was shown is not closed: the system moves
 /// the focus around as the window comes up.
 const SETTLE: Duration = Duration::from_millis(400);
+
+/// The file of the favorites, in the app's data folder.
+const FAVORITES_FILE: &str = "favorites.json";
+/// How many rows the window shows at most; more of them scroll.
+const SHOWN: usize = 8;
 
 /// The window's size in points. The page's `clip.css` uses the same numbers.
 const WIDTH: f64 = 340.0;
@@ -130,6 +137,16 @@ pub struct Item {
 pub struct Row {
     pub id: u64,
     pub preview: String,
+    /// Whether the text is a favorite.
+    pub star: bool,
+}
+
+/// The two lists of the window.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Tab {
+    History,
+    Favorites,
 }
 
 /// The first lines of a text, trimmed and cut, for a row of the window.
@@ -196,14 +213,20 @@ impl History {
             .map(|item| item.text.as_str())
     }
 
-    pub fn rows(&self) -> Vec<Row> {
+    /// The rows for the page; `starred` says which texts are favorites.
+    pub fn rows(&self, starred: impl Fn(&str) -> bool) -> Vec<Row> {
         self.items
             .iter()
             .map(|item| Row {
                 id: item.id,
                 preview: preview(&item.text),
+                star: starred(&item.text),
             })
             .collect()
+    }
+
+    pub fn contains(&self, text: &str) -> bool {
+        self.items.iter().any(|item| item.text == text)
     }
 
     pub fn clear(&mut self) {
@@ -258,10 +281,11 @@ pub fn place_middle(middle: Area, size: (f64, f64), screen: Area, gap: f64) -> (
     )
 }
 
-/// How tall the window is for `rows` texts, in points: no taller than `free`, the height there
-/// is on the screen, less a gap above and below. The page then scrolls. One row always fits.
+/// How tall the window is for `rows` texts, in points: at most `SHOWN` rows (the page scrolls
+/// past them), and no taller than `free`, the height there is on the screen, less a gap above and
+/// below. One row always fits.
 fn height_for(rows: usize, free: Option<f64>) -> f64 {
-    let row = |count: usize| HEADER + ROW * count as f64 + PAD + EDGE;
+    let row = |count: usize| HEADER + ROW * count.clamp(1, SHOWN) as f64 + PAD + EDGE;
     match free {
         Some(free) => row(rows).min(free - 2.0 * MARGIN).max(row(1)),
         None => row(rows),
@@ -291,6 +315,8 @@ fn find_spot(target: Option<pasteboard::Target>) -> Option<Spot> {
 /// The state, managed by the app.
 pub struct Clip {
     history: Mutex<History>,
+    /// Saved in `favorites.json` after each change.
+    favorites: Mutex<Favorites>,
     on: AtomicBool,
     /// The change counter last looked at; -1 makes the next look read the clipboard.
     seen: AtomicI64,
@@ -309,6 +335,7 @@ impl Default for Clip {
     fn default() -> Self {
         Clip {
             history: Mutex::new(History::new(COUNT)),
+            favorites: Mutex::new(Favorites::default()),
             on: AtomicBool::new(false),
             seen: AtomicI64::new(-1),
             own: AtomicI64::new(-2),
@@ -329,9 +356,35 @@ impl Clip {
         locked(&self.history)
     }
 
+    fn favorites(&self) -> MutexGuard<'_, Favorites> {
+        locked(&self.favorites)
+    }
+
     pub fn is_on(&self) -> bool {
         self.on.load(Ordering::Acquire)
     }
+}
+
+/// Reads the favorites saved by an earlier run. A file that cannot be read is kept aside, not
+/// overwritten, and the list starts empty.
+pub fn load_favorites(app: &AppHandle) {
+    let Some(json) = state::saved(app, FAVORITES_FILE) else {
+        return;
+    };
+    match Favorites::parse(&json) {
+        Some(favorites) => *app.state::<Clip>().favorites() = favorites,
+        None => {
+            eprintln!("clipboard history: favorites.json could not be read; it is kept aside");
+            let _ = state::set_aside_file(app, FAVORITES_FILE);
+        }
+    }
+}
+
+/// Writes the favorites, after a change. Called with the list locked, so that two changes are
+/// written in the order they were made.
+fn save_favorites(app: &AppHandle, favorites: &Favorites) -> Result<(), String> {
+    state::write_file(app, FAVORITES_FILE, &favorites.to_json())
+        .map_err(|_| "The favorites could not be saved on this computer.".to_owned())
 }
 
 /// Starts the thread that looks at the clipboard. It does nothing while the list is off.
@@ -639,7 +692,11 @@ fn put_by_pointer(app: &AppHandle, window: &WebviewWindow, size: (f64, f64)) {
 /// are. Where that is not known, beside the pointer.
 async fn show(app: &AppHandle) -> Result<(), String> {
     let clip = app.state::<Clip>();
-    let rows = clip.history().len().max(1);
+    // The same height on both tabs: the longer list decides.
+    // One lock at a time: the star holds the favorites while it takes the history.
+    let texts = clip.history().len();
+    let favorites = clip.favorites().len();
+    let rows = texts.max(favorites).max(1);
     let target = *locked(&clip.before);
     // The caret is asked of the other program before the window takes the focus; it may be slow.
     let spot = tauri::async_runtime::spawn_blocking(move || find_spot(target))
@@ -739,13 +796,14 @@ pub fn handle_event(window: &Window, event: &WindowEvent) {
 }
 
 /// For Settings: whether this system has clipboard history, whether it is on, the hotkey as the
-/// owner reads it, and whether a pick is pasted at once.
+/// owner reads it, whether a pick is pasted at once, and how many favorites are saved.
 #[derive(Serialize)]
 pub struct ClipState {
     pub available: bool,
     pub on: bool,
     pub hotkey: String,
     pub paste: bool,
+    pub favorites: usize,
 }
 
 #[tauri::command]
@@ -755,6 +813,7 @@ pub async fn clip_state(app: AppHandle, clip: State<'_, Clip>) -> Result<ClipSta
         on: clip.is_on(),
         hotkey: label(&current_hotkey(&app), cfg!(target_os = "macos")),
         paste: settings::store(&app).get().clipboard_paste,
+        favorites: clip.favorites().len(),
     })
 }
 
@@ -777,21 +836,38 @@ pub async fn clip_set_paste(app: AppHandle, on: bool) {
     settings::store(&app).set_clipboard_paste(&app, on);
 }
 
-/// The texts, newest first, for the page.
-#[tauri::command]
-pub async fn clip_list(clip: State<'_, Clip>) -> Result<Vec<Row>, String> {
-    Ok(clip.history().rows())
+/// The rows of one tab, for the page: the history newest first, or the favorites in the order
+/// they were starred.
+fn rows_of(clip: &Clip, tab: Tab) -> Vec<Row> {
+    match tab {
+        Tab::History => {
+            let favorites = clip.favorites();
+            clip.history().rows(|text| favorites.contains(text))
+        }
+        Tab::Favorites => clip.favorites().rows(),
+    }
 }
 
-/// Puts the text on the clipboard as the newest, closes the window, gives the focus back and
-/// pastes (when macOS lets the app press keys).
 #[tauri::command]
-pub async fn clip_pick(app: AppHandle, clip: State<'_, Clip>, id: u64) -> Result<(), String> {
-    let text = clip
-        .history()
-        .text(id)
-        .map(str::to_owned)
-        .ok_or("that text is gone")?;
+pub async fn clip_list(clip: State<'_, Clip>, tab: Tab) -> Result<Vec<Row>, String> {
+    Ok(rows_of(&clip, tab))
+}
+
+/// Puts the text on the clipboard, closes the window, gives the focus back and pastes (when
+/// macOS lets the app press keys). A text of the history becomes the newest; a favorite moves
+/// the same text to the top of the history when it is there, and is not added when it is not.
+#[tauri::command]
+pub async fn clip_pick(
+    app: AppHandle,
+    clip: State<'_, Clip>,
+    id: u64,
+    tab: Tab,
+) -> Result<(), String> {
+    let text = match tab {
+        Tab::History => clip.history().text(id).map(str::to_owned),
+        Tab::Favorites => clip.favorites().text(id).map(str::to_owned),
+    }
+    .ok_or("that text is gone")?;
     app.clipboard()
         .write_text(text.as_str())
         .map_err(|error| error.to_string())?;
@@ -799,10 +875,58 @@ pub async fn clip_pick(app: AppHandle, clip: State<'_, Clip>, id: u64) -> Result
     if let Some(count) = pasteboard::change_count() {
         clip.own.store(count, Ordering::Release);
     }
-    clip.history().add(&text);
+    {
+        let mut history = clip.history();
+        if tab == Tab::History || history.contains(&text) {
+            history.add(&text);
+        }
+    }
     let paste = settings::store(&app).get().clipboard_paste;
     hide(&app, if paste { Then::Paste } else { Then::Back });
     Ok(())
+}
+
+/// The star of a row: makes its text a favorite (`on`) or not. Gives the rows of that tab as they
+/// are now. Refused, with the reason, when there are 12 favorites already.
+#[tauri::command]
+pub async fn clip_star(
+    app: AppHandle,
+    clip: State<'_, Clip>,
+    id: u64,
+    tab: Tab,
+    on: bool,
+) -> Result<Vec<Row>, String> {
+    {
+        let mut favorites = clip.favorites();
+        let changed = match (tab, on) {
+            (Tab::History, true) => {
+                let text = clip
+                    .history()
+                    .text(id)
+                    .map(str::to_owned)
+                    .ok_or("that text is gone")?;
+                favorites.add(&text)?
+            }
+            (Tab::History, false) => {
+                let text = clip.history().text(id).map(str::to_owned);
+                text.is_some_and(|text| favorites.remove_text(&text))
+            }
+            (Tab::Favorites, true) => false,
+            (Tab::Favorites, false) => favorites.remove(id),
+        };
+        if changed {
+            save_favorites(&app, &favorites)?;
+        }
+    }
+    Ok(rows_of(&clip, tab))
+}
+
+/// From Settings: forgets every favorite, and the file.
+#[tauri::command]
+pub async fn clip_favorites_clear(app: AppHandle, clip: State<'_, Clip>) -> Result<(), String> {
+    let mut favorites = clip.favorites();
+    favorites.clear();
+    save_favorites(&app, &favorites)
 }
 
 /// Esc: closes the window and gives the focus back.
@@ -811,7 +935,7 @@ pub async fn clip_close(app: AppHandle) {
     hide(&app, Then::Back);
 }
 
-/// Forgets the list; the page is given the empty one.
+/// Forgets the history (not the favorites); the page is given the empty list.
 #[tauri::command]
 pub async fn clip_clear(app: AppHandle) -> Result<Vec<Row>, String> {
     clear(&app);
@@ -844,9 +968,11 @@ mod tests {
     #[test]
     fn the_window_is_no_taller_than_the_screen_has_room_for() {
         assert_eq!(height_for(1, None), 100.0);
-        assert_eq!(height_for(12, Some(900.0)), 628.0);
-        // 1080p at 175 %, less the taskbar.
-        assert_eq!(height_for(12, Some(570.0)), 554.0);
+        // Eight rows at most, header included, however many texts there are.
+        assert_eq!(height_for(8, None), 436.0);
+        assert_eq!(height_for(12, Some(900.0)), 436.0);
+        // 1080p at 175 %, less the taskbar: the screen is the limit.
+        assert_eq!(height_for(12, Some(400.0)), 384.0);
         // A screen too short for anything still shows a row.
         assert_eq!(height_for(12, Some(40.0)), 100.0);
     }
@@ -906,15 +1032,16 @@ mod tests {
         history.add("one");
         history.clear();
         assert_eq!(history.len(), 0);
-        assert!(history.rows().is_empty());
+        assert!(history.rows(|_| false).is_empty());
     }
 
     #[test]
     fn a_row_has_a_preview_and_the_id_but_not_the_text_of_a_long_copy() {
         let mut history = History::new(5);
         history.add(&"word ".repeat(200));
-        let rows = history.rows();
+        let rows = history.rows(|_| false);
         assert_eq!(rows.len(), 1);
+        assert!(!rows[0].star);
         assert!(rows[0].preview.chars().count() <= 241);
         assert!(rows[0].preview.ends_with('…'));
     }

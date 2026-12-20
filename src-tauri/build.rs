@@ -39,6 +39,8 @@ const COMMANDS: &[&str] = &[
     "clip_pick",
     "clip_close",
     "clip_clear",
+    "clip_star",
+    "clip_favorites_clear",
     "list_notes",
     "refresh_list",
     "would_set_aside",

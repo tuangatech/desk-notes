@@ -768,6 +768,15 @@ h2 {
   color: var(--ink-soft);
 }
 
+.key-button:disabled {
+  color: var(--ink-soft);
+}
+
+/* The Favorites row of the clipboard history section: set off from the rows above it. */
+.switch-row:has(#fav-clear) {
+  border-top: 1px solid var(--paper);
+}
+
 h2.section {
   margin-top: 16px;
 }
