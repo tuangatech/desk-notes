@@ -220,7 +220,7 @@ pub fn safe_name(proposed: &str) -> String {
         .trim_matches('.')
         .trim();
     if stem.is_empty() {
-        "DeskNotes.png".to_string()
+        "Desktop Toolkit.png".to_string()
     } else {
         format!("{stem}.png")
     }
@@ -324,17 +324,17 @@ mod tests {
     #[test]
     fn a_proposed_name_is_made_safe_and_ends_in_png() {
         assert_eq!(
-            safe_name("DeskNotes 2026-12-17 14.30.png"),
-            "DeskNotes 2026-12-17 14.30.png"
+            safe_name("Desktop Toolkit 2026-12-17 14.30.png"),
+            "Desktop Toolkit 2026-12-17 14.30.png"
         );
         assert_eq!(
-            safe_name("DeskNotes 2026-12-17 14.30"),
-            "DeskNotes 2026-12-17 14.30.png"
+            safe_name("Desktop Toolkit 2026-12-17 14.30"),
+            "Desktop Toolkit 2026-12-17 14.30.png"
         );
         assert_eq!(safe_name("../../etc/passwd"), "etcpasswd.png");
         assert_eq!(safe_name("a\\b/c:d*e?.png"), "abcde.png");
-        assert_eq!(safe_name(""), "DeskNotes.png");
-        assert_eq!(safe_name("...png"), "DeskNotes.png");
+        assert_eq!(safe_name(""), "Desktop Toolkit.png");
+        assert_eq!(safe_name("...png"), "Desktop Toolkit.png");
         assert_eq!(safe_name(&"x".repeat(200)).len(), 80 + ".png".len());
     }
 

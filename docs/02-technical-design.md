@@ -107,7 +107,8 @@ desk-notes/
 ├── scripts/               stand-in-server.mjs, a server that fails on request
 ├── src-tauri/
 │   ├── Cargo.toml · build.rs · tauri.conf.json · capabilities/note.json, all-notes.json
-│   ├── src/               main.rs, lib.rs, windows.rs, tray.rs, api.rs, secrets.rs, state.rs, web.rs, color.rs, clocks.rs, pace.rs, restore.rs, settings.rs, notes.rs, notes_list.rs, snap.rs, snapping.rs, drag.rs
+│   ├── src/               main.rs, lib.rs, windows.rs, tray.rs, api.rs, secrets.rs, state.rs, web.rs, color.rs, clocks.rs, pace.rs, restore.rs, settings.rs, notes.rs, notes_list.rs, snap.rs, snapping.rs, drag.rs, old_name.rs
+│   ├── windows/           installer-hooks.nsh: what the Windows installer does beyond Tauri's own
 │   └── icons/
 ├── tests/                 sync, session, buffer, preferences and andy tests; sticky-list.test.ts, focus.test.ts, clock.test.ts
 └── .github/workflows/     check.yml (pushes, pull requests), release.yml (tags)
@@ -985,7 +986,7 @@ vitest: reading every form of 17.3 and writing it back; `last` and `next` over m
 
 ## 20. My desk, one Focus, one Reminders
 
-**Designed on 2026-12-19. Steps D0 to D3 (20.1 to 20.4) are built, not yet released; D4 is not.** The behaviour is in [functional spec section 18](01-functional-spec.md#18-my-desk-one-focus-one-reminders-desktop-toolkit). The pages, commands and labels keep their names in the code (`notes.html`, `NOTES`).
+**Designed on 2026-12-19. Steps D0 to D4 are built, not yet released.** The behaviour is in [functional spec section 18](01-functional-spec.md#18-my-desk-one-focus-one-reminders-desktop-toolkit). The pages, commands and labels keep their names in the code (`notes.html`, `NOTES`).
 
 ### 20.1 One of each
 
@@ -1024,7 +1025,9 @@ vitest: reading every form of 17.3 and writing it back; `last` and `next` over m
 
 - `productName` and the window titles in `tauri.conf.json` and the code; the README.
 - The identifier `com.andy.desknotes` stays: the settings, local copies and keychain entry hang on it.
-- **To try first:** the Windows installer names its folder, uninstall entry and probably the start-at-login entry after the product, so the new one may install beside the old. Either the installer removes the old one, or those names stay as they are. On a Mac the app file is renamed, and the old one must be removed; the Screen Recording and Accessibility permissions may have to be given again.
+- The exe stays `desk-notes.exe`, and the repository, package and keychain entry keep `desk-notes`.
+- **Windows:** the installer names its folder, uninstall entry and start-at-login entry after `productName`, so this one would install beside the old. `windows/installer-hooks.nsh` first runs the old uninstaller silently, which closes a running DeskNotes and keeps the app data, and writes the start-at-login entry again under the new name (not one switched off in Task Manager). Tried on 2026-12-19 with two throwaway product names and their own identifier, both cases.
+- **Mac:** the owner removes the old app. `old_name.rs` turns start at login on again under the new name when `DeskNotes.plist` is there, then removes it. Not tried: no Mac here.
 
 ### 20.6 Build order
 

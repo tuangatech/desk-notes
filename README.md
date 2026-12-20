@@ -1,10 +1,10 @@
-# DeskNotes
+# Desktop Toolkit
 
-<img src="design/app-icon.png" alt="DeskNotes icon" width="96">
+<img src="design/app-icon.png" alt="Desktop Toolkit icon" width="96">
 
 Plain-text notes that stay on top of your windows and stay the same on your Windows laptop, Mac and iPhone. The notes are stored in [Andy](docs/03-andy-spec.md); this repo is the Windows and Mac app.
 
-> **Status: version 0.5.1 is released** (0.1.0 was published as Sticky Note). The [changelog](CHANGELOG.md) lists what each version added. The installed app works on Windows and on a Mac.
+> **Status: version 0.6.0 is released**, under the app's old name, DeskNotes (0.1.0 was published as Sticky Note). The [changelog](CHANGELOG.md) lists what each version added. The installed app works on Windows and on a Mac.
 
 ## What it does
 
@@ -16,7 +16,7 @@ Plain-text notes that stay on top of your windows and stay the same on your Wind
 - If two devices edit at once, the replaced text is kept as a backup you can restore.
 - Bullets, numbered lists and tickable `[ ]` checkboxes continue on Enter.
 - **Focus**, one task list beside your notes, the same on every computer: short tasks, one on each line (up to 40 characters unless changed in Settings), each with a countdown clock (20 minutes unless changed) and a chime when it is done. The one you are on stands at the top with a large dial.
-- **Reminders**, one list of things to be reminded of: at a time, on a date, or again and again (`[Tue Thu 3pm] Standup`). It rings also with its window closed, while DeskNotes is running.
+- **Reminders**, one list of things to be reminded of: at a time, on a date, or again and again (`[Tue Thu 3pm] Standup`). It rings also with its window closed, while Desktop Toolkit is running.
 - **Capture** (the camera in **My desk**): drag over part of the screen, mark it with arrows, rectangles and text, then copy it or save it as a PNG. The picture is never sent anywhere (see below).
 - The text size is adjustable.
 - Settings (Andy address and token, start at login, the Focus and Reminder settings) are in the **My desk** window.
@@ -38,7 +38,7 @@ Plain-text notes that stay on top of your windows and stay the same on your Wind
   | `[1st 9am] Pay rent` | every month on the 1st |
   | `[yearly 1/15] Mum's birthday` | every year, at 9:00 |
 
-  The chip under an item says how it was read, and **not read** means it will not ring; click a chip to change it. A ringing to-do stays marked until you tick it, a repeating one until you click its repeat sign. It rings with its window closed (the window opens and comes to the front, unless switched off in Settings), but not when DeskNotes is quit, and never on the iPhone. Every computer rings by its own clock. Write it at least 5 minutes ahead if you use more than one computer, because the others check for changes only every 5 minutes while no device is in use.
+  The chip under an item says how it was read, and **not read** means it will not ring; click a chip to change it. A ringing to-do stays marked until you tick it, a repeating one until you click its repeat sign. It rings with its window closed (the window opens and comes to the front, unless switched off in Settings), but not when Desktop Toolkit is quit, and never on the iPhone. Every computer rings by its own clock. Write it at least 5 minutes ahead if you use more than one computer, because the others check for changes only every 5 minutes while no device is in use.
 - **Colour:** the **palette** button in a note's header, then pick one. Every computer shows it.
 - **Checkbox:** type `[ ]` and a space at the start of a line (or after `-` or `1.`). Click the box, or press Ctrl+Enter (Cmd+Enter on Mac), to tick or untick it. Enter starts the next one; Enter on an empty one ends the list.
 - **Lists:** Tab and Shift+Tab indent and outdent a list line.
@@ -54,19 +54,19 @@ The **camera** button in the **My desk** header (not shown in Settings) takes a 
 
 1. **My desk** hides and the screen goes dim. The mouse keeps its cross cursor, with two thin red lines running from it to the screen's edges. Drag over the area you want; **Esc**, a right click, a very small drag or leaving the window cancels.
 2. The area opens in an editor window, in front of the other windows. Tools (with their keys): **Select** (V), **Arrow** (A), **Rectangle** (R) and **Text** (T), six colours, three text sizes, and the **line width** and **dashes** of arrows and rectangles (what you pick is remembered for next time). Point at an arrow's line, a rectangle's edge or a text and it lights up; click to select it, drag to move it, drag a corner or an end to resize it. Hold **Alt** (Option on a Mac) to draw over a mark instead. **Delete** removes the selected mark. Hover over any button to see its name and shortcut.
-3. **Copy** (Ctrl/Cmd+C) puts the picture with its marks on the clipboard; **Save…** (Ctrl/Cmd+S) writes a PNG, by default `DeskNotes 2026-12-17 14.30.png` in Pictures. Undo is Ctrl/Cmd+Z. **Esc**, the **×** and Ctrl/Cmd+W close the editor; if there are marks you have not copied or saved, it asks first.
+3. **Copy** (Ctrl/Cmd+C) puts the picture with its marks on the clipboard; **Save…** (Ctrl/Cmd+S) writes a PNG, by default `Desktop Toolkit 2026-12-17 14.30.png` in Pictures. Undo is Ctrl/Cmd+Z. **Esc**, the **×** and Ctrl/Cmd+W close the editor; if there are marks you have not copied or saved, it asks first.
 
 **Privacy.** The picture stays on this computer: it is kept in memory only, never sent to Andy or anywhere else, and never written to a file unless you press **Save…**. Only the area you choose is kept; the rest of the screen is dropped as soon as you let go. Nothing about the picture is logged.
 
 **Limits.** One screen at a time (the one My desk is on); no capture of a single window, no timer, and a saved PNG cannot be opened in the editor again. Copy-protected video may come out black, which is the system's rule.
 
-**Mac: the Screen Recording permission.** macOS lets an app see other windows only with this permission. Without it the system gives no error, only an empty picture, so DeskNotes asks first:
+**Mac: the Screen Recording permission.** macOS lets an app see other windows only with this permission. Without it the system gives no error, only an empty picture, so Desktop Toolkit asks first:
 
-1. Click the camera. macOS asks whether DeskNotes may record the screen; no picture is taken yet. (If it was refused before, **My desk** says what to do and shows an **Open System Settings** button.)
-2. In **System Settings → Privacy & Security → Screen & System Audio Recording**, switch **DeskNotes** on.
-3. **Quit DeskNotes from the tray (menu bar) menu and open it again.** macOS lets only a newly started app use the permission. Then click the camera again.
+1. Click the camera. macOS asks whether Desktop Toolkit may record the screen; no picture is taken yet. (If it was refused before, **My desk** says what to do and shows an **Open System Settings** button.)
+2. In **System Settings → Privacy & Security → Screen & System Audio Recording**, switch **Desktop Toolkit** on.
+3. **Quit Desktop Toolkit from the tray (menu bar) menu and open it again.** macOS lets only a newly started app use the permission. Then click the camera again.
 
-Because the app is not signed with a paid certificate, macOS may ask again after an update, as it does for the keychain: switch **DeskNotes** off and on again in the same list, then quit and open the app.
+Because the app is not signed with a paid certificate, macOS may ask again after an update, as it does for the keychain: switch **Desktop Toolkit** off and on again in the same list, then quit and open the app.
 
 On Windows nothing is asked.
 
@@ -136,7 +136,12 @@ In the capture editor: V, A, R, T choose a tool; Ctrl / Cmd with C copies, S sav
 
 The app does not update itself. Open **Releases** from the foot of Settings, download the newest installer, **Quit** the app from the tray and run the installer. Your notes, token and settings are kept. The same warnings appear as at the first install.
 
-Up to version 0.1.0 the app was called Sticky Note. DeskNotes installs beside it instead of replacing it: uninstall Sticky Note, install DeskNotes and connect again.
+**Up to version 0.6.0 the app was called DeskNotes.** The notes, token and settings carry over.
+
+- **Windows:** run the Desktop Toolkit installer. It closes and uninstalls DeskNotes itself, and keeps start at login as you had it. If you had pinned DeskNotes to the taskbar, pin Desktop Toolkit again.
+- **Mac:** quit DeskNotes from the menu bar first, drag **Desktop Toolkit** into Applications, then move **DeskNotes** to the Trash. Start at login moves over when the new app first starts. macOS may ask again for the keychain, Screen Recording and Accessibility.
+
+Up to version 0.1.0 it was called Sticky Note, and that one is not replaced: uninstall Sticky Note and connect again.
 
 ## Versions and releases
 

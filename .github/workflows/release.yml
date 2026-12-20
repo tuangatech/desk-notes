@@ -56,7 +56,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tagName: ${{ github.ref_name }}
-          releaseName: DeskNotes ${{ github.ref_name }}
+          releaseName: Desktop Toolkit ${{ github.ref_name }}
           releaseBody: Download the -setup.exe file for Windows or the .dmg file for Mac.
           uploadUpdaterJson: false
           args: ${{ matrix.args }}
