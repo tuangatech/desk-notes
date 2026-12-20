@@ -5,7 +5,7 @@ import focusRules from "../public/sticky-focus.js?raw";
 import listRules from "../public/sticky-list.js?raw";
 import type { Clock, Phase } from "../src/clock";
 import { focusCard, reminderCard } from "../src/focus-card";
-import { keyOf, lastTime, reminderOf } from "../src/reminder";
+import { judge } from "../src/reminder";
 
 const page = {} as Window;
 
@@ -79,10 +79,9 @@ describe("the card of a Focus", () => {
 describe("the card of a Reminder", () => {
   const now = new Date(2026, 11, 19, 12, 0).getTime();
   const card = (text: string, rung = {}) => reminderCard("", { text }, "r-1", now, rung);
-  const rungFor = (line: string) => {
-    const reminder = reminderOf(line)!;
-    return { [keyOf("r-1", reminder)]: lastTime(now, reminder) };
-  };
+  /** As this computer knows it when the line was there to ring at nine. */
+  const rungFor = (line: string) =>
+    judge([{ text: line, done: false }], "r-1", new Date(2026, 11, 19, 9, 0).getTime(), {}).rung;
 
   it("names the one whose time comes next, today before tomorrow", () => {
     expect(card("[9:00] Pills\n[15:00] Call Sam\nMilk")).toEqual({

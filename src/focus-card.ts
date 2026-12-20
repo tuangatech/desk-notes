@@ -2,7 +2,8 @@
 // (functional spec 13.3, 17.8). No DOM or Tauri imports.
 
 import { type Clock, matched } from "./clock";
-import { nextTime, reminderOf, type Rung, standings, timeText } from "./reminder";
+import { chipText, comesRound, reminderOf, type Rung, standings } from "./reminder";
+import { next } from "./schedule";
 import { tasksOf } from "./tasks";
 
 export type Card = {
@@ -45,16 +46,16 @@ export function focusCard(
 }
 
 /** A line of a Reminder, as its card names it. */
-function named(text: string): Pick<Card, "title" | "at"> {
+function named(text: string, now: number): Pick<Card, "title" | "at"> {
   const reminder = reminderOf(text);
   return reminder
-    ? { title: reminder.label, at: timeText(reminder) }
+    ? { title: reminder.label, at: chipText(reminder, now) }
     : { title: text, at: null };
 }
 
 /**
  * The card of a Reminder names the first one that has rung and is still open, else the one
- * whose time comes next, else the first item not done.
+ * whose time comes next, else the first plain item not done.
  */
 export function reminderCard(
   firstLine: string,
@@ -65,22 +66,30 @@ export function reminderCard(
 ): Card {
   if (!copy) {
     const [first] = tasksOf(firstLine);
-    return first ? { ...NOTHING, ...named(first.text), done: first.done } : NOTHING;
+    return first ? { ...NOTHING, ...named(first.text, now), done: first.done } : NOTHING;
   }
   const tasks = tasksOf(copy.text);
   if (tasks.length === 0) return NOTHING;
-  const standing = standings(tasks, uid, now, rung);
+  const standing = standings(tasks, uid, rung);
   const open = tasks.filter((task) => !task.done);
-  const [next] = open
+  const [soonest] = open
     .flatMap((task) => {
       const reminder = reminderOf(task.text);
-      return reminder ? [{ task, time: nextTime(now, reminder) }] : [];
+      const time = reminder ? next(now, reminder.schedule) : null;
+      return time === null ? [] : [{ task, time }];
     })
     .sort((a, b) => a.time - b.time);
-  const current = tasks.find((_, at) => standing[at] === "rang") ?? next?.task ?? open[0];
+  const current =
+    tasks.find((_, at) => standing[at] === "rang") ??
+    soonest?.task ??
+    open.find((task) => !reminderOf(task.text)) ??
+    open[0];
+  // What comes round by itself is never done, so it is not counted.
+  const ticked = tasks.filter((task) => !comesRound(task.text));
+  const done = ticked.filter((task) => task.done).length;
   return {
     ...NOTHING,
-    ...(current ? named(current.text) : { title: "All done" }),
-    progress: { done: tasks.length - open.length, of: tasks.length },
+    ...(current ? named(current.text, now) : { title: "All done" }),
+    progress: ticked.length > 0 ? { done, of: ticked.length } : null,
   };
 }
