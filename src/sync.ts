@@ -27,6 +27,13 @@ export type SyncDeps = {
    * the local copy is set aside. Never called for the main note.
    */
   gone?(): void;
+  /**
+   * The note is the Focus or the Reminders, which the app always has: instead of going it is
+   * emptied, and it may be on the server although it was made here.
+   */
+  fixed?: boolean;
+  /** Keeps the copy on disk under another name, before it is emptied. */
+  setAside?(): Promise<void>;
   /** Ask every this many ms; null when the list (`listed`) says when to ask. Default 30 000. */
   pollEvery?: number | null;
   /** The note is Andy's main one, which is never closed for being missing. */
@@ -101,8 +108,9 @@ export class Sync {
     const every = this.deps.pollEvery === undefined ? POLL_MS : this.deps.pollEvery;
     if (every !== null) this.pollTimer = setInterval(() => void this.poll(), every);
     if (this.note.dirty) return this.push();
-    // A note made here is not on the server yet: there is nothing to read.
-    return this.note.created_here ? Promise.resolve() : this.poll();
+    // A note made here is not on the server yet: there is nothing to read. The Focus and the
+    // Reminders may be there all the same, made on another computer.
+    return this.note.created_here && !this.deps.fixed ? Promise.resolve() : this.poll();
   }
 
   /**
@@ -117,7 +125,9 @@ export class Sync {
       this.full = false;
       void this.push();
     }
-    if (this.note.created_here) return;
+    // A note made here is on no list until its first save. One that is listed all the same is
+    // the Focus or the Reminders, made elsewhere.
+    if (this.note.created_here && !(entry && this.deps.fixed)) return;
     if (!entry || entry.version !== this.seenVersion) void this.poll();
   }
 
@@ -259,7 +269,14 @@ export class Sync {
     } else if (noteGone(result)) {
       // Blank text for a note Andy does not have: nothing to keep, and nothing to send.
       this.reached();
-      if (!this.deps.isMain && !note.created_here) this.deps.gone?.();
+      if (this.deps.isMain || note.created_here) return;
+      if (this.deps.fixed) {
+        note.synced_text = sent;
+        note.dirty = note.text !== sent;
+        void this.startAgain();
+      } else {
+        this.deps.gone?.();
+      }
       return;
     } else if (result.status === 200 && typeof version === "number") {
       this.reached();
@@ -291,14 +308,47 @@ export class Sync {
   }
 
   /**
+   * The Focus or the Reminders was deleted elsewhere (functional spec 18.3): it stays, empty,
+   * and the next text typed brings it back. The text it had is kept under another name first.
+   */
+  private async startAgain(): Promise<void> {
+    if (this.deps.editor.composing()) return;
+    const note = this.note;
+    if (note.text.trim() !== "") {
+      try {
+        await this.deps.setAside?.();
+      } catch {
+        return; // Asked again at the next check.
+      }
+    }
+    // Typed meanwhile: that brings the note back as it is, and its copy is written again.
+    if (this.stopped || note.dirty) {
+      this.deps.save(note);
+      return;
+    }
+    Object.assign(note, { text: "", synced_text: "", base_version: 0, created_here: true });
+    this.seenVersion = 0;
+    this.savedAt = null;
+    this.updated = false;
+    this.notice = null;
+    this.deps.editor.show("");
+    this.deps.save(note);
+    this.deps.changed();
+  }
+
+  /**
    * Andy no longer has the note. With unsent text the next save brings it back (changed text
    * revives a deleted note, other text creates a deleted-for-good one again); with none, the
-   * window goes. The main note is never closed.
+   * window goes. The main note is never closed, and a Focus or Reminders of the app is
+   * emptied instead.
    */
   private vanished(): void {
     if (this.deps.isMain || this.note.created_here) return;
     if (this.note.dirty && this.note.text !== this.note.synced_text) {
       void this.push();
+    } else if (this.deps.fixed) {
+      this.note.dirty = false;
+      void this.startAgain();
     } else {
       this.deps.gone?.();
     }
@@ -335,6 +385,8 @@ export class Sync {
         }
         note.text = note.synced_text = found.content;
         note.base_version = found.version;
+        // Made here, and found to be on the server already.
+        delete note.created_here;
         this.deps.save(note);
       }
     } else if (result.status === 304) {

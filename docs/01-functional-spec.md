@@ -1,6 +1,6 @@
 # Desktop Toolkit: Functional Spec
 
-**Status:** build steps 1 to 7 done, v0.6.0 released on 2026-12-17; v0.3.0 installed and tried on a Mac (connect, snapping, window places, the editor, Focus, All notes; a few Mac checks are open, technical design section 13); several notes, snapping and size snapping built (section 13); Focus: built (section 14); the two-speed timer (6.3) built, released in 0.5.0; screen capture with an image editor (section 15) built and released in 0.6.0; clipboard history (section 16) built, not yet released; a third kind of note, Reminder (section 17), built, not yet released, not tried on a Mac · **Owner:** Tuan · **Last updated:** 2026-12-19 **Section 18: no limit on tasks and 12 clipboard texts are built, not yet released; one Focus, one Reminders, My desk, the add buttons and the name Desktop Toolkit are designed, not built. Sections 1 to 17 say how it is to be.**
+**Status:** build steps 1 to 7 done, v0.6.0 released on 2026-12-17; v0.3.0 installed and tried on a Mac (connect, snapping, window places, the editor, Focus, All notes; a few Mac checks are open, technical design section 13); several notes, snapping and size snapping built (section 13); Focus: built (section 14); the two-speed timer (6.3) built, released in 0.5.0; screen capture with an image editor (section 15) built and released in 0.6.0; clipboard history (section 16) built, not yet released; a third kind of note, Reminder (section 17), built, not yet released, not tried on a Mac · **Owner:** Tuan · **Last updated:** 2026-12-19 **Section 18: no limit on tasks and 12 clipboard texts are built, not yet released; one Focus, one Reminders and My desk are built, not yet released; the add buttons and the name Desktop Toolkit are designed, not built. Sections 1 to 17 say how it is to be.**
 
 Related: [technical design](02-technical-design.md) · [Andy sticky spec](03-andy-spec.md) (the server and its API)
 
@@ -308,12 +308,12 @@ Sections 1 to 12 describe the app with one note. This section says what changes.
 
 ### 13.2 Note window
 
-The header has **palette**, **pin** and **−** on the right. It has no title and no gear. The first line of a Note is its heading (E8). The buttons show only on the window in use (focused, or under the pointer); a pinned note keeps a faint pin otherwise. **+** is not in the header, so that it is not hit by mistake beside the palette: it floats at the bottom left, a round 26 px button in a 32 px strip of its own under the text, so it covers nothing and the last line scrolls clear of it. It is faint (half strength) while the window is in use, solid under the pointer or with the keyboard focus, and not shown otherwise. Tab from the note reaches it, and Ctrl+N (Cmd+N) does the same. The window's name in the taskbar and Alt+Tab is the note's first line, or "New note" while it is empty.
+The header has **palette**, **pin** and **−** on the right. It has no title and no gear. The first line of a Note is its heading (E8). The buttons show only on the window in use (focused, or under the pointer); a pinned note keeps a faint pin otherwise. **+** is not in the header, so that it is not hit by mistake beside the palette: it floats at the bottom left, a round 26 px button in a 32 px strip of its own under the text, so it covers nothing and the last line scrolls clear of it. It is faint (half strength) while the window is in use, solid under the pointer or with the keyboard focus, and not shown otherwise. Tab from the note reaches it, and Ctrl+N (Cmd+N) does the same. The window's name in the taskbar and Alt+Tab is the note's first line, or "New note" while it is empty. A Focus and a Reminder window have no **+** (18.3), and are named "Focus" and "Reminders" while empty.
 
 | Control | Does |
 |---|---|
 | **+** | Opens a new note beside this one, blue and pinned |
-| **Palette** | A small menu: the seven colours, then **My desk** and **Delete…** (not on the main note), each with an icon. **Delete…** asks in its own row, with **Delete** and **Keep**; an empty note is deleted without asking |
+| **Palette** | A small menu: the seven colours, then **My desk** and **Delete…** (not on the main note, the Focus or the Reminders), each with an icon. **Delete…** asks in its own row, with **Delete** and **Keep**; an empty note is deleted without asking |
 | **Pin** | Keeps this note on top |
 | **−** | Closes this note |
 
@@ -854,7 +854,7 @@ Not built: every other week, the first Monday of a month, "in 20 minutes", "tomo
 
 ## 18. My desk, one Focus, one Reminders, Desktop Toolkit
 
-**Designed on 2026-12-19. Built, not yet released: 18.5 and 18.6. The rest is not built.** Owner's choices: one Focus and one list of Reminders in place of any number of each; no limit on the number of tasks; a task added from the showing view; one add button in each of those two windows; 12 clipboard texts; the **All notes** window called **My desk**; the app called **Desktop Toolkit**.
+**Designed on 2026-12-19. Built, not yet released: 18.2, 18.3, 18.5 and 18.6. Not built: 18.1 and 18.4.** Owner's choices: one Focus and one list of Reminders in place of any number of each; no limit on the number of tasks; a task added from the showing view; one add button in each of those two windows; 12 clipboard texts; the **All notes** window called **My desk**; the app called **Desktop Toolkit**.
 
 ### 18.1 The name
 
@@ -879,8 +879,8 @@ Not built: every other week, the first Monday of a month, "in 20 minutes", "tomo
 ### 18.3 One Focus, one Reminders
 
 - There is one of each, the same on every computer. It is made the first time it is opened. It counts towards the limit of 20; with 20 notes and none of it yet, opening says so.
-- It cannot be deleted from the app: empty it with the pencil. Its window's menu has no **Delete…**. If it is deleted on the web page, its row is empty again, and the next task typed brings it back.
-- **Focus and Reminder notes made before this.** If there is no Focus of the fixed kind yet (technical design 20.1), the row takes the one changed last, and keeps to it. The same for Reminders. The others stay as ordinary cards, with **Delete**, until the owner deletes them. Nothing is merged or deleted by the app.
+- It cannot be deleted from the app: empty it with the pencil. Its window's menu has no **Delete…**. If it is deleted on the web page, its window stays, empty, its row says there is nothing, and the next task typed brings it back. The window then says that another device changed it, and the notice opens the backup with the old list.
+- **Focus and Reminder notes made before this.** While there is no Focus of the fixed id (technical design 20.1), the row takes the one changed last, as Andy's page does, so that the phone and the computers open the same one. The same for Reminders. One that fills a row is still an ordinary note: the row offers no **Delete**, its window does, and deleting it hands the row to the next. The others stay as ordinary cards, with **Delete**, until the owner deletes them. Nothing is merged or deleted by the app.
 - **New note** is the only thing that can be made any number of times. **+** in a Note window makes a Note, as now.
 - The tray menu is **Show all, New note, Focus, Reminders, My desk, Quit**.
 
@@ -917,7 +917,7 @@ Each of the two windows has one button that adds, at the bottom left. The pencil
 - [ ] **My desk** has **Focus** and **Reminders** at the top, also on a new account, and **+ New** makes a Note in one click.
 - [ ] Opening each the first time makes it; the other computer opens the same one, also when both made it while offline.
 - [ ] A computer with an older Focus shows it in the **Focus** row; a second one stays a card and can be deleted.
-- [ ] Neither row nor its window offers Delete; a Focus window and a Reminder window have one add button each.
+- [ ] Neither row offers Delete, nor does the window of the fixed two; a Focus window and a Reminder window have one add button each.
 - [ ] **+ Focus**: type, Enter, the task is there and reaches the other computer; Escape drops it; closing the window with words in the box keeps them.
 - [ ] A Focus of 12 tasks scrolls, ticks and runs a clock on any of them, and shows its count with no marks, in the window and in **My desk**.
 - [ ] The twelfth copied text is in the list, the thirteenth pushes out the oldest; the window fits the screen.
@@ -928,7 +928,7 @@ Each of the two windows has one button that adds, at the bottom left. The pencil
 - The row and the tray say **Reminders**, the window's button **+ Reminder**.
 - Ctrl+N in these two windows does what their button does.
 - The two cannot be deleted.
-- Which existing Focus the row takes (18.3).
+- Which existing Focus the row takes (18.3): changed on building to the rule of Andy's page.
 - Words left in the **+ Focus** box are saved when the window is closed.
 - The number keys stop at 9.
 

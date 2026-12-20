@@ -16,6 +16,7 @@ const COMMANDS: &[&str] = &[
     "set_reminders_front",
     "new_note_command",
     "open_note_command",
+    "open_list_command",
     "open_all_notes",
     "release_note",
     "note_deleted",

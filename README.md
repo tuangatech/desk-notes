@@ -9,24 +9,24 @@ Plain-text notes that stay on top of your windows and stay the same on your Wind
 ## What it does
 
 - Small note windows that stay on top (pin on or off), with a tray / menu-bar icon.
-- Several notes, up to 20, each in its own window. **+** (bottom left of the note) or Ctrl+N makes a new one; **All notes** lists, opens and deletes them. The first line names a note.
+- Several notes, up to 20, each in its own window. **+** (bottom left of the note) or Ctrl+N makes a new one; **My desk** lists, opens and deletes them. The first line names a note.
 - Each note has its own colour (seven, including a dark one), shared with your other computers through Andy, and its own pin and place.
 - Saves by itself while you type. Changes from your other devices show when you click a note, and by themselves within 30 seconds while another device is in use, otherwise within 5 minutes.
 - Keeps working offline and sends your text later.
 - If two devices edit at once, the replaced text is kept as a backup you can restore.
 - Bullets, numbered lists and tickable `[ ]` checkboxes continue on Enter.
-- **Focus**, a second kind of note for a very short task list: short tasks, one on each line (up to 40 characters unless changed in Settings), each with a countdown clock (20 minutes unless changed) and a chime when it is done. The one you are on stands at the top with a large dial. 
-- **Reminder**, a third kind, for things to be reminded of: at a time, on a date, or again and again (`[Tue Thu 3pm] Standup`). It rings also with its window closed, while DeskNotes is running.
-- **Capture** (the camera in **All notes**): drag over part of the screen, mark it with arrows, rectangles and text, then copy it or save it as a PNG. The picture is never sent anywhere (see below).
+- **Focus**, one task list beside your notes, the same on every computer: short tasks, one on each line (up to 40 characters unless changed in Settings), each with a countdown clock (20 minutes unless changed) and a chime when it is done. The one you are on stands at the top with a large dial.
+- **Reminders**, one list of things to be reminded of: at a time, on a date, or again and again (`[Tue Thu 3pm] Standup`). It rings also with its window closed, while DeskNotes is running.
+- **Capture** (the camera in **My desk**): drag over part of the screen, mark it with arrows, rectangles and text, then copy it or save it as a PNG. The picture is never sent anywhere (see below).
 - The text size is adjustable.
-- Settings (Andy address and token, start at login, the Focus and Reminder settings) are in the **All notes** window.
+- Settings (Andy address and token, start at login, the Focus and Reminder settings) are in the **My desk** window.
 - A note let go near another note or a screen edge snaps into place, and a resized one takes the width or height of a note beside it.
 
 ## How to use
 
 - **New note:** **+** at the bottom left of a note, or Ctrl+N (Cmd+N on Mac), or **New note** in the tray (menu bar) menu.
-- **New focus:** in **All notes**, **+** then **New focus**, or **New focus** in the tray menu; **+** in a Focus makes another. Type one task on each line, then press the check in its header (or Esc). The pencil goes back to editing, where `[x]` marks a task done. Press **play** on a task to start its clock and click the dial to pause it. Click a task's circle to mark it done (a short chime sounds), and a done task's checkmark to run it again.
-- **New reminder:** in **All notes**, **+** then **New reminder**, or **New reminder** in the tray menu. Write one item on each line, or press **Add reminder** and fill in the form. A line that starts with a time in brackets rings:
+- **Focus:** click **Focus** at the top of **My desk**, or **Focus** in the tray menu. Type one task on each line, then press the check in its header (or Esc). The pencil goes back to editing, where `[x]` marks a task done. Press **play** on a task to start its clock and click the dial to pause it. Click a task's circle to mark it done (a short chime sounds), and a done task's checkmark to run it again.
+- **Reminders:** click **Reminders** in **My desk**, or **Reminders** in the tray menu. Write one item on each line, or press **Add reminder** and fill in the form. A line that starts with a time in brackets rings:
 
   | You type | It rings |
   |---|---|
@@ -44,25 +44,25 @@ Plain-text notes that stay on top of your windows and stay the same on your Wind
 - **Lists:** Tab and Shift+Tab indent and outdent a list line.
 - **Show all:** right-click the tray (menu bar) icon → **Show all** brings every note to the front. A left click does the same, or hides them all if they are all showing and pinned.
 - **Pin:** the pin button turns staying on top on or off for one note.
-- **Close:** **−** puts a note away without deleting it. Open it again from **All notes**, which opens with the app; hide it with its **−** and bring it back from the tray.
-- **Delete:** the **palette** button → **Delete…** in the note, or point at its card in **All notes** and click the bin. A note with no text is deleted at once; any other asks first. The first note, labelled **Main**, cannot be deleted. To restore a deleted note, use **Show deleted** on the web page.
+- **Close:** **−** puts a note away without deleting it. Open it again from **My desk**, which opens with the app; hide it with its **−** and bring it back from the tray.
+- **Delete:** the **palette** button → **Delete…** in the note, or point at its card in **My desk** and click the bin. A note with no text is deleted at once; any other asks first. The first note, labelled **Main**, cannot be deleted, and neither can Focus and Reminders. To restore a deleted note, use **Show deleted** on the web page.
 - **Normal size:** double-click the header of a note (not a button) to give back its normal size when the system has made it fill the screen. On a Mac a drag to the top edge does that, and a note has no title bar to undo it.
 
 ## Capture the screen
 
-The **camera** button in the **All notes** header (not shown in Settings) takes a still picture of the screen that All notes is on. With **All notes** in front, **Cmd+Ctrl+S** (Mac) or **Ctrl+Shift+S** (Windows) does the same.
+The **camera** button in the **My desk** header (not shown in Settings) takes a still picture of the screen that My desk is on. With **My desk** in front, **Cmd+Ctrl+S** (Mac) or **Ctrl+Shift+S** (Windows) does the same.
 
-1. **All notes** hides and the screen goes dim. The mouse keeps its cross cursor, with two thin red lines running from it to the screen's edges. Drag over the area you want; **Esc**, a right click, a very small drag or leaving the window cancels.
+1. **My desk** hides and the screen goes dim. The mouse keeps its cross cursor, with two thin red lines running from it to the screen's edges. Drag over the area you want; **Esc**, a right click, a very small drag or leaving the window cancels.
 2. The area opens in an editor window, in front of the other windows. Tools (with their keys): **Select** (V), **Arrow** (A), **Rectangle** (R) and **Text** (T), six colours, three text sizes, and the **line width** and **dashes** of arrows and rectangles (what you pick is remembered for next time). Point at an arrow's line, a rectangle's edge or a text and it lights up; click to select it, drag to move it, drag a corner or an end to resize it. Hold **Alt** (Option on a Mac) to draw over a mark instead. **Delete** removes the selected mark. Hover over any button to see its name and shortcut.
 3. **Copy** (Ctrl/Cmd+C) puts the picture with its marks on the clipboard; **Save…** (Ctrl/Cmd+S) writes a PNG, by default `DeskNotes 2026-12-17 14.30.png` in Pictures. Undo is Ctrl/Cmd+Z. **Esc**, the **×** and Ctrl/Cmd+W close the editor; if there are marks you have not copied or saved, it asks first.
 
 **Privacy.** The picture stays on this computer: it is kept in memory only, never sent to Andy or anywhere else, and never written to a file unless you press **Save…**. Only the area you choose is kept; the rest of the screen is dropped as soon as you let go. Nothing about the picture is logged.
 
-**Limits.** One screen at a time (the one All notes is on); no capture of a single window, no timer, and a saved PNG cannot be opened in the editor again. Copy-protected video may come out black, which is the system's rule.
+**Limits.** One screen at a time (the one My desk is on); no capture of a single window, no timer, and a saved PNG cannot be opened in the editor again. Copy-protected video may come out black, which is the system's rule.
 
 **Mac: the Screen Recording permission.** macOS lets an app see other windows only with this permission. Without it the system gives no error, only an empty picture, so DeskNotes asks first:
 
-1. Click the camera. macOS asks whether DeskNotes may record the screen; no picture is taken yet. (If it was refused before, **All notes** says what to do and shows an **Open System Settings** button.)
+1. Click the camera. macOS asks whether DeskNotes may record the screen; no picture is taken yet. (If it was refused before, **My desk** says what to do and shows an **Open System Settings** button.)
 2. In **System Settings → Privacy & Security → Screen & System Audio Recording**, switch **DeskNotes** on.
 3. **Quit DeskNotes from the tray (menu bar) menu and open it again.** macOS lets only a newly started app use the permission. Then click the camera again.
 
@@ -115,7 +115,7 @@ The app has no disconnect button. To take the token off a computer, delete the `
 
 ## Settings
 
-Open them with the gear button in the **All notes** window: start at login (off by default), the two settings of Focus (task time, characters in a task), whether a ringing reminder comes to the front, Andy address and token (**Connect** once you have typed one), the version and a link to the releases. The back arrow or Esc returns to the list.
+Open them with the gear button in the **My desk** window: start at login (off by default), the two settings of Focus (task time, characters in a task), whether a ringing reminder comes to the front, Andy address and token (**Connect** once you have typed one), the version and a link to the releases. The back arrow or Esc returns to the list.
 
 ## Shortcuts
 
@@ -123,10 +123,10 @@ Open them with the gear button in the **All notes** window: start at login (off 
 |---|---|
 | Ctrl / Cmd with + or − | Bigger or smaller text |
 | Ctrl / Cmd with 0 | Default text size |
-| Ctrl / Cmd with N | New note |
+| Ctrl / Cmd with N | New note (from a note) |
 | Ctrl / Cmd with W | Close (put away) the note |
 | Ctrl / Cmd with Enter | Tick or untick the checkbox on the line |
-| Cmd+Ctrl+S (Mac) / Ctrl+Shift+S (Windows) | In All notes: capture the screen |
+| Cmd+Ctrl+S (Mac) / Ctrl+Shift+S (Windows) | In My desk: capture the screen |
 
 In the capture editor: V, A, R, T choose a tool; Ctrl / Cmd with C copies, S saves, Z undoes (with Shift, redoes), W closes; Esc lets go of a mark, then closes; Delete removes the selected mark.
 
@@ -144,7 +144,7 @@ Versions are `MAJOR.MINOR.PATCH`, set in `package.json` only. A version tag make
 
 ## iPhone
 
-No app to install. Open `https://andy-service-production.up.railway.app/sticky` in Safari, sign in, then use Share → **Add to Home Screen**. The page lists your notes, and a tap on a `[ ]` box ticks it. A Focus shows there as plain text, with its limit of 3 tasks of 30 characters and no clock. A Reminder shows as plain text too and does not ring. You will be asked to sign in again every 7 days, and the page cannot be opened without a signal.
+No app to install. Open `https://andy-service-production.up.railway.app/sticky` in Safari, sign in, then use Share → **Add to Home Screen**. The page lists your notes, and a tap on a `[ ]` box ticks it. The same one Focus and one Reminders are under its **+ New**. A Focus shows there as plain text, with up to 30 characters in a task and no clock. A Reminder shows as plain text too and does not ring. You will be asked to sign in again every 7 days, and the page cannot be opened without a signal.
 
 ## Build from source
 

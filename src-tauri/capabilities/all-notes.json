@@ -18,6 +18,7 @@
     "allow-would-set-aside",
     "allow-new-note-command",
     "allow-open-note-command",
+    "allow-open-list-command",
     "allow-delete-note",
     "allow-open-releases",
     "allow-open-web",

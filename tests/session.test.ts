@@ -521,3 +521,78 @@ describe("replies", () => {
     expect(problem(result)).toBe(message);
   });
 });
+
+describe("the Focus and the Reminders of the app", () => {
+  const deleted = reply(410, { error: "note deleted" });
+  const unknown = reply(404, { error: "no such note" });
+
+  it.each([
+    ["deleted", deleted],
+    ["gone for good", unknown],
+  ])("stays, empty, when it is %s elsewhere, and keeps the old text aside", async (_name, answer) => {
+    const t = setup({ disk: saved({ base_version: 5 }), url: URL_A, uid: "focus" });
+    t.server.get.mockResolvedValue(reply(304));
+    await t.start();
+    t.server.get.mockResolvedValue(answer);
+    t.session.listed(round(200, []));
+    await settle();
+    expect(t.screen).toMatchObject({ gone: 0, value: "", editable: true });
+    expect(t.aside.map((note) => note.text)).toEqual(["local copy"]);
+    await expect(t.onDisk()).resolves.toMatchObject({ text: "", base_version: 0, created_here: true });
+    // The list not having it says nothing more.
+    t.server.get.mockClear();
+    t.session.listed(round(200, []));
+    await settle();
+    expect(t.server.get).not.toHaveBeenCalled();
+  });
+
+  it("is brought back by the next text typed", async () => {
+    vi.useFakeTimers();
+    const t = setup({ disk: saved({ base_version: 5 }), url: URL_A, uid: "reminders" });
+    t.server.get.mockResolvedValue(deleted);
+    await t.start();
+    t.type("call home");
+    await t.session.quit();
+    expect(t.server.put).toHaveBeenCalledWith("call home", 0);
+    await expect(t.onDisk()).resolves.toMatchObject({ text: "call home", base_version: 1 });
+  });
+
+  it("sends unsent text rather than being emptied", async () => {
+    const disk = saved({ base_version: 5, text: "mine", dirty: true });
+    const t = setup({ disk, url: URL_A, uid: "focus" });
+    t.server.get.mockResolvedValue(deleted);
+    await t.start();
+    expect(t.server.put).toHaveBeenCalledWith("mine", 5);
+    expect(t.aside).toEqual([]);
+  });
+
+  it("is asked for when made here, as another computer may have made it", async () => {
+    const t = setup({ url: URL_A, uid: "focus", isNew: true });
+    t.server.get.mockResolvedValue(unknown);
+    await t.start();
+    expect(t.server.get).toHaveBeenCalledOnce();
+    expect(t.screen).toMatchObject({ gone: 0, editable: true });
+    await expect(t.onDisk()).resolves.toMatchObject({ base_version: 0, created_here: true });
+  });
+
+  it("takes the text another computer gave it, once it is listed", async () => {
+    const t = setup({ url: URL_A, uid: "focus", isNew: true });
+    t.server.get.mockResolvedValue(unknown);
+    await t.start();
+    t.server.get.mockResolvedValue(noteReply("made over there", 4));
+    t.session.listed(round(200, [listed("focus", 4)]));
+    await settle();
+    expect(t.screen).toMatchObject({ value: "made over there", editable: true });
+    const note = await t.onDisk();
+    expect(note).toMatchObject({ base_version: 4, dirty: false });
+    expect(note).not.toHaveProperty("created_here");
+  });
+
+  it("is left as it is by another note made here", async () => {
+    const t = setup({ url: URL_A, uid: "abc", isNew: true });
+    await t.start();
+    t.session.listed(round(200, [listed("abc", 4)]));
+    await settle();
+    expect(t.server.get).not.toHaveBeenCalled();
+  });
+});

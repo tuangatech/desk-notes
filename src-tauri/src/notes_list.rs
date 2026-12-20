@@ -289,6 +289,66 @@ fn is_blank(title: &str, copy: Option<&str>) -> bool {
     title.is_empty() && copy.is_none_or(|text| text.trim().is_empty())
 }
 
+/// What My desk shows: the two rows at the top, and a card for each other note.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Desk {
+    pub focus: Row,
+    pub reminders: Row,
+    pub notes: Vec<Row>,
+    /// There are as many notes as Andy takes.
+    pub full: bool,
+}
+
+/// Which note is the Focus, or the Reminders (functional spec 18.3).
+pub fn home(app: &AppHandle, kind: Kind) -> Option<String> {
+    let listed = app.state::<List>().entries();
+    let mut known: Vec<(String, Kind)> = listed
+        .iter()
+        .map(|entry| (entry.uid.clone(), entry.kind))
+        .collect();
+    for uid in settings::store(app).get().notes.keys() {
+        if !listed.iter().any(|entry| &entry.uid == uid)
+            && local_note(app, uid).is_some_and(|(text, dirty)| dirty && !text.trim().is_empty())
+        {
+            known.push((uid.clone(), kind_of(app, uid)));
+        }
+    }
+    notes::home_of(kind, &known).map(str::to_owned)
+}
+
+/// Takes the row of the Focus, or of the Reminders, out of the cards. With none yet, or one
+/// that has no text anywhere, the row is there all the same, empty.
+fn take_home(app: &AppHandle, rows: &mut Vec<Row>, kind: Kind) -> Row {
+    let uid = home(app, kind).unwrap_or_default();
+    if let Some(at) = rows.iter().position(|row| row.uid == uid) {
+        return rows.remove(at);
+    }
+    let settings = settings::store(app).get();
+    Row {
+        color: settings.view(&uid).color,
+        // Its window may be open, with nothing typed yet.
+        open: settings.note(&uid).open,
+        uid,
+        kind,
+        title: String::new(),
+        unsent: false,
+        blank: true,
+        updated_at: None,
+        focus: None,
+    }
+}
+
+fn desk(app: &AppHandle) -> Desk {
+    let mut notes = rows(app);
+    Desk {
+        focus: take_home(app, &mut notes, Kind::Focus),
+        reminders: take_home(app, &mut notes, Kind::Reminder),
+        notes,
+        full: windows::is_full(app),
+    }
+}
+
 /// One row for each note: the main note first, then newest change first as Andy lists them,
 /// then those only here.
 pub fn rows(app: &AppHandle) -> Vec<Row> {
@@ -630,8 +690,8 @@ pub async fn would_set_aside(app: AppHandle, address: String) -> bool {
 
 /// The rows, for the notes window.
 #[tauri::command]
-pub fn list_notes(app: AppHandle) -> Vec<Row> {
-    rows(&app)
+pub fn list_notes(app: AppHandle) -> Desk {
+    desk(&app)
 }
 
 /// A window gained the focus, or the network is back.

@@ -6,6 +6,33 @@ use uuid::Uuid;
 /// The note that exists from the start. Andy keeps it forever.
 pub const MAIN: &str = "main";
 
+/// The one Focus and the one Reminders have ids of their own, the same on every computer
+/// (functional spec 18.3). Andy's page uses them too.
+pub const FOCUS: &str = "focus";
+pub const REMINDERS: &str = "reminders";
+
+/// True for the two that the app always has: they are not deleted from it.
+pub fn is_fixed(uid: &str) -> bool {
+    uid == FOCUS || uid == REMINDERS
+}
+
+/// The note a row at the top of My desk stands for, chosen as Andy's page chooses it (spec
+/// 18.3): the one of the fixed id, else the one of that kind changed last, else the fixed id,
+/// which is not made yet. `notes` are those Andy lists, newest change first, then those with
+/// unsent text that only this computer has. A Note has no row.
+pub fn home_of(kind: Kind, notes: &[(String, Kind)]) -> Option<&str> {
+    let fixed = match kind {
+        Kind::Note => return None,
+        Kind::Focus => FOCUS,
+        Kind::Reminder => REMINDERS,
+    };
+    if notes.iter().any(|(uid, _)| uid == fixed) {
+        return Some(fixed);
+    }
+    let other = notes.iter().find(|(_, of)| *of == kind);
+    Some(other.map_or(fixed, |(uid, _)| uid))
+}
+
 /// How many notes Andy allows that are not deleted.
 pub const MAX_NOTES: usize = 20;
 
@@ -172,6 +199,30 @@ mod tests {
         for name in [None, Some("Focus"), Some("list"), Some("")] {
             assert_eq!(Kind::named(name), Kind::Note, "{name:?}");
         }
+    }
+
+    #[test]
+    fn a_row_of_my_desk_takes_the_fixed_note_else_the_one_changed_last() {
+        let notes = |list: &[(&str, Kind)]| -> Vec<(String, Kind)> {
+            list.iter()
+                .map(|(uid, kind)| (uid.to_string(), *kind))
+                .collect()
+        };
+        // Nothing yet: the fixed id, to be made.
+        assert_eq!(home_of(Kind::Focus, &[]), Some("focus"));
+        assert_eq!(home_of(Kind::Reminder, &[]), Some("reminders"));
+        // Older ones: the first listed of the kind.
+        let older = notes(&[
+            ("main", Kind::Note),
+            ("b-2", Kind::Focus),
+            ("a-1", Kind::Focus),
+        ]);
+        assert_eq!(home_of(Kind::Focus, &older), Some("b-2"));
+        assert_eq!(home_of(Kind::Reminder, &older), Some("reminders"));
+        // The fixed one wins, however long ago it changed.
+        let both = notes(&[("b-2", Kind::Focus), ("focus", Kind::Focus)]);
+        assert_eq!(home_of(Kind::Focus, &both), Some("focus"));
+        assert_eq!(home_of(Kind::Note, &both), None);
     }
 
     #[test]

@@ -10,13 +10,19 @@ use crate::windows;
 const SHOW: &str = "show";
 const NEW: &str = "new";
 const FOCUS: &str = "focus";
-const REMINDER: &str = "reminder";
+const REMINDERS: &str = "reminders";
 const ALL: &str = "all";
 const QUIT: &str = "quit";
 
-fn make(app: &AppHandle, kind: Kind) {
-    if let Err(error) = windows::new_note(app, kind) {
-        eprintln!("could not make a note: {error}");
+fn make(app: &AppHandle) {
+    if let Err(error) = windows::new_note(app) {
+        windows::say_on_desk(app, &error);
+    }
+}
+
+fn open(app: &AppHandle, kind: Kind) {
+    if let Err(error) = windows::open_list(app, kind) {
+        windows::say_on_desk(app, &error);
     }
 }
 
@@ -26,9 +32,9 @@ pub fn create(app: &App) -> tauri::Result<()> {
         &[
             &MenuItem::with_id(app, SHOW, "Show all", true, None::<&str>)?,
             &MenuItem::with_id(app, NEW, "New note", true, None::<&str>)?,
-            &MenuItem::with_id(app, FOCUS, "New focus", true, None::<&str>)?,
-            &MenuItem::with_id(app, REMINDER, "New reminder", true, None::<&str>)?,
-            &MenuItem::with_id(app, ALL, "All notes", true, None::<&str>)?,
+            &MenuItem::with_id(app, FOCUS, "Focus", true, None::<&str>)?,
+            &MenuItem::with_id(app, REMINDERS, "Reminders", true, None::<&str>)?,
+            &MenuItem::with_id(app, ALL, "My desk", true, None::<&str>)?,
             &MenuItem::with_id(app, QUIT, "Quit", true, None::<&str>)?,
         ],
     )?;
@@ -39,9 +45,9 @@ pub fn create(app: &App) -> tauri::Result<()> {
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id().as_ref() {
             SHOW => windows::show_all(app),
-            NEW => make(app, Kind::Note),
-            FOCUS => make(app, Kind::Focus),
-            REMINDER => make(app, Kind::Reminder),
+            NEW => make(app),
+            FOCUS => open(app, Kind::Focus),
+            REMINDERS => open(app, Kind::Reminder),
             ALL => windows::open_notes_window(app),
             QUIT => windows::request_quit(app),
             _ => {}

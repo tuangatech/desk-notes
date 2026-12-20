@@ -38,7 +38,7 @@ import { colorPicker } from "./color";
 import { element } from "./dom";
 import { listKeys, type TextBox } from "./editor";
 import { focusTasks } from "./focus";
-import { isList, type Kind, NEW_NAMES } from "./kind";
+import { isFixed, isList, type Kind, NEW_NAMES } from "./kind";
 import { listView } from "./list-view";
 import { noteEditor } from "./note-editor";
 import { options } from "./options";
@@ -146,7 +146,9 @@ list.use({
 });
 const deleteRow = element("#delete-row");
 const confirmRow = element("#confirm-row");
-if (uid === "main") deleteRow.hidden = true;
+/** The main note, the Focus and the Reminders are not deleted. */
+const undeletable = uid === "main" || isFixed(uid);
+deleteRow.hidden = undeletable;
 
 /** Deletes this note: the unsent text goes first, and nothing is deleted if that fails. */
 async function deleteThisNote(): Promise<void> {
@@ -195,11 +197,11 @@ deleteRow.addEventListener("click", () => {
 });
 element("#keep").addEventListener("click", () => {
   confirmRow.hidden = true;
-  deleteRow.hidden = uid === "main";
+  deleteRow.hidden = undeletable;
 });
 element("#delete-yes").addEventListener("click", () => {
   confirmRow.hidden = true;
-  deleteRow.hidden = uid === "main";
+  deleteRow.hidden = undeletable;
   colors.close();
   void deleteThisNote().catch(say);
 });
@@ -215,7 +217,7 @@ window.addEventListener("keydown", (event) => {
   if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
   if (event.key === "n") {
     event.preventDefault();
-    void newNote().catch(say);
+    if (!isList(list.kind)) void newNote().catch(say);
   } else if (event.key === "w") {
     event.preventDefault();
     close();

@@ -16,48 +16,14 @@
           <path d="M13 8H3.5M7.5 4l-4 4 4 4" />
         </svg>
       </button>
-      <span id="title" class="title">Notes</span>
+      <span id="title" class="title">My desk</span>
       <div class="buttons">
-        <button
-          id="add"
-          type="button"
-          title="New"
-          aria-label="New"
-          aria-expanded="false"
-          aria-controls="add-menu"
-        >
+        <button id="add" type="button" title="New note" aria-label="New note">
           <svg viewBox="0 0 16 16" aria-hidden="true">
             <path d="M8 3.5v9M3.5 8h9" />
           </svg>
           New
         </button>
-        <!-- Under its button, and next after it for the keyboard. -->
-        <div id="add-menu" class="menu" role="group" aria-label="New" hidden>
-          <button id="add-note" type="button" class="menu-row">
-            <span class="chip note">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M6 3.5h8.5L19 8v12.5H6zM14 3.5v5h5M9 12.5h7M9 16h5" />
-              </svg>
-            </span>
-            New note
-          </button>
-          <button id="add-focus" type="button" class="menu-row">
-            <span class="chip focus">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path class="solid" d="M8 5.5l11 6.5-11 6.5z" />
-              </svg>
-            </span>
-            New focus
-          </button>
-          <button id="add-reminder" type="button" class="menu-row">
-            <span class="chip reminder">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M6 16V10.5a6 6 0 0 1 12 0V16l1.5 2h-15zM10 20.5h4M12 4.5V3" />
-              </svg>
-            </span>
-            New reminder
-          </button>
-        </div>
         <button id="capture" type="button" title="Capture the screen" aria-label="Capture the screen">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M3.5 8.5h3.7L8.7 6h6.6l1.5 2.5h3.7V19h-17z" />
@@ -81,12 +47,29 @@
       </div>
     </header>
     <main id="list-page">
+      <!-- The Focus and the Reminders: always here, above the notes. -->
+      <ul id="lists"></ul>
       <ul id="rows"></ul>
       <p id="empty" hidden>No notes yet.</p>
       <p id="status" role="status"></p>
       <!-- Shown with the permission message of the capture (a Mac). -->
       <button id="capture-settings" type="button" class="status-action" hidden>Open System Settings</button>
     </main>
+    <!-- The signs of the two rows. -->
+    <template id="focus-sign">
+      <span class="chip focus">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path class="solid" d="M8 5.5l11 6.5-11 6.5z" />
+        </svg>
+      </span>
+    </template>
+    <template id="reminder-sign">
+      <span class="chip reminder">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M6 16V10.5a6 6 0 0 1 12 0V16l1.5 2h-15zM10 20.5h4M12 4.5V3" />
+        </svg>
+      </span>
+    </template>
     <!-- The delete button of a card. -->
     <template id="trash-icon">
       <svg viewBox="0 0 24 24" aria-hidden="true">
