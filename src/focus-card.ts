@@ -1,21 +1,22 @@
-// What the card of a Focus in All notes says: the task it is at and how far it has got
-// (functional spec 13.3). No DOM or Tauri imports.
+// What the card of a list in All notes says: the line it is at and how far it has got
+// (functional spec 13.3, 17.8). No DOM or Tauri imports.
 
 import { type Clock, matched } from "./clock";
-import { reminderOf } from "./reminder";
+import { nextTime, reminderOf, type Rung, standings, timeText } from "./reminder";
 import { tasksOf } from "./tasks";
 
-/** What a task is called on a card: a reminder without its time. */
-const nameOf = (text: string): string => reminderOf(text)?.label ?? text;
-
-export type FocusCard = {
-  /** The task to name; null for a Focus with no task. */
+export type Card = {
+  /** What to name; null for a list with nothing in it. */
   title: string | null;
-  /** The named task is ticked. */
+  /** The named one is ticked. */
   done: boolean;
   /** Null when this computer does not have the whole text. */
   progress: { done: number; of: number } | null;
+  /** The time of the reminder named. */
+  at: string | null;
 };
+
+const NOTHING: Card = { title: null, done: false, progress: null, at: null };
 
 /**
  * `copy` is the text and clocks this computer has; without it there is only the first line,
@@ -25,20 +26,61 @@ export type FocusCard = {
 export function focusCard(
   firstLine: string,
   copy: { text: string; clocks: Clock[] } | null,
-): FocusCard {
+): Card {
   if (!copy) {
     const [first] = tasksOf(firstLine);
-    return { title: first ? nameOf(first.text) : null, done: first?.done ?? false, progress: null };
+    return { ...NOTHING, title: first?.text ?? null, done: first?.done ?? false };
   }
   const tasks = tasksOf(copy.text);
-  if (tasks.length === 0) return { title: null, done: false, progress: null };
+  if (tasks.length === 0) return NOTHING;
   const top = matched(copy.clocks, tasks, null).findIndex(
     (clock) => clock !== undefined && clock.phase !== "stopped",
   );
   const current = tasks[top] ?? tasks.find((task) => !task.done);
   return {
-    title: current ? nameOf(current.text) : "All done",
-    done: false,
+    ...NOTHING,
+    title: current?.text ?? "All done",
     progress: { done: tasks.filter((task) => task.done).length, of: tasks.length },
+  };
+}
+
+/** A line of a Reminder, as its card names it. */
+function named(text: string): Pick<Card, "title" | "at"> {
+  const reminder = reminderOf(text);
+  return reminder
+    ? { title: reminder.label, at: timeText(reminder) }
+    : { title: text, at: null };
+}
+
+/**
+ * The card of a Reminder names the first one that has rung and is still open, else the one
+ * whose time comes next, else the first item not done.
+ */
+export function reminderCard(
+  firstLine: string,
+  copy: { text: string } | null,
+  uid: string,
+  now: number,
+  rung: Rung,
+): Card {
+  if (!copy) {
+    const [first] = tasksOf(firstLine);
+    return first ? { ...NOTHING, ...named(first.text), done: first.done } : NOTHING;
+  }
+  const tasks = tasksOf(copy.text);
+  if (tasks.length === 0) return NOTHING;
+  const standing = standings(tasks, uid, now, rung);
+  const open = tasks.filter((task) => !task.done);
+  const [next] = open
+    .flatMap((task) => {
+      const reminder = reminderOf(task.text);
+      return reminder ? [{ task, time: nextTime(now, reminder) }] : [];
+    })
+    .sort((a, b) => a.time - b.time);
+  const current = tasks.find((_, at) => standing[at] === "rang") ?? next?.task ?? open[0];
+  return {
+    ...NOTHING,
+    ...(current ? named(current.text) : { title: "All done" }),
+    progress: { done: tasks.length - open.length, of: tasks.length },
   };
 }

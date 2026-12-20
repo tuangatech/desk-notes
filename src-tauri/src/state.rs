@@ -8,7 +8,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use tauri::{AppHandle, Manager, WebviewWindow};
 
-use crate::notes::{self, Kind};
+use crate::notes;
 use crate::{notes_list, windows};
 
 /// The files that are not a note's.
@@ -112,10 +112,10 @@ pub async fn write_note(window: WebviewWindow, text: String) -> Result<(), Strin
     let folder = folder(app)?;
     let before = read(&folder, &name).ok().flatten();
     write(&folder, &name, &text).map_err(|error| error.to_string())?;
-    // The card of a Focus in All notes follows its ticks.
-    let focus = notes::uid_of(window.label())
-        .is_some_and(|uid| notes_list::kind_of(app, uid) == Kind::Focus);
-    if focus || notes_list::card_changed(before.as_deref(), &text) {
+    // The card of a list in All notes follows its ticks.
+    let list =
+        notes::uid_of(window.label()).is_some_and(|uid| notes_list::kind_of(app, uid).is_list());
+    if list || notes_list::card_changed(before.as_deref(), &text) {
         windows::list_changed(app);
     }
     Ok(())

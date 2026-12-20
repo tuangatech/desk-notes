@@ -10,6 +10,7 @@ use crate::windows;
 const SHOW: &str = "show";
 const NEW: &str = "new";
 const FOCUS: &str = "focus";
+const REMINDER: &str = "reminder";
 const ALL: &str = "all";
 const QUIT: &str = "quit";
 
@@ -26,6 +27,7 @@ pub fn create(app: &App) -> tauri::Result<()> {
             &MenuItem::with_id(app, SHOW, "Show all", true, None::<&str>)?,
             &MenuItem::with_id(app, NEW, "New note", true, None::<&str>)?,
             &MenuItem::with_id(app, FOCUS, "New focus", true, None::<&str>)?,
+            &MenuItem::with_id(app, REMINDER, "New reminder", true, None::<&str>)?,
             &MenuItem::with_id(app, ALL, "All notes", true, None::<&str>)?,
             &MenuItem::with_id(app, QUIT, "Quit", true, None::<&str>)?,
         ],
@@ -39,6 +41,7 @@ pub fn create(app: &App) -> tauri::Result<()> {
             SHOW => windows::show_all(app),
             NEW => make(app, Kind::Note),
             FOCUS => make(app, Kind::Focus),
+            REMINDER => make(app, Kind::Reminder),
             ALL => windows::open_notes_window(app),
             QUIT => windows::request_quit(app),
             _ => {}

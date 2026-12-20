@@ -298,7 +298,7 @@ pub fn rows(app: &AppHandle) -> Vec<Row> {
         let copy = local_copy(app, uid);
         let focus = match &copy {
             Some((text, dirty, base))
-                if kind_of(app, uid) == Kind::Focus && is_current(*dirty, *base, version) =>
+                if kind_of(app, uid).is_list() && is_current(*dirty, *base, version) =>
             {
                 Some(Focused {
                     text: text.clone(),

@@ -39,7 +39,8 @@ pub fn is_known(name: &str) -> bool {
 pub fn paper(name: &str, kind: Kind) -> Color {
     let papers = match kind {
         Kind::Note => &PAPERS,
-        Kind::Focus => &FOCUS_PAPERS,
+        // A Reminder has the Focus papers, with lines in place of the dots.
+        Kind::Focus | Kind::Reminder => &FOCUS_PAPERS,
     };
     let of = |wanted: &str| papers.iter().find(|(known, _)| *known == wanted);
     let rgb = of(name).or_else(|| of("blue")).map_or(0, |(_, rgb)| *rgb);

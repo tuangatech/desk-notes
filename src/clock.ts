@@ -2,7 +2,6 @@
 // text has changed (functional spec 14.4). No DOM or Tauri imports; Rust keeps the result and
 // lets only one clock run across all windows.
 
-import { reminderOf } from "./reminder";
 import type { Task } from "./tasks";
 
 export type Phase =
@@ -76,8 +75,7 @@ export function matched(
   const found: (Clock | undefined)[] = tasks.map(() => undefined);
   const give = (fits: (clock: Clock, task: Task) => boolean) => {
     tasks.forEach((task, at) => {
-      // A reminder has no clock: a clock whose task has become one is dropped.
-      if (task.done || found[at] || reminderOf(task.text)) return;
+      if (task.done || found[at]) return;
       const clock = [...spare].find((candidate) => fits(candidate, task));
       if (!clock) return;
       found[at] = clock;
@@ -111,29 +109,4 @@ export function followed(
 export function timeText(left: number): string {
   const seconds = Math.ceil(left / 1000);
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-}
-
-/** The edit that makes a done task open again: its ticked box goes, with the space after it. */
-export function reopenEdit(text: string, task: Task): ListEdit {
-  const lines = text.split("\n");
-  const start = lines.slice(0, task.line).reduce((at, line) => at + line.length + 1, 0);
-  const line = lines[task.line] ?? "";
-  const [box] = window.StickyList.boxes(line);
-  if (box === undefined) return { from: start, to: start, insert: "" };
-  // The box is the three characters "[x]".
-  const to = box + (line[box + 3] === " " ? 4 : 3);
-  return { from: start + box, to: start + to, insert: "" };
-}
-
-/** The edit that ticks the task on a line: its box filled, or one put before its text. */
-export function doneEdit(text: string, task: Task): ListEdit {
-  const lines = text.split("\n");
-  const start = lines.slice(0, task.line).reduce((at, line) => at + line.length + 1, 0);
-  const line = lines[task.line] ?? "";
-  const ticked = window.StickyList.toggleAction(line, 0);
-  if (ticked) return { from: start + ticked.from, to: start + ticked.to, insert: "x" };
-  // What comes before the task's own text is its indentation and bullet or number.
-  const characters = Array.from(line.normalize("NFC"));
-  const marker = characters.slice(0, characters.length - Array.from(task.text).length).join("");
-  return { from: start + marker.length, to: start + marker.length, insert: "[x] " };
 }
