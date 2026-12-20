@@ -108,6 +108,8 @@ pub struct Settings {
     pub clipboard_hotkey: Option<String>,
     /// A pick is pasted at once (otherwise it is only put on the clipboard).
     pub clipboard_paste: bool,
+    /// A reminder that rings brings its window to the front. On until the owner says otherwise.
+    pub reminders_front: bool,
     pub notes: BTreeMap<String, NoteSettings>,
 }
 
@@ -121,6 +123,7 @@ impl Default for Settings {
             clipboard_history: false,
             clipboard_hotkey: None,
             clipboard_paste: true,
+            reminders_front: true,
             notes: BTreeMap::new(),
         }
     }
@@ -168,6 +171,7 @@ pub fn parse(json: &str) -> Option<Settings> {
             .filter(|text| text.len() <= 64)
             .map(str::to_owned),
         clipboard_paste: flag(value.get("clipboard_paste"), true),
+        reminders_front: flag(value.get("reminders_front"), true),
         notes: BTreeMap::new(),
     };
     match value.get("schema")?.as_u64()? {
@@ -235,6 +239,7 @@ pub fn to_json(settings: &Settings) -> String {
         "clipboard_history": settings.clipboard_history,
         "clipboard_hotkey": settings.clipboard_hotkey,
         "clipboard_paste": settings.clipboard_paste,
+        "reminders_front": settings.reminders_front,
         "notes": notes,
     })
     .to_string()
@@ -366,6 +371,11 @@ impl Store {
         self.lock().focus = focus;
         self.write(app);
         Ok(())
+    }
+
+    pub fn set_reminders_front(&self, app: &AppHandle, on: bool) {
+        self.lock().reminders_front = on;
+        self.write(app);
     }
 
     /// This computer's id, made and written the first time it is asked for.
@@ -521,6 +531,7 @@ mod tests {
         let mut settings = Settings {
             font_size: 20,
             list_placed: true,
+            reminders_front: false,
             client: Some("0f5e-1".into()),
             ..Settings::default()
         };

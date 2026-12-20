@@ -12,6 +12,8 @@ const COMMANDS: &[&str] = &[
     "set_font_size",
     "focus_settings",
     "set_focus_settings",
+    "reminders_front",
+    "set_reminders_front",
     "new_note_command",
     "open_note_command",
     "open_all_notes",

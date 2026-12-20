@@ -1,6 +1,6 @@
 # DeskNotes: Functional Spec
 
-**Status:** build steps 1 to 7 done, v0.6.0 released on 2026-12-17; v0.3.0 installed and tried on a Mac (connect, snapping, window places, the editor, Focus, All notes; a few Mac checks are open, technical design section 13); several notes, snapping and size snapping built (section 13); Focus: built (section 14); the two-speed timer (6.3) built, released in 0.5.0; screen capture with an image editor (section 15) built and released in 0.6.0; clipboard history (section 16) built, not yet released; a third kind of note, Reminder (section 17), designed, not built · **Owner:** Tuan · **Last updated:** 2026-12-19
+**Status:** build steps 1 to 7 done, v0.6.0 released on 2026-12-17; v0.3.0 installed and tried on a Mac (connect, snapping, window places, the editor, Focus, All notes; a few Mac checks are open, technical design section 13); several notes, snapping and size snapping built (section 13); Focus: built (section 14); the two-speed timer (6.3) built, released in 0.5.0; screen capture with an image editor (section 15) built and released in 0.6.0; clipboard history (section 16) built, not yet released; a third kind of note, Reminder (section 17), built, not yet released, not tried on a Mac · **Owner:** Tuan · **Last updated:** 2026-12-19
 
 Related: [technical design](02-technical-design.md) · [Andy sticky spec](03-andy-spec.md) (the server and its API)
 
@@ -431,7 +431,7 @@ W2 (header), W3 and W11 (pin and colour become per note, and the colour is share
 
 **Designed on 2026-12-12 and built: Andy's part and the app's.** There are two kinds of note. A **Note** is what sections 1 to 13 describe. A **Focus** is a very short task list with a countdown clock. The kind is chosen when the note is made and never changes. The main note is always a Note.
 
-A third kind, **Reminder**, is designed and not built ([section 17](#17-reminder)). Until it is, a Focus holds reminders as described in 14.9.
+A third kind, **Reminder**, is apart ([section 17](#17-reminder)). A Focus has no reminders: what 14.2, 14.8 and 14.9 say about them is how it was up to 0.6.0.
 
 ### 14.1 Making one
 
@@ -537,7 +537,7 @@ In **Settings**, under **Focus**. Kept on each computer, the same for every Focu
 
 ### 14.9 Reminders
 
-**Designed and built on 2026-12-16.** A task can be a reminder: it starts with a time, in 24 hours, and the words follow. [Section 17](#17-reminder), when built, moves reminders out of Focus into a kind of their own; the rules for the time and the ringing stay.
+**Designed and built on 2026-12-16; replaced by [section 17](#17-reminder) on 2026-12-19.** Kept for the sound, the window coming in front and the glow, which section 17 takes over. A task could be a reminder: it started with a time, and the words followed.
 
 ```
 [14:30] Call Sam
@@ -692,9 +692,9 @@ A window of its own, in front, sized to the picture (at most 80 % of the screen;
 
 ## 17. Reminder
 
-**Designed on 2026-12-19, not built.** A third kind of note beside Note and Focus: a list of things to be reminded of. Owner's requests, 2026-12-19: the three kinds are apart, a Focus and a Reminder each hold several items, **+ New** offers all three, a reminder can repeat, and a form can write it for people who do not remember how to type it.
+**Designed and built on 2026-12-19, tried on Windows, not on a Mac; not yet released.** A third kind of note beside Note and Focus: a list of things to be reminded of. Owner's requests, 2026-12-19: the three kinds are apart, a Focus and a Reminder each hold several items, **+ New** offers all three, a reminder can repeat, and a form can write it for people who do not remember how to type it.
 
-When it is built, it replaces what section 14 says about reminders (14.2, 14.9 and their items in 14.8), and every list of two kinds becomes a list of three.
+It replaces what section 14 says about reminders (14.2, 14.9 and their items in 14.8), and every list of two kinds becomes a list of three.
 
 ### 17.1 Making one
 
@@ -762,7 +762,7 @@ Writes: [Tue Thu 3pm] Standup
                   [Cancel] [Add]
 ```
 
-- **Once:** a date (today at first) and a time.
+- **Once:** a date (today at first) and a time (the next whole hour at first). With the date cleared it is a time only, `[3pm]`.
 - **Repeat:** every day, weekdays, chosen days, monthly (a day of the month) or yearly (a date), and a time (9:00 at first).
 - **Writes** shows the line as it will be, which teaches the syntax.
 - **Add** puts the line at the end. Enter adds, Escape cancels.
@@ -843,6 +843,7 @@ Off: it sounds and glows where it is, and a closed window opens behind the other
 - Items keep the order of the text; they are not sorted by time.
 - The header counts only what can be ticked, without a mark for each.
 - Ruled lines as the paper of a Reminder.
+- The form starts at the next whole hour, and an empty date writes a time only.
 - A ticked item without a schedule is unticked with no question.
 - What the card names (17.8).
 
