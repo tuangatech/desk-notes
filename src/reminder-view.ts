@@ -15,6 +15,7 @@ import {
   standings,
   untilNextMinute,
 } from "./reminder";
+import { itemLines } from "./item-lines";
 import { reminderForm } from "./reminder-form";
 import { withYear } from "./schedule";
 import { type Task, tasksOf } from "./tasks";
@@ -37,6 +38,8 @@ export function reminderItems(
   /** The wait before years are written into the text: not while it is being put there. */
   let filling: ReturnType<typeof setTimeout> | undefined;
   const isReminder = () => host.kind() === "reminder";
+  /** The thin line under each item in the editing view. */
+  const dividers = itemLines(editor, isReminder);
 
   const form = reminderForm(
     editor,
@@ -144,7 +147,12 @@ export function reminderItems(
     marks: false,
     counts: (task) => !comesRound(task.text),
     cards,
-    drawn: (shown) => form.offer(shown),
+    drawn: (shown) => {
+      form.offer(shown);
+      dividers.update();
+    },
+    follow: dividers.update,
+    textSet: dividers.update,
     add: () => form.start(),
     look,
     schedule,

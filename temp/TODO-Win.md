@@ -1,5 +1,23 @@
 # TODO for the Windows Claude session
 
+## Request (Mac, 2026-12-19): `feature/desk-footer`, on top of `main` (after #70)
+
+Spec 18.9, technical design 20.7; web side only (no Rust): `notes.html`, `index.html`, `src/notes.ts`, `src/styles.css`, docs, changelog. **+ New** leaves the header of My desk and is **+ Note** in a slim footer at the bottom left (hidden on Settings, disabled at 20 notes); **no pattern anywhere**: the dots of a Focus and the ruled lines of a Reminders are gone from the rows and from the windows (`public/focus-dots.svg` is deleted); a Focus window and a Reminders window start their header with the play or bell sign (before "1 of 3 done" / "Editing").
+
+- **Checked on the Mac:** `tsc`, `npm test`, build; looked at in a browser preview with a mock (My desk at 340 x 420, the signs in a Focus and a Reminder header). **Not tried in the real app, not on Windows.**
+- **Please check on Windows:** CI; the footer at 125 % and 150 % (the button not cut, the last card not hidden), **+ Note** makes a note, disabled with the hint at 20 notes, gone on Settings and back; the two rows and the two windows have no pattern in each of the seven colours, with the text easy to read, also in charcoal; the sign in a Focus window and a Reminders window, and that a drag on the header still moves the window (also on the sign); in the editing view of a Reminders a thin divider under each item (one that wraps has it under its last row, none after the last item or a blank line), still in place when typing, scrolling, resizing the window and changing the text size, at 125 % and 150 % too. Open the PR ("My desk: + Note at the bottom, plain rows, signs in the windows"), no AI text, no version bump.
+- If `feature/clipboard-favorites` has been merged first, this file conflicts at the top: keep both requests.
+
+## Result (Windows, 2026-12-19): desk footer tried, PR https://github.com/tuangatech/desk-notes/pull/72
+
+`main` merged into the branch (`CHANGELOG.md` and this file conflicted; your old "Order for the clipboard PRs" heading is gone, as `main` had removed that section). `cargo fmt`, `clippy`, `cargo test` (176), `tsc`, `vitest` (441) and the build pass.
+
+One fix on top, a lag that 0.6.0 has too: picking a colour did not redraw My desk, so a card or one of the two rows kept the old colour until the next round with Andy. `set_color` now calls `list_changed`.
+
+Tried on a debug test copy against a local Andy, all passing: the footer (button whole, last card scrolls clear of it, **+ Note** makes a note, greyed with the hint at 20, gone on Settings and back); no pattern on the rows or windows in the seven colours, text easy to read, also charcoal; the sign in both windows, and a real mouse drag by the sign moves the window; the dividers (under the last row of a wrapped item, none after the last item or a blank line, in place when typing, scrolling, resizing and changing the text size).
+
+The screen is at 150 %; 100 % and 125 % were only emulated in the page. Seen, as before: empty new notes are not counted in the 20, so **+ Note** can be pressed again and again and only makes empty windows.
+
 ## Result (Windows, 2026-12-19): favorites tried, PR https://github.com/tuangatech/desk-notes/pull/71
 
 `main` merged into the branch (only `CHANGELOG.md` conflicted). One fix on top: showing the window took the history lock and then the favorites lock while `clip_star` takes them the other way round, so the two could have deadlocked. `cargo fmt`, `clippy`, `cargo test` (176), `tsc` and `vitest` (441) pass.

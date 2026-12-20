@@ -60,6 +60,7 @@ const status = element("#status");
 const listPage = element("#list-page");
 const page = element("#settings");
 const add = element<HTMLButtonElement>("#add");
+const deskBar = element("#desk-bar");
 const back = element<HTMLButtonElement>("#back");
 const title = element("#title");
 const gear = element("#open-settings");
@@ -479,7 +480,7 @@ function openSettings(): void {
   listPage.hidden = true;
   page.hidden = false;
   back.hidden = false;
-  add.hidden = true;
+  deskBar.hidden = true;
   gear.hidden = true;
   // Capture belongs to the list of notes, not to the settings.
   captureButton.hidden = true;
@@ -498,7 +499,7 @@ function closeSettings(): void {
   page.hidden = true;
   listPage.hidden = false;
   back.hidden = true;
-  add.hidden = false;
+  deskBar.hidden = false;
   gear.hidden = false;
   captureButton.hidden = false;
   title.textContent = "My desk";

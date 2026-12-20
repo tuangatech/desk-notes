@@ -17,6 +17,13 @@
   <body>
     <!-- The drag attribute counts only on the element itself, so the title ignores the mouse. -->
     <header data-tauri-drag-region>
+      <!-- The sign of a Focus or of a Reminders, as on its row in My desk; a Note has none. -->
+      <span class="chip focus kind-sign" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path class="solid" d="M8 5.5l11 6.5-11 6.5z" /></svg>
+      </span>
+      <span class="chip reminder kind-sign" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M6 16V10.5a6 6 0 0 1 12 0V16l1.5 2h-15zM10 20.5h4M12 4.5V3" /></svg>
+      </span>
       <!-- A Focus only: how far it has got. It shows also when the buttons do not. -->
       <span id="progress" hidden><span id="segments" aria-hidden="true"></span><span id="tally"></span></span>
       <span id="editing-title" class="title" hidden>Editing</span>

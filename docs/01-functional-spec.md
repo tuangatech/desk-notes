@@ -354,7 +354,7 @@ The header has **palette**, **pin** and **−** on the right. It has no title an
 
 ### 13.3 My desk
 
-Open from the start, and from the palette's menu or the tray once hidden. It does not wait for the keychain: if macOS asks first whether the app may use it, My desk is there with its cards, and the notes open after the answer. Its header has the title **My desk**, a soft **+ New** pill, the gear and **hide**. **+ New** makes a Note, with no menu. **Focus** and **Reminders** are two rows of their own at the top (18.2); the menu entries that open it keep the name **My desk**. It stays above the notes while open. The first time, it stands in the bottom right of the main screen, just above the taskbar or the Dock; after that, where it was last left.
+Open from the start, and from the palette's menu or the tray once hidden. It does not wait for the keychain: if macOS asks first whether the app may use it, My desk is there with its cards, and the notes open after the answer. Its header has the title **My desk**, **capture**, the gear and **hide**: tools only. At the bottom left, under the list, is **+ Note** (18.9), which makes a Note, with no menu. **Focus** and **Reminders** are two rows of their own at the top (18.2); the menu entries that open it keep the name **My desk**. It stays above the notes while open. The first time, it stands in the bottom right of the main screen, just above the taskbar or the Dock; after that, where it was last left.
 
 - One card for each note: the main note first, then the others, newest change first. The card is in the note's colour, with its first line (up to two rows of it) and under it: when Andy last stored the text, a dot when the note is open on screen, and **Not saved** when it has unsent text. The time comes first, so it stands at the same place on every card. The time is the time for today, else the date, with the year when it is not this one; nothing for a note Andy does not have yet. With unsent text it is still the time of the last save. The window itself, Settings included, is white, whatever the notes' colours: a gray note would be lost on a grey page.
 - A note's card is headed by its first line. A **Focus** card names the task the Focus is at, without its box: the one whose clock runs or is paused, else the first not done, else **All done**. Under it are **1 of 3** and, while there are 8 tasks or fewer, a mark for each. This needs the whole text on this computer: a Focus never opened here, or changed elsewhere since, shows its first task instead, struck through if ticked, with no count.
@@ -439,7 +439,7 @@ A third kind, **Reminder**, is apart ([section 17](#17-reminder)). A Focus has n
 
 - There is one Focus (18.3). It is opened by its row in **My desk** or by **Focus** in the tray menu, and is made the first time it is opened.
 - In its window the one button that adds is **+ Focus**, at the bottom left (18.4). Ctrl+N (Cmd+N on a Mac) does the same.
-- Its row in **My desk** has a play sign, the word **Focus** and the dotted paper. It counts towards the limit of 20.
+- Its row in **My desk** has a play sign and the word **Focus**, on plain paper (18.9). It counts towards the limit of 20.
 
 ### 14.2 Tasks
 
@@ -468,7 +468,7 @@ A third kind, **Reminder**, is apart ([section 17](#17-reminder)). A Focus has n
 - **Editing:** the lines as plain text, with done tasks as `[x]` and the length of the current line. It is for changing and removing tasks; a new one is added with **+ Focus**.
 - The **pencil** in the header goes to editing; the **check** there, or Escape, goes back. An empty Focus opens in the showing view. **+ Focus** and **pin** are not shown while editing.
 
-**Colour and dots.** A Focus picks its colour with the palette button from the same seven as a Note, shared between computers in the same way. What tells it apart is its paper: a light shade of that colour with darker dots scattered unevenly. Its card in **My desk** has the same dots. A Focus window has no header or status bar of a darker shade: the paper and dots run from edge to edge. The clock and the marks take a deep shade of the note's colour.
+**Colour.** A Focus picks its colour with the palette button from the same seven as a Note, shared between computers in the same way. Its paper is a light shade of that colour, with **no pattern** (the dots it had at first were taken away on 2026-12-19, 18.9); the play sign at the start of its header says it is a Focus. A Focus window has no header or status bar of a darker shade: the paper runs from edge to edge. The clock and the marks take a deep shade of the note's colour.
 
 | Task | Looks like | A click |
 |---|---|---|
@@ -514,7 +514,7 @@ In **Settings**, under **Focus**. Kept on each computer and taken by open window
 ### 14.8 Acceptance checklist
 
 - [ ] Opening **Focus** the first time makes it, and it is the same Focus on the other computer.
-- [ ] A Focus has the dotted paper in both views and in **My desk**, in each of the seven colours, with text that is easy to read.
+- [ ] A Focus has its light paper, with no pattern, in both views and on its card in **My desk**, in each of the seven colours, with text that is easy to read; its window's header starts with the play sign (18.9).
 - [ ] Typing and pasting stop at 40 characters (the default), with Vietnamese Telex too; longer text from elsewhere is not cut. A tenth task can be added.
 - [ ] **Characters in a task** offers 30, 40 and 50 and starts at 40; a copy that had 20 saved starts at 40 again.
 - [ ] Each line is one card; bullets and numbers are not shown on it.
@@ -560,7 +560,7 @@ In **Settings**, under **Focus**. Kept on each computer and taken by open window
 
 ### 15.1 Taking a picture
 
-1. **Capture** (a camera icon) in the header of **My desk**, between **+ New** and the gear. It is not on a note's window. The keys **Cmd+Ctrl+S** (Mac) or **Ctrl+Shift+S** (Windows) do the same while My desk is the window in front; they do nothing in Settings, while a capture is going on, or while the question about deleting a note is open. (Ctrl+Alt is avoided: on some keyboards it is AltGr, which types letters.) The button's hint names the keys. They are not global: they work only with My desk in front.
+1. **Capture** (a camera icon) in the header of **My desk**, between the title and the gear. It is not on a note's window. The keys **Cmd+Ctrl+S** (Mac) or **Ctrl+Shift+S** (Windows) do the same while My desk is the window in front; they do nothing in Settings, while a capture is going on, or while the question about deleting a note is open. (Ctrl+Alt is avoided: on some keyboards it is AltGr, which types letters.) The button's hint names the keys. They are not global: they work only with My desk in front.
 2. **My desk** hides, so that it is not in the picture. The notes stay where they are, so a note can be captured.
 3. The screen My desk was on goes still and dim: a frozen picture of it, the size of the screen, with a thin hint at the top, **Drag to choose an area. Esc cancels.** Nothing on the screen moves meanwhile. The mouse keeps the system's cross cursor, and two thin red lines run from it to the edges of the screen, so that the corner of the area can be seen before the drag starts. The lines go when the drag starts.
 4. The user drags a rectangle. While dragging, the chosen area is clear and the rest stays dim, with its size in pixels beside it. Letting go opens the editor on that area. A drag smaller than 8 × 8 px, or **Esc**, a click outside a drag, or the picture's window losing focus, cancels, and **My desk** comes back.
@@ -760,7 +760,7 @@ The two views of a Focus (14.3), with no clock.
 - **A repeating item** has a repeat sign in place of the circle: there is nothing to tick. `[x]` typed in front of it switches it off; it is then struck through, and its circle asks **Remind again?** to switch it on.
 - The header says **1 of 3 done**, counting the items that can be ticked, without the mark for each. With none, it says nothing.
 - **Editing:** the lines as plain text, without the counts of a Focus. An empty one opens in the showing view.
-- **Paper:** the light shade of the note's colour that a Focus uses, with faint ruled lines in place of the dots, so the three kinds are told apart. The same on its card in **My desk**.
+- **Paper:** the light shade of the note's colour that a Focus uses, with no pattern (the ruled lines it had at first were taken away on 2026-12-19). The header of its window starts with a bell (18.9), so the three kinds are told apart.
 
 ### 17.5 The form
 
@@ -857,7 +857,7 @@ Off: it sounds and glows where it is, and a closed window opens behind the other
 - When a bracket is marked **not read**.
 - Items keep the order of the text; they are not sorted by time.
 - The header counts only what can be ticked, without a mark for each.
-- Ruled lines as the paper of a Reminder.
+- (Taken away on 2026-12-19, 18.9: the ruled lines as the paper of a Reminder.)
 - The form starts at the next whole hour, and an empty date writes a time only.
 - A ticked item without a schedule is unticked with no question.
 - What the card names (17.8).
@@ -883,8 +883,8 @@ Not built: every other week, the first Monday of a month, "in 20 minutes", "tomo
 
 *A drawing made from the app's styles, not a screenshot of a built app; so are the pictures below.*
 
-- The window that was **All notes**. Its header has **My desk**, **+ New** (which makes a Note at once, with no menu), capture, the gear and hide.
-- At the top, two rows that are always there, also before anything is in them: **Focus** with a play sign, then **Reminders** with a bell. Each has its paper (dots, ruled lines) and its colour, and stays in place while the notes under it scroll.
+- The window that was **All notes**. Its header has **My desk**, capture, the gear and hide; **+ Note** (which makes a Note at once, with no menu) is at the bottom left (18.9).
+- At the top, two rows that are always there, also before anything is in them: **Focus** with a play sign, then **Reminders** with a bell. Each has its colour on a plain paper (18.9), and stays in place while the notes under it scroll.
 - Under each name, one line about it: for Focus the task it is at (13.3) and **1 of 7** (the marks as on a card: none above 8 tasks); for Reminders the item and time of 17.8 and its count. With nothing in them: **Nothing to do yet** and **Nothing to remember yet**.
 - A dot when the window is open on screen, and **Not saved** when it has unsent text, as on a card.
 - A click opens the window. There is no **Delete** on these two rows.
@@ -929,7 +929,7 @@ Each of the two windows has one button that adds, at the bottom left. The pencil
 
 ### 18.7 Acceptance checklist
 
-- [ ] **My desk** has **Focus** and **Reminders** at the top, also on a new account, and **+ New** makes a Note in one click.
+- [ ] **My desk** has **Focus** and **Reminders** at the top, also on a new account, and **+ Note** at the bottom left makes a Note in one click.
 - [ ] Opening each the first time makes it; the other computer opens the same one, also when both made it while offline.
 - [ ] A computer with an older Focus shows it in the **Focus** row; a second one stays a card and can be deleted.
 - [ ] Neither row offers Delete, nor does the window of the fixed two; a Focus window and a Reminder window have one add button each.
@@ -948,3 +948,13 @@ Each of the two windows has one button that adds, at the bottom left. The pencil
 - The number keys stop at 9.
 
 Not asked for and not in: a **Clear done** button, which would help now that a Focus only grows; reminders sorted by time.
+
+### 18.9 The footer, plain rows and signs in the windows
+
+**Designed and built on 2026-12-19, not yet tried on a Mac or Windows.** Owner's choices: the header of **My desk** is for tools; the two rows are told apart by their sign, and there is no pattern on any paper.
+
+- **+ Note.** The button leaves the header and stands at the **bottom left** of **My desk**, in a slim footer under the list (a hairline above it, the plus sign and the word **Note**, no pill). It makes a Note, as **+ New** did. Disabled, with the hint "20 notes already", at 20 notes. Hidden on the Settings page, as the old button was. The status line stays above the footer.
+- **No patterns.** The rows of **Focus** and **Reminders**, and the **windows** of a Focus and a Reminders, have their colour only: no dots and no ruled lines anywhere. The sign (play, bell) and the name say which is which. The papers keep their light shades (the Focus papers of the technical design, 16.2); a Note's own colour is unchanged. In the **editing view of a Reminders** each item has a **thin divider** under it, so that one that wraps over two lines is still one item (below).
+- **A divider between items.** In the editing view of a Reminders a thin line (the text's colour at a low strength, a little in from each side) is drawn under each item, that is, under each line of the text that is not blank, except the last. It is at the item's end, not at each wrapped row, and it scrolls with the text. It is not a pattern of the paper: it follows the text. Nothing is drawn in the showing view, which has its own rows.
+- **Signs in the windows.** The header of a Focus window and of a Reminder window starts, at the left, with the same small sign as its row (a purple play, an orange bell), before the progress bar of a Focus (**1 of 3**) or the "Editing" title. It is not a button and does not take the mouse, so the header still drags the window.
+- The drawing in 18.2 (`design/mockups/my-desk.png`) still shows the old header and the dotted rows (and the Focus and Reminders windows with their patterns), and is not redrawn.

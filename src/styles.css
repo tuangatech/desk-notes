@@ -96,13 +96,12 @@
   --disabled-ink: #767676;
 }
 
-/* A Focus has a lighter paper of its color, with dots. The papers are in color.rs too. */
+/* A Focus and a Reminders have a lighter paper of the note's color, with no pattern. The papers are in color.rs too. */
 .row[data-kind="focus"],
 .row[data-kind="reminder"],
 :root[data-kind="reminder"],
 :root[data-kind="focus"] {
   --paper: #e8f5ff;
-  --dots: #9ecbf2;
 }
 
 .row[data-kind="focus"][data-color="yellow"],
@@ -110,7 +109,6 @@
 :root[data-kind="reminder"][data-color="yellow"],
 :root[data-kind="focus"][data-color="yellow"] {
   --paper: #fffbe0;
-  --dots: #ecd65c;
 }
 
 .row[data-kind="focus"][data-color="green"],
@@ -118,7 +116,6 @@
 :root[data-kind="reminder"][data-color="green"],
 :root[data-kind="focus"][data-color="green"] {
   --paper: #eefaea;
-  --dots: #a3d395;
 }
 
 .row[data-kind="focus"][data-color="pink"],
@@ -126,7 +123,6 @@
 :root[data-kind="reminder"][data-color="pink"],
 :root[data-kind="focus"][data-color="pink"] {
   --paper: #fff0f7;
-  --dots: #f2a8cf;
 }
 
 .row[data-kind="focus"][data-color="purple"],
@@ -134,7 +130,6 @@
 :root[data-kind="reminder"][data-color="purple"],
 :root[data-kind="focus"][data-color="purple"] {
   --paper: #f7f1ff;
-  --dots: #c8aef2;
 }
 
 .row[data-kind="focus"][data-color="gray"],
@@ -142,7 +137,6 @@
 :root[data-kind="reminder"][data-color="gray"],
 :root[data-kind="focus"][data-color="gray"] {
   --paper: #f7f7f7;
-  --dots: #c4c4c4;
 }
 
 .row[data-kind="focus"][data-color="charcoal"],
@@ -150,7 +144,6 @@
 :root[data-kind="reminder"][data-color="charcoal"],
 :root[data-kind="focus"][data-color="charcoal"] {
   --paper: #4a4a4a;
-  --dots: #6e6e6e;
 }
 
 * {
@@ -1050,6 +1043,7 @@ textarea {
 /* The note's text is laid out the same in its hidden copy, where checkbox.ts finds the boxes. */
 textarea,
 .note-copy {
+  --rule: color-mix(in srgb, var(--ink) 16%, transparent);
   padding: 4px 16px 6px;
   font: inherit;
   font-size: var(--note-size, 14px);
@@ -1142,84 +1136,6 @@ textarea::placeholder {
 #status.link {
   cursor: pointer;
   text-decoration: underline;
-}
-
-/* A Focus. The dots are one tile, used as a stencil, so that it serves every color. */
-.row[data-kind="focus"] {
-  position: relative;
-  isolation: isolate;
-}
-
-.row[data-kind="focus"]::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  border-radius: inherit;
-  background: var(--dots);
-  mask: url("/focus-dots.svg") repeat;
-}
-
-/* A Reminder has ruled lines in place of the dots, in the same color. */
-.row[data-kind="reminder"] {
-  position: relative;
-  isolation: isolate;
-}
-
-.row[data-kind="reminder"]::before,
-:root[data-kind="reminder"] body::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  /* As far apart as the lines of a title, and placed so that text sits on them on a card. */
-  background: linear-gradient(
-      to bottom,
-      transparent 20px,
-      color-mix(in srgb, var(--dots) 55%, transparent) 20px
-    )
-    0 10px / 100% 21px;
-}
-
-.row[data-kind="reminder"]::before {
-  border-radius: inherit;
-}
-
-/* While editing, the lines are the textarea's own: one under each line of text, scrolling with
-   it. The window's lines would cross the words. */
-:root[data-kind="reminder"] body:has(#note:not([hidden]))::before {
-  content: none;
-}
-
-:root[data-kind="reminder"] #note {
-  background: linear-gradient(
-      to bottom,
-      transparent calc(1lh - 1px),
-      color-mix(in srgb, var(--dots) 55%, transparent) calc(1lh - 1px)
-    )
-    local content-box 0 0 / 100% 1lh;
-  background-clip: border-box;
-}
-
-:root[data-kind="reminder"] body {
-  position: relative;
-  isolation: isolate;
-}
-
-/* In a Focus window the dots run from edge to edge. */
-:root[data-kind="focus"] body::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  background: var(--dots);
-  mask: url("/focus-dots.svg") repeat;
-  opacity: 0.75;
-}
-
-:root[data-kind="focus"] body {
-  position: relative;
-  isolation: isolate;
 }
 
 #progress {
@@ -1657,28 +1573,34 @@ textarea::placeholder {
   color: var(--ink);
 }
 
-/* A soft pill with its name, as quiet as the icons beside it. */
+/* The footer: a hairline, and at its left the one button that makes something. */
+#desk-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 40px;
+  padding: 0 8px;
+  border-top: 1px solid var(--paper-edge);
+}
+
+/* Plain, with its name, as quiet as the icons of the header. */
 #add {
   display: flex;
-  gap: 4px;
+  gap: 5px;
   width: auto;
   height: 28px;
-  margin-right: 4px;
-  padding: 0 11px 0 8px;
-  border-radius: 14px;
-  background: var(--paper-bar);
+  padding: 0 10px 0 7px;
+  border-radius: 8px;
   color: var(--ink);
   font-size: 13px;
   font-weight: 600;
 }
 
 #add:hover:enabled {
-  background: var(--paper-edge);
-  color: var(--ink);
+  background: var(--paper-bar);
 }
 
 #add:disabled {
-  background: var(--paper-edge);
   color: var(--disabled-ink);
 }
 
@@ -1963,4 +1885,18 @@ textarea::placeholder {
 
 .status-action[hidden] {
   display: none;
+}
+
+/* The sign of a Focus or of a Reminders at the start of its window's header (a Note has none). It
+   does not take the mouse, so the header still drags the window. */
+.kind-sign {
+  display: none;
+  flex: none;
+  margin-right: 8px;
+  pointer-events: none;
+}
+
+:root[data-kind="focus"] .kind-sign.focus,
+:root[data-kind="reminder"] .kind-sign.reminder {
+  display: grid;
 }
