@@ -667,7 +667,7 @@ A window of its own, in front, sized to the picture (at most 80 % of the screen;
 
 ### 16.3 Settings
 
-**Settings** has a section **Clipboard history**, absent on a system without it. Its heading has the **switch** at the right, **off** at first, with **Remember what I copy** under it. The heading folds and unfolds the rest (it is folded at first, like the Andy connection; the switch does not fold it): the **Favorites** row and a line saying that only favorites are saved on this computer. Switched on, the section opens and two more rows show: **Hotkey**, a button that shows the keys; click it, press the new keys (Ctrl, Alt or Cmd with a letter, a digit or F1 to F12) and they are in use at once; Esc leaves it as it was; a combination another program already holds is refused with a message and the old one stays. And **Paste when picked**, on at first. A count other than 12 comes later.
+**Settings** has a section **Clipboard history**, absent on a system without it. Its heading has the **switch** at the right, **off** at first, with **Remember what I copy** under it. The heading folds and unfolds the rest (it is folded at first, like the Andy connection; the switch does not fold it): the **Favorites** row and a line saying that only favorites are saved on this computer. Switched on, the section opens; switched off, it folds again. While it is on, two more rows show: **Hotkey**, a button that shows the keys; click it, press the new keys (Ctrl, Alt or Cmd with a letter, a digit or F1 to F12) and they are in use at once; Esc leaves it as it was; a combination another program already holds is refused with a message and the old one stays. And **Paste when picked**, on at first. A count other than 12 comes later.
 
 ### 16.4 Privacy
 

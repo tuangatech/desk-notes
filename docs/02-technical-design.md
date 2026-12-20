@@ -1030,7 +1030,7 @@ vitest: reading every form of 17.3 and writing it back; `last` and `next` over m
 
 - `COUNT` in `clip.rs` becomes 12. `clip-keys.ts` already takes 1 to 9.
 - The window is 626 points tall with 12 rows (`HEADER + 12 × ROW + PAD`). Its height is cut to the screen's free height less the margin, and the list scrolls, keeping the chosen row in view (`clip.css`, `clip.ts`).
-- The history's switch stands on its section's heading in `notes.html`; a click on it does not fold the section, and switching on opens it, so that the hotkey is seen.
+- The history's switch stands on its section's heading in `notes.html`; a click on it is not a click on the heading; switching on opens the section, so that the hotkey is seen, and switching off folds it.
 
 ### 20.5 The name
 

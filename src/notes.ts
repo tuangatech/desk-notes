@@ -596,8 +596,8 @@ clipBox.addEventListener("change", () => {
   optionsMessage.textContent = "";
   void clipSwitch(wanted).then(
     () => {
-      // Switched on: its rows open, so that the hotkey is seen.
-      if (wanted) clipUnfolded = true;
+      // Switched on: its rows open, so that the hotkey is seen. Off: they fold away again.
+      clipUnfolded = wanted;
       showClip(wanted);
       if (wanted) clipBody.scrollIntoView({ block: "nearest" });
       // The hotkey shown is the one in use.
