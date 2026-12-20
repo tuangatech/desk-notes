@@ -102,8 +102,7 @@ desk-notes/
 ├── public/
 │   ├── color.js           applies the saved colour before the first paint
 │   ├── sticky-list.js     copied unchanged from Andy
-│   ├── sticky-focus.js    copied unchanged from Andy
-│   └── focus-dots.svg     the dots of a Focus's paper
+│   └── sticky-focus.js    copied unchanged from Andy
 ├── scripts/               stand-in-server.mjs, a server that fails on request
 ├── src-tauri/
 │   ├── Cargo.toml · build.rs · tauri.conf.json · capabilities/note.json, all-notes.json
@@ -653,19 +652,19 @@ Section 20 changes this: one Focus, no limit on the number of tasks, and adding 
 - Marking a task done or not writes the box into the textarea and goes through the same `input` path as typing, so the local copy and sync need nothing new. Boxes follow `sticky-list.js` (`boxes`, `toggleAction`).
 - A change from another device draws the cards again. Until the note has arrived, nothing can be started or ticked.
 
-A Focus takes its note's colour (`data-color`), with its own paper and dot colour for each:
+A Focus takes its note's colour (`data-color`), with its own paper for each (the Reminders use the same papers). There is no pattern: the dots of a Focus (`public/focus-dots.svg`, used as a mask) and the ruled lines of a Reminders were taken away on 2026-12-19 (20.7):
 
-| Colour | Paper | Dots |
-|---|---|---|
-| blue (default) | `#e8f5ff` | `#9ecbf2` |
-| yellow | `#fffbe0` | `#ecd65c` |
-| green | `#eefaea` | `#a3d395` |
-| pink | `#fff0f7` | `#f2a8cf` |
-| purple | `#f7f1ff` | `#c8aef2` |
-| gray | `#f7f7f7` | `#c4c4c4` |
-| charcoal | `#4a4a4a` | `#6e6e6e` |
+| Colour | Paper |
+|---|---|
+| blue (default) | `#e8f5ff` |
+| yellow | `#fffbe0` |
+| green | `#eefaea` |
+| pink | `#fff0f7` |
+| purple | `#f7f1ff` |
+| gray | `#f7f7f7` |
+| charcoal | `#4a4a4a` |
 
-The dots are about 1.2 px in radius, scattered unevenly in one 120 px tile that repeats, so a window looks the same each time it opens. The tile (`public/focus-dots.svg`) is used as a CSS mask and filled with the dot colour, so one file serves all seven. A Focus window has no bar colour: the dots are on the whole page, header included, and each colour sets a deep `--accent` for the clock and the marks. The window's colour before the page paints (`color.js`) is the Focus paper's, so it needs the kind from `settings.json` (16.1).
+A Focus window has no bar colour: the paper is on the whole page, header included, and each colour sets a deep `--accent` for the clock and the marks. The window's colour before the page paints (`color.js`) is the Focus paper's, so it needs the kind from `settings.json` (16.1).
 
 ### 16.3 Limits
 
@@ -940,7 +939,7 @@ Andy takes `reminder` as a third `kind`, with every rule of 16.1. No database ch
 - The special cases for a reminder leave the Focus: `matched` in `clock.ts`, the missing play button and the "Remind again?" question.
 - `limits.ts` applies to a Focus only. `public/sticky-focus.js` still says which lines are items, and is not changed.
 - `focus-card.ts` gets the card of a Reminder (functional spec 17.8).
-- The paper is CSS on `data-kind="reminder"`: the Focus's paper colour with ruled lines in the dot colour.
+- The paper is CSS on `data-kind="reminder"`: the Focus's paper colour, with no lines (20.7).
 
 ### 19.4 Schedules
 
@@ -1045,5 +1044,5 @@ vitest: reading every form of 17.3 and writing it back; `last` and `next` over m
 Spec 18.9. All in `notes.html`, `index.html`, `src/notes.ts` and `src/styles.css`; no Rust.
 
 - **Footer:** `#add` moves out of the header into `<footer id="desk-bar">` after `<main id="list-page">` (so the status line stays above it). The Settings page hides the whole footer (`deskBar.hidden`) where it hid the button. The button keeps its id, the `desk.full` disabling and the hint.
-- **Plain rows:** the `::before` rules of `.row[data-kind="focus"]` and `.row[data-kind="reminder"]` are gone; the window's rules (`:root[data-kind=…] body::before`) stay.
+- **No patterns:** the `::before` rules of the rows and of the windows (`:root[data-kind=…] body::before`, the Reminders textarea's lines), the `--dots` colours and `public/focus-dots.svg` are gone. The `--paper` colours stay.
 - **Signs:** `index.html` has the two `.chip` signs (the ones of the rows, `chip focus`, `chip reminder`) at the start of the header, with the class `kind-sign`; CSS shows the one that fits `:root[data-kind]` and nothing for a Note. `pointer-events: none`, so the header's drag region still works.
