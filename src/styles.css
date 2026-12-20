@@ -1607,7 +1607,6 @@ textarea::placeholder {
 /* The editing view: the length of the cursor's line and the number of tasks. */
 #limits {
   display: flex;
-  justify-content: space-between;
   flex: none;
   margin: 0;
   padding: 2px 16px 4px;

@@ -1,4 +1,4 @@
-// What only a Focus does in its window: a clock for each task, one at a time, and the limits
+// What only a Focus does in its window: a clock for each task, one at a time, and the limit
 // while it is typed in (functional spec 14.3, 14.4). The rest of the view is list-view.ts.
 
 import { chime, readyChime } from "./chime";
@@ -9,8 +9,8 @@ import { limitTyping } from "./limits";
 import type { ListActions, ListBehaviour, ListHost } from "./list-view";
 import { doneEdit, lengthAt, type Task, tasksOf } from "./tasks";
 
-/** The settings of Focus, which Rust keeps (functional spec 14.5): a task's time, and the limits. */
-export type FocusSettings = { minutes: number; chars: number; tasks: number };
+/** The settings of Focus, which Rust keeps (functional spec 14.5): a task's time and length. */
+export type FocusSettings = { minutes: number; chars: number };
 
 /** How often a running clock is drawn. */
 const TICK_MS = 250;
@@ -24,14 +24,12 @@ export function focusTasks(
   save: (clocks: Clock[]) => void,
 ) {
   const { editor } = host;
-  // The defaults, until Rust has said what was chosen. `limits` is changed in place: the
-  // typing limit reads it.
-  // Until this computer's settings arrive: the app's defaults, not the web page's.
-  const limits = { tasks: window.StickyFocus.MAX_TASKS, chars: DEFAULT_CHARS };
+  // Until this computer's settings arrive: the app's default, not the web page's. `limits` is
+  // changed in place: the typing limit reads it.
+  const limits = { chars: DEFAULT_CHARS };
   let taskMs = 20 * 60 * 1000;
   const cards = element("#cards");
   const length = element("#length");
-  const count = element("#count");
   let clocks: Clock[] = [];
   /** How many tasks there were when the clocks were last matched. */
   let counted: number | null = null;
@@ -132,11 +130,8 @@ export function focusTasks(
     cards: drawCards,
     counter() {
       const here = lengthAt(editor.value, editor.selectionEnd);
-      const tasks = tasksOf(editor.value).length;
       length.textContent = `${here} / ${limits.chars}`;
       length.classList.toggle("over", here > limits.chars);
-      count.textContent = `${tasks} / ${limits.tasks} tasks`;
-      count.classList.toggle("over", tasks > limits.tasks);
     },
     follow,
     /** A tick taken off starts a new clock. */
@@ -150,10 +145,9 @@ export function focusTasks(
 
   return {
     behaviour,
-    /** A new time is for tasks not yet started; a lower limit cuts no text. */
+    /** A new time is for tasks not yet started; a shorter length cuts no text. */
     settings(chosen: FocusSettings): void {
       taskMs = chosen.minutes * 60 * 1000;
-      limits.tasks = chosen.tasks;
       limits.chars = chosen.chars;
       if (isFocus()) host.draw();
     },

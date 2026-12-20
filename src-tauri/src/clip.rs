@@ -13,8 +13,8 @@ use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use tauri::{
-    AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, PhysicalPosition, PhysicalSize,
-    State, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Window, WindowEvent,
+    AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Monitor, PhysicalPosition,
+    PhysicalSize, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Window, WindowEvent,
 };
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
@@ -25,7 +25,7 @@ use crate::settings;
 /// The label of the window, and the page it shows.
 pub const LABEL: &str = "clip";
 /// How many texts are kept.
-pub const COUNT: usize = 5;
+pub const COUNT: usize = 12;
 /// The longest text kept, in bytes: a larger copy is not a thing to paste from a list.
 pub const LONGEST: usize = 64 * 1024;
 /// How often the clipboard's change counter is looked at.
@@ -40,6 +40,8 @@ const ROW: f64 = 48.0;
 const HEADER: f64 = 38.0;
 /// The space above the first row and under the last (`--pad` twice, one on each side).
 const PAD: f64 = 12.0;
+/// The page's own edge, a line at the top and one at the bottom.
+const EDGE: f64 = 2.0;
 /// The corner radius, in points (`--radius` in clip.css).
 #[cfg(target_os = "macos")]
 const RADIUS: f64 = 12.0;
@@ -256,6 +258,16 @@ pub fn place_middle(middle: Area, size: (f64, f64), screen: Area, gap: f64) -> (
     )
 }
 
+/// How tall the window is for `rows` texts, in points: no taller than `free`, the height there
+/// is on the screen, less a gap above and below. The page then scrolls. One row always fits.
+fn height_for(rows: usize, free: Option<f64>) -> f64 {
+    let row = |count: usize| HEADER + ROW * count as f64 + PAD + EDGE;
+    match free {
+        Some(free) => row(rows).min(free - 2.0 * MARGIN).max(row(1)),
+        None => row(rows),
+    }
+}
+
 /// What the window is placed by.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Spot {
@@ -453,7 +465,7 @@ fn pressed(app: &AppHandle) {
 fn build(app: &AppHandle) -> Result<WebviewWindow, String> {
     WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("clip.html".into()))
         .title("Clipboard history")
-        .inner_size(WIDTH, HEADER + ROW + PAD)
+        .inner_size(WIDTH, height_for(1, None))
         .decorations(false)
         .resizable(false)
         .maximizable(false)
@@ -550,13 +562,32 @@ fn screen_of(app: &AppHandle, point: (f64, f64)) -> Option<(Area, f64)> {
         return Some((area, 1.0));
     }
     let screen = app.monitor_from_point(point.0, point.1).ok()??;
-    let area = (
-        f64::from(screen.position().x),
-        f64::from(screen.position().y),
-        f64::from(screen.size().width),
-        f64::from(screen.size().height),
-    );
-    Some((area, screen.scale_factor()))
+    Some((work_of(&screen), screen.scale_factor()))
+}
+
+/// The part of a screen a window may cover, in physical pixels: without the taskbar.
+fn work_of(screen: &Monitor) -> Area {
+    let work = screen.work_area();
+    (
+        f64::from(work.position.x),
+        f64::from(work.position.y),
+        f64::from(work.size.width),
+        f64::from(work.size.height),
+    )
+}
+
+/// The height there is on the screen the window will open on, in points. On a Mac the screen is
+/// the one `xcap` gives, menu bar and Dock included, when the place is known.
+fn free_height(app: &AppHandle, spot: Option<Spot>) -> Option<f64> {
+    if let Some(Spot::Beside(area) | Spot::Middle(area)) = spot
+        && let Some((screen, scale)) =
+            screen_of(app, (area.0 + area.2 / 2.0, area.1 + area.3 / 2.0))
+    {
+        return Some(screen.3 / scale);
+    }
+    let pointer = app.cursor_position().ok()?;
+    let screen = app.monitor_from_point(pointer.x, pointer.y).ok()??;
+    Some(work_of(&screen).3 / screen.scale_factor())
 }
 
 /// Puts the window where `spot` says, on that screen; false when the screen is not known.
@@ -595,16 +626,10 @@ fn put_by_pointer(app: &AppHandle, window: &WebviewWindow, size: (f64, f64)) {
         return;
     };
     let scale = screen.scale_factor();
-    let area = (
-        f64::from(screen.position().x),
-        f64::from(screen.position().y),
-        f64::from(screen.size().width),
-        f64::from(screen.size().height),
-    );
     let (x, y) = place_near(
         (pointer.x, pointer.y, 0.0, 0.0),
         (size.0 * scale, size.1 * scale),
-        area,
+        work_of(&screen),
         MARGIN * scale,
     );
     let _ = window.set_position(PhysicalPosition::new(x.round() as i32, y.round() as i32));
@@ -625,7 +650,7 @@ async fn show(app: &AppHandle) -> Result<(), String> {
         Some(window) => window,
         None => build(app)?,
     };
-    let height = HEADER + ROW * rows as f64 + PAD;
+    let height = height_for(rows, free_height(app, spot));
     window
         .set_size(LogicalSize::new(WIDTH, height))
         .map_err(|error| error.to_string())?;
@@ -806,7 +831,28 @@ mod tests {
     }
 
     #[test]
-    fn the_newest_text_comes_first_and_only_the_last_five_are_kept() {
+    fn the_newest_text_comes_first_and_only_the_last_twelve_are_kept() {
+        let mut history = History::new(COUNT);
+        for number in 1..=13 {
+            assert!(history.add(&number.to_string()));
+        }
+        assert_eq!(history.len(), 12);
+        assert_eq!(texts(&history)[0], "13");
+        assert_eq!(texts(&history)[11], "2");
+    }
+
+    #[test]
+    fn the_window_is_no_taller_than_the_screen_has_room_for() {
+        assert_eq!(height_for(1, None), 100.0);
+        assert_eq!(height_for(12, Some(900.0)), 628.0);
+        // 1080p at 175 %, less the taskbar.
+        assert_eq!(height_for(12, Some(570.0)), 554.0);
+        // A screen too short for anything still shows a row.
+        assert_eq!(height_for(12, Some(40.0)), 100.0);
+    }
+
+    #[test]
+    fn only_the_last_ones_of_a_shorter_list_are_kept() {
         let mut history = History::new(5);
         for text in ["a", "b", "c", "d", "e", "f", "g"] {
             assert!(history.add(text));

@@ -1,5 +1,6 @@
-// The limits of a Focus while it is typed in: typing past one is undone and a paste is cut,
-// by public/sticky-focus.js. The same as on Andy's page. Text from elsewhere is never cut.
+// The limit of a Focus while it is typed in: typing past the characters of a task is undone and
+// a paste is cut, by public/sticky-focus.js, as on Andy's page. There is no limit on how many
+// tasks. Text from elsewhere is never cut.
 
 /**
  * Listen before whatever saves the text: an edit of which nothing is left stops there.
@@ -7,7 +8,7 @@
 export function limitTyping(
   editor: HTMLTextAreaElement,
   active: () => boolean,
-  limits: FocusLimits,
+  limits: { chars: number },
 ) {
   /** The text before the edit under way. */
   let kept = editor.value;
@@ -16,7 +17,10 @@ export function limitTyping(
 
   /** Cuts the edit back to what is allowed; true when nothing of it is left. */
   function check(): boolean {
-    const fit = window.StickyFocus.limit(kept, editor.value, editor.selectionEnd, limits);
+    const fit = window.StickyFocus.limit(kept, editor.value, editor.selectionEnd, {
+      tasks: Infinity,
+      chars: limits.chars,
+    });
     const cut = fit.text !== editor.value;
     if (cut) {
       editor.value = fit.text;

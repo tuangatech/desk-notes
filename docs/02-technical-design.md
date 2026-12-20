@@ -983,7 +983,7 @@ vitest: reading every form of 17.3 and writing it back; `last` and `next` over m
 
 ## 20. My desk, one Focus, one Reminders
 
-**Designed on 2026-12-19, not built.** The behaviour is in [functional spec section 18](01-functional-spec.md#18-my-desk-one-focus-one-reminders-desktop-toolkit). The pages, commands and labels keep their names in the code (`notes.html`, `NOTES`).
+**Designed on 2026-12-19. Step D1 (20.3, 20.4) is built, not yet released; the rest is not built.** The behaviour is in [functional spec section 18](01-functional-spec.md#18-my-desk-one-focus-one-reminders-desktop-toolkit). The pages, commands and labels keep their names in the code (`notes.html`, `NOTES`).
 
 ### 20.1 One of each
 
