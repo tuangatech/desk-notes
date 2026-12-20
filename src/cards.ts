@@ -219,6 +219,8 @@ export function itemOf(
     return row;
   }
   row.classList.add("done");
+  // Ticked as it rang: that is not to say it was done, so it is not struck through.
+  if (reminder && !comesRound(task.text)) row.classList.add("rung");
   // With nothing to be reminded of, the tick comes off with no question.
   const press = reminder ? actions.ask : actions.tick && actions.again;
   row.append(

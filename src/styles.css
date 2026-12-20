@@ -1250,6 +1250,11 @@ textarea::placeholder {
   text-decoration-thickness: 1px;
 }
 
+.task.done.rung .what,
+.task.done.rung .at {
+  text-decoration: none;
+}
+
 /* The circle of a task: a click ticks it. Filled once done, when a click asks whether to run
    it again. */
 .task .mark {

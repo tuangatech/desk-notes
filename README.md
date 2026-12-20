@@ -30,7 +30,7 @@ Plain-text notes that stay on top of your windows and stay the same on your Wind
 
   | You type | It rings |
   |---|---|
-  | `[3pm] Call Sam` | at the next 3 PM, and each day until you tick it |
+  | `[3pm] Call Sam` | once, at the next 3 PM |
   | `[1/15 3pm] Renew passport` | once, on 15 January (the app adds the year) |
   | `[Tue Thu 3pm] Standup` | every Tuesday and Thursday |
   | `[weekday 3pm] Stretch` | Monday to Friday |
@@ -38,7 +38,7 @@ Plain-text notes that stay on top of your windows and stay the same on your Wind
   | `[1st 9am] Pay rent` | every month on the 1st |
   | `[yearly 1/15] Mum's birthday` | every year, at 9:00 |
 
-  The chip under an item says how it was read, and **not read** means it will not ring; click a chip to change it. A ringing to-do stays marked until you tick it, a repeating one until you click its repeat sign. It rings with its window closed (the window opens and comes to the front, unless switched off in Settings), but not when Desktop Toolkit is quit, and never on the iPhone. Every computer rings by its own clock. Write it at least 5 minutes ahead if you use more than one computer, because the others check for changes only every 5 minutes while no device is in use.
+  The chip under an item says how it was read, and **not read** means it will not ring; click a chip to change it. A one-time reminder is ticked for you once it has rung; a repeating one stays marked until you click its repeat sign. It rings with its window closed (the window opens and comes to the front, unless switched off in Settings), but not when Desktop Toolkit is quit, and never on the iPhone. Every computer rings by its own clock. Write it at least 5 minutes ahead if you use more than one computer, because the others check for changes only every 5 minutes while no device is in use.
 - **Colour:** the **palette** button in a note's header, then pick one. Every computer shows it.
 - **Checkbox:** type `[ ]` and a space at the start of a line (or after `-` or `1.`). Click the box, or press Ctrl+Enter (Cmd+Enter on Mac), to tick or untick it. Enter starts the next one; Enter on an empty one ends the list.
 - **Lists:** Tab and Shift+Tab indent and outdent a list line.

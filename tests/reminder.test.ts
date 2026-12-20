@@ -3,13 +3,14 @@ import {
   answered,
   chipText,
   comesRound,
-  countOf,
   countWords,
   isUnread,
   judge,
   keyOf,
+  openCount,
   reminderOf,
   type Rung,
+  rungOnce,
   standings,
   untilNextMinute,
 } from "../src/reminder";
@@ -56,16 +57,42 @@ describe("reminderOf", () => {
 });
 
 describe("the count of a list", () => {
-  it("counts what comes round too, and never as done", () => {
+  it("counts the open ones, what comes round among them until it is switched off", () => {
     const tasks = [open("[9:00] Pills"), open("[daily 11am] ABC"), open("Milk")];
-    expect(countOf(tasks)).toEqual({ done: 0, of: 3 });
-    expect(countOf([done("Milk"), done("[daily 11am] ABC")])).toEqual({ done: 1, of: 2 });
+    expect(openCount(tasks)).toBe(3);
+    expect(openCount([done("[9:00] Pills"), done("[daily 11am] ABC"), open("Milk")])).toBe(1);
   });
 
-  it("says how many there are, and how many are done when some are", () => {
-    expect(countWords({ done: 0, of: 1 })).toBe("1 reminder");
-    expect(countWords({ done: 0, of: 3 })).toBe("3 reminders");
-    expect(countWords({ done: 2, of: 3 })).toBe("3 reminders, 2 done");
+  it("says how many are open, and nothing when none is", () => {
+    expect(countWords(1)).toBe("1 reminder");
+    expect(countWords(2)).toBe("2 reminders");
+    expect(countWords(0)).toBe("");
+  });
+});
+
+describe("what the app ticks by itself", () => {
+  const list = (...texts: string[]) =>
+    texts.map((text, line) => ({ line, text, done: false }));
+
+  it("is each one-time reminder that has rung, and no repeating one", () => {
+    const tasks = list("[9:00] Pills", "[12/17 9:00] Renew", "[daily 9:00] Stretch", "Milk");
+    const rung = judge(tasks, "n1", at(17, 9, 0), {}).rung;
+    expect(rungOnce(tasks, "n1", rung).map((task) => task.line)).toEqual([0, 1]);
+  });
+
+  it("is none before its time", () => {
+    const tasks = list("[9:00] Pills");
+    const rung = judge(tasks, "n1", at(17, 8, 0), {}).rung;
+    expect(rungOnce(tasks, "n1", rung)).toEqual([]);
+  });
+
+  it("is not one that was ticked and then taken back", () => {
+    const tasks = list("[9:00] Pills");
+    let rung = judge(tasks, "n1", at(17, 9, 0), {}).rung;
+    rung = judge([{ ...tasks[0]!, done: true }], "n1", at(17, 9, 0, 5), rung).rung;
+    const again = judge(tasks, "n1", at(17, 9, 1), rung);
+    expect(again.ring).toBe(false);
+    expect(rungOnce(tasks, "n1", again.rung)).toEqual([]);
   });
 });
 

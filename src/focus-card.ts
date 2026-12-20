@@ -2,7 +2,7 @@
 // (functional spec 13.3, 17.8). No DOM or Tauri imports.
 
 import { type Clock, matched } from "./clock";
-import { chipText, countOf, reminderOf, type Rung, standings } from "./reminder";
+import { chipText, openCount, reminderOf, type Rung, standings } from "./reminder";
 import { next } from "./schedule";
 import { tasksOf } from "./tasks";
 
@@ -54,7 +54,8 @@ function named(text: string, now: number): Pick<Card, "title" | "at"> {
 }
 
 /**
- * The card of a Reminder names the first one that has rung and is still open, else the one
+ * The card of a Reminder counts the open ones and names one of them: with none open it says
+ * nothing. It names the first one that has rung and is still open, else the one
  * whose time comes next, else the first plain item not done.
  */
 export function reminderCard(
@@ -66,12 +67,12 @@ export function reminderCard(
 ): Card {
   if (!copy) {
     const [first] = tasksOf(firstLine);
-    return first ? { ...NOTHING, ...named(first.text, now), done: first.done } : NOTHING;
+    return first && !first.done ? { ...NOTHING, ...named(first.text, now) } : NOTHING;
   }
   const tasks = tasksOf(copy.text);
-  if (tasks.length === 0) return NOTHING;
-  const standing = standings(tasks, uid, rung);
   const open = tasks.filter((task) => !task.done);
+  if (open.length === 0) return NOTHING;
+  const standing = standings(tasks, uid, rung);
   const [soonest] = open
     .flatMap((task) => {
       const reminder = reminderOf(task.text);
@@ -86,7 +87,7 @@ export function reminderCard(
     open[0];
   return {
     ...NOTHING,
-    ...(current ? named(current.text, now) : { title: "All done" }),
-    progress: countOf(tasks),
+    ...named(current.text, now),
+    progress: { done: 0, of: openCount(tasks) },
   };
 }

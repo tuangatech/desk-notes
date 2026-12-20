@@ -950,7 +950,8 @@ Andy takes `reminder` as a third `kind`, with every rule of 16.1. No database ch
 - The special cases for a reminder leave the Focus: `matched` in `clock.ts`, the missing play button and the "Remind again?" question.
 - `limits.ts` applies to a Focus only. `public/sticky-focus.js` still says which lines are items, and is not changed.
 - `focus-card.ts` gets the card of a Reminder (functional spec 17.8).
-- The count of a Reminder, in its header (`tally` in `list-view.ts`) and on its row and cards, is `countOf` and `countWords` in `reminder.ts`: every item, with the ticked ones that do not repeat as done.
+- The count of a Reminder, in its header (`tally` in `list-view.ts`) and on its row, is `openCount` and `countWords` in `reminder.ts`: the items not ticked; nothing for none.
+- **The app ticks a one-time reminder that has rung** (`rungOnce`, and `tickRung` in `reminder-view.ts`, after each `judge`). It writes by itself, so it first calls `Session.latest()` (`Sync.latest`): a check with Andy that must succeed, unless there is unsent text. When it fails, the look of the next minute tries again. It waits while the form or the editing view is open, then judges once more, so that the ticked line is known and **Remind again?** is not ticked straight back. Two computers that tick at once save the same text, which Andy takes without a new version.
 - The paper is CSS on `data-kind="reminder"`: the Focus's paper colour, with no lines (20.7).
 
 ### 19.4 Schedules

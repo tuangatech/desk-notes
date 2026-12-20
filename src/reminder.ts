@@ -54,19 +54,23 @@ export function comesRound(text: string): boolean {
   return reminder !== null && repeats(reminder.schedule);
 }
 
-/**
- * How many reminders a list holds, and how many of them are ticked off. All of them are
- * counted; what comes round by itself is never done, so one typed `[x]` (switched off) is not.
- */
-export function countOf(tasks: Pick<Task, "text" | "done">[]): { done: number; of: number } {
-  const done = tasks.filter((task) => task.done && !comesRound(task.text)).length;
-  return { done, of: tasks.length };
+/** How many are still open: what comes round by itself is, until it is switched off. */
+export function openCount(tasks: Pick<Task, "done">[]): number {
+  return tasks.filter((task) => !task.done).length;
 }
 
-/** "3 reminders", or "3 reminders, 1 done". */
-export function countWords({ done, of }: { done: number; of: number }): string {
-  const all = `${of} ${of === 1 ? "reminder" : "reminders"}`;
-  return done > 0 ? `${all}, ${done} done` : all;
+/** "2 reminders", and nothing when none is open. */
+export function countWords(open: number): string {
+  return open === 0 ? "" : `${open} ${open === 1 ? "reminder" : "reminders"}`;
+}
+
+/**
+ * The open one-time reminders that have rung here. The app ticks them: the tick says it has
+ * rung, not that anything was done.
+ */
+export function rungOnce(tasks: Task[], uid: string, rung: Rung): Task[] {
+  const standing = standings(tasks, uid, rung);
+  return tasks.filter((task, at) => standing[at] === "rang" && !comesRound(task.text));
 }
 
 /** What the chip of a reminder says. One that is ticked was not missed. */

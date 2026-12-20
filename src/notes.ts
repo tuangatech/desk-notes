@@ -124,7 +124,7 @@ const nameOf = (row: Row): string => {
 
 /**
  * A Focus's count, with a mark for each task: how far it has got. A Reminder says how many
- * it holds, since what comes round by itself is never done.
+ * are still open.
  */
 function progressOf({ done, of }: { done: number; of: number }, kind: ListKind): HTMLElement {
   const steps = document.createElement("span");
@@ -143,7 +143,7 @@ function progressOf({ done, of }: { done: number; of: number }, kind: ListKind):
     count.textContent = `${done} of ${of}`;
     count.title = "Tasks done";
   } else {
-    count.textContent = countWords({ done, of });
+    count.textContent = countWords(of);
   }
   steps.append(marks, count);
   return steps;

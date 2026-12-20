@@ -530,9 +530,9 @@ In **Settings**, under **Focus**. Kept on each computer and taken by open window
 - [ ] The forms people type work too: `[ 21:25] Sleep`, `[21:25 ] Sleep`, `[21:25]Sleep` and `[21.25] Sleep` are all a reminder at 21:25.
 - [ ] 12-hour times work: `[9:30pm]` and `[9:30 PM]` ring at 21:30 and the chip says 21:30; `[9:30am]` at 09:30; `[12:00am]` at 00:00; `[12:00pm]` at 12:00.
 - [ ] A reminder has a bell and its time, and no play button, no clock and no place at the top; a clock that was running on a task made into a reminder stops.
-- [ ] At its time, an open reminder rings (a music-box "ding, dong, ding", twice) and its window comes in front of the others, on each computer where that Focus is open. Its row glows for 10 seconds and its chip stays filled until it is ticked.
+- [ ] At its time, an open reminder rings (a music-box "ding, dong, ding", twice) and its window comes in front of the others, on each computer where that Focus is open. Its row glows for 10 seconds; a one-time reminder is then ticked by the app, a repeating one keeps its chip filled until its sign is clicked.
 - [ ] Ticking the reminder, on either computer, ends the filled chip; it does not ring again that day.
-- [ ] A reminder still open rings again the next day at its time. On a ticked one the checkmark asks **Remind again?**; yes takes the tick off and starts no clock, and it rings at its next time, not at once.
+- [ ] A one-time reminder that rang is ticked, without a line through it, on every computer; it does not ring again the next day. With no network it is ticked once the network is back. On a ticked one the checkmark asks **Remind again?**; yes takes the tick off and starts no clock, and it rings at its next time, not at once.
 - [ ] A reminder whose time passed 10 minutes ago or less rings when the computer wakes, or when the app starts; an older one does not.
 - [ ] The card of the Focus in **My desk** names the words of a reminder, without the time.
 
@@ -549,7 +549,7 @@ In **Settings**, under **Focus**. Kept on each computer and taken by open window
 - **The card** shows the words, as for any task, and the time as a small chip with a bell. The card of the Focus in **My desk** names the words. A reminder is not a timed task: it has **no play button, no clock and no place at the top**, and it never counts down; its time is the chip. A clock that was running on a task which is then edited into a reminder is dropped. A reminder is ticked as any other task, counts in "n of 3 done", and takes one of the tasks of the Focus; its time counts towards its characters (`[14:30] ` is 8 of them).
 - **When.** At that time on **each computer's own clock**. The text is the same on every computer, so each computer with that Focus open rings by itself; nothing is sent between them. Computers in different time zones therefore ring at different moments.
 - **What happens.** A soft music-box ring sounds: "ding, dong, ding", then once more, softer (about 4 seconds; it is a different sound from the chime of a done task, 14.4, and follows the computer's volume). The Focus window comes in front of the others, also from a minimise. The app does not ask for the keyboard, but the system may give it to a window that comes out of a minimise, so a word being typed elsewhere at that moment can land in the Focus window. The row glows for 10 seconds (five slow breaths) and then rests. The time chip fills in and stays filled until the task is ticked, so a reminder that rang while you were away is still easy to find. It is not ticked by itself: a reminder you did not see must not disappear.
-- **Ending it.** A tick, here or on another computer, ends it everywhere (the tick reaches the other computers like any change). A reminder still open at its time the next day rings again. On a ticked reminder the checkmark asks **Remind again?** (not "Run this again?"): yes takes the tick off and starts no clock. What this computer rang for is kept, so a reminder taken back within 10 minutes of its time does not ring at once; it rings at its next time.
+- **Ending it.** A tick, here or on another computer, ends it everywhere (the tick reaches the other computers like any change). A one-time reminder is ticked by the app once it has rung (17.6). On a ticked reminder the checkmark asks **Remind again?** (not "Run this again?"): yes takes the tick off and starts no clock. What this computer rang for is kept, so a reminder taken back within 10 minutes of its time does not ring at once; it rings at its next time.
 - **Missed.** A time that passed 10 minutes ago or less rings when this computer finds it: when it wakes from sleep, when the window is shown or clicked, when the app starts, or when the text arrives from another computer. An older one stays quiet and rings at its next time. A reminder typed with a time that has just passed (10 minutes or less) rings once when the editing is done.
 - **Limits of what it is.** It is a nudge, not an alarm. It rings only while the app is running on that computer, the Focus window is open there (the windows kept open come back at the start) and the sound is not muted. A reminder that is not open on a computer does not ring there. Other computers get a change within 5 minutes when none is in use (15.5), so a reminder should be written at least 5 minutes ahead. The iPhone page shows the text only. A web view may keep sound quiet until the window has been clicked or a key pressed in it since the app started.
 - **Not built:** dates, a snooze, an hour without minutes (`[9pm]`), several times in one task, a ring for a Focus that is not open, a hint for a task that looks like a time but is not read as one.
@@ -729,8 +729,8 @@ It replaces what section 14 says about reminders (14.2, 14.9 and their items in 
 
 | Typed | Which sort | Rings |
 |---|---|---|
-| `[3pm] Call Sam` | to-do | at the next 3 PM, and again each day until ticked |
-| `[1/15 3pm] Renew passport` | to-do | once, on that date |
+| `[3pm] Call Sam` | one-time | once, at the next 3 PM |
+| `[1/15 3pm] Renew passport` | one-time | once, on that date |
 | `[Fri 3pm] Send timesheet` | repeats | every Friday |
 | `[Tue Thu 3pm] Standup` | repeats | every Tuesday and Thursday |
 | `[weekday 3pm] Stretch` | repeats | Monday to Friday (holidays are not known) |
@@ -738,7 +738,7 @@ It replaces what section 14 says about reminders (14.2, 14.9 and their items in 
 | `[1st 9am] Pay rent` | repeats | every month on the 1st |
 | `[yearly 1/15] Mum's birthday` | repeats | every year |
 
-**A time or a date is a to-do. A day of the week, `weekday`, `daily`, a day of the month or `yearly` repeats.** So `[Fri 3pm]` is every Friday; this Friday only is written with its date.
+**A time or a date rings once. A day of the week, `weekday`, `daily`, a day of the month or `yearly` repeats.** So `[Fri 3pm]` is every Friday; this Friday only is written with its date.
 
 It is read forgivingly, because a schedule that is not read never rings:
 
@@ -758,7 +758,7 @@ The two views of a Focus (14.3), with no clock.
 
 - **Showing:** the items as rows, in the order of the text. A row has its circle, its words and, under them, a chip with a bell that says how the schedule was read: `15:00`, `Jan 15 15:00`, `every Tue, Thu 15:00`, `every weekday 15:00`, `every day 09:00`, `monthly on the 1st 09:00`, `yearly Jan 15 09:00`. A date of another year shows its year. There is no play button, no dial and nothing at the top.
 - **A repeating item** has a repeat sign in place of the circle: there is nothing to tick. `[x]` typed in front of it switches it off; it is then struck through, and its circle asks **Remind again?** to switch it on.
-- The header says how many items there are, **3 reminders**, and how many are ticked when some are, **3 reminders, 1 done**, with no mark for each. A repeating item is counted, and never as done: it cannot be ticked, so a count of **done** out of all of them could not be finished (owner, 2026-12-20). With no item, it says nothing.
+- The header says how many items are open, **2 reminders**, with no mark for each: a repeating item is one of them until it is switched off, a ticked item is not, and nothing is said of ticked ones (owner, 2026-12-20). With none open, it says nothing.
 - **Editing:** the lines as plain text, without the counts of a Focus. An empty one opens in the showing view.
 - **Paper:** the light shade of the note's colour that a Focus uses, with no pattern (the ruled lines it had at first were taken away on 2026-12-19). The header of its window starts with a bell (18.9), so the three kinds are told apart.
 
@@ -788,7 +788,8 @@ Writes: [Tue Thu 3pm] Standup
 
 The sound, the window coming in front and the glow of the row are those of 14.9.
 
-- **A to-do** that rang keeps its chip filled until ticked. The circle marks it done, with the chime of 14.4. On a ticked item with a schedule it asks **Remind again?**; one without is unticked at once.
+- **A one-time reminder** that rang is **ticked by the app**: the tick says it has rung, not that anything was done. There is no line through it and no chime of a finished task. The tick is in the text, so it reaches every computer, and one that was asleep does not ring it. Before writing it the app asks Andy for the latest text, so that it does not write over a change from another device; with no network it waits, the chip filled, and tries again each minute.
+- **Ticking by hand.** The circle ticks an item before it rings, with the chime of 14.4. On a ticked item with a schedule it asks **Remind again?**; one without is unticked at once. Taking the tick off a date that has passed does not ring it: change its time with a click on its chip, which takes the tick off too.
 - **A repeating item** that rang keeps its chip filled until its repeat sign is clicked, on that computer only, or until it rings again.
 - **Missed** (the computer slept, or the app was not running):
 
@@ -812,7 +813,7 @@ A Focus has timed tasks only. A time in brackets is part of the task's text: the
 
 ### 17.8 My desk
 
-The row of **Reminders** (18.2) names one item, with its chip's words: the first that has rung and is still open, else the one whose time comes next, else the first plain item not done, else **All done**. Under it, the count of 17.4. Without the whole text on this computer it names the first item. An empty one is the row's name alone.
+The row of **Reminders** (18.2) names one item, with its chip's words: the first that has rung and is still open, else the one whose time comes next, else the first plain item not done. Under it, the count of 17.4. Without the whole text on this computer it names the first item, if that is open. With nothing open the row is its name alone.
 
 ### 17.9 Settings
 
@@ -856,7 +857,7 @@ Off: it sounds and glows where it is, and a closed window opens behind the other
 - Dates are month first; a short month uses its last day.
 - When a bracket is marked **not read**.
 - Items keep the order of the text; they are not sorted by time.
-- The header counts only what can be ticked, without a mark for each.
+- The header counts the open items, without a mark for each.
 - (Taken away on 2026-12-19, 18.9: the ruled lines as the paper of a Reminder.)
 - The form starts at the next whole hour, and an empty date writes a time only.
 - A ticked item without a schedule is unticked with no question.
@@ -885,7 +886,7 @@ Not built: every other week, the first Monday of a month, "in 20 minutes", "tomo
 
 - The window that was **All notes**. Its header has **My desk**, capture, the gear and hide; **+ Note** (which makes a Note at once, with no menu) is at the bottom left (18.9).
 - At the top, two rows that are always there, also before anything is in them: **Focus** with a play sign, then **Reminders** with a bell. Each has its colour on a plain paper (18.9), and stays in place while the notes under it scroll.
-- Under each name, one line about it: for Focus the task it is at (13.3) and **1 of 7** (the marks as on a card: none above 8 tasks); for Reminders the item and time of 17.8 and its count (**3 reminders**). With nothing in one, its row is its name alone, so it is lower (owner, 2026-12-20); the dot and **Not saved** then stand beside the name.
+- Under each name, one line about it: for Focus the task it is at (13.3) and **1 of 7** (the marks as on a card: none above 8 tasks); for Reminders the item and time of 17.8 and its count (**2 reminders**). With nothing in one (for Reminders, nothing open), its row is its name alone, so it is lower (owner, 2026-12-20); the dot and **Not saved** then stand beside the name.
 - A dot when the window is open on screen, and **Not saved** when it has unsent text, as on a card.
 - A click opens the window. There is no **Delete** on these two rows.
 - Under them, the notes, as in 13.3.

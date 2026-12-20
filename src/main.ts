@@ -142,7 +142,12 @@ const list = listView(plain, colors.isOpen);
 const focus = focusTasks(list.host, (clocks) => void writeClocks(clocks).catch(say));
 list.use({
   focus: focus.behaviour,
-  reminder: reminderItems(list.host, uid, () => void bringForward().catch(() => {})),
+  reminder: reminderItems(
+    list.host,
+    uid,
+    () => void bringForward().catch(() => {}),
+    () => session.latest(),
+  ),
 });
 const deleteRow = element("#delete-row");
 const confirmRow = element("#confirm-row");

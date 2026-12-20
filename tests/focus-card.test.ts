@@ -99,9 +99,18 @@ describe("the card of a Reminder", () => {
     });
   });
 
-  it("names an item without a time when no reminder is open, and says when all are done", () => {
-    expect(card("[x] [15:00] Call Sam\nMilk")).toMatchObject({ title: "Milk", at: null });
-    expect(card("[x] Milk")).toMatchObject({ title: "All done", progress: { done: 1, of: 1 } });
+  it("names an item without a time when no reminder is open", () => {
+    expect(card("[x] [15:00] Call Sam\nMilk")).toMatchObject({
+      title: "Milk",
+      at: null,
+      progress: { done: 0, of: 1 },
+    });
+  });
+
+  it("says nothing when none is open, also with only the first line known", () => {
+    const nothing = { title: null, done: false, progress: null, at: null };
+    expect(card("[x] [15:00] Call Sam\n[x] Milk")).toEqual(nothing);
+    expect(reminderCard("[x] [15:00] Call Sam", null, "r-1", now, {})).toEqual(nothing);
   });
 
   it("counts one that repeats", () => {

@@ -134,8 +134,9 @@ export function listView(
   function drawProgress(): void {
     const tasks = tasksOf(editor.value);
     const done = tasks.filter((task) => task.done).length;
-    progress.hidden = !isList(kind) || editing || tasks.length === 0;
-    tally.textContent = current()?.tally?.(tasks) ?? `${done} of ${tasks.length} done`;
+    const words = current()?.tally?.(tasks) ?? `${done} of ${tasks.length} done`;
+    progress.hidden = !isList(kind) || editing || tasks.length === 0 || words === "";
+    tally.textContent = words;
     const marks = current()?.marks && tasks.length <= MOST_SEGMENTS ? tasks.length : 0;
     segments.replaceChildren(
       ...Array.from({ length: marks }, (_, at) => {

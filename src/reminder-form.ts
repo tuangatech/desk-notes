@@ -3,8 +3,8 @@
 
 import { element } from "./dom";
 import { type Choice, choiceOf, lineOf, newChoice, type Repeat, scheduleOf } from "./reminder-choice";
-import { read } from "./schedule";
-import { appendEdit, type Task } from "./tasks";
+import { read, write as bracket } from "./schedule";
+import { appendEdit, reopenEdit, type Task, tasksOf } from "./tasks";
 
 export function reminderForm(
   editor: HTMLTextAreaElement,
@@ -115,11 +115,25 @@ export function reminderForm(
       }
       const start = lines.slice(0, at).reduce((sum, one) => sum + one.length + 1, 0);
       const from = start + scheduleAt(lines[at]);
-      // Its indentation, bullet and box stay.
+      const moved = scheduleIn(lines[at].slice(scheduleAt(lines[at]))) !== scheduleIn(line);
+      // Its indentation and bullet stay, and its box unless the time is another.
       write({ from, to: start + lines[at].length, insert: line });
+      if (moved) reopen(at);
     }
     close();
     written(added);
+  }
+
+  /** The schedule a text starts with, in one spelling; empty for none. */
+  function scheduleIn(text: string): string {
+    const found = read(text);
+    return found && found !== "unreadable" ? bracket(found.schedule) : "";
+  }
+
+  /** A new time is one to ring at: the line's tick goes. */
+  function reopen(at: number): void {
+    const task = tasksOf(editor.value).find((one) => one.line === at);
+    if (task?.done) write(reopenEdit(editor.value, task));
   }
 
   /** Where the schedule's bracket starts on a line: the first one, or the first after the box. */
@@ -154,6 +168,7 @@ export function reminderForm(
   });
 
   return {
+    busy: (): boolean => !form.hidden,
     /** The button is there while the list is shown and can be changed. */
     offer(shown: boolean): void {
       add.hidden = !shown || editor.readOnly;
