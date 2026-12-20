@@ -91,6 +91,7 @@ desk-notes/
 │   ├── sticky-list.d.ts   types for public/sticky-list.js
 │   ├── sticky-focus.d.ts  types for public/sticky-focus.js
 │   ├── focus.ts           the showing and editing views of a Focus
+│   ├── task-form.ts       the one-line box of + Focus
 │   ├── tasks.ts           the tasks of a Focus, one for each card; no DOM
 │   ├── cards.ts           draws the task with the clock and the list of the others
 │   ├── chime.ts           the sounds for a done task and for a reminder, computed and played (Web Audio); no DOM
@@ -106,7 +107,8 @@ desk-notes/
 ├── scripts/               stand-in-server.mjs, a server that fails on request
 ├── src-tauri/
 │   ├── Cargo.toml · build.rs · tauri.conf.json · capabilities/note.json, all-notes.json
-│   ├── src/               main.rs, lib.rs, windows.rs, tray.rs, api.rs, secrets.rs, state.rs, web.rs, color.rs, clocks.rs, pace.rs, restore.rs, settings.rs, notes.rs, notes_list.rs, snap.rs, snapping.rs, drag.rs
+│   ├── src/               main.rs, lib.rs, windows.rs, tray.rs, api.rs, secrets.rs, state.rs, web.rs, color.rs, clocks.rs, pace.rs, restore.rs, settings.rs, notes.rs, notes_list.rs, snap.rs, snapping.rs, drag.rs, old_name.rs
+│   ├── windows/           installer-hooks.nsh: what the Windows installer does beyond Tauri's own
 │   └── icons/
 ├── tests/                 sync, session, buffer, preferences and andy tests; sticky-list.test.ts, focus.test.ts, clock.test.ts
 └── .github/workflows/     check.yml (pushes, pull requests), release.yml (tags)
@@ -294,7 +296,7 @@ A poll that fails only marks the server unreachable; waits and retries belong to
 - Checkboxes: the rules (`boxes`, `toggleAction`) are in `sticky-list.js`. A tick replaces the one character between the brackets through `execCommand`, so undo works, then puts the cursor and scroll position back. `Ctrl`/`Cmd`+`Enter` ticks the cursor's line.
 - In a Note, CodeMirror says where each box is drawn (`coordsAtPos`). A textarea cannot say which characters are under the pointer, so for one (a Focus) `checkbox.ts` lays the text out in a hidden copy (`.note-copy`, styled with the textarea's rules) and measures where each box is drawn. It measures again only when the text, width or text size changes. A click ticks; a press that moves more than 4 px is left to the browser as a selection.
 - Text size: `Ctrl`/`Cmd` with `+`, `-` or `0` sets a CSS variable (10 to 28 px), saved in `settings.json`.
-- **The new-note button** (`#new-note`) is not in the header: it is the last element of `index.html`, `position: fixed` at the bottom left (26 px, 8 px from the left, 5 px from the bottom). While it is shown, `main` has 32 px of bottom padding (`body:has(#new-note:not([hidden])) main`), so the editor, a Focus's sheet and the status line all end above it and nothing is covered or scrolls under it; a Focus being edited hides it (`focus.ts`) and gets the room back. It is at half opacity while `body.focused` (or `body.always`), solid on `:hover` and `:focus-visible`, and at 0 otherwise, as the buttons of the header are. Tab from the note reaches it because it comes after `main`; Ctrl/Cmd+N is the other way. The smallest window is 240 x 200 (`SMALLEST` in `windows.rs`).
+- **The new-note button** (`#new-note`) is not in the header: it is the last element of `index.html`, `position: fixed` at the bottom left (26 px, 8 px from the left, 5 px from the bottom). While it is shown, `main` has 32 px of bottom padding (`body:has(#new-note:not([hidden]), .add-item:not([hidden])) main`), so the editor, a list's sheet and the status line all end above it and nothing is covered or scrolls under it. A Focus or Reminder window has **+ Focus** or **+ Reminder** there instead (`.add-item`, section 20.2); a list being edited has neither and gets the room back. It is at half opacity while `body.focused` (or `body.always`), solid on `:hover` and `:focus-visible`, and at 0 otherwise, as the buttons of the header are. Tab from the note reaches it because it comes after `main`; Ctrl/Cmd+N is the other way. The smallest window is 240 x 200 (`SMALLEST` in `windows.rs`).
 
 ## 8. API in brief
 
@@ -995,7 +997,7 @@ vitest: reading every form of 17.3 and writing it back; `last` and `next` over m
 
 ## 20. My desk, one Focus, one Reminders
 
-**Designed on 2026-12-19. Steps D0 to D2 (20.1, 20.3, 20.4) are built, not yet released; D3 and D4 are not.** The behaviour is in [functional spec section 18](01-functional-spec.md#18-my-desk-one-focus-one-reminders-desktop-toolkit). The pages, commands and labels keep their names in the code (`notes.html`, `NOTES`).
+**Designed on 2026-12-19. Steps D0 to D4 are built, not yet released.** The behaviour is in [functional spec section 18](01-functional-spec.md#18-my-desk-one-focus-one-reminders-desktop-toolkit). The pages, commands and labels keep their names in the code (`notes.html`, `NOTES`).
 
 ### 20.1 One of each
 
@@ -1011,10 +1013,11 @@ vitest: reading every form of 17.3 and writing it back; `last` and `next` over m
 
 ### 20.2 Adding a task
 
-- `index.html` gets a one-line form like the reminder form's; `focus.ts` writes the line by the same `input` path (`host.write`), so the local copy and sync need nothing new.
-- The limit is checked with `sticky-focus.js` on the line, not with `maxlength`, which would count an emoji as 2 or more.
-- The box's words are saved before the window closes, on the path that already flushes the note.
-- `main.ts`: the new-note button and Ctrl+N belong to Note windows only; in the other two Ctrl+N opens the form.
+- `index.html` has the box (`#task-form`) and its button (`#write-task`); `task-form.ts` writes the line by the same `input` path as typing (`host.write`), so the local copy and sync need nothing new.
+- The box's limit is `limitTyping` of `limits.ts`, the one the textarea has, not `maxlength`, which would count an emoji as 2 or more.
+- Words in the box are written by `keepWords` (`list-view.ts`): before the editing view opens, and first thing on `closing` and `flush`, so that a new note with words only in the box is not thrown away as blank.
+- `list-view.ts` gives `add` to each kind of list: the box, or the reminder form. Ctrl+N calls it in those two windows; `#new-note` belongs to Note windows only.
+- The showing view is drawn anew at each change: the list keeps its scroll position, and an added line is scrolled to.
 
 ### 20.3 No limit on tasks
 
@@ -1033,7 +1036,9 @@ vitest: reading every form of 17.3 and writing it back; `last` and `next` over m
 
 - `productName` and the window titles in `tauri.conf.json` and the code; the README.
 - The identifier `com.andy.desknotes` stays: the settings, local copies and keychain entry hang on it.
-- **To try first:** the Windows installer names its folder, uninstall entry and probably the start-at-login entry after the product, so the new one may install beside the old. Either the installer removes the old one, or those names stay as they are. On a Mac the app file is renamed, and the old one must be removed; the Screen Recording and Accessibility permissions may have to be given again.
+- The exe stays `desk-notes.exe`, and the repository, package and keychain entry keep `desk-notes`.
+- **Windows:** the installer names its folder, uninstall entry and start-at-login entry after `productName`, so this one would install beside the old. `windows/installer-hooks.nsh` first runs the old uninstaller silently, which closes a running DeskNotes and keeps the app data, and writes the start-at-login entry again under the new name (not one switched off in Task Manager). Tried on 2026-12-19 with two throwaway product names and their own identifier, both cases.
+- **Mac:** the owner removes the old app. `old_name.rs` turns start at login on again under the new name when `DeskNotes.plist` is there, then removes it. Not tried: no Mac here.
 
 ### 20.6 Build order
 

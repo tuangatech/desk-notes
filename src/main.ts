@@ -217,7 +217,8 @@ window.addEventListener("keydown", (event) => {
   if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
   if (event.key === "n") {
     event.preventDefault();
-    if (!isList(list.kind)) void newNote().catch(say);
+    if (isList(list.kind)) list.add();
+    else void newNote().catch(say);
   } else if (event.key === "w") {
     event.preventDefault();
     close();
@@ -252,6 +253,7 @@ function show(view: { kind: Kind; color: string; pinned: boolean; font_size: num
 async function start(): Promise<void> {
   // First, so that Quit does not have to wait for the timeout even if loading fails.
   await onFlush(() => {
+    list.keepWords();
     void session.quit().finally(() => void flushed());
   });
   await onNoteState(show);
@@ -270,6 +272,8 @@ async function start(): Promise<void> {
   });
   await onClosing(() => {
     closing = true;
+    // Words still in the box of "+ Focus" go into the text first.
+    list.keepWords();
     if (session.isBlankNew) {
       // Nothing was typed in a note made here: it is thrown away.
       void noteDeleted().catch(() => {});
@@ -285,8 +289,6 @@ async function start(): Promise<void> {
   await session.start();
   list.loaded();
   titled();
-  // A new, empty list is there to be written.
-  if (startOptions().isNew || session.isBlankNew) list.edit();
   editor.focus();
 }
 

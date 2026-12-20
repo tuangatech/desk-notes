@@ -4,11 +4,11 @@ import { needsAsking, packFrame, saveName } from "../src/shot-file";
 
 describe("the name a Save dialog starts with", () => {
   it("is the computer's date and time, with a dot between the hour and the minute", () => {
-    expect(saveName(new Date(2026, 11, 17, 14, 30, 59))).toBe("DeskNotes 2026-12-17 14.30.png");
+    expect(saveName(new Date(2026, 11, 17, 14, 30, 59))).toBe("Desktop Toolkit 2026-12-17 14.30.png");
   });
 
   it("pads single digits", () => {
-    expect(saveName(new Date(2026, 0, 5, 7, 4))).toBe("DeskNotes 2026-01-05 07.04.png");
+    expect(saveName(new Date(2026, 0, 5, 7, 4))).toBe("Desktop Toolkit 2026-01-05 07.04.png");
   });
 });
 

@@ -1,6 +1,6 @@
 # Desktop Toolkit: Functional Spec
 
-**Status:** build steps 1 to 7 done, v0.6.0 released on 2026-12-17; v0.3.0 installed and tried on a Mac (connect, snapping, window places, the editor, Focus, All notes; a few Mac checks are open, technical design section 13); several notes, snapping and size snapping built (section 13); Focus: built (section 14); the two-speed timer (6.3) built, released in 0.5.0; screen capture with an image editor (section 15) built and released in 0.6.0; clipboard history (section 16) built, not yet released; a third kind of note, Reminder (section 17), built, not yet released, not tried on a Mac · **Owner:** Tuan · **Last updated:** 2026-12-19 **Section 18: no limit on tasks and 12 clipboard texts are built, not yet released; one Focus, one Reminders and My desk are built, not yet released; the add buttons and the name Desktop Toolkit are designed, not built. Sections 1 to 17 say how it is to be.**
+**Status:** build steps 1 to 7 done, v0.6.0 released on 2026-12-17; v0.3.0 installed and tried on a Mac (connect, snapping, window places, the editor, Focus, All notes; a few Mac checks are open, technical design section 13); several notes, snapping and size snapping built (section 13); Focus: built (section 14); the two-speed timer (6.3) built, released in 0.5.0; screen capture with an image editor (section 15) built and released in 0.6.0; clipboard history (section 16) built, not yet released; a third kind of note, Reminder (section 17), built, not yet released, not tried on a Mac · **Owner:** Tuan · **Last updated:** 2026-12-19 **Section 18: no limit on tasks and 12 clipboard texts are built, not yet released; one Focus, one Reminders, My desk, the add buttons and the name Desktop Toolkit are built, not yet released. Sections 1 to 17 say how it is to be.**
 
 Related: [technical design](02-technical-design.md) · [Andy sticky spec](03-andy-spec.md) (the server and its API)
 
@@ -8,7 +8,7 @@ Related: [technical design](02-technical-design.md) · [Andy sticky spec](03-and
 
 ## 1. What it is
 
-The app was called **DeskNotes** up to 0.6.0 and is being renamed **Desktop Toolkit** (18.1).
+The app is **Desktop Toolkit**; up to 0.6.0 it was called **DeskNotes** (18.1).
 
 One plain-text note, always at hand on the owner's Windows laptop, Mac and iPhone. The note lives in Andy (on Railway). This repo builds the Windows and Mac app that shows it. The iPhone uses Andy's existing web page.
 
@@ -588,7 +588,7 @@ A window of its own, in front, sized to the picture (at most 80 % of the screen;
 - **Text size:** small, medium and large, the same way. Text is the system font, bold, with no background.
 - **Undo and redo:** Ctrl/Cmd + Z, and Shift with it, for every change to the marks. The picture itself is never changed.
 - Marks stay editable until the picture is copied or saved: a mark is never cut into the picture before that.
-- **Copy** puts the picture with its marks on the clipboard, as an image, and says **Copied** for a moment. **Save…** asks for a place (a Save dialog, starting in Pictures) and a name, which starts as `DeskNotes 2026-12-17 14.30.png`, and saves a PNG at the picture's real size. Ctrl/Cmd + C copies when no mark is selected and no text is being typed; Ctrl/Cmd + S saves.
+- **Copy** puts the picture with its marks on the clipboard, as an image, and says **Copied** for a moment. **Save…** asks for a place (a Save dialog, starting in Pictures) and a name, which starts as `Desktop Toolkit 2026-12-17 14.30.png`, and saves a PNG at the picture's real size. Ctrl/Cmd + C copies when no mark is selected and no text is being typed; Ctrl/Cmd + S saves.
 - **Close** (and **Esc** when nothing is selected or being typed, Ctrl/Cmd + W, Alt+F4) ends the window and forgets the picture. If marks were added since the last copy or save, it asks inside the page, **Discard** or **Keep editing**, as a delete does. A picture with no marks closes at once.
 
 ### 15.3 Permission and errors
@@ -868,13 +868,13 @@ Not built: every other week, the first Monday of a month, "in 20 minutes", "tomo
 
 ## 18. My desk, one Focus, one Reminders, Desktop Toolkit
 
-**Designed on 2026-12-19. Built, not yet released: 18.2, 18.3, 18.5 and 18.6. Not built: 18.1 and 18.4.** Owner's choices: one Focus and one list of Reminders in place of any number of each; no limit on the number of tasks; a task added from the showing view; one add button in each of those two windows; 12 clipboard texts; the **All notes** window called **My desk**; the app called **Desktop Toolkit**.
+**Designed on 2026-12-19. Built, not yet released: all of this section.** Owner's choices: one Focus and one list of Reminders in place of any number of each; no limit on the number of tasks; a task added from the showing view; one add button in each of those two windows; 12 clipboard texts; the **All notes** window called **My desk**; the app called **Desktop Toolkit**.
 
 ### 18.1 The name
 
 - The app is **Desktop Toolkit**: window titles, the tray icon's tooltip, the installer, the Start menu, the name a saved screen picture starts with, and the README.
 - What it keeps: the settings, the saved token, the local copies and the web page. Nothing has to be connected or typed again.
-- After installing the new version there is one app, not the old one beside it (to be tried on both systems).
+- After installing the new version there is one app, not the old one beside it. On Windows the installer removes DeskNotes and keeps start at login; on a Mac the owner removes the old app by hand, and start at login moves over when the new one first starts. Tried on Windows with throwaway names, not on a Mac.
 - A Windows tool called **Desktop Toolkit** is listed in the Microsoft Store. It does not stop the app being installed from this repository; it would matter for a Store listing or a public launch.
 
 ### 18.2 My desk
@@ -910,6 +910,7 @@ Each of the two windows has one button that adds, at the bottom left. The pencil
 - The box takes at most the characters of 14.5; a longer paste is cut there.
 - Closing the window, quitting or pressing the pencil with words in the box saves them first: typed text is never lost.
 - Not offered while the note cannot be edited.
+- The list is scrolled to the task added. Ticking one keeps the list where it was.
 
 ![Reminders: the list, and the form](../design/mockups/reminders.png)
 
