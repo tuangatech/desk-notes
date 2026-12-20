@@ -1038,3 +1038,12 @@ vitest: reading every form of 17.3 and writing it back; `last` and `next` over m
 | D2 | My desk: the two rows, one of each, the tray | One of each on both computers |
 | D3 | **+ Focus** and **+ Reminder** | The items of 18.4 |
 | D4 | The name | An update over 0.6.0 keeps everything and leaves one app |
+| D5 | **+ Note** footer, plain rows, signs in the windows (20.7) | The items of spec 18.9 |
+
+### 20.7 The footer, plain rows and signs in the windows
+
+Spec 18.9. All in `notes.html`, `index.html`, `src/notes.ts` and `src/styles.css`; no Rust.
+
+- **Footer:** `#add` moves out of the header into `<footer id="desk-bar">` after `<main id="list-page">` (so the status line stays above it). The Settings page hides the whole footer (`deskBar.hidden`) where it hid the button. The button keeps its id, the `desk.full` disabling and the hint.
+- **Plain rows:** the `::before` rules of `.row[data-kind="focus"]` and `.row[data-kind="reminder"]` are gone; the window's rules (`:root[data-kind=…] body::before`) stay.
+- **Signs:** `index.html` has the two `.chip` signs (the ones of the rows, `chip focus`, `chip reminder`) at the start of the header, with the class `kind-sign`; CSS shows the one that fits `:root[data-kind]` and nothing for a Note. `pointer-events: none`, so the header's drag region still works.
