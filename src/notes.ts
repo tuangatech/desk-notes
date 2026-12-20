@@ -41,7 +41,7 @@ import { chooseHotkey } from "./clip-hotkey";
 import { element } from "./dom";
 import { type Card, focusCard, reminderCard } from "./focus-card";
 import { isList, type ListKind } from "./kind";
-import { loadRung } from "./reminder";
+import { countWords, loadRung } from "./reminder";
 import { type ApiResult, deleteProblem, problem } from "./reply";
 import { restoreOnDoubleClick } from "./restore";
 import { when } from "./when";
@@ -79,7 +79,6 @@ const clipSection = element("#clip-section");
 const clipHeading = element("#clip-heading");
 const clipToggle = element<HTMLButtonElement>("#clip-toggle");
 const clipBody = element("#clip-body");
-const clipStateText = element("#clip-state");
 const clipBox = element<HTMLInputElement>("#clip-on");
 const clipMore = element("#clip-more");
 const clipKey = element<HTMLButtonElement>("#clip-key");
@@ -123,22 +122,29 @@ const nameOf = (row: Row): string => {
   return card ? (card.title ?? "") : row.title;
 };
 
-/** The count, and for a Focus a mark for each task: how far a list has got. */
-function progressOf({ done, of }: { done: number; of: number }, marked: boolean): HTMLElement {
+/**
+ * A Focus's count, with a mark for each task: how far it has got. A Reminder says how many
+ * are still open.
+ */
+function progressOf({ done, of }: { done: number; of: number }, kind: ListKind): HTMLElement {
   const steps = document.createElement("span");
   steps.className = "steps";
   const marks = document.createElement("span");
   marks.setAttribute("aria-hidden", "true");
   marks.append(
-    ...Array.from({ length: marked && of <= MOST_MARKS ? of : 0 }, (_, at) => {
+    ...Array.from({ length: kind === "focus" && of <= MOST_MARKS ? of : 0 }, (_, at) => {
       const mark = document.createElement("i");
       mark.classList.toggle("on", at < done);
       return mark;
     }),
   );
   const count = document.createElement("span");
-  count.textContent = `${done} of ${of}`;
-  count.title = "Tasks done";
+  if (kind === "focus") {
+    count.textContent = `${done} of ${of}`;
+    count.title = "Tasks done";
+  } else {
+    count.textContent = countWords(of);
+  }
   steps.append(marks, count);
   return steps;
 }
@@ -180,12 +186,12 @@ function marksOf(row: Row): HTMLElement[] {
   return marks;
 }
 
-const LISTS: Record<ListKind, { name: string; nothing: string }> = {
-  focus: { name: "Focus", nothing: "Nothing to do yet" },
-  reminder: { name: "Reminders", nothing: "Nothing to remember yet" },
-};
+const NAMES: Record<ListKind, string> = { focus: "Focus", reminder: "Reminders" };
 
-/** The row of the Focus or of the Reminders: its name, and one line about it. */
+/**
+ * The row of the Focus or of the Reminders: its name, and one line about what is in it. An
+ * empty one is its name alone, with the marks beside it.
+ */
 function listRow(kind: ListKind, row: Row): HTMLElement {
   const item = document.createElement("li");
   item.className = "row home";
@@ -198,30 +204,35 @@ function listRow(kind: ListKind, row: Row): HTMLElement {
   head.className = "head";
   const name = document.createElement("span");
   name.className = "title-text";
-  name.textContent = LISTS[kind].name;
+  name.textContent = NAMES[kind];
   head.append(element<HTMLTemplateElement>(`#${kind}-sign`).content.cloneNode(true), name);
-  const card = cardOf({ ...row, kind });
-  const meta = document.createElement("span");
-  meta.className = "meta";
-  const line = document.createElement("span");
-  line.className = "line";
-  line.classList.toggle("done", card?.done === true);
-  line.textContent = card?.title ?? LISTS[kind].nothing;
-  meta.append(line);
-  if (card?.at) {
-    const at = document.createElement("span");
-    at.className = "due";
-    at.textContent = card.at;
-    meta.append(at);
-  }
-  if (card?.progress) meta.append(progressOf(card.progress, kind === "focus"));
-  meta.append(...marksOf(row));
-  open.append(head, meta);
+  open.append(head);
   open.addEventListener("click", () => {
     status.textContent = "";
     void openList(kind).catch(say);
   });
   item.append(open);
+  const card = cardOf({ ...row, kind });
+  if (!card || card.title === null) {
+    head.append(...marksOf(row));
+    return item;
+  }
+  const meta = document.createElement("span");
+  meta.className = "meta";
+  const line = document.createElement("span");
+  line.className = "line";
+  line.classList.toggle("done", card.done);
+  line.textContent = card.title;
+  meta.append(line);
+  if (card.at) {
+    const at = document.createElement("span");
+    at.className = "due";
+    at.textContent = card.at;
+    meta.append(at);
+  }
+  if (card.progress) meta.append(progressOf(card.progress, kind));
+  meta.append(...marksOf(row));
+  open.append(meta);
   return item;
 }
 
@@ -259,7 +270,7 @@ function rowOf(row: Row): HTMLElement {
     at.textContent = card.at;
     meta.append(at);
   }
-  if (card?.progress) meta.append(progressOf(card.progress, row.kind === "focus"));
+  if (card?.progress && isList(row.kind)) meta.append(progressOf(card.progress, row.kind));
   meta.append(...badge);
   // "Main" says why this card has no delete button.
   if (row.uid === "main") {
@@ -561,17 +572,16 @@ autostartBox.addEventListener("change", () => {
 /** Whether the clipboard history rows show (the section is folded until it is opened). */
 let clipUnfolded = false;
 
-/** Shows the section as folded or open, and "On" or "Off" in its heading; the hotkey and paste rows show while it is on. */
+/** Shows the section as folded or open; the hotkey and paste rows show while it is on. */
 function showClip(on: boolean): void {
   clipBody.hidden = !clipUnfolded;
   clipToggle.setAttribute("aria-expanded", String(clipUnfolded));
   clipMore.hidden = !on;
-  clipStateText.textContent = on ? "On" : "Off";
-  clipStateText.dataset.state = on ? "on" : "off";
 }
 
-// The whole heading line folds and unfolds, as the Andy connection's does.
-clipHeading.addEventListener("click", () => {
+// The whole heading line folds and unfolds, as the Andy connection's does; its switch does not.
+clipHeading.addEventListener("click", (event) => {
+  if (event.target === clipBox) return;
   clipUnfolded = !clipUnfolded;
   showClip(clipBox.checked);
   if (clipUnfolded) clipBody.scrollIntoView({ block: "nearest" });
@@ -586,7 +596,10 @@ clipBox.addEventListener("change", () => {
   optionsMessage.textContent = "";
   void clipSwitch(wanted).then(
     () => {
+      // Switched on: its rows open, so that the hotkey is seen. Off: they fold away again.
+      clipUnfolded = wanted;
       showClip(wanted);
+      if (wanted) clipBody.scrollIntoView({ block: "nearest" });
       // The hotkey shown is the one in use.
       if (wanted) void clipState().then((state) => (clipKey.textContent = state.hotkey), () => {});
     },

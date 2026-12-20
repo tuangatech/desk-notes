@@ -76,7 +76,8 @@ export class Sync {
   private again = false;
   private saves = 0;
   private pushing: Promise<void> | null = null;
-  private polling = false;
+  /** The check under way; it resolves as `poll` does. */
+  private asking: Promise<boolean> | null = null;
   private stopped = false;
   /** The token was rejected: trying it again would lock the API. */
   private rejected = false;
@@ -110,7 +111,7 @@ export class Sync {
     if (this.note.dirty) return this.push();
     // A note made here is not on the server yet: there is nothing to read. The Focus and the
     // Reminders may be there all the same, made on another computer.
-    return this.note.created_here && !this.deps.fixed ? Promise.resolve() : this.poll();
+    return this.note.created_here && !this.deps.fixed ? Promise.resolve() : this.poll().then(() => {});
   }
 
   /**
@@ -156,6 +157,18 @@ export class Sync {
     void this.push();
     // Does nothing if that push is under way.
     void this.poll();
+  }
+
+  /**
+   * Asks Andy now, before the app changes the text by itself, which must not be written over
+   * newer text from another device. False when that cannot be known, as with no network. With
+   * unsent text it is true: that will be saved over Andy's all the same.
+   */
+  async latest(): Promise<boolean> {
+    if (this.note.dirty) return true;
+    if (this.note.created_here && !this.deps.fixed) return true;
+    const current = await this.poll();
+    return current || this.note.dirty;
   }
 
   /** Resolves when nothing more is being sent. */
@@ -354,9 +367,15 @@ export class Sync {
     }
   }
 
-  private async poll(): Promise<void> {
-    if (this.blocked || this.inflight || this.polling) return;
-    this.polling = true;
+  /** Resolves to true when the note here is now as new as Andy's. */
+  private poll(): Promise<boolean> {
+    if (this.asking) return this.asking;
+    if (this.blocked || this.inflight) return Promise.resolve(false);
+    this.asking = this.ask();
+    return this.asking;
+  }
+
+  private async ask(): Promise<boolean> {
     const saves = this.saves;
     let result: ApiResult;
     try {
@@ -364,9 +383,9 @@ export class Sync {
     } catch {
       result = { status: 0, retryAfter: null, body: null };
     }
-    this.polling = false;
+    this.asking = null;
     // A save overtook this reply: it may be older than what the server has now.
-    if (this.stopped || this.inflight || this.saves !== saves) return;
+    if (this.stopped || this.inflight || this.saves !== saves) return false;
 
     const note = this.note;
     const found = serverNote(result);
@@ -376,7 +395,7 @@ export class Sync {
       this.vanished();
     } else if (found) {
       this.reached();
-      if (this.deps.editor.composing()) return;
+      if (this.deps.editor.composing()) return false;
       this.seenVersion = found.version;
       if (!note.dirty && note.text === note.synced_text) {
         if (note.text !== found.content) {
@@ -400,6 +419,7 @@ export class Sync {
     this.deps.changed();
     // The server is back: send now what could not be sent, whose retry was just cancelled.
     if (wasOffline && !this.offline && note.dirty) void this.push();
+    return found !== null || result.status === 304;
   }
 
   /** The server answered: forget the backoff. */

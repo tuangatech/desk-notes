@@ -66,6 +66,8 @@ export function noteUid(): string {
 }
 
 export const noteState = (): Promise<NoteView> => invoke<NoteView>("note_state");
+/** Whether this window's menu has Delete. */
+export const deleteOffered = (): Promise<boolean> => invoke<boolean>("delete_offered");
 export const setPinned = (pinned: boolean): Promise<void> => invoke("set_pinned", { pinned });
 export const setColor = (color: string): Promise<void> => invoke("set_color", { color });
 export const setFontSize = (size: number): Promise<void> => invoke("set_font_size", { size });

@@ -1,13 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
   answered,
+  anyOnce,
   chipText,
   comesRound,
+  countWords,
+  finished,
   isUnread,
   judge,
   keyOf,
+  openCount,
   reminderOf,
   type Rung,
+  rungOnce,
   standings,
   untilNextMinute,
 } from "../src/reminder";
@@ -50,6 +55,69 @@ describe("reminderOf", () => {
     expect(comesRound("[daily 9am] Pills")).toBe(true);
     expect(comesRound("[3pm] Call")).toBe(false);
     expect(comesRound("Call")).toBe(false);
+  });
+});
+
+describe("the count of a list", () => {
+  it("counts the open ones, what comes round among them until it is switched off", () => {
+    const tasks = [open("[9:00] Pills"), open("[daily 11am] ABC"), open("Milk")];
+    expect(openCount(tasks)).toBe(3);
+    expect(openCount([done("[9:00] Pills"), done("[daily 11am] ABC"), open("Milk")])).toBe(1);
+  });
+
+  it("says how many are open, and nothing when none is", () => {
+    expect(countWords(1)).toBe("1 reminder");
+    expect(countWords(2)).toBe("2 reminders");
+    expect(countWords(0)).toBe("");
+  });
+});
+
+describe("what the app ticks by itself", () => {
+  const list = (...texts: string[]) =>
+    texts.map((text, line) => ({ line, text, done: false }));
+
+  it("is each one-time reminder that has rung, and no repeating one", () => {
+    const tasks = list("[9:00] Pills", "[12/17 9:00] Renew", "[daily 9:00] Stretch", "Milk");
+    const rung = judge(tasks, "n1", at(17, 9, 0), {}).rung;
+    expect(rungOnce(tasks, "n1", rung).map((task) => task.line)).toEqual([0, 1]);
+  });
+
+  it("is none before its time", () => {
+    const tasks = list("[9:00] Pills");
+    const rung = judge(tasks, "n1", at(17, 8, 0), {}).rung;
+    expect(rungOnce(tasks, "n1", rung)).toEqual([]);
+  });
+
+  it("is not one that was ticked and then taken back", () => {
+    const tasks = list("[9:00] Pills");
+    let rung = judge(tasks, "n1", at(17, 9, 0), {}).rung;
+    rung = judge([{ ...tasks[0]!, done: true }], "n1", at(17, 9, 0, 5), rung).rung;
+    const again = judge(tasks, "n1", at(17, 9, 1), rung);
+    expect(again.ring).toBe(false);
+    expect(rungOnce(tasks, "n1", again.rung)).toEqual([]);
+  });
+
+  it("has the done chime after a ring only when one that rang rings once", () => {
+    const tasks = list("[9:00] Pills", "[daily 9:00] Stretch", "[10:00] Call");
+    const { fresh } = judge(tasks, "n1", at(17, 9, 0), {});
+    expect(anyOnce(tasks, "n1", fresh)).toBe(true);
+    const repeating = list("[daily 9:00] Stretch", "[10:00] Call");
+    const alone = judge(repeating, "n1", at(17, 9, 0), {}).fresh;
+    expect(alone).toHaveLength(1);
+    expect(anyOnce(repeating, "n1", alone)).toBe(false);
+  });
+});
+
+describe("what Clear done takes from the Reminders", () => {
+  const list = [
+    { line: 0, text: "[9:00] Pills", done: true },
+    { line: 1, text: "[daily 9:00] Stretch", done: true },
+    { line: 2, text: "Milk", done: true },
+    { line: 3, text: "[10:00] Call", done: false },
+  ];
+
+  it("is every ticked line but a repeating one, which a tick only switches off", () => {
+    expect(finished(list).map((task) => task.line)).toEqual([0, 2]);
   });
 });
 

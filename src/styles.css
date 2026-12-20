@@ -448,6 +448,50 @@ body #new-note:is(:hover, :focus-visible) {
   background: var(--paper-edge);
 }
 
+/* "Clear done" and its Undo, at the bottom right: quieter than the button that adds. */
+#clear-bar {
+  position: fixed;
+  right: 8px;
+  bottom: 5px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  height: 26px;
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--ink-soft);
+}
+
+#clear-bar button {
+  width: auto;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 13px;
+  font: inherit;
+  color: inherit;
+}
+
+#clear-bar button:is(:hover, :focus-visible) {
+  background: var(--paper-bar);
+  color: var(--ink);
+}
+
+#cleared {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+#clear-bar #undo-clear {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* The box of "+ Focus" has its own buttons there. */
+body:has(#task-form:not([hidden])) #clear-bar {
+  display: none;
+}
+
 /* The box of "+ Focus" takes a strip of its own under the list, which gets shorter. */
 #task-form {
   display: flex;
@@ -612,7 +656,7 @@ body #new-note:is(:hover, :focus-visible) {
 }
 
 /* A list being edited has no button to add, and no strip. */
-body:has(#new-note:not([hidden]), .add-item:not([hidden])) main {
+body:has(#new-note:not([hidden]), .add-item:not([hidden]), #clear-bar:not([hidden])) main {
   padding-bottom: 32px;
 }
 
@@ -734,9 +778,24 @@ h2 {
   background: var(--field);
 }
 
-/* The rows under the switch of clipboard history, and the line that says what it does. */
-#clip-more {
-  border-top: 1px solid var(--paper);
+/* The switch of clipboard history stands on its heading line, with what it does under it. */
+#clip-heading {
+  align-items: center;
+}
+
+#clip-heading h2 {
+  margin: 0;
+}
+
+/* In line with the switches inside the cards. */
+#clip-on {
+  margin-right: 11px;
+}
+
+#clip-caption {
+  display: block;
+  width: fit-content;
+  margin: 1px 0 8px;
 }
 
 .hint {
@@ -766,7 +825,7 @@ h2 {
 }
 
 /* The Favorites row of the clipboard history section: set off from the rows above it. */
-.switch-row:has(#fav-clear) {
+#clip-more:not([hidden]) + .switch-row {
   border-top: 1px solid var(--paper);
 }
 
@@ -862,14 +921,12 @@ input[role="switch"]:focus-visible {
   rotate: 180deg;
 }
 
-#connection-state,
-#clip-state {
+#connection-state {
   font-size: 11px;
   color: var(--ink-soft);
 }
 
-#connection-state::before,
-#clip-state::before {
+#connection-state::before {
   content: "";
   display: inline-block;
   width: 7px;
@@ -879,8 +936,7 @@ input[role="switch"]:focus-visible {
   background: currentColor;
 }
 
-#connection-state[data-state="ok"],
-#clip-state[data-state="on"] {
+#connection-state[data-state="ok"] {
   color: var(--ok);
 }
 
@@ -1142,9 +1198,16 @@ textarea::placeholder {
   display: flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
   white-space: nowrap;
   font-size: 11px;
   font-variant-numeric: tabular-nums;
+}
+
+/* In the narrowest window the words are cut short; the buttons stay whole. */
+#tally {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 #segments {
@@ -1229,6 +1292,11 @@ textarea::placeholder {
   color: var(--faint);
   text-decoration: line-through;
   text-decoration-thickness: 1px;
+}
+
+.task.done.rung .what,
+.task.done.rung .at {
+  text-decoration: none;
 }
 
 /* The circle of a task: a click ticks it. Filled once done, when a click asks whether to run
@@ -1623,6 +1691,11 @@ textarea::placeholder {
 
 .row.home .meta {
   font-size: 12px;
+}
+
+/* An empty row has its marks beside its name. */
+.row.home .head .badge {
+  font-size: 11px;
 }
 
 .row.home .line {

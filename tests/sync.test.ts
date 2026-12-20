@@ -425,6 +425,45 @@ describe("after a save", () => {
   });
 });
 
+describe("asking for the latest before the app changes the text", () => {
+  it("is true when Andy has nothing newer", async () => {
+    const t = setup();
+    await expect(t.sync.latest()).resolves.toBe(true);
+    expect(t.server.get).toHaveBeenCalledOnce();
+  });
+
+  it("takes newer text first", async () => {
+    const t = setup();
+    t.server.get.mockResolvedValue(noteReply("from the phone", 6));
+    await expect(t.sync.latest()).resolves.toBe(true);
+    expect(t.editor.shown).toEqual(["from the phone"]);
+    expect(t.note).toMatchObject({ text: "from the phone", base_version: 6 });
+  });
+
+  it("is false when Andy cannot be reached", async () => {
+    const t = setup();
+    t.server.get.mockResolvedValue(reply(0));
+    await expect(t.sync.latest()).resolves.toBe(false);
+  });
+
+  it("waits for a check that is under way", async () => {
+    const t = setup();
+    const first = later();
+    t.server.get.mockReturnValueOnce(first.promise);
+    const one = t.sync.latest();
+    const two = t.sync.latest();
+    first.arrive(reply(304));
+    await expect(Promise.all([one, two])).resolves.toEqual([true, true]);
+    expect(t.server.get).toHaveBeenCalledOnce();
+  });
+
+  it("is true without asking while there is unsent text", async () => {
+    const t = setup({ text: "typed", dirty: true });
+    await expect(t.sync.latest()).resolves.toBe(true);
+    expect(t.server.get).not.toHaveBeenCalled();
+  });
+});
+
 describe("movedCursor", () => {
   it.each([
     ["added before the cursor", "abc", "xx abc", 2, 5],

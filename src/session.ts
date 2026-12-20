@@ -180,6 +180,12 @@ export class Session {
     this.sync.edit();
   }
 
+  /** Asks Andy for the latest text, before the app changes it by itself (`Sync.latest`). */
+  latest(): Promise<boolean> {
+    if (!this.sync || !this.editable) return Promise.resolve(false);
+    return this.sync.latest();
+  }
+
   /** Send now: the window is being left or hidden. */
   push(): void {
     void this.sync?.push();

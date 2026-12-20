@@ -6,11 +6,16 @@ import { ring } from "./chime";
 import type { ListActions, ListBehaviour, ListHost } from "./list-view";
 import {
   answered,
-  comesRound,
+  anyOnce,
+  countWords,
+  finished,
+  type Judgement,
   judge,
   keyOf,
   loadRung,
+  openCount,
   reminderOf,
+  rungOnce,
   saveRung,
   standings,
   untilNextMinute,
@@ -18,7 +23,7 @@ import {
 import { itemLines } from "./item-lines";
 import { reminderForm } from "./reminder-form";
 import { withYear } from "./schedule";
-import { type Task, tasksOf } from "./tasks";
+import { doneEdit, type Task, tasksOf } from "./tasks";
 
 /** How long a reminder's row glows after it rings. */
 const GLOW_MS = 10_000;
@@ -29,6 +34,8 @@ export function reminderItems(
   uid: string,
   /** Brings the window in front of the others when a reminder is due. */
   bringForward: () => void,
+  /** Asks for the latest text; false when it cannot be had now. */
+  latest: () => Promise<boolean>,
 ): ListBehaviour {
   const { editor } = host;
   /** The wait for the next whole minute, while a reminder is open. */
@@ -88,7 +95,8 @@ export function reminderItems(
       ...tasks.map((task, at) => {
         const reminder = reminderOf(task.text);
         const until = reminder ? glowing.get(keyOf(uid, reminder)) : undefined;
-        const glows = standing[at] === "rang" && until !== undefined && until > now;
+        // Also one that was ticked as it rang.
+        const glows = until !== undefined && until > now;
         const state = glows ? "glow" : standing[at];
         const change = editor.readOnly ? null : () => form.open(task);
         return itemOf(task, actions, task === asked, state, now, () => seen(task), change);
@@ -111,20 +119,52 @@ export function reminderItems(
       });
       return;
     }
+    const found = remember();
+    if (found.ring) announce(found.fresh);
+    void tickRung();
+  }
+
+  /** `judge`, with what it learns kept. */
+  function remember(): Judgement {
     const before = loadRung();
     const found = judge(tasksOf(editor.value), uid, Date.now(), before);
     if (JSON.stringify(found.rung) !== JSON.stringify(before)) saveRung(found.rung);
-    if (!found.ring) return;
-    ring();
+    return found;
+  }
+
+  function announce(fresh: string[]): void {
+    ring(anyOnce(tasksOf(editor.value), uid, fresh));
     bringForward();
     // The row glows for a few seconds, then rests as a reminder that has rung.
-    for (const key of found.fresh) {
+    for (const key of fresh) {
       glowing.set(key, Date.now() + GLOW_MS);
       setTimeout(() => {
         glowing.delete(key);
         if (isReminder() && !host.editing()) host.draw();
       }, GLOW_MS + 50);
     }
+    host.draw();
+  }
+
+  const toTick = () => rungOnce(tasksOf(editor.value), uid, loadRung());
+
+  /** Whether a tick is waiting for the latest text. */
+  let ticking = false;
+
+  /**
+   * A one-time reminder that has rung is ticked (functional spec 17.6). The app writes this by
+   * itself, so it takes the latest text first; without it, it tries again at the next look.
+   */
+  async function tickRung(): Promise<void> {
+    if (ticking || editor.readOnly || toTick().length === 0) return;
+    ticking = true;
+    const current = await latest().catch(() => false);
+    ticking = false;
+    // The form holds the line it changes: it is ticked after the form is closed.
+    if (!current || !isReminder() || editor.readOnly || host.editing() || form.busy()) return;
+    for (const task of toTick()) host.write(doneEdit(editor.value, task));
+    // Seen ticked at once, so that "Remind again?" is not ticked straight back.
+    remember();
     host.draw();
   }
 
@@ -145,7 +185,8 @@ export function reminderItems(
     label: "Reminders",
     none: "No reminders yet",
     marks: false,
-    counts: (task) => !comesRound(task.text),
+    tally: (tasks) => countWords(openCount(tasks)),
+    clearable: finished,
     cards,
     drawn: (shown) => {
       form.offer(shown);

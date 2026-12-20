@@ -38,6 +38,15 @@ export function appendEdit(text: string, line: string): ListEdit {
   return { from: text.length, to: text.length, insert: gap + line };
 }
 
+/** The text without the lines of these tasks. */
+export function without(text: string, tasks: Pick<Task, "line">[]): string {
+  const gone = new Set(tasks.map((task) => task.line));
+  return text
+    .split("\n")
+    .filter((_, line) => !gone.has(line))
+    .join("\n");
+}
+
 /** The edit that makes a done task open again: its ticked box goes, with the space after it. */
 export function reopenEdit(text: string, task: Task): ListEdit {
   const lines = text.split("\n");

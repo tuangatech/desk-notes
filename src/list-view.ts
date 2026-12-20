@@ -3,6 +3,7 @@
 // What only one of them does is in focus.ts and reminder-view.ts.
 
 import { chime, readyChime } from "./chime";
+import { clearDone } from "./clear-done";
 import { element } from "./dom";
 import { isList, type Kind, type ListKind } from "./kind";
 import { doneEdit, reopenEdit, type Task, tasksOf } from "./tasks";
@@ -41,8 +42,10 @@ export type ListBehaviour = {
   none: string;
   /** The header has a mark for each task beside the count. */
   marks: boolean;
-  /** Which ones the header counts; without it, all. */
-  counts?(task: Task): boolean;
+  /** What the header says of them all; without it, how many are done. */
+  tally?(tasks: Task[]): string;
+  /** The lines "Clear done" takes; without it, every ticked one. */
+  clearable?(tasks: Task[]): Task[];
   /** The showing view, for a list that is not empty. `asked` is the done one being asked about. */
   cards(tasks: Task[], asked: Task | null, actions: ListActions): Node[];
   /** Draws the counts of the editing view; without it there are none. */
@@ -108,6 +111,12 @@ export function listView(
     },
   };
 
+  const clearing = clearDone(
+    editor,
+    (edit) => host.write(edit),
+    () => draw(),
+  );
+
   function ask(task: Task | null): void {
     asking = task;
     draw();
@@ -130,13 +139,13 @@ export function listView(
     chime();
   }
 
-  /** "1 of 3 done" in the header, with a mark for each task where the kind has them. */
+  /** The count in the header, with a mark for each task where the kind has them. */
   function drawProgress(): void {
-    const counts = current()?.counts;
-    const tasks = tasksOf(editor.value).filter((task) => counts?.(task) ?? true);
+    const tasks = tasksOf(editor.value);
     const done = tasks.filter((task) => task.done).length;
-    progress.hidden = !isList(kind) || editing || tasks.length === 0;
-    tally.textContent = `${done} of ${tasks.length} done`;
+    const words = current()?.tally?.(tasks) ?? `${done} of ${tasks.length} done`;
+    progress.hidden = !isList(kind) || editing || tasks.length === 0 || words === "";
+    tally.textContent = words;
     const marks = current()?.marks && tasks.length <= MOST_SEGMENTS ? tasks.length : 0;
     segments.replaceChildren(
       ...Array.from({ length: marks }, (_, at) => {
@@ -194,6 +203,8 @@ export function listView(
     newButton.hidden = isList(kind);
     pinButton.hidden = writing;
     drawProgress();
+    const tasks = showing ? tasksOf(editor.value) : [];
+    clearing.offer(showing, behaviour?.clearable?.(tasks) ?? tasks.filter((task) => task.done));
     if (showing) drawCards(behaviour);
     if (writing) behaviour.counter?.();
     for (const one of Object.values(behaviours)) {

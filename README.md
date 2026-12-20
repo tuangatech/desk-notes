@@ -25,12 +25,12 @@ Plain-text notes that stay on top of your windows and stay the same on your Wind
 ## How to use
 
 - **New note:** **+** at the bottom left of a note, or Ctrl+N (Cmd+N on Mac), or **New note** in the tray (menu bar) menu.
-- **Focus:** click **Focus** at the top of **My desk**, or **Focus** in the tray menu. **+ Focus** at the bottom left opens a box for one task: type it and press **Save** or Enter. The **pencil** in the header shows all the lines, to change or remove them, where `[x]` marks a task done. Press **play** on a task to start its clock and click the dial to pause it. Click a task's circle to mark it done (a short chime sounds), and a done task's checkmark to run it again.
+- **Focus:** click **Focus** at the top of **My desk**, or **Focus** in the tray menu. **+ Focus** at the bottom left opens a box for one task: type it and press **Save** or Enter. The **pencil** in the header shows all the lines, to change or remove them, where `[x]` marks a task done. Press **play** on a task to start its clock and click the dial to pause it. Click a task's circle to mark it done (a short chime sounds), and a done task's checkmark to run it again. **Clear done** at the bottom right removes the ticked lines, here and in Reminders, with **Undo** for a few seconds (a ticked repeating reminder stays: it is only switched off).
 - **Reminders:** click **Reminders** in **My desk**, or **Reminders** in the tray menu. Press **+ Reminder** at the bottom left and fill in the form, or press the **pencil** and write one item on each line. A line that starts with a time in brackets rings:
 
   | You type | It rings |
   |---|---|
-  | `[3pm] Call Sam` | at the next 3 PM, and each day until you tick it |
+  | `[3pm] Call Sam` | once, at the next 3 PM |
   | `[1/15 3pm] Renew passport` | once, on 15 January (the app adds the year) |
   | `[Tue Thu 3pm] Standup` | every Tuesday and Thursday |
   | `[weekday 3pm] Stretch` | Monday to Friday |
@@ -38,14 +38,14 @@ Plain-text notes that stay on top of your windows and stay the same on your Wind
   | `[1st 9am] Pay rent` | every month on the 1st |
   | `[yearly 1/15] Mum's birthday` | every year, at 9:00 |
 
-  The chip under an item says how it was read, and **not read** means it will not ring; click a chip to change it. A ringing to-do stays marked until you tick it, a repeating one until you click its repeat sign. It rings with its window closed (the window opens and comes to the front, unless switched off in Settings), but not when Desktop Toolkit is quit, and never on the iPhone. Every computer rings by its own clock. Write it at least 5 minutes ahead if you use more than one computer, because the others check for changes only every 5 minutes while no device is in use.
+  The chip under an item says how it was read, and **not read** means it will not ring; click a chip to change it. A one-time reminder is ticked for you once it has rung, and a short chime follows its ring; a repeating one stays marked until you click its repeat sign. It rings with its window closed (the window opens and comes to the front, unless switched off in Settings), but not when Desktop Toolkit is quit, and never on the iPhone. Every computer rings by its own clock. Write it at least 5 minutes ahead if you use more than one computer, because the others check for changes only every 5 minutes while no device is in use.
 - **Colour:** the **palette** button in a note's header, then pick one. Every computer shows it.
 - **Checkbox:** type `[ ]` and a space at the start of a line (or after `-` or `1.`). Click the box, or press Ctrl+Enter (Cmd+Enter on Mac), to tick or untick it. Enter starts the next one; Enter on an empty one ends the list.
 - **Lists:** Tab and Shift+Tab indent and outdent a list line.
 - **Show all:** right-click the tray (menu bar) icon → **Show all** brings every note to the front. A left click does the same, or hides them all if they are all showing and pinned.
 - **Pin:** the pin button turns staying on top on or off for one note.
 - **Close:** **−** puts a note away without deleting it. Open it again from **My desk**, which opens with the app; hide it with its **−** and bring it back from the tray.
-- **Delete:** the **palette** button → **Delete…** in the note, or point at its card in **My desk** and click the bin. A note with no text is deleted at once; any other asks first. The first note, labelled **Main**, cannot be deleted, and neither can Focus and Reminders. To restore a deleted note, use **Show deleted** on the web page.
+- **Delete:** the **palette** button → **Delete…** in the note, or point at its card in **My desk** and click the bin. A note with no text is deleted at once; any other asks first. The first note, labelled **Main**, cannot be deleted, and neither can what is in the Focus and Reminders rows. To restore a deleted note, use **Show deleted** on the web page.
 - **Normal size:** double-click the header of a note (not a button) to give back its normal size when the system has made it fill the screen. On a Mac a drag to the top edge does that, and a note has no title bar to undo it.
 
 ## Capture the screen

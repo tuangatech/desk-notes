@@ -6,6 +6,7 @@ const COMMANDS: &[&str] = &[
     "write_note",
     "set_aside_note",
     "note_state",
+    "delete_offered",
     "set_pinned",
     "bring_forward",
     "set_color",

@@ -15,6 +15,7 @@
     "allow-write-note",
     "allow-set-aside-note",
     "allow-note-state",
+    "allow-delete-offered",
     "allow-set-pinned",
     "allow-bring-forward",
     "allow-set-color",

@@ -67,6 +67,7 @@ pub fn run() {
             state::write_note,
             state::set_aside_note,
             windows::note_state,
+            windows::delete_offered,
             windows::set_pinned,
             windows::bring_forward,
             windows::set_color,

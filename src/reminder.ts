@@ -54,6 +54,45 @@ export function comesRound(text: string): boolean {
   return reminder !== null && repeats(reminder.schedule);
 }
 
+/** How many are still open: what comes round by itself is, until it is switched off. */
+export function openCount(tasks: Pick<Task, "done">[]): number {
+  return tasks.filter((task) => !task.done).length;
+}
+
+/** "2 reminders", and nothing when none is open. */
+export function countWords(open: number): string {
+  return open === 0 ? "" : `${open} ${open === 1 ? "reminder" : "reminders"}`;
+}
+
+/**
+ * The lines "Clear done" takes from the Reminders: the ticked ones, but not one that repeats,
+ * where a tick says it is switched off and not that it is finished with.
+ */
+export function finished(tasks: Task[]): Task[] {
+  return tasks.filter((task) => task.done && !comesRound(task.text));
+}
+
+/**
+ * The open one-time reminders that have rung here. The app ticks them: the tick says it has
+ * rung, not that anything was done.
+ */
+export function rungOnce(tasks: Task[], uid: string, rung: Rung): Task[] {
+  const standing = standings(tasks, uid, rung);
+  return tasks.filter((task, at) => standing[at] === "rang" && !comesRound(task.text));
+}
+
+/** Whether one of the reminders that just rang, by key, rings only once. */
+export function anyOnce(
+  tasks: Pick<Task, "text" | "done">[],
+  uid: string,
+  keys: string[],
+): boolean {
+  return tasks.some((task) => {
+    const reminder = task.done ? null : reminderOf(task.text);
+    return reminder !== null && !repeats(reminder.schedule) && keys.includes(keyOf(uid, reminder));
+  });
+}
+
 /** What the chip of a reminder says. One that is ticked was not missed. */
 export function chipText({ schedule }: Reminder, now: number, done = false): string {
   const at = schedule.type === "date" && !done ? last(now, schedule) : null;

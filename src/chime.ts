@@ -113,7 +113,10 @@ export function readyChime(): void {
   }
 }
 
-function play(samplesAt: (rate: number) => Float32Array<ArrayBuffer>): void {
+/** Seconds from the start of a ring to the chime that follows it: the last "ding" has faded. */
+export const DONE_AFTER = 3;
+
+function play(samplesAt: (rate: number) => Float32Array<ArrayBuffer>, after = 0): void {
   try {
     const audio = (context ??= new AudioContext());
     const samples = samplesAt(audio.sampleRate);
@@ -128,7 +131,8 @@ function play(samplesAt: (rate: number) => Float32Array<ArrayBuffer>): void {
     };
     sounding += 1;
     void audio.resume();
-    source.start();
+    // A suspended device's time stands still, so the wait is counted from when it plays.
+    source.start(audio.currentTime + after);
   } catch {
     // As above.
   }
@@ -139,7 +143,11 @@ export function chime(): void {
   play((rate) => chimeSamples(rate));
 }
 
-/** A reminder is due. */
-export function ring(): void {
+/**
+ * A reminder is due. `once`: one that rings only once is done with that, and the chime of a
+ * done task follows the ring.
+ */
+export function ring(once: boolean): void {
   play(reminderSamples);
+  if (once) play((rate) => chimeSamples(rate), DONE_AFTER);
 }
