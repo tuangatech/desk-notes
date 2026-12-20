@@ -508,6 +508,8 @@ pub fn set_color(app: AppHandle, window: WebviewWindow, color: String) -> Result
     }
     let view = notes_list::picked(&app, uid, &color);
     apply_view(&app, uid, &view);
+    // Its card, or its row, in My desk has the colour too.
+    list_changed(&app);
     Ok(())
 }
 
