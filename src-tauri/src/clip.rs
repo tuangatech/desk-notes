@@ -693,7 +693,9 @@ fn put_by_pointer(app: &AppHandle, window: &WebviewWindow, size: (f64, f64)) {
 async fn show(app: &AppHandle) -> Result<(), String> {
     let clip = app.state::<Clip>();
     // The same height on both tabs: the longer list decides.
-    let (texts, favorites) = (clip.history().len(), clip.favorites().len());
+    // One lock at a time: the star holds the favorites while it takes the history.
+    let texts = clip.history().len();
+    let favorites = clip.favorites().len();
     let rows = texts.max(favorites).max(1);
     let target = *locked(&clip.before);
     // The caret is asked of the other program before the window takes the focus; it may be slow.
