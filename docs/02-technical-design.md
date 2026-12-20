@@ -871,7 +871,7 @@ Each step is its own pull request.
 
 ## 18. Clipboard history
 
-What it does: [functional spec, section 16](01-functional-spec.md#16-clipboard-history). **Designed on 2026-12-18; built for a Mac and for Windows (not yet tried by hand on Windows).**
+**Favorites: 18.6, designed, not built; where it differs from 18.1 to 18.5 (rows, window size, "in memory only"), 18.6 wins.** What it does: [functional spec, section 16](01-functional-spec.md#16-clipboard-history). **Designed on 2026-12-18; built for a Mac and for Windows (not yet tried by hand on Windows).**
 
 ### 18.1 Parts and what was left out
 
@@ -900,7 +900,7 @@ What it does: [functional spec, section 16](01-functional-spec.md#16-clipboard-h
 
 ### 18.4 Security
 
-- The list is in memory only and is neither written, logged nor sent. The page never gets a full text, and the commands are allowed to the `clip` window only. The hotkey and the watcher are off until the owner switches the list on, and a switch off clears it.
+- The history is in memory only and is neither written, logged nor sent. The page never gets a full text, and the commands are allowed to the `clip` window only. The hotkey and the watcher are off until the owner switches the list on, and a switch off clears it. **Favorites (18.6) are the exception: saved in plain text, still never logged or sent.**
 
 ### 18.5 Build order
 
@@ -908,6 +908,17 @@ What it does: [functional spec, section 16](01-functional-spec.md#16-clipboard-h
 |---|---|---|
 | H1 (built, branch `feature/clipboard-history`) | Everything of 16 on a Mac: list, watcher, hotkey, window next to the caret, paste, the Settings switch | `cargo test`, `npm test` pass; **tried by hand on a Mac** |
 | H2 (built, branch `feature/clipboard-windows`, on top of H1) | Windows, a hotkey of one's own, **Paste when picked** as a setting | `cargo test`, `npm test`; the Windows layer was type-checked and linted for `x86_64-pc-windows-msvc` in a scratch crate on the Mac, **never run**. Checklist 16.6 on Windows is the Windows session's |
+| H3 (designed, not built) | Favorites (18.6, spec 16.7): star, two tabs, `favorites.json`, the 8-row window with a thin scroll bar | `cargo test` (`Favorites`), `npm test` (keys); by hand on a Mac, then Windows |
+
+### 18.6 Favorites (designed 2026-12-19, not built)
+
+What it does: functional spec 16.7.
+
+- **`src-tauri/src/favorites.rs`:** `Favorites`, pure and tested: a `Vec<Fav { id, text }>`, newest star first, at most 12 (`add` refuses a 13th, blank or over 64 KB text, and a text already there), `remove`, `contains(text)`, `to_json` / `parse` (`{ "schema": 1, "items": [text, …] }`; a file that does not parse is read as empty and kept as `favorites.json.bad`, not overwritten blind). Ids are given at load and never reused in a run, as in `History`.
+- **File:** `favorites.json` in the app data folder (the profile's, like `settings.json`), written through the same temporary file, flush and rename as `write_state`, **after every change**. It is not added to `read_state` / `write_state`, which stay for the page and keep their two names; only Rust reads or writes it. Loaded at launch, whether the history is on or not.
+- **Commands** (`clip` window, in `clipboard.json`, `build.rs` and `lib.rs`; `tests/capabilities.test.ts` extended): `clip_list(tab)` rows now carry `star: bool` (the history rows are marked by `Favorites::contains`); `clip_pick(id, tab)`; `clip_star(id, tab, on)` (a star on a history row copies its text into `Favorites`; an unstar removes by id, or by text from a history row); a refused 13th star returns an error text the page shows. For **Settings** (`all-notes.json` only): `clip_state` also returns `favorites` (the count), and `clip_favorites_clear`. A favorite pick goes through the same `put_by` path; the history moves the same text to the front if it holds it, and does nothing if not.
+- **Window:** `clip.rs` sizes the window as `HEADER + ROW * min(max(history, favorites), 8) + PAD + EDGE` (at least one row, for the empty message), so it is the same on both tabs; `.list` scrolls (`overflow-y: auto`, `scrollbar-width: thin`, WebKit `::-webkit-scrollbar` 6 px for the Mac's WKWebView and WebView2), the chosen row is kept in view. The star is a `button` at the row's right, absolutely placed over a gradient that fades the text. `src/clip-keys.ts` (pure, tested) gets `Tab`, `ArrowLeft`/`ArrowRight` (switch), `Cmd/Ctrl+D` (star) and the first-choice rule per tab (`firstChoice(count, tab)`: row 2 in History, row 1 in Favorites).
+- **Privacy:** the page gets previews only, as before; `favorites.json` is the one file of clipboard text on disk, so the checks "no text in the data folder" (16.6) exclude it, and nothing logs its text.
 
 ## 19. Reminder
 

@@ -650,7 +650,7 @@ A window of its own, in front, sized to the picture (at most 80 % of the screen;
 
 ## 16. Clipboard history
 
-**Designed on 2026-12-18; built for a Mac and for Windows (Windows not yet tried by hand).** The app remembers the last texts the user copied, in any program, and a hotkey shows them in a small window to pick one from. Owner's choices, 2026-12-18: the last 12 texts (5 at first; raised on 2026-12-19); **Ctrl+Cmd+V** on a Mac (Cmd+Shift+V is "Paste and Match Style" in many programs, and a global hotkey would take it from all of them), **Alt+Shift+V** on Windows (Win+V is the system's own list, and Ctrl+Alt alone is AltGr on many keyboards; Alt+Shift alone switches the keyboard layout, but not with a letter pressed too), both changeable; pick with the mouse or with Up/Down and Enter.
+**Designed on 2026-12-18; built for a Mac and for Windows (Windows not yet tried by hand).** The app remembers the last texts the user copied, in any program, and a hotkey shows them in a small window to pick one from. Owner's choices, 2026-12-18: the last 12 texts (5 at first; raised on 2026-12-19); **Ctrl+Cmd+V** on a Mac (Cmd+Shift+V is "Paste and Match Style" in many programs, and a global hotkey would take it from all of them), **Alt+Shift+V** on Windows (Win+V is the system's own list, and Ctrl+Alt alone is AltGr on many keyboards; Alt+Shift alone switches the keyboard layout, but not with a letter pressed too), both changeable; pick with the mouse or with Up/Down and Enter. **Favorites (16.7) were designed on 2026-12-19 and are not built; where 16.1 to 16.5 differ, 16.7 wins.**
 
 ### 16.1 What is remembered
 
@@ -671,14 +671,14 @@ A window of its own, in front, sized to the picture (at most 80 % of the screen;
 
 ### 16.4 Privacy
 
-- The texts are held in memory only: never written to disk, never logged, never sent to Andy or anywhere else, and the window's page asks for them only while it is open.
+- The history is held in memory only: never written to disk, never logged, never sent to Andy or anywhere else, and the window's page asks for it only while it is open. **Favorites (16.7) are the one exception: they are saved on this computer.**
 - Only text is read, and only while the list is on.
 
 ### 16.5 Limits
 
 - Windows also has its own history on **Win+V**; this one is the app's own, 12 texts, with the hotkey above.
 - The window does not show over an app in full screen. Not yet tried.
-- No search, pinning, pictures, files, formatting or sync between computers.
+- No search, pictures, files, formatting or sync between computers.
 
 ### 16.6 Acceptance checklist
 
@@ -689,7 +689,21 @@ A window of its own, in front, sized to the picture (at most 80 % of the screen;
 - [ ] **Clear** and switching off empty the list.
 - [ ] The hotkey can be changed in Settings and the new one works at once; the old one no longer does; one that another program holds is refused; **Paste when picked** off puts the text on the clipboard only.
 - [ ] Windows: the same, with Alt+Shift+V (also: it does not switch the keyboard layout); the window opens on the screen being worked on (also at 125 % and 150 % on a second screen), under the caret where the program uses the system's, else in the middle of its window; a copy from a password manager (KeePass, 1Password, the Windows credential dialogs) is not listed.
-- [ ] No macOS question about the clipboard appears; no text is found in the logs or the data folder.
+- [ ] No macOS question about the clipboard appears; no text is found in the logs, and none in the data folder except the favorites file (16.7).
+
+### 16.7 Favorites
+
+**Designed on 2026-12-19, not built.** Owner's choices: a star on each text, two tabs, a window that shows 8 rows.
+
+- **Star.** Each row has a star at the far right, over the end of the text (which fades under it). Empty: click to make the text a **favorite**; it turns **gold**. Click again to undo. The empty star shows on the pointed or chosen row only; a gold one always. A click on the star does not pick the row. **Cmd+D** (Windows: **Ctrl+D**) stars or unstars the chosen row. A text is a favorite by its exact text, so a favorite copied again stays one.
+- **Tabs.** The title bar has **History** and **Favorites** in place of the title, and **Clear** at the far right. **Tab**, **Left** and **Right** switch; it always opens on History. In Favorites the first row is chosen (the "second row" rule is for History, where row 1 is on the clipboard already). Up/Down, Enter, 1 to 9, the mouse and Esc work as in 16.2. Nothing starred: the tab says so.
+- **Order and number.** Newest star first and **stable**: copying again does not move a favorite, so the keys 1 to 9 always mean the same text. At most **12**; a 13th star is refused with a short message in the window. A favorite stays when it leaves the 12 of History.
+- **Pick.** As in 16.2 point 4. A picked favorite also moves to the top of History if the same text is there; it is not added if it is not.
+- **Clear** empties the **History** only, and is hidden on the Favorites tab. A favorite is removed by its gold star, or all of them by **Clear favorites** in Settings (asks first).
+- **Saved.** Favorites are written in plain text to `favorites.json` in the app's data folder (atomic, like `buffer.json`), because a favorite that is gone at quit is no use. They stay when the history is switched off or the app quits; they are never logged or sent anywhere. A secret copy (16.1) is never listed, so it cannot be starred; a password copied by hand can, and would be saved in plain text, which the Settings line says.
+- **Settings.** In the **Clipboard history** section, a line says favorites are saved on this computer, and a row **Favorites** shows their number with **Clear favorites**. It shows also while the history is off.
+- **The window.** It is as high as 8 rows, the title bar included, and not higher: with more texts the list scrolls under a **thin scroll bar**, the chosen row stays in view, and the height does not change between tabs (it follows the longer list, up to 8 rows).
+- **Checklist.** [ ] A star turns gold on a click and on Cmd+D / Ctrl+D, and a click on it does not paste. [ ] Favorites lists them in star order, also after copying one again. [ ] They are still there after quitting and starting the app, and after switching the history off and on. [ ] Clear does not remove them; **Clear favorites** does, after a question. [ ] A 13th star is refused. [ ] With more than 8 texts the list scrolls with a thin bar and the window height is the same on both tabs. [ ] Tab, Left and Right switch the tabs; Favorites starts on row 1. [ ] Windows: the same, with Ctrl+D.
 
 ## 17. Reminder
 
