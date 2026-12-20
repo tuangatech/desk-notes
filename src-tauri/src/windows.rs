@@ -384,7 +384,7 @@ pub fn open_notes_window(app: &AppHandle) {
         return;
     }
     let created = builder(app, NOTES, "notes.html")
-        .title("DeskNotes")
+        .title("Desktop Toolkit")
         .inner_size(NOTES_WINDOW_SIZE.0, NOTES_WINDOW_SIZE.1)
         .always_on_top(true)
         .build();

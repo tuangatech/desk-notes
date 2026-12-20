@@ -14,7 +14,7 @@ export type CaptureNote = {
 };
 
 export const DENIED =
-  "Allow DeskNotes in System Settings, Privacy & Security, Screen Recording, then quit and open it again.";
+  "Allow Desktop Toolkit in System Settings, Privacy & Security, Screen Recording, then quit and open it again.";
 export const FAILED = "Can't capture the screen";
 
 /** Null when there is nothing to say: the picker is opening, or a capture is already going on. */

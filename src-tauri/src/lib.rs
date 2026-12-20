@@ -8,6 +8,7 @@ mod color;
 mod drag;
 mod notes;
 mod notes_list;
+mod old_name;
 mod pace;
 mod pasteboard;
 mod restore;
@@ -119,6 +120,7 @@ pub fn run() {
             app.manage(notes_list::load(handle));
             app.manage(clocks::load(handle));
             tray::create(app)?;
+            old_name::keep_start_at_login(handle);
             windows::start(handle);
             clip::start(handle);
             if clip::available()
@@ -130,7 +132,7 @@ pub fn run() {
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("failed to start DeskNotes");
+        .expect("failed to start Desktop Toolkit");
 
     app.run(|app, event| match event {
         // The tray keeps the app alive when every window is closed.

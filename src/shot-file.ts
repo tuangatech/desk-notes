@@ -2,11 +2,11 @@
 
 const two = (n: number): string => String(n).padStart(2, "0");
 
-/** The name a Save dialog starts with: `DeskNotes 2026-12-17 14.30.png`, in the computer's time
+/** The name a Save dialog starts with: `Desktop Toolkit 2026-12-17 14.30.png`, in the computer's time
  * (a `:` is not allowed in a file name on Windows, so the time has a dot). */
 export function saveName(now: Date): string {
   const day = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
-  return `DeskNotes ${day} ${two(now.getHours())}.${two(now.getMinutes())}.png`;
+  return `Desktop Toolkit ${day} ${two(now.getHours())}.${two(now.getMinutes())}.png`;
 }
 
 /** Pixels as Rust takes them (`parse_frame`): width and height as 32-bit little-endian numbers,

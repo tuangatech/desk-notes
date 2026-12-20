@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "DeskNotes",
+  "productName": "Desktop Toolkit",
   "version": "../package.json",
   "identifier": "com.andy.desknotes",
   "build": {
@@ -22,6 +22,11 @@
       "nsis",
       "dmg"
     ],
+    "windows": {
+      "nsis": {
+        "installerHooks": "./windows/installer-hooks.nsh"
+      }
+    },
     "macOS": {
       "signingIdentity": "-"
     },
