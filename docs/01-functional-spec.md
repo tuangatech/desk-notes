@@ -1,12 +1,14 @@
-# DeskNotes: Functional Spec
+# Desktop Toolkit: Functional Spec
 
-**Status:** build steps 1 to 7 done, v0.6.0 released on 2026-12-17; v0.3.0 installed and tried on a Mac (connect, snapping, window places, the editor, Focus, All notes; a few Mac checks are open, technical design section 13); several notes, snapping and size snapping built (section 13); Focus: built (section 14); the two-speed timer (6.3) built, released in 0.5.0; screen capture with an image editor (section 15) built and released in 0.6.0; clipboard history (section 16) built, not yet released; a third kind of note, Reminder (section 17), built, not yet released, not tried on a Mac · **Owner:** Tuan · **Last updated:** 2026-12-19
+**Status:** build steps 1 to 7 done, v0.6.0 released on 2026-12-17; v0.3.0 installed and tried on a Mac (connect, snapping, window places, the editor, Focus, All notes; a few Mac checks are open, technical design section 13); several notes, snapping and size snapping built (section 13); Focus: built (section 14); the two-speed timer (6.3) built, released in 0.5.0; screen capture with an image editor (section 15) built and released in 0.6.0; clipboard history (section 16) built, not yet released; a third kind of note, Reminder (section 17), built, not yet released, not tried on a Mac · **Owner:** Tuan · **Last updated:** 2026-12-19 **One Focus, one Reminders, My desk, no limit on tasks, 12 clipboard texts and the name Desktop Toolkit (section 18): designed, not built. Sections 1 to 17 say how it is to be.**
 
 Related: [technical design](02-technical-design.md) · [Andy sticky spec](03-andy-spec.md) (the server and its API)
 
 ---
 
 ## 1. What it is
+
+The app was called **DeskNotes** up to 0.6.0 and is being renamed **Desktop Toolkit** (18.1).
 
 One plain-text note, always at hand on the owner's Windows laptop, Mac and iPhone. The note lives in Andy (on Railway). This repo builds the Windows and Mac app that shows it. The iPhone uses Andy's existing web page.
 
@@ -32,16 +34,16 @@ One plain-text note, always at hand on the owner's Windows laptop, Mac and iPhon
 - A small frameless note window, always on top (pin on or off), with a tray / menu-bar icon.
 - Plain-text editing with list helpers (bullets, numbers, checkboxes, Tab), and adjustable text size.
 - Autosave, sync with Andy (6.3), offline use, and a conflict notice with backups.
-- Several notes, each in its own window, up to 20, with an **All notes** window to list, open and delete them ([section 13](#13-multiple-notes)).
+- Several notes, each in its own window, up to 20, with a **My desk** window to list, open and delete them ([section 13](#13-multiple-notes)).
 - Note colours, including a dark one (charcoal), shared between computers through Andy.
 - Snapping: a note let go near another note or a screen edge moves into place ([13.2](#132-note-window)). Checked on Windows and, by hand, on a Mac.
 - Size snapping: a resized note takes the width or height of a note nearby, or lines its edge up ([13.2](#132-note-window)). Built for both; tried with a real mouse on a Mac, on Windows only with pretend drags.
-- A Settings page: Andy address and token, start at login, the three settings of Focus (14.5), version and a link to releases.
+- A Settings page: Andy address and token, start at login, the two settings of Focus (14.5), version and a link to releases.
 - Start at login, one running instance, and upgrades by running a newer installer.
 
 **Focus**, a very short task list with a countdown clock ([section 14](#14-focus)).
 
-**Screen capture** from All notes, with an image editor for arrows, rectangles and text: designed, not built ([section 15](#15-screen-capture)).
+**Screen capture** from My desk, with an image editor for arrows, rectangles and text: designed, not built ([section 15](#15-screen-capture)).
 
 **Next:** the Mac checks still open ([technical design, section 13](02-technical-design.md#13-not-yet-verified)).
 
@@ -142,7 +144,7 @@ Settings shows the version and a **Releases** link, which opens the repository's
 |---|---|
 | The app starts | The list of notes, and each open note |
 | A note window becomes active (a click, Alt+Tab) | That note, and the list |
-| **All notes** becomes active | The list, then every open note that changed |
+| **My desk** becomes active | The list, then every open note that changed |
 | A closed note is opened | That note |
 | The network comes back | Each open note |
 | The timer, below | The list, then every open note that changed |
@@ -290,7 +292,7 @@ Confirmed with the owner on 2026-12-10.
 | Several notes | One window for each note (section 13) |
 | Name | **DeskNotes** (repository and package `desk-notes`), renamed from Sticky Note on 2026-12-11 because Windows listed it beside Microsoft's Sticky Notes. Andy's own names (`/api/sticky`, `/sticky`, `STICKY_API_TOKEN`) are unchanged |
 | Colour and pin with several notes | Each note has its own. The colour is saved in Andy and is the same on every computer; the pin is remembered on each computer |
-| Settings with several notes | In one **All notes** window, not on each note |
+| Settings with several notes | In one **My desk** window, not on each note |
 | Snapping | When a note is let go, not while dragging; snapped notes move on their own (13.2) |
 | Size snapping | When a resized note is let go; sizes are taken from visible notes nearby, not from ones across the screen (13.2) |
 
@@ -302,7 +304,7 @@ Sections 1 to 12 describe the app with one note. This section says what changes.
 
 - At most 20, each in its own window. There is no title field: a note is named by its first non-blank line.
 - The note that exists today is the **main** note. It cannot be deleted.
-- A note is **open** (on the desktop) or **closed** (put away, still listed in **All notes**).
+- A note is **open** (on the desktop) or **closed** (put away, still listed in **My desk**).
 
 ### 13.2 Note window
 
@@ -311,7 +313,7 @@ The header has **palette**, **pin** and **−** on the right. It has no title an
 | Control | Does |
 |---|---|
 | **+** | Opens a new note beside this one, blue and pinned |
-| **Palette** | A small menu: the seven colours, then **All notes** and **Delete…** (not on the main note), each with an icon. **Delete…** asks in its own row, with **Delete** and **Keep**; an empty note is deleted without asking |
+| **Palette** | A small menu: the seven colours, then **My desk** and **Delete…** (not on the main note), each with an icon. **Delete…** asks in its own row, with **Delete** and **Keep**; an empty note is deleted without asking |
 | **Pin** | Keeps this note on top |
 | **−** | Closes this note |
 
@@ -334,7 +336,7 @@ The header has **palette**, **pin** and **−** on the right. It has no title an
 - Hidden and closed notes do not count.
 - To leave a gap, let go more than 12 px away.
 
-**Normal size back.** A frameless window has no title bar, so the system can make a note fill the screen (on a Mac, a drag to the top edge) with no way to undo it. A **double-click on the header** (not on a button) gives it its normal size back: the size and place it had before, when they were noted at rest for a moment, else 320 × 360 for a note (340 × 420 for All notes) from the window's corner, always on the screen. It acts only on a window that is 90 % or more of the screen's free width or height, which covers the whole screen and its halves; any other window, a large one made by hand included, is left alone. Quarters of the screen are not covered: the window can be resized by its edges.
+**Normal size back.** A frameless window has no title bar, so the system can make a note fill the screen (on a Mac, a drag to the top edge) with no way to undo it. A **double-click on the header** (not on a button) gives it its normal size back: the size and place it had before, when they were noted at rest for a moment, else 320 × 360 for a note (340 × 420 for My desk) from the window's corner, always on the screen. It acts only on a window that is 90 % or more of the screen's free width or height, which covers the whole screen and its halves; any other window, a large one made by hand included, is left alone. Quarters of the screen are not covered: the window can be resized by its edges.
 
 **Size snapping.** A note let go after a resize adjusts the sides that were dragged, by at most 12 px. The others stay where they are. Nothing changes while it is being dragged.
 
@@ -350,12 +352,12 @@ The header has **palette**, **pin** and **−** on the right. It has no title an
 - Each note keeps its size on that computer, as before. New notes still open at 320 × 360.
 - There is no key to turn it off: a note cannot be left within 12 px of the size of a neighbour.
 
-### 13.3 All notes window
+### 13.3 My desk
 
-Open from the start, and from the palette's menu or the tray once hidden. It does not wait for the keychain: if macOS asks first whether the app may use it, All notes is there with its cards, and the notes open after the answer. Its header has the title **Notes**, a soft **+ New** pill, the gear and **hide**. **+** opens a small menu under it, **New note** and **New focus**, each with an icon; the menu entries that open it keep the name **All notes**. It stays above the notes while open. The first time, it stands in the bottom right of the main screen, just above the taskbar or the Dock; after that, where it was last left.
+Open from the start, and from the palette's menu or the tray once hidden. It does not wait for the keychain: if macOS asks first whether the app may use it, My desk is there with its cards, and the notes open after the answer. Its header has the title **My desk**, a soft **+ New** pill, the gear and **hide**. **+ New** makes a Note, with no menu. **Focus** and **Reminders** are two rows of their own at the top (18.2); the menu entries that open it keep the name **My desk**. It stays above the notes while open. The first time, it stands in the bottom right of the main screen, just above the taskbar or the Dock; after that, where it was last left.
 
 - One card for each note: the main note first, then the others, newest change first. The card is in the note's colour, with its first line (up to two rows of it) and under it: when Andy last stored the text, a dot when the note is open on screen, and **Not saved** when it has unsent text. The time comes first, so it stands at the same place on every card. The time is the time for today, else the date, with the year when it is not this one; nothing for a note Andy does not have yet. With unsent text it is still the time of the last save. The window itself, Settings included, is white, whatever the notes' colours: a gray note would be lost on a grey page.
-- A note's card is headed by its first line. A **Focus** card names the task the Focus is at, without its box: the one whose clock runs or is paused, else the first not done, else **All done**. Under it are a mark for each task and **1 of 3**. This needs the whole text on this computer: a Focus never opened here, or changed elsewhere since, shows its first task instead, struck through if ticked, with no count.
+- A note's card is headed by its first line. A **Focus** card names the task the Focus is at, without its box: the one whose clock runs or is paused, else the first not done, else **All done**. Under it are **1 of 3** and, while there are 8 tasks or fewer, a mark for each. This needs the whole text on this computer: a Focus never opened here, or changed elsewhere since, shows its first task instead, struck through if ticked, with no count.
 - Clicking a card opens the note, or brings it forward. A card under the pointer also shows **Delete** (a bin) in its top right corner, except the main note's: Andy does not delete that one. That card is labelled **Main**, in its bottom right corner, where it takes no room from the title. **Delete** first asks inside the card, with **Delete** and **Cancel** (Escape cancels); an empty note is deleted at once. The question is part of the page: a web view's own pop-up is cut off in a window this narrow, and macOS shows none. With no answer from the server, the note stays and the window says so.
 - The gear shows the Settings page in this window, with a back arrow. It is the page of 6.4 without **Always on top**, with an **Open backups** button at the bottom (unavailable without a connection).
 - At first run this window opens on Settings, and the main note opens once connected.
@@ -363,13 +365,13 @@ Open from the start, and from the palette's menu or the tray once hidden. It doe
 ### 13.4 Tray, start and quit
 
 - **Left click:** if every open note is visible and pinned, hides them all; otherwise brings them all forward. This does not close them. With no note open, it opens the one closed last.
-- **Menu:** Show all, New note, New focus, All notes, Quit. Settings is behind the gear in **All notes**, **Open backups** is at the bottom of Settings, and each note has its own pin button.
-- **Start:** **All notes** opens, and the open notes come back. Starting the app a second time brings the notes forward.
+- **Menu:** Show all, New note, Focus, Reminders, My desk, Quit. Settings is behind the gear in **My desk**, **Open backups** is at the bottom of Settings, and each note has its own pin button.
+- **Start:** **My desk** opens, and the open notes come back. Starting the app a second time brings the notes forward.
 - **Quit:** every note is saved on the laptop and tries to send, waiting about 2 seconds at most in total.
 
 ### 13.5 Notes across devices
 
-- A note made on another device appears in **All notes**. No window opens by itself.
+- A note made on another device appears in **My desk**. No window opens by itself.
 - A colour picked on one computer shows on the others at their next check (6.3). Offline, it is kept and sent later, and the last colour to reach Andy wins. Recolouring does not move a note up the list or cause a conflict notice.
 - A note deleted on another device closes here and leaves the list. If it has unsent text here, the text is sent and the note comes back. It stays deleted if that text is what the server already had, or if the note was deleted forever and all that is unsent is clearing it.
 - The conflict notice belongs to the note it happened in.
@@ -394,7 +396,7 @@ At the first start of the new version the existing note is the main note, with i
 
 ### 13.9 What this replaces
 
-W2 (header), W3 and W11 (pin and colour become per note, and the colour is shared between computers), W5 (tray), 5.6 (closing), 6.4 (Settings moves to **All notes**) and C5 (the Always on top switch goes).
+W2 (header), W3 and W11 (pin and colour become per note, and the colour is shared between computers), W5 (tray), 5.6 (closing), 6.4 (Settings moves to **My desk**) and C5 (the Always on top switch goes).
 
 ### 13.10 Privacy
 
@@ -408,7 +410,7 @@ W2 (header), W3 and W11 (pin and colour become per note, and the colour is share
 - [ ] A note closed right after typing still sends its text.
 - [ ] With the server stopped: type in two notes, quit, start the server and the app; both arrive.
 - [ ] A rejected token with several notes open is tried once, with no lockout.
-- [ ] A note made on the web appears in **All notes** within 5 minutes, at once on a click there, and no window opens.
+- [ ] A note made on the web appears in **My desk** within 5 minutes, at once on a click there, and no window opens.
 - [ ] A colour picked on one computer shows on the other at its next check, or at a click; one picked offline arrives later.
 - [ ] A note deleted on the web closes here; one with unsent text comes back.
 - [ ] A note deleted here can be restored on the web.
@@ -417,12 +419,12 @@ W2 (header), W3 and W11 (pin and colour become per note, and the colour is share
 - [ ] Snapping works at 100 % and a larger scaling, and on a second screen.
 - [ ] A note resized to within 12 px of the width or height of one beside it takes exactly that size; the side not dragged does not move, and the size is still there after **Quit**.
 - [ ] A note resized far from any other keeps the size it was let go at.
-- [ ] A note dragged to the top edge of a Mac screen fills it; a double-click on its header gives back the size and place it had. The same in All notes. A double-click on a note of ordinary size changes nothing.
+- [ ] A note dragged to the top edge of a Mac screen fills it; a double-click on its header gives back the size and place it had. The same in My desk. A double-click on a note of ordinary size changes nothing.
 
 ### 13.12 Chosen while writing, confirmed on 2026-12-11
 
 - Text size stays one setting for all notes.
-- The tray menu has no list of notes; **All notes** is the list.
+- The tray menu has no list of notes; **My desk** is the list.
 - A note never opened on this computer cannot be opened offline (13.5).
 - A note's first line names its window (13.10).
 - Local copies of notes deleted elsewhere are kept, not erased (13.10).
@@ -435,15 +437,15 @@ A third kind, **Reminder**, is apart ([section 17](#17-reminder)). A Focus has n
 
 ### 14.1 Making one
 
-- In **All notes**, **+** shows **New note** and **New focus**. The tray menu has both too (14.7).
-- In a window, **+** (at the bottom left; and Ctrl+N, Cmd+N on a Mac) makes the same kind: a Note from a Note, a Focus from a Focus.
-- In **All notes** the card of a Focus is told apart by its dotted paper, with no label. The limit of 20 counts both kinds.
+- There is one Focus (18.3). It is opened by its row in **My desk** or by **Focus** in the tray menu, and is made the first time it is opened.
+- In its window the one button that adds is **+ Focus**, at the bottom left (18.4). Ctrl+N (Cmd+N on a Mac) does the same.
+- Its row in **My desk** has a play sign, the word **Focus** and the dotted paper. It counts towards the limit of 20.
 
 ### 14.2 Tasks
 
 - Each line with something left after its indentation, bullet or number, and checkbox is one task, shown as one card without them. A line holding only a marker, such as the empty `[ ] ` that Enter adds, is not a task.
-- A Focus holds at most **3 tasks** of at most **40 characters** each (both can be changed, 14.5: 4 or 5 tasks, 30 or 50 characters). Indentation, bullets, numbers and checkboxes do not count towards the 40; spaces at the end of a line do. An accented Vietnamese letter or a simple emoji counts as 1 (an emoji built from several, such as a family, counts as more). Done tasks count towards the 3.
-- Typing stops at a limit, and a longer paste is cut there. Text already over a limit (typed on a computer with higher limits) is shown in full and never cut: it can be shortened or ticked, but a long line cannot grow and no task can be added. Undo is not blocked.
+- A Focus holds **any number of tasks** (until 0.6.0: 3, or 4 or 5 by a setting) of at most **40 characters** each (30 or 50 by a setting, 14.5). Indentation, bullets, numbers and checkboxes do not count towards the 40; spaces at the end of a line do. An accented Vietnamese letter or a simple emoji counts as 1 (an emoji built from several, such as a family, counts as more). A list longer than the window scrolls.
+- Typing stops at the limit, and a longer paste is cut there. Text already over it (typed on a computer with a higher limit) is shown in full and never cut: it can be shortened or ticked, but a long line cannot grow. Undo is not blocked.
 - A task that is **done** has a ticked box at the start of its line, after its bullet or number if it has one (`[x] Stretch`).
 - A task that starts with a time, `[14:30] Call Sam`, is a **reminder** (14.9). Its time counts towards the characters of the task, as the rest of the text does.
 
@@ -457,16 +459,16 @@ A third kind, **Reminder**, is apart ([section 17](#17-reminder)). A Focus has n
 |          12:40 left        |    | Finish 3 stories           |
 |----------------------------|    | Reply to Sam               |
 | (v) Finish infra change    |    |                            |
-| ( ) Reply to Sam        >  |    | 12 / 30       3 / 3 tasks  |
+| ( ) Reply to Sam        >  |    | 12 / 40                    |
 +----------------------------+    +----------------------------+
 ```
 
 - **Showing** (the normal view): the task whose clock runs or is paused is at the top, with a large dial and its name in bigger text. The others are the rows of a list under it, in the order of the text: a circle on the left, **play** on the right. With no clock, the list takes the whole window.
-- The header shows how far the Focus has got (**1 of 3 done**, with a mark for each task). Its buttons appear when the window is in use, as in a Note; **+** floats at the bottom left, as in a Note. There is no status line while nothing is wrong: **Saved** and **Unsaved changes** are not shown.
-- **Editing:** the lines as plain text, with done tasks as `[x]`, the length of the current line and the number of tasks.
-- The **pencil** in the header goes to editing; the **check** there, or Escape, goes back. A new, empty Focus opens in editing. The **+** and **pin** buttons are not shown while editing.
+- The header shows how far the Focus has got (**1 of 3 done**, with a mark for each task while there are 8 or fewer). Its buttons appear when the window is in use, as in a Note; **+ Focus** is at the bottom left (18.4). There is no status line while nothing is wrong: **Saved** and **Unsaved changes** are not shown.
+- **Editing:** the lines as plain text, with done tasks as `[x]` and the length of the current line. It is for changing and removing tasks; a new one is added with **+ Focus**.
+- The **pencil** in the header goes to editing; the **check** there, or Escape, goes back. An empty Focus opens in the showing view. **+ Focus** and **pin** are not shown while editing.
 
-**Colour and dots.** A Focus picks its colour with the palette button from the same seven as a Note, shared between computers in the same way. What tells it apart is its paper: a light shade of that colour with darker dots scattered unevenly. Its card in **All notes** has the same dots. A Focus window has no header or status bar of a darker shade: the paper and dots run from edge to edge. The clock and the marks take a deep shade of the note's colour.
+**Colour and dots.** A Focus picks its colour with the palette button from the same seven as a Note, shared between computers in the same way. What tells it apart is its paper: a light shade of that colour with darker dots scattered unevenly. Its card in **My desk** has the same dots. A Focus window has no header or status bar of a darker shade: the paper and dots run from edge to edge. The clock and the marks take a deep shade of the note's colour.
 
 | Task | Looks like | A click |
 |---|---|---|
@@ -479,7 +481,7 @@ A third kind, **Reminder**, is apart ([section 17](#17-reminder)). A Focus has n
 ### 14.4 The clock
 
 - It counts down from the task time (14.5).
-- **One clock at a time, across all Focus notes.** Starting another task stops the running one, which keeps the time it has left.
+- **One clock at a time.** Starting another task stops the running one, which keeps the time it has left.
 - In the last tenth of the time the clock turns red. At zero the task is marked done.
 - **Chime:** a short, wooden-sounding chime of two rising notes (about a second) sounds when a task is marked done here, by the clock reaching zero or by a click on its circle. A tick typed in editing, or one that arrives from another device, is silent. There is no setting for it: the computer's volume, or its mute for the app, is what quiets it.
 - While a clock is running its window is always on top. When it is paused, done or stopped, the pin setting applies again. The pin setting itself is not changed.
@@ -487,44 +489,43 @@ A third kind, **Reminder**, is apart ([section 17](#17-reminder)). A Focus has n
 
 ### 14.5 Settings
 
-In **Settings**, under **Focus**. Kept on each computer, the same for every Focus there, and taken by open windows at once. A new task time applies to tasks not yet started. Lowering a limit never cuts text.
+In **Settings**, under **Focus**. Kept on each computer and taken by open windows at once. A new task time applies to tasks not yet started. Lowering a limit never cuts text.
 
 | Setting | Choices | Default |
 |---|---|---|
 | Task time | 10, 15, 20 or 30 minutes | 20 |
 | Characters in a task | 30, 40 or 50 | 40 |
-| Tasks in a Focus | 3, 4 or 5 | 3 |
 
 ### 14.6 Andy, the iPhone and other computers
 
 - Andy stores the kind of each note, so every computer shows a Focus as a Focus. It takes the kind when the note is made and never changes it ([Andy spec 13.8](03-andy-spec.md#138-focus-notes-v14); built).
 - The tasks are the note's text, so they sync like any note, and so does **done**.
 - Clocks and the settings of 14.5 are kept on each computer only.
-- The iPhone page labels a Focus, stops at 30 characters and 3 tasks (fixed there, whatever the desktop settings are; a longer task typed on a computer is shown whole and is not cut), and shows plain text. A tap on `[x]` unticks a done task. An open task has no box to tap. It has no clock and cannot make a Focus.
+- The iPhone page labels a Focus and stops at 30 characters a task (fixed there, whatever the desktop setting is; a longer task typed on a computer is shown whole and is not cut), with any number of tasks (Andy is to be changed: it stops at 3 today). It shows plain text. A tap on `[x]` unticks a done task. An open task has no box to tap. It has no clock.
 
 ### 14.7 Tray menu
 
-**Show all, New note, New focus, All notes, Quit** (13.4).
+**Show all, New note, Focus, Reminders, My desk, Quit** (13.4).
 
-- **Settings** is reached with the gear in **All notes**.
+- **Settings** is reached with the gear in **My desk**.
 - **Open backups** becomes a button at the bottom of Settings.
 - **Pin on top** for all notes is removed: each note has its own pin button.
 
 ### 14.8 Acceptance checklist
 
-- [ ] **New focus** makes a Focus, which is a Focus on the other computer too.
-- [ ] A Focus has the dotted paper in both views and in **All notes**, in each of the seven colours, with text that is easy to read.
-- [ ] Typing and pasting stop at 40 characters and 3 tasks (the defaults), with Vietnamese Telex too; longer text from elsewhere is not cut.
+- [ ] Opening **Focus** the first time makes it, and it is the same Focus on the other computer.
+- [ ] A Focus has the dotted paper in both views and in **My desk**, in each of the seven colours, with text that is easy to read.
+- [ ] Typing and pasting stop at 40 characters (the default), with Vietnamese Telex too; longer text from elsewhere is not cut. A tenth task can be added.
 - [ ] **Characters in a task** offers 30, 40 and 50 and starts at 40; a copy that had 20 saved starts at 40 again.
 - [ ] Each line is one card; bullets and numbers are not shown on it.
 - [ ] Play, pause by clicking the clock, and go on: the time left is right.
-- [ ] Starting a second task, also in another Focus, stops the first, which keeps its time.
+- [ ] Starting a second task stops the first, which keeps its time.
 - [ ] A chime sounds at zero, and on a click that marks a task done.
 - [ ] At zero the card turns gray with a checkmark, and the text on the iPhone shows `[x]`.
 - [ ] The checkmark asks first; **Cancel** changes nothing, **OK** starts again.
 - [ ] A new task time applies to tasks not yet started.
 - [ ] An unpinned Focus stays on top only while its clock runs.
-- [ ] The tray menu has the five items, and **Open backups** works from Settings.
+- [ ] The tray menu has the six items, and **Open backups** works from Settings.
 - [ ] A task `[HH:MM] words` shows its time as a chip and its words; `[24:00]`, `[14:3]`, `[13:00pm]` and `[0:30am]` stay plain tasks.
 - [ ] The forms people type work too: `[ 21:25] Sleep`, `[21:25 ] Sleep`, `[21:25]Sleep` and `[21.25] Sleep` are all a reminder at 21:25.
 - [ ] 12-hour times work: `[9:30pm]` and `[9:30 PM]` ring at 21:30 and the chip says 21:30; `[9:30am]` at 09:30; `[12:00am]` at 00:00; `[12:00pm]` at 12:00.
@@ -533,7 +534,7 @@ In **Settings**, under **Focus**. Kept on each computer, the same for every Focu
 - [ ] Ticking the reminder, on either computer, ends the filled chip; it does not ring again that day.
 - [ ] A reminder still open rings again the next day at its time. On a ticked one the checkmark asks **Remind again?**; yes takes the tick off and starts no clock, and it rings at its next time, not at once.
 - [ ] A reminder whose time passed 10 minutes ago or less rings when the computer wakes, or when the app starts; an older one does not.
-- [ ] The card of the Focus in **All notes** names the words of a reminder, without the time.
+- [ ] The card of the Focus in **My desk** names the words of a reminder, without the time.
 
 ### 14.9 Reminders
 
@@ -545,7 +546,7 @@ In **Settings**, under **Focus**. Kept on each computer, the same for every Focu
 ```
 
 - **The time** is `[H:MM]` or `[HH:MM]`, from `0:00` to `23:59`, after the bullet, number and checkbox if the line has them, and the words follow. It is read forgivingly, because a time that is not read would never ring and say nothing: spaces inside the brackets (`[ 21:25 ]`), a dot for the colon (`[21.25]`) and no space before the words (`[21:25]Sleep`) are all fine. A 12-hour time works with `am` or `pm` in any case, with or without a space before it (`[9:30pm]`, `[9:30 PM]`, `[9:30 a.m.]`): the hour is 1 to 12, 12 am is midnight and 12 pm is noon. The chip always shows the time in 24 hours (`21:30`), which also tells the person how it was read. The text is never rewritten. Anything else (`[24:00]`, `[14:3]`, `[13:00pm]`, `[9pm]`, a time in the middle of the words) is an ordinary task. With no words the reminder is called "Reminder".
-- **The card** shows the words, as for any task, and the time as a small chip with a bell. The card of the Focus in **All notes** names the words. A reminder is not a timed task: it has **no play button, no clock and no place at the top**, and it never counts down; its time is the chip. A clock that was running on a task which is then edited into a reminder is dropped. A reminder is ticked as any other task, counts in "n of 3 done", and takes one of the tasks of the Focus; its time counts towards its characters (`[14:30] ` is 8 of them).
+- **The card** shows the words, as for any task, and the time as a small chip with a bell. The card of the Focus in **My desk** names the words. A reminder is not a timed task: it has **no play button, no clock and no place at the top**, and it never counts down; its time is the chip. A clock that was running on a task which is then edited into a reminder is dropped. A reminder is ticked as any other task, counts in "n of 3 done", and takes one of the tasks of the Focus; its time counts towards its characters (`[14:30] ` is 8 of them).
 - **When.** At that time on **each computer's own clock**. The text is the same on every computer, so each computer with that Focus open rings by itself; nothing is sent between them. Computers in different time zones therefore ring at different moments.
 - **What happens.** A soft music-box ring sounds: "ding, dong, ding", then once more, softer (about 4 seconds; it is a different sound from the chime of a done task, 14.4, and follows the computer's volume). The Focus window comes in front of the others, also from a minimise. The app does not ask for the keyboard, but the system may give it to a window that comes out of a minimise, so a word being typed elsewhere at that moment can land in the Focus window. The row glows for 10 seconds (five slow breaths) and then rests. The time chip fills in and stays filled until the task is ticked, so a reminder that rang while you were away is still easy to find. It is not ticked by itself: a reminder you did not see must not disappear.
 - **Ending it.** A tick, here or on another computer, ends it everywhere (the tick reaches the other computers like any change). A reminder still open at its time the next day rings again. On a ticked reminder the checkmark asks **Remind again?** (not "Run this again?"): yes takes the tick off and starts no clock. What this computer rang for is kept, so a reminder taken back within 10 minutes of its time does not ring at once; it rings at its next time.
@@ -555,17 +556,17 @@ In **Settings**, under **Focus**. Kept on each computer, the same for every Focu
 
 ## 15. Screen capture
 
-**Designed on 2026-12-17, not built.** A button in **All notes** takes a picture of part of the screen and opens it in a small image editor, where it can be marked up with arrows, rectangles and text, then copied or saved. Owner's choices, 2026-12-17: the result can only be copied or saved (a note is plain text and Andy keeps no images); the pointer is an arrow; the picture is never uploaded.
+**Designed on 2026-12-17, not built.** A button in **My desk** takes a picture of part of the screen and opens it in a small image editor, where it can be marked up with arrows, rectangles and text, then copied or saved. Owner's choices, 2026-12-17: the result can only be copied or saved (a note is plain text and Andy keeps no images); the pointer is an arrow; the picture is never uploaded.
 
 ### 15.1 Taking a picture
 
-1. **Capture** (a camera icon) in the header of **All notes**, between **+ New** and the gear. It is not on a note's window. The keys **Cmd+Ctrl+S** (Mac) or **Ctrl+Shift+S** (Windows) do the same while All notes is the window in front; they do nothing in Settings, while a capture is going on, or while the question about deleting a note is open. (Ctrl+Alt is avoided: on some keyboards it is AltGr, which types letters.) The button's hint names the keys. They are not global: they work only with All notes in front.
-2. **All notes** hides, so that it is not in the picture. The notes stay where they are, so a note can be captured.
-3. The screen All notes was on goes still and dim: a frozen picture of it, the size of the screen, with a thin hint at the top, **Drag to choose an area. Esc cancels.** Nothing on the screen moves meanwhile. The mouse keeps the system's cross cursor, and two thin red lines run from it to the edges of the screen, so that the corner of the area can be seen before the drag starts. The lines go when the drag starts.
-4. The user drags a rectangle. While dragging, the chosen area is clear and the rest stays dim, with its size in pixels beside it. Letting go opens the editor on that area. A drag smaller than 8 × 8 px, or **Esc**, a click outside a drag, or the picture's window losing focus, cancels, and **All notes** comes back.
+1. **Capture** (a camera icon) in the header of **My desk**, between **+ New** and the gear. It is not on a note's window. The keys **Cmd+Ctrl+S** (Mac) or **Ctrl+Shift+S** (Windows) do the same while My desk is the window in front; they do nothing in Settings, while a capture is going on, or while the question about deleting a note is open. (Ctrl+Alt is avoided: on some keyboards it is AltGr, which types letters.) The button's hint names the keys. They are not global: they work only with My desk in front.
+2. **My desk** hides, so that it is not in the picture. The notes stay where they are, so a note can be captured.
+3. The screen My desk was on goes still and dim: a frozen picture of it, the size of the screen, with a thin hint at the top, **Drag to choose an area. Esc cancels.** Nothing on the screen moves meanwhile. The mouse keeps the system's cross cursor, and two thin red lines run from it to the edges of the screen, so that the corner of the area can be seen before the drag starts. The lines go when the drag starts.
+4. The user drags a rectangle. While dragging, the chosen area is clear and the rest stays dim, with its size in pixels beside it. Letting go opens the editor on that area. A drag smaller than 8 × 8 px, or **Esc**, a click outside a drag, or the picture's window losing focus, cancels, and **My desk** comes back.
 5. The picture is the screen as it was at the click on **Capture**, not as it is at the end of the drag. The mouse pointer is not in it.
 
-Only one screen is offered, the one **All notes** was on, and the area must be inside it. On a Retina or scaled screen the picture has the screen's real pixels (a 400 × 300 point area on a Retina screen is 800 × 600 px).
+Only one screen is offered, the one **My desk** was on, and the area must be inside it. On a Retina or scaled screen the picture has the screen's real pixels (a 400 × 300 point area on a Retina screen is 800 × 600 px).
 
 ### 15.2 The editor
 
@@ -593,9 +594,9 @@ A window of its own, in front, sized to the picture (at most 80 % of the screen;
 ### 15.3 Permission and errors
 
 - **Windows:** nothing is asked.
-- **Mac:** macOS lets an app see other windows only with **Screen Recording** permission. Without it the system gives no error, only a blank picture, so the app asks first (technical design 17.1): the first click on **Capture** shows macOS's own question and takes no picture. Once the user allows it in System Settings, macOS offers to quit and reopen the app, and only the reopened app can capture. If it is refused, or was refused before, or was allowed but the app has not been reopened, **All notes** says **Allow DeskNotes in System Settings, Privacy & Security, Screen Recording, then quit and open it again**, with a button that opens that page. No picture is taken without the permission.
+- **Mac:** macOS lets an app see other windows only with **Screen Recording** permission. Without it the system gives no error, only a blank picture, so the app asks first (technical design 17.1): the first click on **Capture** shows macOS's own question and takes no picture. Once the user allows it in System Settings, macOS offers to quit and reopen the app, and only the reopened app can capture. If it is refused, or was refused before, or was allowed but the app has not been reopened, **My desk** says **Allow DeskNotes in System Settings, Privacy & Security, Screen Recording, then quit and open it again**, with a button that opens that page. No picture is taken without the permission.
 - The app is not signed with a paid certificate, so macOS may ask again after an update, as it does for the keychain. The README says so.
-- If the picture cannot be taken for another reason, All notes says **Can't capture the screen**, and nothing else changes.
+- If the picture cannot be taken for another reason, My desk says **Can't capture the screen**, and nothing else changes.
 - A protected video (copy-protected content) may show black; that is the system's rule.
 
 ### 15.4 Privacy
@@ -613,10 +614,10 @@ A window of its own, in front, sized to the picture (at most 80 % of the screen;
 
 ### 15.6 Acceptance checklist
 
-- [ ] The capture keys (Cmd+Ctrl+S, Ctrl+Shift+S) start a capture from All notes, and do nothing in Settings.
-- [ ] **Capture** in All notes hides it, shows the dimmed screen, and a drag opens the editor on that area, on Windows and on a Mac.
+- [ ] The capture keys (Cmd+Ctrl+S, Ctrl+Shift+S) start a capture from My desk, and do nothing in Settings.
+- [ ] **Capture** in My desk hides it, shows the dimmed screen, and a drag opens the editor on that area, on Windows and on a Mac.
 - [ ] The picture has the area's real pixels, on a scaled or Retina screen as well as at 100 %, and on a second screen.
-- [ ] Esc, a click, a tiny drag and a lost focus cancel and bring All notes back.
+- [ ] Esc, a click, a tiny drag and a lost focus cancel and bring My desk back.
 - [ ] The three widths and three dash styles draw as shown in their lists, change a selected mark, and are still chosen after the app is closed and opened again.
 - [ ] Arrow, rectangle and text can be added, moved, resized, recoloured, deleted, and undone and redone.
 - [ ] **Copy** pastes the marked picture into another program; **Save…** writes a PNG that opens in another program, marks included, at full size.
@@ -624,24 +625,24 @@ A window of its own, in front, sized to the picture (at most 80 % of the screen;
 - [ ] Two red lines follow the mouse to the screen's edges before a drag, and go when it starts.
 - [ ] Each button shows its hint at once, with Cmd on a Mac and Ctrl on Windows; V, A, R and T choose the tools.
 - [ ] With the Arrow tool, pointing at an existing mark lights it, a drag moves it, and Alt draws over it.
-- [ ] Mac, no permission yet: macOS asks once; after a refusal, All notes says what to do and no blank picture is made. After the permission is given and the app restarted, it works.
+- [ ] Mac, no permission yet: macOS asks once; after a refusal, My desk says what to do and no blank picture is made. After the permission is given and the app restarted, it works.
 - [ ] No picture is found in the app's data folder, the logs, or the network traffic.
 
 **Where the checklist stands (2026-12-17).**
 - **Mac, walked through by the owner:** every item above except the second screen passes: the button, the cancels (Esc, right click, a click, a tiny drag, another app), the real pixels on a Retina screen, hints and the V A R T keys, the marks with move, resize, recolour, delete, undo and redo, line width and dashes (kept after a restart), the guide lines, pointing and Alt, Copy and paste, Save…, the question on closing by the × and Esc and Ctrl/Cmd + W (none on a bare picture), and no Capture button in Settings. The permission was also refused and given again (the test app with its own identity): with it off, the camera gave the message and the **Open System Settings** button, no dimmed screen and no picture; with it on again and the app reopened, the capture worked.
 - **Mac, no picture left behind (checked by the Mac session after those runs):** the test app's data folders (Application Support, Caches, WebKit) hold 22 small files, the largest 366 KB (a WebKit statistics log), with no image file by name and no PNG, JPEG, GIF or WebP signature inside any of them; no image file was made in the temp folders; the app's log is empty; and the capture code has no network client and prints only error text. The network traffic itself was **not** watched: that is read from the code, not measured.
-- **Windows, walked through by the Windows session (2026-12-17, a Windows 11 test copy at 150 % scaling, one screen, driven by synthetic mouse input and, for Alt, the real key):** the button and its hiding in Settings; the picker over the whole screen with the red guide lines following the pointer; a drag of 400 x 300 points is 600 x 450 px, in either direction; Esc, a right click and a tiny drag cancel, and All notes comes back; the editor opens in front with the keyboard; the Ctrl hints (Ctrl+C, Ctrl+S, Ctrl+Z, Ctrl+Shift+Z) stay inside the window; V A R T choose a tool and are typed as text while typing; arrow, rectangle and text; move, resize by a corner, recolour, delete, undo and redo; line width and dashes (the lists open over the picture, Esc closes only the list, the choice survives a restart); Copy puts an opaque picture with its marks on the clipboard; Save… opens in Pictures with `DeskNotes 2026-12-17 14.30.png` and writes a valid PNG with the marks; closing with unsaved marks asks, a bare picture closes at once, Esc asks as the X does; no pointer is in the picture; no image file in the app's data folder, the log or the traffic to Andy.
+- **Windows, walked through by the Windows session (2026-12-17, a Windows 11 test copy at 150 % scaling, one screen, driven by synthetic mouse input and, for Alt, the real key):** the button and its hiding in Settings; the picker over the whole screen with the red guide lines following the pointer; a drag of 400 x 300 points is 600 x 450 px, in either direction; Esc, a right click and a tiny drag cancel, and My desk comes back; the editor opens in front with the keyboard; the Ctrl hints (Ctrl+C, Ctrl+S, Ctrl+Z, Ctrl+Shift+Z) stay inside the window; V A R T choose a tool and are typed as text while typing; arrow, rectangle and text; move, resize by a corner, recolour, delete, undo and redo; line width and dashes (the lists open over the picture, Esc closes only the list, the choice survives a restart); Copy puts an opaque picture with its marks on the clipboard; Save… opens in Pictures with `DeskNotes 2026-12-17 14.30.png` and writes a valid PNG with the marks; closing with unsaved marks asks, a bare picture closes at once, Esc asks as the X does; no pointer is in the picture; no image file in the app's data folder, the log or the traffic to Andy.
 - **Not tried on Windows:** the picker cancelling when it loses the focus (Windows would not hand the focus to another window to the test); a screen left of the main one (negative coordinates); the dashes and shadow by eye at 150 %; Alt held over a mark to draw (only the key reaching the page was seen); Alt+F4; a name with a `:`; Copy pasted into Paint, Word or a chat; the Save dialog in front of the editor beyond the window list.
 - **Not tried anywhere:** a second screen or a 1080p screen; the picker over a full-screen app; what an update does to the permission in the installed app.
 
 ### 15.7 Chosen while writing (to be confirmed by the owner)
 
 - The rectangle is an outline with a light fill, not an outline only.
-- The notes stay visible while capturing; only All notes hides.
-- Only the screen All notes is on can be captured.
+- The notes stay visible while capturing; only My desk hides.
+- Only the screen My desk is on can be captured.
 - Six colours and three text sizes, not a free choice.
 - The editor starts with the **Arrow** tool and red. After a mark is drawn the tool stays and nothing is selected; **Select** is for changing marks.
-- The editor window stays in front of other windows, as **All notes** does.
+- The editor window stays in front of other windows, as **My desk** does.
 - Pointing lights a mark but a click selects it: selecting by hover alone would change the wrong mark on the way to the colours.
 - Blur or hide-it, numbered steps, freehand drawing and a delay timer are left for later.
 
@@ -649,24 +650,24 @@ A window of its own, in front, sized to the picture (at most 80 % of the screen;
 
 ## 16. Clipboard history
 
-**Designed on 2026-12-18; built for a Mac and for Windows (Windows not yet tried by hand).** The app remembers the last texts the user copied, in any program, and a hotkey shows them in a small window to pick one from. Owner's choices, 2026-12-18: the last 5 texts; **Ctrl+Cmd+V** on a Mac (Cmd+Shift+V is "Paste and Match Style" in many programs, and a global hotkey would take it from all of them), **Alt+Shift+V** on Windows (Win+V is the system's own list, and Ctrl+Alt alone is AltGr on many keyboards; Alt+Shift alone switches the keyboard layout, but not with a letter pressed too), both changeable; pick with the mouse or with Up/Down and Enter.
+**Designed on 2026-12-18; built for a Mac and for Windows (Windows not yet tried by hand).** The app remembers the last texts the user copied, in any program, and a hotkey shows them in a small window to pick one from. Owner's choices, 2026-12-18: the last 12 texts (5 at first; raised on 2026-12-19); **Ctrl+Cmd+V** on a Mac (Cmd+Shift+V is "Paste and Match Style" in many programs, and a global hotkey would take it from all of them), **Alt+Shift+V** on Windows (Win+V is the system's own list, and Ctrl+Alt alone is AltGr on many keyboards; Alt+Shift alone switches the keyboard layout, but not with a letter pressed too), both changeable; pick with the mouse or with Up/Down and Enter.
 
 ### 16.1 What is remembered
 
-- Plain text only: no pictures, files or rich text. The last **5** texts, newest first. Copying a text that is already in the list moves it to the top, so no text appears twice.
+- Plain text only: no pictures, files or rich text. The last **12** texts, newest first. Copying a text that is already in the list moves it to the top, so no text appears twice.
 - Not remembered: a copy that is empty or only spaces, a text longer than 64 KB, and a copy that the program marked as secret (a password manager's: on a Mac `org.nspasteboard.ConcealedType`, `TransientType` or `AutoGeneratedType`; on Windows the formats `ExcludeClipboardContentFromMonitorProcessing` and `CanIncludeInClipboardHistory` set to 0).
 - The list is **off until the owner switches it on**, because it records everything copied. Switching it off forgets the list at once. Quitting the app forgets it too.
 
 ### 16.2 The window
 
 1. The **hotkey** (Ctrl+Cmd+V on a Mac, Alt+Shift+V on Windows), in any program, shows a small frameless window **on the screen where the user is typing, next to the caret or the text box** (under it, or above it when there is no room), kept inside the screen. Where the program does not say (on a Mac, no Accessibility permission; on Windows, a program that does not use the system's caret, as many browsers and editors do not), it is in the middle of that program's window, and failing that beside the mouse pointer. The same keys again, **Esc**, or a click anywhere else close it.
-2. It has a title bar with **Clipboard history** and, at the far right, **Clear**. Below it are the texts, newest first, each with its number (1 to 5) and its first two lines. The newest, which Cmd+V pastes now, has its number in a **blue circle**. With nothing copied yet the window says so. There is no bar of key hints.
-3. The second text is chosen at first (it is the one usually wanted); **Up** and **Down** move, the pointer also chooses, **Enter**, a click or the number key **1** to **5** picks.
+2. It has a title bar with **Clipboard history** and, at the far right, **Clear**. Below it are the texts, newest first, each with its number (1 to 12) and its first two lines. On a screen too short for twelve, the list scrolls, and the chosen text stays in view. The newest, which Cmd+V pastes now, has its number in a **blue circle**. With nothing copied yet the window says so. There is no bar of key hints.
+3. The second text is chosen at first (it is the one usually wanted); **Up** and **Down** move, the pointer also chooses, **Enter**, a click or the number key **1** to **9** picks (10 to 12: with the arrows or the mouse).
 4. Picking puts that text on the clipboard (it becomes the newest), closes the window, gives the focus back to the program that had it and **pastes it there** (the app presses Cmd+V, on Windows Ctrl+V) unless **Paste when picked** is switched off in Settings. On a Mac this needs the **Accessibility** permission (System Settings, Privacy & Security): macOS asks once per run of the app when it is missing, and until it is given a pick only puts the text on the clipboard, for the user to paste with Cmd+V. Esc and a click elsewhere paste nothing. On Windows no permission is asked; a program running as administrator does not take pasted keys from this one, and the text is then only on the clipboard.
 
 ### 16.3 Settings
 
-**Settings** has a section **Clipboard history**, **folded** until its heading is clicked (like the Andy connection), with **On** or **Off** at the right of the heading, and absent on a system without it. Inside, a switch **Remember what I copy**, **off** at first, and a line saying what is kept and that it stays in memory. Switched on, two more rows show: **Hotkey**, a button that shows the keys; click it, press the new keys (Ctrl, Alt or Cmd with a letter, a digit or F1 to F12) and they are in use at once; Esc leaves it as it was; a combination another program already holds is refused with a message and the old one stays. And **Paste when picked**, on at first. A count other than 5 comes later.
+**Settings** has a section **Clipboard history**, **folded** until its heading is clicked (like the Andy connection), with **On** or **Off** at the right of the heading, and absent on a system without it. Inside, a switch **Remember what I copy**, **off** at first, and a line saying what is kept and that it stays in memory. Switched on, two more rows show: **Hotkey**, a button that shows the keys; click it, press the new keys (Ctrl, Alt or Cmd with a letter, a digit or F1 to F12) and they are in use at once; Esc leaves it as it was; a combination another program already holds is refused with a message and the old one stays. And **Paste when picked**, on at first. A count other than 12 comes later.
 
 ### 16.4 Privacy
 
@@ -675,7 +676,7 @@ A window of its own, in front, sized to the picture (at most 80 % of the screen;
 
 ### 16.5 Limits
 
-- Windows also has its own history on **Win+V**; this one is the app's own, 5 texts, with the hotkey above.
+- Windows also has its own history on **Win+V**; this one is the app's own, 12 texts, with the hotkey above.
 - The window does not show over an app in full screen. Not yet tried.
 - No search, pinning, pictures, files, formatting or sync between computers.
 
@@ -684,7 +685,7 @@ A window of its own, in front, sized to the picture (at most 80 % of the screen;
 - [ ] Off at first: nothing is remembered, and Ctrl+Cmd+V does nothing, until **Clipboard history** is switched on in Settings.
 - [ ] Copying in other programs fills the list in order; a repeated copy moves to the top; spaces only and secret copies are not added.
 - [ ] The hotkey opens the window next to the caret or text box, on the screen the user is working on (also with three screens), inside it; the same keys, Esc and a click elsewhere close it.
-- [ ] Up/Down, Enter, 1 to 5, the mouse and a click pick; the text is pasted into the program that had the focus, with the Accessibility permission, and is only on the clipboard without it.
+- [ ] Up/Down, Enter, 1 to 9, the mouse and a click pick; the text is pasted into the program that had the focus, with the Accessibility permission, and is only on the clipboard without it.
 - [ ] **Clear** and switching off empty the list.
 - [ ] The hotkey can be changed in Settings and the new one works at once; the old one no longer does; one that another program holds is refused; **Paste when picked** off puts the text on the clipboard only.
 - [ ] Windows: the same, with Alt+Shift+V (also: it does not switch the keyboard layout); the window opens on the screen being worked on (also at 125 % and 150 % on a second screen), under the caret where the program uses the system's, else in the middle of its window; a copy from a password manager (KeePass, 1Password, the Windows credential dialogs) is not listed.
@@ -698,10 +699,10 @@ It replaces what section 14 says about reminders (14.2, 14.9 and their items in 
 
 ### 17.1 Making one
 
-- In **All notes**, **+ New** shows **New note**, **New focus** and **New reminder**.
-- The tray menu is **Show all, New note, New focus, New reminder, All notes, Quit**.
-- In a window, **+** (and Ctrl+N, Cmd+N on a Mac) makes the same kind, so **+** in a Reminder makes a Reminder.
-- The kind never changes. The limit of 20 counts all three.
+- There is one list of **Reminders** (18.3), opened by its row in **My desk** or by **Reminders** in the tray menu, and made the first time it is opened.
+- The tray menu is **Show all, New note, Focus, Reminders, My desk, Quit**.
+- In its window the one button that adds is **+ Reminder**, at the bottom left (17.5). Ctrl+N (Cmd+N on a Mac) does the same.
+- The kind never changes. It counts towards the limit of 20.
 
 ### 17.2 Items
 
@@ -744,12 +745,12 @@ The two views of a Focus (14.3), with no clock.
 - **Showing:** the items as rows, in the order of the text. A row has its circle, its words and, under them, a chip with a bell that says how the schedule was read: `15:00`, `Jan 15 15:00`, `every Tue, Thu 15:00`, `every weekday 15:00`, `every day 09:00`, `monthly on the 1st 09:00`, `yearly Jan 15 09:00`. A date of another year shows its year. There is no play button, no dial and nothing at the top.
 - **A repeating item** has a repeat sign in place of the circle: there is nothing to tick. `[x]` typed in front of it switches it off; it is then struck through, and its circle asks **Remind again?** to switch it on.
 - The header says **1 of 3 done**, counting the items that can be ticked, without the mark for each. With none, it says nothing.
-- **Editing:** the lines as plain text, without the counts of a Focus. A new, empty Reminder opens in editing.
-- **Paper:** the light shade of the note's colour that a Focus uses, with faint ruled lines in place of the dots, so the three kinds are told apart. The same on its card in **All notes**.
+- **Editing:** the lines as plain text, without the counts of a Focus. An empty one opens in the showing view.
+- **Paper:** the light shade of the note's colour that a Focus uses, with faint ruled lines in place of the dots, so the three kinds are told apart. The same on its card in **My desk**.
 
 ### 17.5 The form
 
-**Add reminder**, a button with those words in the showing view, opens a form inside the window. It only writes a line of text, so anything it makes can also be typed.
+**+ Reminder**, at the bottom left of the showing view, opens a form inside the window. It only writes a line of text, so anything it makes can also be typed.
 
 ```
 What   [ Standup                 ]
@@ -767,7 +768,7 @@ Writes: [Tue Thu 3pm] Standup
 - **Writes** shows the line as it will be, which teaches the syntax.
 - **Add** puts the line at the end. Enter adds, Escape cancels.
 - A click on a row's chip opens the same form filled in. **Save** rewrites that line, keeping its bullet and box.
-- The button is not **+**, which already makes a new window.
+- It is the only button that adds: a Reminder window has no **+** for a new note.
 
 ### 17.6 Ringing
 
@@ -795,9 +796,9 @@ A Focus has timed tasks only. A time in brackets is part of the task's text: the
 
 **Reminders typed into a Focus stop ringing with this change, with no message.** Move them by hand into a Reminder.
 
-### 17.8 All notes
+### 17.8 My desk
 
-The card of a Reminder names one item, with its chip's words: the first that has rung and is still open, else the one whose time comes next, else the first plain item not done, else **All done**. Under it, the count of 17.4. As with a Focus, a card without the whole text on this computer names the first item. An empty one says **Empty reminder**.
+The row of **Reminders** (18.2) names one item, with its chip's words: the first that has rung and is still open, else the one whose time comes next, else the first plain item not done, else **All done**. Under it, the count of 17.4. Without the whole text on this computer it names the first item. An empty one says **Nothing to remember yet**.
 
 ### 17.9 Settings
 
@@ -807,7 +808,7 @@ In **Settings**, under **Reminders**, kept on each computer:
 |---|---|---|
 | Come to the front when a reminder rings | on, off | on |
 
-Off: it sounds and glows where it is, and a closed window opens behind the others. The sound follows the computer's volume, and a day with no time is 9:00, with no setting for either. The three settings of 14.5 are of a Focus only.
+Off: it sounds and glows where it is, and a closed window opens behind the others. The sound follows the computer's volume, and a day with no time is 9:00, with no setting for either. The two settings of 14.5 are of a Focus only.
 
 ### 17.10 Andy, the iPhone and other computers
 
@@ -818,8 +819,8 @@ Off: it sounds and glows where it is, and a closed window opens behind the other
 
 ### 17.11 Acceptance checklist
 
-- [ ] **+ New** and the tray offer the three kinds; **New reminder** makes a Reminder, which is one on the other computer too.
-- [ ] **+** and Ctrl+N in a Reminder make a Reminder.
+- [ ] Opening **Reminders** the first time makes the list, and it is the same list on the other computer.
+- [ ] **+ Reminder** and Ctrl+N open the form; the window has no other button that adds.
 - [ ] A Reminder holds more than 5 items and items of more than 50 characters; the list scrolls.
 - [ ] Every line of the table in 17.3 is read as it says, shows that in its chip and rings at its time; `[Thr 3pm]` says **not read** and `[draft]` does not.
 - [ ] A date without a year gets one after editing, the same on both computers, with no conflict notice.
@@ -831,7 +832,7 @@ Off: it sounds and glows where it is, and a closed window opens behind the other
 - [ ] The setting keeps the window from coming in front.
 - [ ] A Focus task `[14:30] Call Sam` has a play button and a clock, shows its text as written, and does not ring.
 - [ ] The paper of a Reminder is told apart from a Note and a Focus in all seven colours, with text that is easy to read.
-- [ ] The card in **All notes** names the item of 17.8.
+- [ ] The card in **My desk** names the item of 17.8.
 - [ ] The iPhone page makes a Reminder and shows its text.
 
 ### 17.12 Chosen while writing (to be confirmed by the owner)
@@ -848,3 +849,87 @@ Off: it sounds and glows where it is, and a closed window opens behind the other
 - What the card names (17.8).
 
 Not built: every other week, the first Monday of a month, "in 20 minutes", "tomorrow", day names in other languages, a snooze, more than one time in an item.
+
+---
+
+## 18. My desk, one Focus, one Reminders, Desktop Toolkit
+
+**Designed on 2026-12-19, not built.** Owner's choices: one Focus and one list of Reminders in place of any number of each; no limit on the number of tasks; a task added from the showing view; one add button in each of those two windows; 12 clipboard texts; the **All notes** window called **My desk**; the app called **Desktop Toolkit**.
+
+### 18.1 The name
+
+- The app is **Desktop Toolkit**: window titles, the tray icon's tooltip, the installer, the Start menu, the name a saved screen picture starts with, and the README.
+- What it keeps: the settings, the saved token, the local copies and the web page. Nothing has to be connected or typed again.
+- After installing the new version there is one app, not the old one beside it (to be tried on both systems).
+- A Windows tool called **Desktop Toolkit** is listed in the Microsoft Store. It does not stop the app being installed from this repository; it would matter for a Store listing or a public launch.
+
+### 18.2 My desk
+
+![My desk](../design/mockups/my-desk.png)
+
+*A drawing made from the app's styles, not a screenshot of a built app; so are the pictures below.*
+
+- The window that was **All notes**. Its header has **My desk**, **+ New** (which makes a Note at once, with no menu), capture, the gear and hide.
+- At the top, two rows that are always there, also before anything is in them: **Focus** with a play sign, then **Reminders** with a bell. Each has its paper (dots, ruled lines) and its colour, and stays in place while the notes under it scroll.
+- Under each name, one line about it: for Focus the task it is at (13.3) and **1 of 7** (the marks as on a card: none above 8 tasks); for Reminders the item and time of 17.8 and its count. With nothing in them: **Nothing to do yet** and **Nothing to remember yet**.
+- A dot when the window is open on screen, and **Not saved** when it has unsent text, as on a card.
+- A click opens the window. There is no **Delete** on these two rows.
+- Under them, the notes, as in 13.3.
+
+### 18.3 One Focus, one Reminders
+
+- There is one of each, the same on every computer. It is made the first time it is opened. It counts towards the limit of 20; with 20 notes and none of it yet, opening says so.
+- It cannot be deleted from the app: empty it with the pencil. Its window's menu has no **Delete…**. If it is deleted on the web page, its row is empty again, and the next task typed brings it back.
+- **Focus and Reminder notes made before this.** If there is no Focus of the fixed kind yet (technical design 20.1), the row takes the one changed last, and keeps to it. The same for Reminders. The others stay as ordinary cards, with **Delete**, until the owner deletes them. Nothing is merged or deleted by the app.
+- **New note** is the only thing that can be made any number of times. **+** in a Note window makes a Note, as now.
+- The tray menu is **Show all, New note, Focus, Reminders, My desk, Quit**.
+
+### 18.4 Adding a task or a reminder
+
+Each of the two windows has one button that adds, at the bottom left. The pencil stays, for changing and removing lines.
+
+![Focus: the list, and a task being added](../design/mockups/focus.png)
+
+**+ Focus** shows a one-line box at the bottom, with **Save** and **Cancel**.
+
+- **Save**, or Enter, adds the task at the end of the list and closes the box. An empty box adds nothing. **Cancel**, or Escape, closes it and drops what was typed.
+- The box takes at most the characters of 14.5; a longer paste is cut there.
+- Closing the window, quitting or pressing the pencil with words in the box saves them first: typed text is never lost.
+- Not offered while the note cannot be edited.
+
+![Reminders: the list, and the form](../design/mockups/reminders.png)
+
+**+ Reminder** opens the form of 17.5, which keeps its **Cancel** and **Add**.
+
+### 18.5 No limit on tasks
+
+- A Focus takes any number of tasks. **Tasks in a Focus** leaves Settings. The characters in a task stay limited (14.5).
+- The header counts **1 of 7 done**, with a mark for each task while there are 8 or fewer. Above 8 there is only the count, such as **4 of 25 done** in the header and **4 of 25** on the row in **My desk** and on a card: a bar of 25 pieces would be slivers. The app does this already, and Andy's page follows the same rule.
+- Done tasks stay until they are removed with the pencil.
+- The web page stops at 3 tasks until Andy is changed. Until then a longer list is shown whole there, and no task can be added on the iPhone once there are 3.
+
+### 18.6 Clipboard history
+
+12 texts in place of 5 (section 16). The number keys pick the first nine.
+
+### 18.7 Acceptance checklist
+
+- [ ] **My desk** has **Focus** and **Reminders** at the top, also on a new account, and **+ New** makes a Note in one click.
+- [ ] Opening each the first time makes it; the other computer opens the same one, also when both made it while offline.
+- [ ] A computer with an older Focus shows it in the **Focus** row; a second one stays a card and can be deleted.
+- [ ] Neither row nor its window offers Delete; a Focus window and a Reminder window have one add button each.
+- [ ] **+ Focus**: type, Enter, the task is there and reaches the other computer; Escape drops it; closing the window with words in the box keeps them.
+- [ ] A Focus of 12 tasks scrolls, ticks and runs a clock on any of them, and shows its count with no marks, in the window and in **My desk**.
+- [ ] The twelfth copied text is in the list, the thirteenth pushes out the oldest; the window fits the screen.
+- [ ] The update to **Desktop Toolkit** keeps the connection, the notes and the settings, and leaves one app installed.
+
+### 18.8 Chosen while writing (to be confirmed by the owner)
+
+- The row and the tray say **Reminders**, the window's button **+ Reminder**.
+- Ctrl+N in these two windows does what their button does.
+- The two cannot be deleted.
+- Which existing Focus the row takes (18.3).
+- Words left in the **+ Focus** box are saved when the window is closed.
+- The number keys stop at 9.
+
+Not asked for and not in: a **Clear done** button, which would help now that a Focus only grows; reminders sorted by time.
