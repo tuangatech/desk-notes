@@ -84,7 +84,6 @@ const optionsMessage = element("#options-message");
 const backups = element<HTMLButtonElement>("#backups");
 const minutesBox = element<HTMLSelectElement>("#focus-minutes");
 const charsBox = element<HTMLSelectElement>("#focus-chars");
-const tasksBox = element<HTMLSelectElement>("#focus-tasks");
 const focusMessage = element("#focus-message");
 const frontBox = element<HTMLInputElement>("#reminders-front");
 
@@ -398,7 +397,6 @@ async function showFocusSettings(): Promise<void> {
   const chosen = await focusSettings();
   minutesBox.value = String(chosen.minutes);
   charsBox.value = String(chosen.chars);
-  tasksBox.value = String(chosen.tasks);
 }
 
 function chooseFocus(): void {
@@ -406,7 +404,6 @@ function chooseFocus(): void {
   const chosen = {
     minutes: Number(minutesBox.value),
     chars: Number(charsBox.value),
-    tasks: Number(tasksBox.value),
   };
   void setFocusSettings(chosen).catch((error: unknown) => {
     sayFocus(error);
@@ -608,7 +605,7 @@ clipKey.addEventListener("blur", () => {
   if (choosing) stopChoosing(previous);
 });
 
-for (const box of [minutesBox, charsBox, tasksBox]) box.addEventListener("change", chooseFocus);
+for (const box of [minutesBox, charsBox]) box.addEventListener("change", chooseFocus);
 
 // The whole heading line folds and unfolds; the button in it is for the keyboard.
 heading.addEventListener("click", () => {

@@ -109,6 +109,10 @@ header button:hover {
   padding: var(--pad);
   flex: 1;
   min-height: 0;
+  /* Only on a screen too short for them all (clip.rs). */
+  overflow-y: auto;
+  scroll-padding: var(--pad) 0;
+  scrollbar-width: thin;
 }
 
 #rows li {

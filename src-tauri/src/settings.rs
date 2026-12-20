@@ -49,30 +49,24 @@ pub struct FocusSettings {
     pub minutes: u8,
     /// Characters in a task.
     pub chars: u8,
-    /// Tasks in a Focus.
-    pub tasks: u8,
 }
 
 /// What Settings offers; `notes.html` has the same (tests/focus.test.ts checks).
 const MINUTES: [u8; 4] = [10, 15, 20, 30];
 const CHARS: [u8; 3] = [30, 40, 50];
-const TASKS: [u8; 3] = [3, 4, 5];
 
 impl Default for FocusSettings {
     fn default() -> Self {
         FocusSettings {
             minutes: 20,
             chars: 40,
-            tasks: 3,
         }
     }
 }
 
 impl FocusSettings {
     fn offered(&self) -> bool {
-        MINUTES.contains(&self.minutes)
-            && CHARS.contains(&self.chars)
-            && TASKS.contains(&self.tasks)
+        MINUTES.contains(&self.minutes) && CHARS.contains(&self.chars)
     }
 }
 
@@ -89,7 +83,6 @@ fn focus_of(value: &Value) -> FocusSettings {
     FocusSettings {
         minutes: read("minutes", &MINUTES, default.minutes),
         chars: read("chars", &CHARS, default.chars),
-        tasks: read("tasks", &TASKS, default.tasks),
     }
 }
 
@@ -567,23 +560,30 @@ mod tests {
         let chosen = FocusSettings {
             minutes: 10,
             chars: 50,
-            tasks: 5,
         };
         let settings = Settings {
             focus: chosen,
             ..Settings::default()
         };
         assert_eq!(parse(&to_json(&settings)).unwrap().focus, chosen);
-        let bad = r#"{"schema":2,"notes":{},"focus":{"minutes":0,"chars":"50","tasks":5}}"#;
+        // `tasks` is in files from before the limit went, and is passed over.
+        let bad = r#"{"schema":2,"notes":{},"focus":{"minutes":0,"chars":50,"tasks":5}}"#;
         assert_eq!(
             parse(bad).unwrap().focus,
             FocusSettings {
-                tasks: 5,
+                chars: 50,
                 ..FocusSettings::default()
             }
         );
+        assert!(!to_json(&settings).contains("tasks"));
         assert!(chosen.offered());
-        assert!(!FocusSettings { tasks: 6, ..chosen }.offered());
+        assert!(
+            !FocusSettings {
+                chars: 41,
+                ..chosen
+            }
+            .offered()
+        );
     }
 
     #[test]

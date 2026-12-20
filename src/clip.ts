@@ -69,6 +69,7 @@ async function refresh(): Promise<void> {
   rows = await clipList();
   selected = firstChoice(rows.length);
   show();
+  list.scrollTop = 0;
 }
 
 document.addEventListener("keydown", (event) => {

@@ -72,7 +72,7 @@ class Editor extends EventTarget {
 
 describe("typing in a Focus", () => {
   /** An editor holding `text`, its limits, and what was left for the listener that saves. */
-  function make(text: string, active = true, limits = { tasks: 3, chars: 10 }) {
+  function make(text: string, active = true, limits = { chars: 10 }) {
     const editor = new Editor();
     editor.value = text;
     const typing = limitTyping(editor as unknown as HTMLTextAreaElement, () => active, limits);
@@ -100,23 +100,19 @@ describe("typing in a Focus", () => {
     expect(saved).toEqual(["abcdefghij"]);
   });
 
-  it("takes no fourth task", () => {
+  it("takes any number of tasks", () => {
     const { editor, type } = make("a\nb\nc\n");
     type("a\nb\nc\nd");
-    expect(editor.value).toBe("a\nb\nc\n");
+    expect(editor.value).toBe("a\nb\nc\nd");
+    const many = Array.from({ length: 200 }, (_, at) => `task ${at}`).join("\n");
+    type(many);
+    expect(editor.value).toBe(many);
   });
 
-  it("goes by the limits it is given", () => {
-    const { editor, type } = make("", true, { tasks: 5, chars: 40 });
-    type("a\nb\nc\nd\ne");
-    expect(editor.value).toBe("a\nb\nc\nd\ne");
-  });
-
-  it("takes a change of the limits at once, and cuts nothing for a lower one", () => {
-    const limits = { tasks: 3, chars: 30 };
+  it("takes a change of the length at once, and cuts nothing for a shorter one", () => {
+    const limits = { chars: 30 };
     const { editor, type } = make("b\nc\na task of some length", true, limits);
     limits.chars = 10;
-    limits.tasks = 2;
     type("b\nc\na task of some length!");
     expect(editor.value).toBe("b\nc\na task of some length");
     type("b\nc\na task of some");
@@ -161,7 +157,6 @@ describe("the settings of Focus", () => {
   it.each([
     ["minutes", "MINUTES"],
     ["chars", "CHARS"],
-    ["tasks", "TASKS"],
   ])("offers for %s what Rust accepts, with its default chosen", (name, constant) => {
     const offered = new RegExp(`const ${constant}: \\[u8; \\d\\] = \\[([\\d, ]+)\\]`).exec(keptByRust)?.[1];
     const chosen = new RegExp(`FocusSettings \\{[^}]*?\\b${name}: (\\d+),`).exec(keptByRust)?.[1];
