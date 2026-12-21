@@ -4,6 +4,9 @@ mod clip;
 mod clocks;
 mod color;
 mod favorites;
+// Built before the window that starts it (spec 19, step R1): used by tests and a debug start only.
+#[allow(dead_code)]
+mod gifenc;
 // Used on macOS only; built everywhere so its tests run everywhere.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 mod drag;
@@ -12,6 +15,8 @@ mod notes_list;
 mod old_name;
 mod pace;
 mod pasteboard;
+#[allow(dead_code)]
+mod recorder;
 mod restore;
 mod secrets;
 mod settings;
@@ -127,6 +132,8 @@ pub fn run() {
             old_name::keep_start_at_login(handle);
             windows::start(handle);
             clip::load_favorites(handle);
+            #[cfg(debug_assertions)]
+            recorder::debug_from_env(handle);
             clip::start(handle);
             if clip::available()
                 && settings::store(handle).get().clipboard_history

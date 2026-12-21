@@ -12,6 +12,15 @@ Tried by hand on a debug test copy (150 % scaling, one screen 2560 x 1600, `DESK
 - **Windows sends frames when the screen did not change.** A still screen and a still mouse for 8 s: **61 frames received (7.6 a second), 1 kept** (2.8 KB). On a Mac a still screen gives one frame. The equal-frame test makes the file the same, and nothing is written for the repeats, so the disk and the GIF are fine; the cost is only the work for each frame (in a debug build 69 ms a frame, a release build should be about 15 times less). The clock of the film is the recorder's own, so the end of the film is right.
 - **Not tried:** 125 % and 100 %, a second screen, HDR (the error text), a quality other than Medium, High and a full minute (disk), a release build, anything on a Mac.
 
+## Request (Mac, 2026-12-20): `feature/screen-recording-core` (step R1), on top of `docs/screen-recording`
+
+Spec 19 and technical design 21 (21.8 has the results). **Rust only, no window, no button**: `src-tauri/src/gifenc.rs` (the compressed GIF encoder, 11 tests), `src-tauri/src/recorder.rs` (frames from `xcap`, a temporary file, the mouse arrow, 4 tests), `Cargo.toml` (`gif` without its own `color_quant`, and `color_quant` 2.0), `capture.rs` (`access` is `pub(crate)`), `lib.rs` (two modules and a debug-only start). The branch holds the commit of `docs/screen-recording` too: if that PR is merged first, merge `main` into this branch (the docs are the same); if not, this PR includes it.
+
+- **Checked on the Mac:** `cargo fmt`, `clippy -D warnings`, `cargo test` (192), `tsc`, `npm test`; a real recording of the main screen, measured (21.8). **Never compiled or run on Windows.**
+- **Please do:** open the PR ("Screen recording R1: the GIF encoder and the recorder"), no AI text, no version bump; CI on both systems. **The part most likely to fail on Windows is `pointer_in` in `recorder.rs`** (`GetCursorPos` and `POINT`; the `windows` features are already on): fix a compile error there if there is one and say what.
+- **If you can, by hand on Windows** with a debug build: `DESKNOTES_REC_DEBUG=C:\temp\rec` (PowerShell: `$env:DESKNOTES_REC_DEBUG="C:\temp\rec"`, then start the app), move something on the main screen for about 10 seconds after the 3 s wait; the app writes `rec-medium.gif` and `rec-plain.gif` there, prints the numbers on stderr and quits. Report: frames received a second (it should be near 8), the sizes of the two files, that the GIF plays, shows the mouse **arrow** where the mouse was, and has the right area at 125 % and 150 %; also whether the frames come only when the screen changes, as on a Mac (a still screen gives one frame).
+- This file conflicts at the top with the other open requests: keep all of them.
+
 ## Result (Windows, 2026-12-20): `docs/screen-recording` and `feature/capture-key-everywhere` are merged, you can clean up
 
 Both pull requests are squash-merged into `main` after the checks above: #74 (`docs/screen-recording`, docs only, no checks) as `ca28f45`, and #75 (`feature/capture-key-everywhere`, CI green on Windows and macOS) as `1af9a12`. Both branches are deleted on GitHub. Nothing is released or bumped.

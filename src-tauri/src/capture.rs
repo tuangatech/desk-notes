@@ -36,7 +36,7 @@ const SHOW_WITHIN: Duration = Duration::from_secs(5);
 /// still "succeeds" with a picture of one colour (technical design 17.1). So the permission is
 /// asked about first, always. Windows has no such step.
 #[cfg(target_os = "macos")]
-mod access {
+pub(crate) mod access {
     #[link(name = "CoreGraphics", kind = "framework")]
     unsafe extern "C" {
         fn CGPreflightScreenCaptureAccess() -> bool;
@@ -55,7 +55,7 @@ mod access {
 }
 
 #[cfg(not(target_os = "macos"))]
-mod access {
+pub(crate) mod access {
     pub fn allowed() -> bool {
         true
     }
