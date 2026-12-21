@@ -1,5 +1,22 @@
 # TODO for the Windows Claude session
 
+## Result (Windows, 2026-12-21): `feature/screen-recording-frame` (R2, with Pause and Resume) tried, PR https://github.com/tuangatech/desk-notes/pull/78
+
+`main` merged into the branch (R1 came as a squash, so `gifenc.rs` and `recorder.rs` conflicted as add/add: took the branch's; `lib.rs`, the technical design and this file: kept the branch's text and all requests). It **compiles on Windows without a change**. `cargo fmt`, `clippy -D warnings`, `cargo test` (227, 3 ignored), `tsc`, `vitest` (477) and the build pass; **CI is green on Windows and macOS**.
+
+Tried by hand on a debug test copy, 150 % scaling, **one screen**, the mouse moved by `SetCursorPos` and clicked by `mouse_event`, the windows listed with `EnumWindows`; no picture of the owner's screen was kept (the GIFs were read by a decoder of my own and deleted):
+
+- **Open:** the film button opens the frame and My desk is gone. Four windows, all top-most: header 51 px, bar 72 px, two strips **6 px wide** (4 CSS px; Windows did not refuse them), fitting edge to edge (header 479..530, strips 530..1070, bar 1070..1142): no gap, no overlap. Header and bar pictures look right (blue line under the header and over the bar, grey outline); the strips are one blue line.
+- **Move:** dragging the header by (200, 100) moved all four by exactly (200, 100), still edge to edge.
+- **Resize:** dragging the right strip far left stops at **720 x 540** (480 CSS px); the bar and the header have no overflow there (the Record button ends at 475 of 488).
+- **Clear area lets clicks through:** a click in it reached the window behind (a console window I had opened), which stayed in front.
+- **Record, Stop, Save:** 13 s with the mouse moved to five places: GIF 539 x 404 (Medium on 720 x 540), 5 frames, loops, 12.6 s long, no blue line on its edge rows and columns, the arrow's tip at each of the five places (right at 150 %). Cancel in the Save dialog: My desk is back and no `desktop-toolkit-rec-*` file is left in `%TEMP%`. Save with the default name: `Screen-Record-2026-12-21-12-48.gif` in `Pictures`.
+- **Pause and Resume:** time and frames stand still while paused (4 s), "Paused" shown, then "Recording" again at once; the GIF of 8 s recorded (4.5 s of pause between) is 8.4 s long with no gap, and the arrow is right after the Resume.
+
+**Found, not fixed in your branch: a click on the header, the bar or a strip takes the focus from the app behind.** With a console window in front and the frame open, a click on the header made the frame the foreground window; the windows have no `WS_EX_NOACTIVATE` (`.focused(false)` only keeps the focus at the start). One line in `open_part` (`rec.rs`) fixes it: add **`.focusable(false)`** after `.focused(false)` (Tauri 2.13 has it). I tried it in a throw-away build, not committed: the windows then carry `NOACTIVATE`, the header still takes the click and the drag (moved by (100, 50)), and the console window stayed in front. Please add it and keep it for the Mac as it is (not tried there).
+
+**Not tried:** 125 % and 100 %, **two screens** (the drag across, one at 100 % and one at 125 %/150 %, recording on each, the move while paused to another screen; I have one screen), a pause of a minute or more, a full 60 s, DXGI after a long pause, the keyboard in the bar, a pinned note over the header, a release build, anything on a Mac.
+
 ## Result (Windows, 2026-12-20): `feature/screen-recording-core` (R1) tried, PR https://github.com/tuangatech/desk-notes/pull/77
 
 **Merged** on 2026-12-21 as `2cdb2e1` (CI green on both systems); the branch is deleted on GitHub, so you can delete it locally and start R2 from `main`.
