@@ -94,8 +94,12 @@ export const bringForward = (): Promise<void> => invoke("bring_forward");
 export const releaseNote = (): Promise<void> => invoke("release_note");
 export const noteDeleted = (): Promise<void> => invoke("note_deleted");
 export const flushed = (): Promise<void> => invoke("flushed");
-/** From All notes: takes the picture of the screen and opens the picker on it. */
-export const startCapture = (): Promise<CaptureStarted> => invoke<CaptureStarted>("start_capture");
+/**
+ * Takes the picture of the screen and opens the picker on it. `hide`: the window steps aside and
+ * is not in the picture (the keys in Settings or in a note's window keep it).
+ */
+export const startCapture = (hide: boolean): Promise<CaptureStarted> =>
+  invoke<CaptureStarted>("start_capture", { hide });
 /** From the picker: the picture, as `frame_bytes` in Rust writes it. */
 export const captureFrame = (): Promise<ArrayBuffer> => invoke<ArrayBuffer>("capture_frame");
 /** From the picker: the chosen area as fractions of the picture. Rust opens the editor on it, or

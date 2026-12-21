@@ -31,9 +31,12 @@ import {
   setFontSize,
   setPinned,
   start as startOptions,
+  startCapture,
   writeClocks,
   bringForward,
 } from "./api";
+import { isCaptureKey } from "./capture-key";
+import { captureNote } from "./capture-reply";
 import { checkboxes, textareaBoxes } from "./checkbox";
 import { colorPicker } from "./color";
 import { element } from "./dom";
@@ -230,6 +233,25 @@ const close = () => {
   void window_.close();
 };
 element("#hide").addEventListener("click", close);
+
+// The capture keys take the picture of the screen with this window in it (the window stays).
+const onMac = /Mac/i.test(navigator.userAgent);
+let capturing = false;
+window.addEventListener("keydown", (event) => {
+  if (!isCaptureKey(event, onMac)) return;
+  event.preventDefault();
+  if (capturing) return;
+  capturing = true;
+  void startCapture(false)
+    .then((answer) => {
+      const note = captureNote(answer);
+      if (note) say(note.text);
+    })
+    .catch(say)
+    .finally(() => {
+      capturing = false;
+    });
+});
 
 window.addEventListener("keydown", (event) => {
   if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;

@@ -805,7 +805,8 @@ h2 {
 }
 
 .key-button {
-  min-width: 96px;
+  min-width: 120px;
+  white-space: nowrap;
   height: 26px;
   padding: 0 8px;
   border: 1px solid var(--paper-edge);

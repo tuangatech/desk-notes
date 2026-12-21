@@ -72,12 +72,14 @@ describe("which window may call which command", () => {
 
   it("gives the capture picker its three commands and no others of the app", () => {
     expect(forWindow("capture").sort()).toEqual(["capture_cancel", "capture_choose", "capture_frame"]);
-    // Only All notes starts a capture or opens the permission page.
-    for (const command of ["start_capture", "open_capture_settings"]) {
-      expect(forWindow("notes"), command).toContain(command);
-      expect(forWindow("note-*"), command).not.toContain(command);
-      expect(forWindow("capture"), command).not.toContain(command);
-    }
+    // All notes and the note windows (for the keys) start a capture; only All notes opens the permission page.
+    expect(forWindow("notes")).toContain("start_capture");
+    expect(forWindow("note-*")).toContain("start_capture");
+    expect(forWindow("main")).toContain("start_capture");
+    expect(forWindow("capture")).not.toContain("start_capture");
+    expect(forWindow("notes")).toContain("open_capture_settings");
+    expect(forWindow("note-*")).not.toContain("open_capture_settings");
+    expect(forWindow("capture")).not.toContain("open_capture_settings");
     for (const command of ["capture_frame", "capture_choose", "capture_cancel"]) {
       expect(forWindow("notes"), command).not.toContain(command);
       expect(forWindow("note-*"), command).not.toContain(command);

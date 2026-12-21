@@ -777,7 +777,7 @@ The two plugins are used **from Rust only** (like `opener`), so no page gets the
 
 - **`capture`**: no frame, no shadow, always on top, not resizable, not in the taskbar, placed and sized to the monitor's whole area (menu bar and taskbar included), on the monitor All notes was on. It is opaque (it shows the frozen picture), so no transparency is needed. On macOS it must also appear above the menu bar and the Dock; the window level that does it is a thing to try (17.7).
 - **`shot-<n>`**: a normal note-like frameless window, sized to the picture (at most 80 % of the screen), with its own header for dragging. `shot::frame` makes the size: the picture's pixels divided by the screen's scale (so it looks as big as it did), shrunk in its own shape to fit 80 % of the screen, at least 540 points wide for the tools, 70 points taller for the header and the strip of tools; in the middle of the screen it was taken from, and each further editor 24 points down and right, five steps and back. It is created hidden and shows itself when its page has drawn the picture. The window-state plugin ignores it (`with_filter`: `capture` and `shot-*`), or a saved size would be given to the next picture with the same number. The label has a counter, never a path or a name from the picture.
-- A new capability file for each of the two pages. `all-notes.json` gains `start_capture` only.
+- A new capability file for each of the two pages. `all-notes.json` gains `start_capture` and `open_capture_settings`; `note.json` (the `main` and `note-*` windows) gains `start_capture` only, for the keys.
 
 ### 17.4 Rust
 
@@ -785,7 +785,7 @@ State, managed by the app: `Shots`, a map `id → Shot`, where a `Shot` is the f
 
 | Command | Window | Does |
 |---|---|---|
-| `start_capture` | All notes | Checks the permission (below); on a Mac without it, returns `denied` (or asks the first time). Takes the picture of the monitor All notes is on, stores it, hides All notes, opens `capture`. Returns an error string for the other failures. Async, like every command that makes a window |
+| `start_capture(hide)` | All notes, note windows | Checks the permission (below); on a Mac without it, returns `denied` (or asks the first time). Takes the picture of the monitor the calling window is on, stores it, hides the calling window when `hide` is true (the camera button, or the keys in the My desk list; not the keys in Settings or in a note's window, which are meant to be in the picture), opens `capture`. Returns an error string for the other failures. Async, like every command that makes a window |
 | `capture_frame` | `capture` | The frozen picture as raw RGBA, for the page to draw: 8 bytes of header (width and height, each a `u32`, little endian), then the pixels. No encoding at all, so it is the quickest way to show it |
 | `capture_choose(x, y, w, h)` | `capture` | The area as fractions of the picture's width and height (0 to 1, any drag direction). Crops the stored image in pixels (`pixel_area`: rounded, clamped to the picture, at least 8 px on each side, else a cancel), stores the PNG under a new number, drops the full picture, closes `capture`, shows All notes again and then opens `shot-<n>` (last, so that it is in front). Returns nothing: the page that asks is gone |
 | `capture_cancel` | `capture` | Drops the picture, closes `capture`, shows All notes |

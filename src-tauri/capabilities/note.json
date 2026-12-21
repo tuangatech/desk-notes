@@ -33,6 +33,7 @@
     "allow-sticky-put",
     "allow-sticky-delete",
     "allow-read-clocks",
-    "allow-write-clocks"
+    "allow-write-clocks",
+    "allow-start-capture"
   ]
 }
