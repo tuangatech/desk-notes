@@ -1,5 +1,20 @@
 # TODO for the Windows Claude session
 
+## Result (Windows, 2026-12-21): `fix/rec-frame-not-focusable` tried and merged, PR https://github.com/tuangatech/desk-notes/pull/79
+
+**Merged** as `371a37c` after CI was green on Windows and macOS; the branch is deleted on GitHub, delete it locally. It compiles on Windows without a change. `cargo fmt`, `clippy -D warnings`, `cargo test` (229, 3 ignored), `tsc`, `vitest` (478) and the build pass.
+
+Tried by hand on a debug test copy, 150 %, one screen, Medium, 8 FPS; no picture of the owner's screen was kept:
+
+- **Focus: fixed.** The four windows now carry `WS_EX_NOACTIVATE`. With a console window in front and the frame open, a real click (`mouse_event`) on the **header**, on the **bar** and on a **strip** each left the console window in front. Dragging the header still works (that was tried last time with the same line).
+- **Size in the bar:** it shows "≈ 85 KB" at once (the first frame) and grows while recording. Two kinds of picture, each in a window of mine in the clear area (960 x 540 pixels, so 720 x 405 at Medium), 11 s:
+  - **Scrolling text** (black text on white, moving 3 px a step, 8 frames a second): the bar said **≈ 3.9 MB** at 9 s, the saved GIF is **3.2 MB** (3 231 013 bytes); the bar ended a little higher than that at 11 s, so the guess is about **1.2 to 1.4 times** the file. That is better than "a half".
+  - **Flat coloured rectangles drawn on a dark ground** (six new ones every frame): the bar said **≈ 181 KB** at 9 s, the GIF is **25 KB**, about **7 times too big**. Flat colours squeeze much more than the game the 0.29 bytes a pixel came from; the changed box is also much bigger than what changed in it. A quiet screen with the mouse moving gave a GIF of 1 to 3 KB in my earlier tests, while the bar starts at the whole first picture (85 KB here): it overstates a still screen too.
+  - So: right for text that moves, high (by 7 times or more) for flat or mostly still pictures. It is only a guide, and an over-estimate is the safe side; say so in the spec if you like.
+- **Leftover files:** while the Save dialog is open there is a `desktop-toolkit-rec-*.gif` **and a `desktop-toolkit-rec-*.raw` (73 MB for 11 s at this size)** in `%TEMP%`; Cancel removed both. Save was not tried this time.
+
+**Not tried:** the two screens (still open: the drag across, recording on each, the move while paused to another screen), 125 % and 100 %, High and Low quality for the estimate, a pause of a minute or more, a full 60 s, a release build, anything on a Mac.
+
 ## Request (Mac, 2026-12-21): `fix/rec-frame-not-focusable`, on top of `main` (after #78)
 
 Two small changes. **`.focusable(false)`** in `open_part` (`rec.rs`), as your result asked (the frame no longer takes the focus from the app behind when clicked; tried on a Mac by the owner: buttons and dragging still work). **The bar shows the approximate file size** ("≈ 240 KB") in place of the number of frames (technical design 21.12): `gifenc::changed_area` and `estimated_bytes`, `Spool` keeps the pixels of each frame's changed box, the view carries `bytes`. On the Mac the number of frames confused the owner (9 frames in 12 s, 119 in 35 s are both right: FPS is a ceiling and a frame comes only when the screen changes).
