@@ -16,6 +16,8 @@ export default defineConfig({
         shot: resolve(import.meta.dirname, "shot.html"),
         // The clipboard history window, opened by a hotkey.
         clip: resolve(import.meta.dirname, "clip.html"),
+        // The four windows of the screen recording frame.
+        rec: resolve(import.meta.dirname, "rec.html"),
       },
     },
   },

@@ -8,10 +8,11 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
 
 import type { Files } from "./buffer";
-import type { CaptureStarted } from "./capture-reply";
+import type { CaptureStarted, RecOpened } from "./capture-reply";
 import type { Clock } from "./clock";
 import type { FocusSettings } from "./focus";
 import { type Kind, kindNamed, type ListKind } from "./kind";
+import type { Edge, RecQuality, RecView } from "./rec-bar";
 import type { Area } from "./picker";
 import type { ApiResult, ListRound } from "./reply";
 import type { Server } from "./session";
@@ -107,6 +108,25 @@ export const captureFrame = (): Promise<ArrayBuffer> => invoke<ArrayBuffer>("cap
 export const captureChoose = (area: Area): Promise<void> => invoke("capture_choose", { ...area });
 export const captureCancel = (): Promise<void> => invoke("capture_cancel");
 export const openCaptureSettings = (): Promise<void> => invoke("open_capture_settings");
+
+// Screen recording: My desk opens the frame, the four windows of the frame do the rest.
+/** From My desk: hides it and opens the frame. */
+export const recOpen = (): Promise<RecOpened> => invoke<RecOpened>("rec_open");
+export const recStatus = (): Promise<RecView> => invoke<RecView>("rec_status");
+/** FPS and quality, before Record; kept for next time. */
+export const recSet = (fps: number, quality: RecQuality): Promise<void> =>
+  invoke("rec_set", { fps, quality });
+/** The header was dragged: how far the pointer went, in logical pixels. */
+export const recMove = (dx: number, dy: number): Promise<void> => invoke("rec_move", { dx, dy });
+/** An edge or a corner was dragged. */
+export const recResize = (edge: Edge, dx: number, dy: number): Promise<void> =>
+  invoke("rec_resize", { edge, dx, dy });
+/** Record: `name` is what the Save dialog starts with, without its ending. */
+export const recStart = (name: string): Promise<void> => invoke("rec_start", { name });
+export const recStop = (): Promise<void> => invoke("rec_stop");
+export const recClose = (): Promise<void> => invoke("rec_close");
+/** Rust tells the frame how things are, now and then (`rec-state`, a `RecView`). */
+export const REC_EVENT = "rec-state";
 /** From an editor window: the PNG of its picture. */
 export const shotImage = (): Promise<ArrayBuffer> => invoke<ArrayBuffer>("shot_image");
 /** What Save… came to: the file's name (never its folder), or the dialog was closed. */

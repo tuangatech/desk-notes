@@ -33,14 +33,30 @@ const SAMPLE_FACTOR: i32 = 10;
 /// A delay under this is shown as 10 by browsers, so none is written shorter (hundredths of a second).
 const MIN_DELAY: i64 = 2;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Quality {
     Low,
+    #[default]
     Medium,
     High,
 }
 
 impl Quality {
+    /// The name the settings file and the pages know it by.
+    pub fn name(self) -> &'static str {
+        match self {
+            Quality::Low => "low",
+            Quality::Medium => "medium",
+            Quality::High => "high",
+        }
+    }
+
+    pub fn named(name: &str) -> Option<Quality> {
+        [Quality::Low, Quality::Medium, Quality::High]
+            .into_iter()
+            .find(|quality| quality.name() == name)
+    }
+
     /// The palette's size, with the transparent colour in it.
     pub fn colours(self) -> usize {
         match self {

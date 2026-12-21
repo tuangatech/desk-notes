@@ -975,15 +975,15 @@ Asked for by the owner on 2026-12-20, now that rung reminders tick themselves an
 
 ## 19. Screen recording
 
-**Designed on 2026-12-20, not built.** A button in **My desk** opens a small frame that is placed over what is to be recorded; **Record** films that area and **Stop** ends it, and the result is a **GIF** (later also an **MP4**) that is saved to a file. Owner's choices, 2026-12-20: the frame has a header and a bottom bar (the bar holds size, frames per second, format, quality and Record); the film is at most 60 seconds; Record waits 1 second; the frames per second are chosen before recording, 8 at first; GIF first, MP4 after it.
+**Designed on 2026-12-20; step R2 (the frame, FPS and quality, Record and Stop, the GIF saved from the Save dialog) is built, MP4 and the rest of the checklist are not (technical design 21.7).** A button in **My desk** opens a small frame that is placed over what is to be recorded; **Record** films that area and **Stop** ends it, and the result is a **GIF** (later also an **MP4**) that is saved to a file. Owner's choices, 2026-12-20: the frame has a header and a bottom bar (the bar holds size, frames per second, format, quality and Record); the film is at most 60 seconds; Record waits 1 second; the frames per second are chosen before recording, 8 at first; GIF first, MP4 after it.
 
 ### 19.1 The frame
 
 1. **Screen recording** (a film-strip icon) in the header of **My desk**, next to the camera. It hides **My desk** and opens the frame; closing the frame or saving brings **My desk** back.
 2. The frame is **a thin border with a header and a bottom bar**; between them the **clear area** is what is recorded, and the apps behind it keep working (clicks go through). The header says **Screen recorder** and has a close button (**x**) at the far right; a drag on the header moves the frame, and a drag on an edge or a corner resizes it. The frame stays on one screen, the one it is on, and always on top.
-3. The bottom bar shows, from the left: the **size of the clear area in px** (it changes while the frame is resized), **FPS** (5, 8, 10 or 15; 8 at first), the **format** (GIF; MP4 when it is built) and the **quality** (Low, Medium, High; Medium at first), and **Record** at the right.
+3. The **header** shows the **size of the clear area in px** at its right (it changes while the frame is resized). The bottom bar shows, from the left, **FPS** (5, 8, 10 or 15; 8 at first) and the **quality** (Low, Medium, High; Medium at first) as two rows of buttons with the chosen one lit, the **format** (GIF; MP4 when it is built), and **Record** at the right. The choices are kept for next time.
 4. **The header, the border and the bar are outside the clear area and are never in the picture.** Nothing the app draws is in the recording but what is meant: the mouse pointer (below).
-5. The smallest frame is wide enough for its bar (about 460 px) and its clear area is at least 100 px high. The size is kept for the next time; the place is not.
+5. The smallest frame is wide enough for its bar (about 480 px) and its clear area is at least 100 px high. The size is kept for the next time; the place is not.
 
 ### 19.2 Recording
 
@@ -1024,5 +1024,6 @@ Asked for by the owner on 2026-12-20, now that rung reminders tick themselves an
 - **MP4** is built after the GIF, in its own step (technical design 21.7), and the format list shows only GIF until then.
 - FPS 5, 8, 10 and 15; Medium quality at first; the quality table of 19.3 (numbers to be tried and changed once step R1 has measured real recordings).
 - The GIF compression of 19.3 is not a setting. A tool that compresses a GIF by losing detail (lossy LZW, as `gifsicle --lossy` does) and the `imagequant` library (GPL-3.0, and the project has no licence file yet) are not used.
+- **The border is two lines**: a solid grey line round the whole frame (header, strips and bar), and, inside it round the clear area, a 3 px line that is blue (red while recording). The strips at the sides, 4 px wide, are what you drag; the header and the bar are as wide as the strips and the area together. No transparency is used, because a transparent window on a Mac needs a private API.
 - No trimming, no editing, no sound, no clicks or keys shown, no keyboard shortcut, no delay setting, no choice of screen other than the one the frame is on.
 - The recording is held in a temporary file while it runs and made into the GIF at **Stop**, so a long one at a large size takes a few seconds to save.

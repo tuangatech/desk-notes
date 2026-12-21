@@ -1,0 +1,18 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "recorder",
+  "description": "The four windows of the recording frame (header, bar, two strips) may ask Tauri and Rust to do:",
+  "windows": [
+    "rec-*"
+  ],
+  "permissions": [
+    "core:event:allow-listen",
+    "allow-rec-status",
+    "allow-rec-set",
+    "allow-rec-move",
+    "allow-rec-resize",
+    "allow-rec-start",
+    "allow-rec-stop",
+    "allow-rec-close"
+  ]
+}

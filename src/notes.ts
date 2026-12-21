@@ -32,6 +32,7 @@ import {
   setFocusSettings,
   setRemindersFront,
   remindersFront,
+  recOpen,
   startCapture,
   wouldSetAside,
 } from "./api";
@@ -384,6 +385,29 @@ function capture(hide: boolean): void {
 }
 
 captureButton.addEventListener("click", () => capture(true));
+
+// ---- Record the screen ----
+
+const recordButton = element<HTMLButtonElement>("#record-screen");
+
+/** Opens the frame; My desk steps aside until the frame closes (spec 19.1). */
+recordButton.addEventListener("click", () => {
+  if (recordButton.disabled) return;
+  tellCapture("");
+  captureSettings.hidden = true;
+  recordButton.disabled = true;
+  void recOpen()
+    .then((answer) => {
+      const note = captureNote(answer);
+      if (!note) return;
+      tellCapture(note.text);
+      captureSettings.hidden = !note.settings || !page.hidden;
+    })
+    .catch((error: unknown) => tellCapture(error instanceof Error ? error.message : String(error)))
+    .finally(() => {
+      recordButton.disabled = false;
+    });
+});
 captureSettings.addEventListener("click", () => void openCaptureSettings().catch(say));
 
 // ---- Settings ----
@@ -501,6 +525,7 @@ function openSettings(): void {
   gear.hidden = true;
   // Capture belongs to the list of notes, not to the settings.
   captureButton.hidden = true;
+  recordButton.hidden = true;
   title.textContent = "Settings";
   refresh();
   renderForm();
@@ -519,6 +544,7 @@ function closeSettings(): void {
   deskBar.hidden = false;
   gear.hidden = false;
   captureButton.hidden = false;
+  recordButton.hidden = false;
   title.textContent = "My desk";
   void showList();
 }

@@ -1,0 +1,438 @@
+/* The four windows of the recording frame, in the look of My desk: white panels, dark blue ink,
+ * soft grey controls. A solid grey line runs round the whole frame; inside it, round the clear
+ * area, the border is blue (red from Record until the recording ends). The header and the bar
+ * are as wide as the two strips and the clear area together. */
+:root {
+  --tone: #3b82f6;
+  --panel: #fff;
+  --ink: #1f2d3d;
+  --ink-soft: #4d647c;
+  --muted: #7a8ca1;
+  --line: #e3e8ee;
+  --track: #eef2f6;
+  --chip: #f1f4f8;
+  --red: #e5383b;
+  --side: 4px;
+  /* The outer border, round the header, the strips and the bar. */
+  --edge: #a7b2be;
+  /* The inner border, round the clear area: the strips minus the outer line. */
+  --inner: calc(var(--side) - 1px);
+}
+
+:root.red {
+  --tone: #e5383b;
+}
+
+html,
+body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--panel);
+  color: var(--ink);
+  font: 12px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+button:focus-visible {
+  outline: 2px solid var(--tone);
+  outline-offset: 1px;
+}
+
+svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The header and the bar fill their window; a line of the border's colour, as thick as the strips, closes them at the top and the bottom. */
+header,
+footer {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 calc(var(--side) + 8px);
+  box-sizing: border-box;
+  background: var(--panel);
+}
+
+header {
+  border: 1px solid var(--edge);
+  border-bottom: 0;
+}
+
+footer {
+  border: 1px solid var(--edge);
+  border-top: 0;
+}
+
+/* The inner border: the line under the header and over the bar meets the strips at their corners. */
+header::after,
+footer::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: var(--inner);
+  background: var(--tone);
+}
+
+header::after {
+  bottom: 0;
+}
+
+footer::before {
+  top: 0;
+}
+
+/* The strips: the outer line on the outside, the inner border beside the clear area. */
+#left {
+  border-left: 1px solid var(--edge);
+}
+
+#right {
+  border-right: 1px solid var(--edge);
+}
+
+#handle {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  min-width: 0;
+  cursor: grab;
+}
+
+body.fixed #handle {
+  cursor: default;
+}
+
+.badge {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--tone) 14%, white);
+  color: var(--tone);
+}
+
+.badge svg {
+  width: 14px;
+  height: 14px;
+}
+
+#title {
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.chip {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--chip);
+  color: var(--ink-soft);
+  font-weight: 500;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+#size {
+  margin-left: auto;
+}
+
+#close {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  color: var(--ink-soft);
+}
+
+#close svg {
+  width: 14px;
+  height: 14px;
+}
+
+#close:hover:not(:disabled) {
+  background: var(--track);
+  color: var(--ink);
+}
+
+#close:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* A dot that breathes while the frame is recording. */
+.live-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--red);
+  animation: breathe 1.2s ease-in-out infinite;
+}
+
+@keyframes breathe {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* What the edges and corners take hold of. They sit on the outside of the header and the bar. */
+.grip {
+  position: absolute;
+  z-index: 1;
+}
+
+body.fixed .grip,
+body.fixed .strip {
+  cursor: default !important;
+}
+
+header .grip[data-edge="n"] {
+  top: 0;
+  left: 14px;
+  right: 14px;
+  height: 6px;
+  cursor: ns-resize;
+}
+
+header .grip[data-edge="nw"] {
+  top: 0;
+  left: 0;
+  width: 14px;
+  height: 14px;
+  cursor: nwse-resize;
+}
+
+header .grip[data-edge="ne"] {
+  top: 0;
+  right: 0;
+  width: 14px;
+  height: 14px;
+  cursor: nesw-resize;
+}
+
+footer .grip[data-edge="s"] {
+  bottom: 0;
+  left: 14px;
+  right: 14px;
+  height: 6px;
+  cursor: ns-resize;
+}
+
+footer .grip[data-edge="sw"] {
+  bottom: 0;
+  left: 0;
+  width: 14px;
+  height: 14px;
+  cursor: nesw-resize;
+}
+
+footer .grip[data-edge="se"] {
+  bottom: 0;
+  right: 0;
+  width: 14px;
+  height: 14px;
+  cursor: nwse-resize;
+}
+
+.strip {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  background: var(--tone);
+}
+
+#left,
+#right {
+  cursor: ew-resize;
+}
+
+/* The choices before Record. */
+#choices {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.label {
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 11px;
+  letter-spacing: 0.03em;
+}
+
+.seg {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--track);
+}
+
+.seg button {
+  min-width: 24px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 6px;
+  color: var(--ink-soft);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.seg button:hover:not(:disabled):not(.on) {
+  color: var(--ink);
+}
+
+.seg button.on {
+  background: #fff;
+  color: var(--ink);
+  font-weight: 700;
+  box-shadow:
+    0 1px 2px rgb(31 45 61 / 18%),
+    0 0 0 0.5px rgb(31 45 61 / 8%);
+}
+
+.seg button:disabled {
+  cursor: default;
+}
+
+/* While it records: the time, how far of the longest, the frames. */
+#readout {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+#time {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+#of,
+#frames {
+  color: var(--muted);
+}
+
+.track {
+  flex: 1;
+  height: 4px;
+  min-width: 20px;
+  border-radius: 2px;
+  background: var(--track);
+  overflow: hidden;
+}
+
+#live-fill,
+#progress-fill {
+  height: 100%;
+  width: 0;
+  border-radius: 2px;
+}
+
+#live-fill {
+  background: var(--red);
+}
+
+#progress-fill {
+  background: var(--tone);
+  transition: width 0.2s;
+}
+
+#note {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-soft);
+  font-weight: 500;
+}
+
+#note.error {
+  color: #a32d2d;
+}
+
+#record,
+#stop {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 14px;
+  border-radius: 8px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+#record {
+  background: var(--red);
+  color: #fff;
+}
+
+#record:hover {
+  background: #cf2e31;
+}
+
+#stop {
+  background: var(--ink);
+  color: #fff;
+}
+
+#stop:hover {
+  background: #2d4057;
+}
+
+#record:active,
+#stop:active {
+  transform: translateY(0.5px);
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.square {
+  width: 8px;
+  height: 8px;
+  border-radius: 1.5px;
+  background: #fff;
+}

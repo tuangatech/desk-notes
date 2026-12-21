@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { needsAsking, packFrame, saveName } from "../src/shot-file";
+import { fileStem, needsAsking, packFrame, saveName } from "../src/shot-file";
 
 describe("the name a Save dialog starts with", () => {
   it("is the computer's date and time, with a dot between the hour and the minute", () => {
@@ -48,5 +48,11 @@ describe("when closing asks", () => {
 
   it("asks again when a mark changes after a copy", () => {
     expect(needsAsking(2, 3, 2)).toBe(true);
+  });
+});
+
+describe("the name of a recording", () => {
+  it("is the name of a picture without its ending", () => {
+    expect(fileStem(new Date(2026, 11, 20, 9, 5))).toBe("Desktop Toolkit 2026-12-20 09.05");
   });
 });

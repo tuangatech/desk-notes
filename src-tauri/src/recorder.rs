@@ -5,7 +5,7 @@
 
 use std::fs::{self, File};
 use std::io::{self, Read, Seek, SeekFrom, Write};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
@@ -13,6 +13,10 @@ use xcap::image::{RgbaImage, imageops};
 use xcap::{CaptureRegion, Monitor, VideoRecorderOptions};
 
 use crate::gifenc::{self, Quality};
+
+/// The frame rates the bar offers (spec 19.1), and the one it starts with.
+pub const FPS_CHOICES: [u32; 4] = [5, 8, 10, 15];
+pub const FPS_DEFAULT: u32 = 8;
 
 /// The longest recording (spec 19.2).
 pub const LONGEST: Duration = Duration::from_secs(60);
@@ -41,8 +45,11 @@ pub struct Spool {
 
 impl Spool {
     pub fn create(width: u32, height: u32) -> io::Result<Spool> {
-        let path =
-            std::env::temp_dir().join(format!("desktop-toolkit-rec-{}.raw", uuid::Uuid::new_v4()));
+        let path = std::env::temp_dir().join(format!(
+            "{}{}.raw",
+            crate::rec::TEMP_PREFIX,
+            uuid::Uuid::new_v4()
+        ));
         let file = fs::OpenOptions::new()
             .read(true)
             .write(true)
@@ -57,7 +64,8 @@ impl Spool {
         })
     }
 
-    pub fn path(&self) -> &Path {
+    #[cfg(test)]
+    pub fn path(&self) -> &std::path::Path {
         &self.path
     }
 
@@ -119,6 +127,8 @@ pub fn delays_from(times: &[u64], end_ms: u64, fps: u32) -> Vec<u32> {
 }
 
 /// What `record` ended with.
+// `received` and `busy_ms` are numbers for the debug start and the tests.
+#[cfg_attr(not(debug_assertions), allow(dead_code))]
 pub struct Recording {
     pub spool: Spool,
     /// Frames `xcap` gave, kept or not.

@@ -716,6 +716,7 @@ body:has(#new-note:not([hidden]), .add-item:not([hidden]), #clear-bar:not([hidde
 #colors svg,
 #pin svg,
 #capture svg,
+#record-screen svg,
 #open-settings svg {
   stroke-width: 2;
 }

@@ -7,6 +7,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use serde_json::{Value, json};
 use tauri::{AppHandle, Manager};
 
+use crate::gifenc::Quality;
 use crate::notes::Kind;
 use crate::{color, notes, state};
 
@@ -103,6 +104,11 @@ pub struct Settings {
     pub clipboard_paste: bool,
     /// A reminder that rings brings its window to the front. On until the owner says otherwise.
     pub reminders_front: bool,
+    /// Screen recording's choices (spec 19.1): frames a second, the quality's name, and the size
+    /// of the frame in logical pixels.
+    pub rec_fps: u32,
+    pub rec_quality: String,
+    pub rec_size: Option<(u32, u32)>,
     pub notes: BTreeMap<String, NoteSettings>,
 }
 
@@ -117,6 +123,9 @@ impl Default for Settings {
             clipboard_hotkey: None,
             clipboard_paste: true,
             reminders_front: true,
+            rec_fps: crate::recorder::FPS_DEFAULT,
+            rec_quality: Quality::default().name().to_string(),
+            rec_size: None,
             notes: BTreeMap::new(),
         }
     }
@@ -135,6 +144,18 @@ fn known_color(value: &Value) -> Option<String> {
 
 fn flag(value: Option<&Value>, default: bool) -> bool {
     value.and_then(Value::as_bool).unwrap_or(default)
+}
+
+/// The frame's size from the file, when both numbers are sensible.
+fn rec_size_of(value: &Value) -> Option<(u32, u32)> {
+    let pair = value.get("rec_size")?.as_array()?;
+    let side = |i: usize| {
+        pair.get(i)
+            .and_then(Value::as_u64)
+            .and_then(|n| u32::try_from(n).ok())
+            .filter(|n| (1..=20_000).contains(n))
+    };
+    Some((side(0)?, side(1)?))
 }
 
 fn size_of(value: &Value) -> u8 {
@@ -165,6 +186,20 @@ pub fn parse(json: &str) -> Option<Settings> {
             .map(str::to_owned),
         clipboard_paste: flag(value.get("clipboard_paste"), true),
         reminders_front: flag(value.get("reminders_front"), true),
+        rec_fps: value
+            .get("rec_fps")
+            .and_then(Value::as_u64)
+            .and_then(|fps| u32::try_from(fps).ok())
+            .filter(|fps| crate::recorder::FPS_CHOICES.contains(fps))
+            .unwrap_or(crate::recorder::FPS_DEFAULT),
+        rec_quality: value
+            .get("rec_quality")
+            .and_then(Value::as_str)
+            .and_then(Quality::named)
+            .unwrap_or_default()
+            .name()
+            .to_string(),
+        rec_size: rec_size_of(&value),
         notes: BTreeMap::new(),
     };
     match value.get("schema")?.as_u64()? {
@@ -233,6 +268,9 @@ pub fn to_json(settings: &Settings) -> String {
         "clipboard_hotkey": settings.clipboard_hotkey,
         "clipboard_paste": settings.clipboard_paste,
         "reminders_front": settings.reminders_front,
+        "rec_fps": settings.rec_fps,
+        "rec_quality": settings.rec_quality,
+        "rec_size": settings.rec_size,
         "notes": notes,
     })
     .to_string()
@@ -380,6 +418,25 @@ impl Store {
         id
     }
 
+    /// Keeps the recording choices; the size only when there is one.
+    pub fn set_recording(
+        &self,
+        app: &AppHandle,
+        fps: u32,
+        quality: &str,
+        size: Option<(u32, u32)>,
+    ) {
+        {
+            let mut settings = self.lock();
+            settings.rec_fps = fps;
+            settings.rec_quality = quality.to_string();
+            if size.is_some() {
+                settings.rec_size = size;
+            }
+        }
+        self.write(app);
+    }
+
     /// Keeps whether clipboard history is on.
     pub fn set_clipboard_history(&self, app: &AppHandle, on: bool) {
         self.lock().clipboard_history = on;
@@ -446,6 +503,41 @@ mod tests {
         assert!(!settings.clipboard_history);
         assert_eq!(settings.clipboard_hotkey, None);
         assert!(settings.clipboard_paste);
+    }
+
+    #[test]
+    fn the_recording_choices_start_at_8_frames_medium_and_come_back() {
+        let settings = parse(r#"{"schema":2,"notes":{}}"#).unwrap();
+        assert_eq!(
+            (
+                settings.rec_fps,
+                settings.rec_quality.as_str(),
+                settings.rec_size
+            ),
+            (8, "medium", None)
+        );
+        let chosen = Settings {
+            rec_fps: 15,
+            rec_quality: "high".into(),
+            rec_size: Some((700, 400)),
+            ..Settings::default()
+        };
+        assert_eq!(parse(&to_json(&chosen)).unwrap(), chosen);
+    }
+
+    #[test]
+    fn a_bad_recording_choice_gets_its_default() {
+        let json =
+            r#"{"schema":2,"rec_fps":7,"rec_quality":"best","rec_size":[0,99999999],"notes":{}}"#;
+        let settings = parse(json).unwrap();
+        assert_eq!(
+            (
+                settings.rec_fps,
+                settings.rec_quality.as_str(),
+                settings.rec_size
+            ),
+            (8, "medium", None)
+        );
     }
 
     #[test]

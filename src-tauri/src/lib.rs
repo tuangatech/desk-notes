@@ -4,8 +4,6 @@ mod clip;
 mod clocks;
 mod color;
 mod favorites;
-// Built before the window that starts it (spec 19, step R1): used by tests and a debug start only.
-#[allow(dead_code)]
 mod gifenc;
 // Used on macOS only; built everywhere so its tests run everywhere.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -16,6 +14,7 @@ mod old_name;
 mod pace;
 mod pasteboard;
 #[allow(dead_code)]
+mod rec;
 mod recorder;
 mod restore;
 mod secrets;
@@ -43,7 +42,10 @@ pub fn run() {
                 .with_state_flags(windows::REMEMBERED)
                 // The picker and the editors are made afresh each time, over a screen.
                 .with_filter(|label| {
-                    label != "capture" && label != clip::LABEL && !label.starts_with(shot::PREFIX)
+                    label != "capture"
+                        && label != clip::LABEL
+                        && !label.starts_with(shot::PREFIX)
+                        && !label.starts_with(rec::PREFIX)
                 })
                 .build(),
         )
@@ -66,6 +68,7 @@ pub fn run() {
         .manage(restore::Restore::default())
         .manage(capture::Shots::default())
         .manage(clip::Clip::default())
+        .manage(rec::Rec::default())
         .on_window_event(windows::handle_event)
         .invoke_handler(tauri::generate_handler![
             state::read_note,
@@ -95,6 +98,14 @@ pub fn run() {
             capture::capture_choose,
             capture::capture_cancel,
             capture::open_capture_settings,
+            rec::rec_open,
+            rec::rec_status,
+            rec::rec_set,
+            rec::rec_move,
+            rec::rec_resize,
+            rec::rec_start,
+            rec::rec_stop,
+            rec::rec_close,
             shot::shot_image,
             shot::shot_copy,
             shot::shot_save,
@@ -132,6 +143,7 @@ pub fn run() {
             old_name::keep_start_at_login(handle);
             windows::start(handle);
             clip::load_favorites(handle);
+            rec::sweep_leftovers();
             #[cfg(debug_assertions)]
             recorder::debug_from_env(handle);
             clip::start(handle);
@@ -151,6 +163,8 @@ pub fn run() {
         tauri::RunEvent::ExitRequested { api, code, .. } if code.is_none() => api.prevent_exit(),
         tauri::RunEvent::Exit => {
             // A shutdown does not go through Quit.
+            // A recording is thrown away, as spec 19.2 says.
+            app.state::<rec::Rec>().discard();
             clocks::pause(app, None);
             clocks::save_now(app);
             settings::store(app).save(app);

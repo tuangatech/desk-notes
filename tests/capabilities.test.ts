@@ -46,7 +46,7 @@ describe("which window may call which command", () => {
   it("puts each window label in one capability file", () => {
     const labels = capabilities.flatMap((c) => c.windows);
     expect(new Set(labels).size).toBe(labels.length);
-    expect(labels.sort()).toEqual(["capture", "clip", "main", "note-*", "notes", "shot-*"]);
+    expect(labels.sort()).toEqual(["capture", "clip", "main", "note-*", "notes", "rec-*", "shot-*"]);
   });
 
   it("keeps the All notes commands out of the note windows", () => {
@@ -108,6 +108,27 @@ describe("which window may call which command", () => {
       expect(forWindow("note-*"), command).not.toContain(command);
       expect(forWindow("capture"), command).not.toContain(command);
       expect(forWindow("shot-*"), command).not.toContain(command);
+    }
+  });
+
+  it("gives the recording frame its seven commands and My desk only the one that opens it", () => {
+    expect(forWindow("rec-*").sort()).toEqual([
+      "rec_close",
+      "rec_move",
+      "rec_resize",
+      "rec_set",
+      "rec_start",
+      "rec_status",
+      "rec_stop",
+    ]);
+    expect(forWindow("notes")).toContain("rec_open");
+    for (const window of ["rec-*", "note-*", "main", "capture", "shot-*", "clip"]) {
+      expect(forWindow(window), window).not.toContain("rec_open");
+    }
+    for (const command of ["rec_status", "rec_set", "rec_move", "rec_resize", "rec_start", "rec_stop", "rec_close"]) {
+      for (const window of ["notes", "note-*", "main", "capture", "shot-*", "clip"]) {
+        expect(forWindow(window), `${window} ${command}`).not.toContain(command);
+      }
     }
   });
 });
