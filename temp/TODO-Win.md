@@ -1,5 +1,18 @@
 # TODO for the Windows Claude session
 
+## Result (Windows, 2026-12-21): `feature/screen-recording-disk-full` (R3) tried and merged, PR https://github.com/tuangatech/desk-notes/pull/80
+
+**Merged** as `9eca56e` after CI was green on Windows and macOS; the branch is deleted on GitHub, delete it locally. **`disk.rs` compiles on Windows without a change.** `cargo fmt`, `clippy -D warnings`, `cargo test` (237, 3 ignored, `disk::tests` included), `tsc`, `vitest` (478) and the build pass.
+
+- **`free_bytes` is right on Windows:** for the temporary folder it gave 16 499 990 528 bytes, and `DriveInfo.AvailableFreeSpace` of `C:` gave 16 499 974 144 a moment later (the difference is the disk's own churn); a drive that is not there gives `None`.
+- **No VHD:** `diskpart` needs an administrator and this session is not one, so I did not make a small disk. Instead two throw-away debug builds (not committed, reverted) with `KEEP_FREE` set from the real free space, which tests the same code with the real `GetDiskFreeSpaceExW`:
+  - **Refused:** with `KEEP_FREE` above the free space, **Record** was refused at once; the bar said "There is not enough room on the disk to record: 16035 MB must be free." (the number is my pretend limit); the frame stayed open, nothing was recorded, no file in `%TEMP%`.
+  - **Stopped by itself:** with `KEEP_FREE` about 640 MB below the free space, a recording of scrolling text at 15 FPS and High stopped by itself at **00:39** (about 640 MB written to the spool); the bar said "Disk nearly full: stopped at 00:39. Making the GIF…", the GIF was made (23.3 MB) and **the Save dialog opened with the title "Save recording (Disk nearly full: stopped at 00:39.)"**. Cancel removed the `.gif` and the `.raw`; nothing left in `%TEMP%`; My desk came back.
+- **Size estimate, High at 15 FPS, scrolling text:** the bar said **≈ 42.7 MB** at 39 s, the GIF is **23.3 MB** (about 1.8 times too high; at Medium and 8 FPS it was 1.2 to 1.4 times, and flat colours 7 times).
+- **Making the GIF is slow in a debug build:** 580 frames of 960 x 540 took about 100 s (the bar showed "Making the GIF…"); a release build should be much quicker (your 0.5 s for 63 frames, scaled, is about 5 s); I did not time one.
+
+**Not tried:** a real small disk (VHD), a disk that fills up for other reasons while it is recording, the real thresholds (300 MB and 500 MB), a full 60 s, the two screens (still open), 125 % and 100 %, a release build, anything on a Mac.
+
 ## Request (Mac, 2026-12-21): `feature/screen-recording-disk-full` (R3, a full disk), on top of `main` (after #79)
 
 Spec 19.4, technical design 21.13. A nearly full disk no longer loses a recording: it stops with 300 MB left, makes the GIF of what it has, says so in the bar and in the Save dialog's title; Record is refused with less than 500 MB free. New: `src-tauri/src/disk.rs` (`free_bytes`: `statvfs` on a Mac, **`GetDiskFreeSpaceExW` on Windows**, feature `Win32_Storage_FileSystem` added); `libc` (Unix only) in `Cargo.toml`; changed `recorder.rs`, `rec.rs`, `gifenc.rs`, `rec-bar.ts`, docs.
