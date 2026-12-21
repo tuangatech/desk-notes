@@ -1,5 +1,15 @@
 # TODO for the Windows Claude session
 
+## Result (Windows, 2026-12-20): `docs/screen-recording` read, PR https://github.com/tuangatech/desk-notes/pull/74
+
+Docs only; nothing was built or run. Read 19, 21.2 and 21.6 against the code of `xcap` 0.10.1 (`video_recorder.rs`, `windows/`). Nothing in the design is wrong for Windows; five things to keep in mind when R1 and R2 are built:
+
+1. **Our own windows are in the picture on Windows.** `excludes_own_windows` is macOS only ("Windows callers exclude their own windows themselves"). The four frame windows lie outside the clear area, so they are cropped away, but at 125 % and 150 % a rounded edge could leave one line of the border or the header inside the crop. Crop one physical pixel inside the clear area, and look at the first and last row of a recording.
+2. **No pointer on Windows**, as the spec says (`captures_cursor` is macOS only). An arrow is fine; the real shape (I-beam, hand, resize) can be had with `GetCursorInfo` and `DrawIconEx`, if the arrow looks wrong over text. `GetCursorPos` is in physical pixels as the app is per-monitor DPI aware.
+3. **The backend is DXGI** (the `wgc` feature is off): frames are native size, `output_size` is ignored, and the frame must stay on one screen, which the spec already says. DXGI desktop duplication can refuse (a remote session, some hybrid-graphics laptops, protected content), so the bar needs its error text for "no picture". What unit `region` takes on Windows (physical pixels, probably) is 21.6 item 5 and must be tried at 150 % and on a second screen.
+4. **Four small windows, never taking the focus**: Tauri can do this on Windows (no focus, always on top, transparent, not in the taskbar). The risk is order: they are all top-most, as are the app's pinned note windows, so a pinned note over the area is recorded (meant) and one over the frame's header hides it. Not tried.
+5. **My desk must be gone before the first frame**, as the capture waits `HIDE_WAIT`; the 1 second of **Record** covers it.
+
 ## Request (Mac, 2026-12-20): `docs/screen-recording`, on top of `main` (after #73)
 
 Docs only: functional spec 19 and technical design 21 (Screen recording to a GIF, MP4 later; the GIF compression is in 21.1) and a line in `CLAUDE.md`. No code, no changelog entry (nothing is built).
