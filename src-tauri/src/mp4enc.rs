@@ -98,7 +98,8 @@ pub fn encode(
     platform::encode(path, &job, load, progress)
 }
 
-/// What the system's encoder is given.
+/// What the system's encoder is given. Only the Mac's encoder reads it so far.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub struct Clip {
     pub width: u32,
     pub height: u32,
