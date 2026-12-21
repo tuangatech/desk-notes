@@ -1,12 +1,26 @@
 # TODO for the Windows Claude session
 
-## Request (Mac, 2026-12-21): `feature/screen-recording-disk-full` (R3, a full disk), on top of `fix/rec-frame-not-focusable`
+## Request (Mac, 2026-12-21): `feature/screen-recording-disk-full` (R3, a full disk), on top of `main` (after #79)
 
 Spec 19.4, technical design 21.13. A nearly full disk no longer loses a recording: it stops with 300 MB left, makes the GIF of what it has, says so in the bar and in the Save dialog's title; Record is refused with less than 500 MB free. New: `src-tauri/src/disk.rs` (`free_bytes`: `statvfs` on a Mac, **`GetDiskFreeSpaceExW` on Windows**, feature `Win32_Storage_FileSystem` added); `libc` (Unix only) in `Cargo.toml`; changed `recorder.rs`, `rec.rs`, `gifenc.rs`, `rec-bar.ts`, docs.
 
 - **Checked on the Mac:** `cargo fmt`, `clippy -D warnings`, `cargo test`, `tsc`, `npm test`. The Windows `free_bytes` was type-checked on its own with `cargo check --target x86_64-pc-windows-msvc` (the whole crate cannot be built on a Mac); **never run on Windows**.
-- **Please do:** merge `fix/rec-frame-not-focusable` first (this branch is cut from it), then open the PR ("Screen recording: stop with a full disk and keep the recording"), no AI text, no version bump; CI on both systems. Fix a Windows compile error in `disk.rs` and say what.
+- **Please do:** open the PR ("Screen recording: stop with a full disk and keep the recording"), no AI text, no version bump; CI on both systems. Fix a Windows compile error in `disk.rs` and say what.
 - **By hand on Windows, if you can:** a small virtual disk (a VHD of about 700 MB: `diskpart`, `create vdisk`, attach, format) with `TEMP` and `TMP` set to a folder on it for the test copy; Record a busy screen: it should stop by itself with "Disk nearly full: stopped at …", make the GIF and open the Save dialog (title says it); with less than 500 MB free Record should be refused with a message in the bar. Nothing left in that folder afterwards.
+## Result (Windows, 2026-12-21): `fix/rec-frame-not-focusable` tried and merged, PR https://github.com/tuangatech/desk-notes/pull/79
+
+**Merged** as `371a37c` after CI was green on Windows and macOS; the branch is deleted on GitHub, delete it locally. It compiles on Windows without a change. `cargo fmt`, `clippy -D warnings`, `cargo test` (229, 3 ignored), `tsc`, `vitest` (478) and the build pass.
+
+Tried by hand on a debug test copy, 150 %, one screen, Medium, 8 FPS; no picture of the owner's screen was kept:
+
+- **Focus: fixed.** The four windows now carry `WS_EX_NOACTIVATE`. With a console window in front and the frame open, a real click (`mouse_event`) on the **header**, on the **bar** and on a **strip** each left the console window in front. Dragging the header still works (that was tried last time with the same line).
+- **Size in the bar:** it shows "≈ 85 KB" at once (the first frame) and grows while recording. Two kinds of picture, each in a window of mine in the clear area (960 x 540 pixels, so 720 x 405 at Medium), 11 s:
+  - **Scrolling text** (black text on white, moving 3 px a step, 8 frames a second): the bar said **≈ 3.9 MB** at 9 s, the saved GIF is **3.2 MB** (3 231 013 bytes); the bar ended a little higher than that at 11 s, so the guess is about **1.2 to 1.4 times** the file. That is better than "a half".
+  - **Flat coloured rectangles drawn on a dark ground** (six new ones every frame): the bar said **≈ 181 KB** at 9 s, the GIF is **25 KB**, about **7 times too big**. Flat colours squeeze much more than the game the 0.29 bytes a pixel came from; the changed box is also much bigger than what changed in it. A quiet screen with the mouse moving gave a GIF of 1 to 3 KB in my earlier tests, while the bar starts at the whole first picture (85 KB here): it overstates a still screen too.
+  - So: right for text that moves, high (by 7 times or more) for flat or mostly still pictures. It is only a guide, and an over-estimate is the safe side; say so in the spec if you like.
+- **Leftover files:** while the Save dialog is open there is a `desktop-toolkit-rec-*.gif` **and a `desktop-toolkit-rec-*.raw` (73 MB for 11 s at this size)** in `%TEMP%`; Cancel removed both. Save was not tried this time.
+
+**Not tried:** the two screens (still open: the drag across, recording on each, the move while paused to another screen), 125 % and 100 %, High and Low quality for the estimate, a pause of a minute or more, a full 60 s, a release build, anything on a Mac.
 
 ## Request (Mac, 2026-12-21): `fix/rec-frame-not-focusable`, on top of `main` (after #78)
 
