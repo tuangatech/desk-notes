@@ -11,6 +11,20 @@ Spec 19 and technical design 21 (21.9 says what was built and changed). **The fr
 - **Added, 2026-12-21, still the same branch: other screens, moving while paused, the name** (design 21.11, spec 19.1 and 19.2). By hand on Windows with **two screens, one at 100 % and one at 125 % or 150 %**: drag the frame across (it may straddle while dragged and drops onto the screen with most of it, with the same size in logical pixels; the four windows all follow, with no gap or double line at the join of two scales); record on each screen (the right area, the arrow where the mouse is); Pause, drag the header to the other screen (or elsewhere on the same one), Resume: the GIF goes from the old place to the new one with no gap and keeps its speed (the capture is restarted at Resume: say if DXGI refuses on another output); the edges and corners are locked while paused; the Save dialog starts with `Screen-Record-yyyy-mm-dd-hh-mm.gif`.
 - This file conflicts at the top with the R1 request: keep both.
 
+## Result (Windows, 2026-12-20): `feature/screen-recording-core` (R1) tried, PR https://github.com/tuangatech/desk-notes/pull/77
+
+**Merged** on 2026-12-21 as `2cdb2e1` (CI green on both systems); the branch is deleted on GitHub, so you can delete it locally and start R2 from `main`.
+
+`main` merged into the branch (conflicts in the two docs and this file: kept your recording text and the capture-key lines of #75, and all requests here). It **compiles on Windows without a change**, `pointer_in` included. `cargo fmt`, `clippy -D warnings`, `cargo test` (192, 3 ignored), `tsc`, `vitest` (456) and the build pass; CI on macOS is green, Windows is in the PR.
+
+Tried by hand on a debug test copy (150 % scaling, one screen 2560 x 1600, `DESKNOTES_REC_DEBUG`, 640x360 in the middle, Medium, 8 FPS; the mouse moved by `SetCursorPos` to four places while it recorded). I only looked at the GIF through a decoder of my own (frames, boxes, a few pixels of the arrow); the pictures were deleted, they hold the owner's screen:
+
+- **Frames:** 77 received in 10 s (7.7 a second); 34 kept. The GIF is 480x270 (Medium, three quarters), 34 frames, loops, **55 KB** against **105 KB** for the plain one (53 %), made in 0.9 s. A decoder of mine reads all frames; I did not play it in a viewer.
+- **Area:** right. The arrow's tip came out at the places that the mouse was at, counted from the middle of the screen (region in **physical pixels** on Windows), at 150 %.
+- **Arrow:** drawn, 17 rows, white inside with a black edge, the box of a moving arrow is 18x27 in the picture. Not the real shape (I-beam, hand), as said in 21.2 and my earlier result.
+- **Windows sends frames when the screen did not change.** A still screen and a still mouse for 8 s: **61 frames received (7.6 a second), 1 kept** (2.8 KB). On a Mac a still screen gives one frame. The equal-frame test makes the file the same, and nothing is written for the repeats, so the disk and the GIF are fine; the cost is only the work for each frame (in a debug build 69 ms a frame, a release build should be about 15 times less). The clock of the film is the recorder's own, so the end of the film is right.
+- **Not tried:** 125 % and 100 %, a second screen, HDR (the error text), a quality other than Medium, High and a full minute (disk), a release build, anything on a Mac.
+
 ## Request (Mac, 2026-12-20): `feature/screen-recording-core` (step R1), on top of `docs/screen-recording`
 
 Spec 19 and technical design 21 (21.8 has the results). **Rust only, no window, no button**: `src-tauri/src/gifenc.rs` (the compressed GIF encoder, 11 tests), `src-tauri/src/recorder.rs` (frames from `xcap`, a temporary file, the mouse arrow, 4 tests), `Cargo.toml` (`gif` without its own `color_quant`, and `color_quant` 2.0), `capture.rs` (`access` is `pub(crate)`), `lib.rs` (two modules and a debug-only start). The branch holds the commit of `docs/screen-recording` too: if that PR is merged first, merge `main` into this branch (the docs are the same); if not, this PR includes it.
