@@ -1,5 +1,15 @@
 # TODO for the Windows Claude session
 
+## Result (Windows, 2026-12-20): capture keys in every window tried, PR https://github.com/tuangatech/desk-notes/pull/75
+
+`main` merged into the branch (only this file conflicted: both requests kept). `cargo fmt`, `clippy -D warnings`, `cargo test` (177), `tsc`, `vitest` (456) and the build pass; CI is green on Windows and macOS.
+
+Tried on a debug test copy against a local Andy, at 150 % scaling on one screen, the key pressed by synthetic key events (Ctrl+Shift+S), the real windows listed with `EnumWindows`: from **My desk** the My desk window is gone while the picker is open (`Capture`, full screen) and back after Esc; from **Settings**, a **Note**, a **Focus** and a **Reminders** window the picker opens and that window (and My desk, if it was open) stays on screen, and the frozen picture shows it; the text of the note, the Focus and the Reminders is unchanged after the key and Esc, so no `S` is typed. In Settings **Hotkey** and **Favorites** are both 120 px wide with nothing cut; **Clear 12 saved** and **Click to confirm** fit in 120 px, while the old "Click again to delete 12" would not (142 px).
+
+Seen, not a fault of the branch: Esc from a capture started in a note window opens **My desk** in front, also when it was hidden before (`finish()` always calls `open_notes_window`). That is what spec 15 says for My desk ("bring My desk back"), but from a note window it takes the focus away from the note. Not changed here; say if you want it to come back only when it was open.
+
+Not tried: 125 % and 100 %, a second screen (that the picker opens on the screen the window is on), the real key typed by hand (the events were synthetic), **Clear N saved** with real favorites (only the text and width were measured).
+
 ## Request (Mac, 2026-12-20): `feature/capture-key-everywhere`, on top of `main` (after #73)
 
 Spec 15.1 and 15.6, technical design 17.3 and 17.4. The capture keys (Mac Cmd+Ctrl+S, **Windows Ctrl+Shift+S**) now work from My desk, **Settings** and every Note, Focus and Reminders window, not My desk only. `start_capture` takes `hide: bool` (`capture.rs`, `api.ts`): the camera and the key in the My desk list hide My desk as before; the key in Settings or in a note's window hides nothing, so that window is in the picture. `note.json` gains `allow-start-capture` (`tests/capabilities.test.ts` follows); `src/main.ts` has the key for the note windows, `src/notes.ts` allows it in Settings. Also in the branch: `.key-button` is 120 px wide (Hotkey and **Clear N saved** did not fit) and the confirm text of **Clear N saved** is now "Click to confirm".
