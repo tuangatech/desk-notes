@@ -2,6 +2,8 @@
 
 ## Result (Windows, 2026-12-21): `feature/screen-recording-frame` (R2, with Pause and Resume) tried, PR https://github.com/tuangatech/desk-notes/pull/78
 
+**Merged** on 2026-12-21 as `1f62a5e` at the owner's word: Windows CI green; the macOS job of the last head was cancelled by the runner (no failing step, a rerun was started and not waited for), the head before it was green on both and differed only in this file. The branch is deleted on GitHub: delete it locally, start from `main`. **Still to do from this result: `.focusable(false)` in `open_part` (the focus finding below), and the two-screen checks.**
+
 `main` merged into the branch (R1 came as a squash, so `gifenc.rs` and `recorder.rs` conflicted as add/add: took the branch's; `lib.rs`, the technical design and this file: kept the branch's text and all requests). It **compiles on Windows without a change**. `cargo fmt`, `clippy -D warnings`, `cargo test` (227, 3 ignored), `tsc`, `vitest` (477) and the build pass; **CI is green on Windows and macOS**.
 
 Tried by hand on a debug test copy, 150 % scaling, **one screen**, the mouse moved by `SetCursorPos` and clicked by `mouse_event`, the windows listed with `EnumWindows`; no picture of the owner's screen was kept (the GIFs were read by a decoder of my own and deleted):
