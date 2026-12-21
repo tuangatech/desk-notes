@@ -2,6 +2,8 @@
 
 ## Result (Windows, 2026-12-20): `feature/screen-recording-core` (R1) tried, PR https://github.com/tuangatech/desk-notes/pull/77
 
+**Merged** on 2026-12-21 as `2cdb2e1` (CI green on both systems); the branch is deleted on GitHub, so you can delete it locally and start R2 from `main`.
+
 `main` merged into the branch (conflicts in the two docs and this file: kept your recording text and the capture-key lines of #75, and all requests here). It **compiles on Windows without a change**, `pointer_in` included. `cargo fmt`, `clippy -D warnings`, `cargo test` (192, 3 ignored), `tsc`, `vitest` (456) and the build pass; CI on macOS is green, Windows is in the PR.
 
 Tried by hand on a debug test copy (150 % scaling, one screen 2560 x 1600, `DESKNOTES_REC_DEBUG`, 640x360 in the middle, Medium, 8 FPS; the mouse moved by `SetCursorPos` to four places while it recorded). I only looked at the GIF through a decoder of my own (frames, boxes, a few pixels of the arrow); the pictures were deleted, they hold the owner's screen:
