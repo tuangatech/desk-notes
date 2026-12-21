@@ -1,5 +1,26 @@
 # TODO for the Windows Claude session
 
+## Result (Windows, 2026-12-21): `feature/screen-recording-mp4` (R4a) and the commit of `feature/screen-recording-r3-finish` tried and merged, PR https://github.com/tuangatech/desk-notes/pull/81
+
+**Merged** as `5e9a61d` (squash) after CI was green on Windows and macOS. One PR for both branches (the MP4 branch holds the r3-finish commit and the tray commit), so `feature/screen-recording-r3-finish` has **no PR of its own: delete it** on GitHub and locally; `feature/screen-recording-mp4` is deleted on GitHub, delete it locally. **R4a is done: start R4b (the Windows MP4) from `main`**, no merge of `main` is needed any more.
+
+**One fix of mine (Windows compile):** `clippy -D warnings` failed on Windows with "fields `width`, `height`, `bitrate`, `fps`, `starts`, and `end_ms` are never read" for `Clip` in `mp4enc.rs` (the stub `platform` does not read it). Fixed with `#[cfg_attr(not(target_os = "macos"), allow(dead_code))]` on `Clip`; **remove it when `mp4_win.rs` reads the fields.** Nothing else needed a change: `rec_pointer.rs` and `edge.rs` compile clean on Windows.
+
+**Checks on Windows:** `cargo fmt`, `clippy -D warnings` (after the fix), `cargo test` 268 (3 ignored; the Mac-only ones do not run), `tsc`, `vitest` 480, the build.
+
+**By hand on Windows** (a debug copy with its own profile, 2560 x 1600 at 150 %, one screen):
+- **The bar with two rows fits.** At the smallest frame (480 px of page, 492 with the strips) the first row (FPS, Quality, GIF) ends at 327 of 385 px and the Shape row at 312: **58 px to spare** (Segoe UI is narrower than the Mac's font). Nothing clipped. The bar shows a plain **GIF** label (no MP4 choice). Not tried at 100 %.
+- **Shape:** Free, 1:1, 4:3, 3:2, 16:9 each set the ratio at once keeping the width (720 x 405, 540, 720, 480); a side or a corner dragged keeps the ratio (900 x 506, 1253 x 705); a corner dragged far stops at the screen (1688 x 950, 16:9, bottom edge on the screen's); Free lets a side move alone. The Free icon (a box with a small square on each corner) shows.
+- **Record, Pause, Resume, Stop** and the GIF work with the 80 px bar; the time stands still while paused; Cancel in the Save dialog leaves no `desktop-toolkit-rec-*` file.
+- **Quit (tray) while recording:** the app was gone in under 2 s and left no `desktop-toolkit-rec-*` file in `%TEMP%`. **Quit with the Save dialog open:** gone in under 2 s, the `.gif` removed too.
+- **The tray menu** is Show all, My desk, a divider, Quit. **Show all** brought My desk forward with the note.
+- **Resizing as before** (no grips on Windows, `.edge-grip` count 0): a note by its right and bottom edge, My desk by its left edge, with a real mouse drag.
+- **The frame's pointers** (read from the page's `cursor` rules, not seen): the two 6 px strips (9 px at 150 %) `ew-resize`; the header top 8 px `ns-resize` with 16 px corners `nwse`/`nesw`; the bar's bottom 8 px `ns-resize` with 16 px corners. None missing.
+
+**Not tried:** 100 % and 125 %, two screens, a full 60 s, a release build, the real pointer shapes, anything on a Mac. A bar of `FILE_SHARE` for an MP4 is a Mac matter.
+
+**Note for the test script, not the app:** my tray-menu helper walked the menu with Down keys and, with the divider, picked the wrong item at first; it is fixed on my side.
+
 ## Request (Mac, 2026-12-21): `feature/screen-recording-mp4` (R4a: MP4 on a Mac, the Shape row) and then R4b, the Windows MP4
 
 **Order.** This branch is cut from `feature/screen-recording-r3-finish`, which is **not merged yet**, so it holds that request's commit as well. Merge `feature/screen-recording-r3-finish` first (its request is below), then **tell the Mac session**: it merges `main` into this branch (the squash will conflict on the shared files, as before) and pushes again; then open this PR. (Or open this one with that branch as its base; your call.)
