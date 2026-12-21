@@ -971,3 +971,58 @@ Asked for by the owner on 2026-12-20, now that rung reminders tick themselves an
 - In the Reminders, a ticked **repeating** item stays: its tick means switched off, not finished.
 - Nothing is cleared by itself.
 - After **Undo** is gone, the lines are only in Andy's backups, and a small change may have none (7).
+
+
+## 19. Screen recording
+
+**Designed on 2026-12-20, not built.** A button in **My desk** opens a small frame that is placed over what is to be recorded; **Record** films that area and **Stop** ends it, and the result is a **GIF** (later also an **MP4**) that is saved to a file. Owner's choices, 2026-12-20: the frame has a header and a bottom bar (the bar holds size, frames per second, format, quality and Record); the film is at most 60 seconds; Record waits 1 second; the frames per second are chosen before recording, 8 at first; GIF first, MP4 after it.
+
+### 19.1 The frame
+
+1. **Screen recording** (a film-strip icon) in the header of **My desk**, next to the camera. It hides **My desk** and opens the frame; closing the frame or saving brings **My desk** back.
+2. The frame is **a thin border with a header and a bottom bar**; between them the **clear area** is what is recorded, and the apps behind it keep working (clicks go through). The header says **Screen recorder** and has a close button (**x**) at the far right; a drag on the header moves the frame, and a drag on an edge or a corner resizes it. The frame stays on one screen, the one it is on, and always on top.
+3. The bottom bar shows, from the left: the **size of the clear area in px** (it changes while the frame is resized), **FPS** (5, 8, 10 or 15; 8 at first), the **format** (GIF; MP4 when it is built) and the **quality** (Low, Medium, High; Medium at first), and **Record** at the right.
+4. **The header, the border and the bar are outside the clear area and are never in the picture.** Nothing the app draws is in the recording but what is meant: the mouse pointer (below).
+5. The smallest frame is wide enough for its bar (about 460 px) and its clear area is at least 100 px high. The size is kept for the next time; the place is not.
+
+### 19.2 Recording
+
+1. **Record** starts after **1 second**, so that the mouse can leave the button; the bar says **Starting…**. The frame turns **red**, its handles go, the header says **Recording**, and the close button, FPS, format and quality cannot be changed. The frame can no longer be moved or resized.
+2. While recording the bar shows the **time** (**00:07** of **01:00**), the number of frames and about how big the file will be, and **Stop** at the right. There are no keys.
+3. **Stop** or the **60 seconds** end the recording; the bar says **Saving…** with a progress line while the file is made (a few seconds). Then the system **Save** dialog opens with a name like that of a saved picture (`Desktop Toolkit … .gif`). **Cancel** in it throws the recording away; nothing is kept anywhere else. Afterwards the frame closes and **My desk** comes back.
+4. Quitting the app while recording throws the recording away. A recording is never uploaded, and nothing of it is logged.
+5. **The mouse pointer** is in the recording, drawn as an arrow, on both systems. There is no sound, no keys shown, and no clicks shown.
+
+### 19.3 What the file is
+
+- **GIF, compression.** Always on, at every quality, with nothing lost to the eye: a frame holds **only the part that changed** since the one before (the rest is left transparent); **one palette** is made for the whole recording, so that colours do not flicker; a frame that is the same as the one before (or all but a few pixels, such as a blinking cursor) is not stored, and the one before is shown for longer; no dithering by default, because its noise would make every frame differ. The picture loops.
+- **GIF, quality.** **Quality** only sets how much is given up for a smaller file: **Low** 64 colours at half the size, **Medium** 128 colours at three quarters, **High** 256 colours at full size, with dithering. A picture wider than 1000 px is scaled to 1000 px at any quality. It does not turn the compression off.
+- **MP4** (a later step, 19.6): H.264, the same area and frame rate, a bitrate for each quality, no sound.
+- On a Retina or scaled screen the area is recorded in the screen's real pixels, then made smaller as above.
+
+### 19.4 Permission and errors
+
+- On a Mac the **Screen Recording** permission is the one of the capture (15.3): without it the button says what to do, as the camera does.
+- If the picture cannot be taken, or the file cannot be written, the frame says so in its bar and nothing is saved. A disk that fills up ends the recording with the same message.
+- Only one recording or capture at a time: the camera and the film button do nothing while the other is going on.
+
+### 19.5 Acceptance checklist
+
+- [ ] The button opens the frame with its header, thin border and bottom bar; the clear area lets clicks through to the apps behind it; **x** closes it and brings **My desk** back.
+- [ ] The frame can be moved by its header and resized by its edges and corners, down to its smallest size; the size in px follows.
+- [ ] **FPS**, format and quality are chosen before **Record** and cannot be changed after it.
+- [ ] **Record** waits 1 second; the recording shows time, frames and size, and **Stop** ends it; 60 seconds end it by itself.
+- [ ] The saved GIF shows only the clear area (no header, bar or border), with the pointer, and the right speed for the chosen FPS; Low, Medium and High differ in size and look; it has no flicker of colours and no traces of earlier frames, and a recording of a still screen is small.
+- [ ] A Retina or 150 % screen gives the right area; an area wider than 1000 px is scaled.
+- [ ] **Cancel** in the Save dialog keeps nothing; quitting during a recording keeps nothing; no temporary file is left behind.
+- [ ] Without the Mac permission the button says what to do.
+- [ ] Windows and Mac both; a second screen.
+
+### 19.6 Chosen while writing (to be confirmed by the owner)
+
+- The film is **60 seconds at most**, with no setting for it; the owner first asked for none and then chose 60.
+- **MP4** is built after the GIF, in its own step (technical design 21.7), and the format list shows only GIF until then.
+- FPS 5, 8, 10 and 15; Medium quality at first; the quality table of 19.3 (numbers to be tried and changed once step R1 has measured real recordings).
+- The GIF compression of 19.3 is not a setting. A tool that compresses a GIF by losing detail (lossy LZW, as `gifsicle --lossy` does) and the `imagequant` library (GPL-3.0, and the project has no licence file yet) are not used.
+- No trimming, no editing, no sound, no clicks or keys shown, no keyboard shortcut, no delay setting, no choice of screen other than the one the frame is on.
+- The recording is held in a temporary file while it runs and made into the GIF at **Stop**, so a long one at a large size takes a few seconds to save.
