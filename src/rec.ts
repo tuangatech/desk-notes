@@ -109,7 +109,7 @@ function render(next: RecView): void {
   if (bar.readout) {
     element("#time").textContent = bar.readout.time;
     element("#of").textContent = bar.readout.of;
-    element("#frames").textContent = bar.readout.frames;
+    element("#bytes").textContent = bar.readout.size;
     element("#live-fill").style.width = `${(bar.readout.fraction * 100).toFixed(1)}%`;
   }
   note.hidden = bar.note === null;

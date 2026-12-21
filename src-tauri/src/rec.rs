@@ -51,7 +51,7 @@ const FIRST_SIZE: (u32, u32) = (640, 360);
 
 /// Record waits this long, so that the mouse can leave the button (spec 19.2).
 const START_AFTER: Duration = Duration::from_secs(1);
-/// How often the pages are told the time and the number of frames.
+/// How often the pages are told the time and the size.
 const TELL_EVERY: Duration = Duration::from_millis(400);
 
 /// An area of the desktop in `xcap`'s unit: points on a Mac, pixels on Windows.
@@ -328,7 +328,8 @@ pub struct View {
     pub width: u32,
     pub height: u32,
     pub ms: u64,
-    pub frames: usize,
+    /// About how many bytes the GIF will be.
+    pub bytes: u64,
     /// While saving: how far the file is made, from 0 to 1.
     pub progress: f64,
     /// What went wrong, for the bar; the frame is open again.
@@ -353,7 +354,7 @@ struct Inner {
     quality: Quality,
     placed: [Option<Rect>; 4],
     ms: u64,
-    frames: usize,
+    bytes: u64,
     progress: f64,
     error: Option<String>,
 }
@@ -384,7 +385,7 @@ impl Inner {
             width: self.frame.w,
             height: self.frame.h,
             ms: self.ms,
-            frames: self.frames,
+            bytes: self.bytes,
             progress: self.progress,
             error: self.error.clone(),
         }
@@ -469,8 +470,10 @@ fn open_part(app: &AppHandle, label: &str) -> Result<WebviewWindow, String> {
         .always_on_top(true)
         .skip_taskbar(true)
         .shadow(false)
-        // The app being recorded keeps the focus as long as it can.
+        // The app being recorded keeps the focus: not at the start, and not
+        // when the frame is clicked (Windows: no activation, Mac: not key).
         .focused(false)
+        .focusable(false)
         .accept_first_mouse(true)
         .visible_on_all_workspaces(true)
         .visible(false)
@@ -735,7 +738,7 @@ pub async fn rec_start(app: AppHandle, rec: State<'_, Rec>, name: String) -> Res
         inner.settle();
         inner.phase = Phase::Starting;
         inner.ms = 0;
-        inner.frames = 0;
+        inner.bytes = 0;
         inner.progress = 0.0;
         inner.error = None;
         (inner.frame, inner.screen, inner.fps, inner.quality)
@@ -901,7 +904,9 @@ async fn run(app: AppHandle, job: Job, name: String) {
         let app = app.clone();
         tauri::async_runtime::spawn_blocking(move || {
             let rec = app.state::<Rec>();
-            recorder::record(&job, &rec.control, |_, kept| rec.lock().frames = kept)
+            recorder::record(&job, &rec.control, |_, pixels| {
+                rec.lock().bytes = gifenc::estimated_bytes(pixels, job.quality);
+            })
         })
         .await
     };

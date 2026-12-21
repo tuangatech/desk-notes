@@ -42,6 +42,8 @@ pub struct Spool {
     height: u32,
     /// When each kept frame came, in milliseconds from the first.
     times: Vec<u64>,
+    /// The pixels each kept frame writes: the whole picture for the first, then its changed box.
+    areas: Vec<u64>,
 }
 
 impl Spool {
@@ -62,6 +64,7 @@ impl Spool {
             width,
             height,
             times: Vec::new(),
+            areas: Vec::new(),
         })
     }
 
@@ -78,6 +81,11 @@ impl Spool {
         self.times.len()
     }
 
+    /// The pixels of all the kept frames' changed boxes, for the size the GIF will be about.
+    pub fn pixels(&self) -> u64 {
+        self.areas.iter().sum()
+    }
+
     fn frame_bytes(&self) -> u64 {
         u64::from(self.width) * u64::from(self.height) * 4
     }
@@ -92,12 +100,14 @@ impl Spool {
             .max(self.times.len().min(1));
         if keep < self.times.len() {
             self.times.truncate(keep);
+            self.areas.truncate(keep);
             self.file.set_len(keep as u64 * self.frame_bytes())?;
         }
         Ok(())
     }
 
-    pub fn append(&mut self, rgba: &[u8], at_ms: u64) -> io::Result<()> {
+    /// Keeps a frame; `area` is the pixels of its changed box.
+    pub fn append(&mut self, rgba: &[u8], at_ms: u64, area: u64) -> io::Result<()> {
         if rgba.len() as u64 != self.frame_bytes() {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
@@ -107,6 +117,7 @@ impl Spool {
         self.file.seek(SeekFrom::End(0))?;
         self.file.write_all(rgba)?;
         self.times.push(at_ms);
+        self.areas.push(area);
         Ok(())
     }
 
@@ -295,7 +306,12 @@ fn add_frame(
         imageops::resize(&ready, sw, sh, imageops::FilterType::Triangle).into_raw()
     };
     if kept.len() == 0 || !gifenc::same_frame(last, &rgba) {
-        kept.append(&rgba, at_ms).map_err(|e| e.to_string())?;
+        let area = if kept.len() == 0 {
+            u64::from(sw) * u64::from(sh)
+        } else {
+            gifenc::changed_area(last, &rgba, sw as usize)
+        };
+        kept.append(&rgba, at_ms, area).map_err(|e| e.to_string())?;
         *last = rgba;
     }
     Ok(())
@@ -347,11 +363,11 @@ fn open_capture(
 /// Records until `control.stop` is set or [`LONGEST`] of recorded time has passed; while
 /// `control.pause` is set, frames are let go and the clock stands still. A Resume after the
 /// frame was moved (`control.retarget`) goes on from the new place into the same recording.
-/// `tick(milliseconds, kept)` is called for each frame that is kept or looked at.
+/// `tick(milliseconds, pixels)` (the pixels the kept frames write, for the size) is called for each frame that is kept or looked at.
 pub fn record(
     job: &Job,
     control: &Control,
-    mut tick: impl FnMut(u64, usize),
+    mut tick: impl FnMut(u64, u64),
 ) -> Result<Recording, String> {
     let mut capture = open_capture(job.on_monitor, job.region, job.fps)?;
 
@@ -450,7 +466,7 @@ pub fn record(
                 at_ms,
             )?;
             busy += began.elapsed();
-            tick(at_ms, spool.as_ref().map_or(0, Spool::len));
+            tick(at_ms, spool.as_ref().map_or(0, Spool::pixels));
         }
         let mut spool = spool.ok_or_else(|| "nothing was recorded".to_string())?;
         spool.truncate_after(end_ms).map_err(|e| e.to_string())?;
@@ -761,9 +777,11 @@ mod tests {
     fn the_spool_gives_back_each_frame_and_its_file_goes_with_it() {
         let mut spool = Spool::create(2, 1).unwrap();
         let path = spool.path().to_path_buf();
-        spool.append(&[1, 2, 3, 4, 5, 6, 7, 8], 0).unwrap();
-        spool.append(&[9, 10, 11, 12, 13, 14, 15, 16], 125).unwrap();
-        assert!(spool.append(&[1, 2, 3], 250).is_err());
+        spool.append(&[1, 2, 3, 4, 5, 6, 7, 8], 0, 2).unwrap();
+        spool
+            .append(&[9, 10, 11, 12, 13, 14, 15, 16], 125, 1)
+            .unwrap();
+        assert!(spool.append(&[1, 2, 3], 250, 1).is_err());
         let mut buf = Vec::new();
         spool.read(1, &mut buf).unwrap();
         assert_eq!(buf, [9, 10, 11, 12, 13, 14, 15, 16]);
@@ -779,11 +797,11 @@ mod tests {
     fn frames_after_a_time_are_dropped_and_the_file_goes_on_from_there() {
         let mut spool = Spool::create(1, 1).unwrap();
         for (i, t) in [0u64, 100, 200, 300].into_iter().enumerate() {
-            spool.append(&[i as u8; 4], t).unwrap();
+            spool.append(&[i as u8; 4], t, 1).unwrap();
         }
         spool.truncate_after(150).unwrap();
         assert_eq!(spool.len(), 2);
-        spool.append(&[9; 4], 160).unwrap();
+        spool.append(&[9; 4], 160, 1).unwrap();
         let mut buf = Vec::new();
         spool.read(2, &mut buf).unwrap();
         assert_eq!(buf, [9; 4]);

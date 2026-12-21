@@ -16,7 +16,8 @@ export type RecView = {
   height: number;
   /** Milliseconds since the recording began. */
   ms: number;
-  frames: number;
+  /** About how many bytes the GIF will be. */
+  bytes: number;
   /** While saving: from 0 to 1. */
   progress: number;
   /** What went wrong; the frame is then ready again. */
@@ -96,8 +97,15 @@ export function headerOf(view: RecView): Header {
   };
 }
 
-/** The time and frames of a recording that is going on. */
-export type Readout = { time: string; of: string; frames: string; fraction: number };
+/** About how big the file will be: "≈ 240 KB", "≈ 1.4 MB". */
+export function fileSizeText(bytes: number): string {
+  if (bytes < 1000) return "< 1 KB";
+  if (bytes < 1_000_000) return `≈ ${Math.round(bytes / 1000)} KB`;
+  return `≈ ${(bytes / 1_000_000).toFixed(1)} MB`;
+}
+
+/** The time and the size of a recording that is going on. */
+export type Readout = { time: string; of: string; size: string; fraction: number };
 
 /** The bar's middle and its button. */
 export type Bar = {
@@ -128,7 +136,7 @@ export function barOf(view: RecView): Bar {
         readout: {
           time: clock(view.ms),
           of: `/ ${clock(LONGEST_MS)}`,
-          frames: view.frames === 1 ? "1 frame" : `${view.frames} frames`,
+          size: fileSizeText(view.bytes),
           fraction: Math.min(Math.max(view.ms / LONGEST_MS, 0), 1),
         },
         buttons: view.phase === "paused" ? ["resume", "stop"] : ["pause", "stop"],

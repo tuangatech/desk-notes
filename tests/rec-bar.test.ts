@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { Coalescer } from "../src/rec-drag";
-import { type RecView, allowed, barOf, clock, headerOf, isRed, sizeText } from "../src/rec-bar";
+import { type RecView, allowed, barOf, clock, fileSizeText, headerOf, isRed, sizeText } from "../src/rec-bar";
 
 const view = (over: Partial<RecView> = {}): RecView => ({
   phase: "ready",
@@ -11,7 +11,7 @@ const view = (over: Partial<RecView> = {}): RecView => ({
   width: 640,
   height: 360,
   ms: 0,
-  frames: 0,
+  bytes: 0,
   progress: 0,
   error: null,
   ...over,
@@ -78,6 +78,12 @@ describe("the header", () => {
     expect(sizeText(view())).toBe("640 × 360");
     expect(headerOf(view())).toEqual({ title: "Screen recorder", size: "640 × 360", live: false, paused: false });
   });
+  it("says about how big the file will be", () => {
+    expect(fileSizeText(0)).toBe("< 1 KB");
+    expect(fileSizeText(999)).toBe("< 1 KB");
+    expect(fileSizeText(240_400)).toBe("≈ 240 KB");
+    expect(fileSizeText(1_460_000)).toBe("≈ 1.5 MB");
+  });
 
   it("says Recording, live and with no size, from Record on", () => {
     expect(headerOf(view({ phase: "starting" }))).toEqual({ title: "Recording", size: null, live: true, paused: false });
@@ -96,17 +102,17 @@ describe("the bar", () => {
     expect(barOf(view({ phase: "starting" }))).toMatchObject({ choices: false, note: "Starting…", buttons: [] });
   });
 
-  it("shows the time of the longest and the frames, with Stop, while recording", () => {
-    const bar = barOf(view({ phase: "recording", ms: 7200, frames: 41 }));
-    expect(bar.readout).toEqual({ time: "00:07", of: "/ 01:00", frames: "41 frames", fraction: 0.12 });
+  it("shows the time of the longest and the file size, with Stop, while recording", () => {
+    const bar = barOf(view({ phase: "recording", ms: 7200, bytes: 240_400 }));
+    expect(bar.readout).toEqual({ time: "00:07", of: "/ 01:00", size: "≈ 240 KB", fraction: 0.12 });
     expect(bar).toMatchObject({ choices: false, buttons: ["pause", "stop"] });
-    expect(barOf(view({ phase: "recording", ms: 0, frames: 1 })).readout?.frames).toBe("1 frame");
+    expect(barOf(view({ phase: "recording", ms: 0, bytes: 500 })).readout?.size).toBe("< 1 KB");
     expect(barOf(view({ phase: "recording", ms: 99_000 })).readout?.fraction).toBe(1);
   });
 
-  it("shows the same time and frames while paused, with Resume and Stop", () => {
-    const bar = barOf(view({ phase: "paused", ms: 7200, frames: 41 }));
-    expect(bar.readout).toEqual({ time: "00:07", of: "/ 01:00", frames: "41 frames", fraction: 0.12 });
+  it("shows the same time and size while paused, with Resume and Stop", () => {
+    const bar = barOf(view({ phase: "paused", ms: 7200, bytes: 240_400 }));
+    expect(bar.readout).toEqual({ time: "00:07", of: "/ 01:00", size: "≈ 240 KB", fraction: 0.12 });
     expect(bar).toMatchObject({ choices: false, buttons: ["resume", "stop"] });
   });
 

@@ -1,5 +1,12 @@
 # TODO for the Windows Claude session
 
+## Request (Mac, 2026-12-21): `fix/rec-frame-not-focusable`, on top of `main` (after #78)
+
+Two small changes. **`.focusable(false)`** in `open_part` (`rec.rs`), as your result asked (the frame no longer takes the focus from the app behind when clicked; tried on a Mac by the owner: buttons and dragging still work). **The bar shows the approximate file size** ("≈ 240 KB") in place of the number of frames (technical design 21.12): `gifenc::changed_area` and `estimated_bytes`, `Spool` keeps the pixels of each frame's changed box, the view carries `bytes`. On the Mac the number of frames confused the owner (9 frames in 12 s, 119 in 35 s are both right: FPS is a ceiling and a frame comes only when the screen changes).
+
+- **Checked on the Mac:** `cargo fmt`, `clippy -D warnings`, `cargo test`, `tsc`, `npm test`. **Not compiled on Windows.**
+- **Please do:** open the PR ("Screen recording: the frame takes no focus, the bar shows the file size"), no AI text, no version bump; CI on both systems. By hand on Windows: a click on the header, the bar or a strip leaves the focus with the app behind (your throw-away test again); while recording the bar shows a size that grows, and the saved GIF is about as big as it says (say the two numbers, and the quality and the kind of screen: the estimate is a guess to about a half). The two-screen checks of the request below are still open.
+
 ## Result (Windows, 2026-12-21): `feature/screen-recording-frame` (R2, with Pause and Resume) tried, PR https://github.com/tuangatech/desk-notes/pull/78
 
 **Merged** on 2026-12-21 as `1f62a5e` at the owner's word: Windows CI green; the macOS job of the last head was cancelled by the runner (no failing step, a rerun was started and not waited for), the head before it was green on both and differed only in this file. The branch is deleted on GitHub: delete it locally, start from `main`. **Still to do from this result: `.focusable(false)` in `open_part` (the focus finding below), and the two-screen checks.**
