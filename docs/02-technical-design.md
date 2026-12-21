@@ -1090,13 +1090,13 @@ Spec 19. Designed on 2026-12-20, not built. Rust, a new set of small windows, an
 
 **The GIF compression** (spec 19.3), in the order the encoder does it, all lossless to the eye and always on:
 
-1. **Equal frames:** a frame equal to the one before, or different in at most a few pixels (a threshold of changed pixels to be measured, not in a block that moves), is not stored; the delay of the one before grows.
+1. **Equal frames:** a frame equal to the one before, with no channel of any pixel more than 4 (`TOLERANCE`, colour noise) off, is not stored; the delay of the one before grows. A blinking cursor is a change and is kept.
 2. **One global palette:** built once from a sample of the frames (about 20 spread over the recording, pixels counted in a histogram, then NeuQuant or a median cut to the quality's number of colours), one index kept for transparent. The same colour is always the same index, so equal pixels stay equal from frame to frame.
 3. **Changed rectangle:** the bounding box of the pixels that differ from the frame before (after the palette), written as the frame's own position and size, and, inside it, the unchanged pixels set to the transparent index; disposal "do not dispose", so the frame is drawn on top of the one before. The first frame is whole.
-4. **No error-diffusion dither** at Low and Medium (it adds noise that is different in each frame and defeats 3); at High an **ordered** dither with a fixed pattern, which gives the same index for the same pixel and place and so does not defeat it.
+4. **No dither at any quality.** Tried in R1 (21.8): an ordered dither with a fixed pattern keeps the changed box small enough to work, but still made the file 35 to 40 % bigger and put a dotted texture on flat colours. Error diffusion was not tried: its noise is different in each frame and would defeat 3.
 5. **LZW** by the `gif` crate, as it is.
 
-The quality (19.3) only chooses the number of colours, the scale and the ordered dither; 1 to 5 are not switches.
+The quality (19.3) only chooses the number of colours and the scale; 1 to 5 are not switches.
 | Scaling | `xcap::image::imageops` (already in `capture.rs`) | As the picker |
 | MP4 | Decided in step R4 (21.7): `openh264` and a small MP4 writer, or Media Foundation on Windows and AVFoundation on a Mac | Two ways, one spike |
 | Save dialog | `tauri-plugin-dialog`, as the editor's **Save…** | Already there |
@@ -1132,7 +1132,7 @@ New `src-tauri/src/recorder.rs`, state `Recorder` (managed): the frame, the sett
 - **The thread** reads frames from `xcap` (`region` the clear area), turns each into the working size (scaled by the quality of 19.3, at most 1000 px wide), draws the pointer on Windows, drops it if it equals the one before (the delay of the one before grows), and appends it with its timestamp to a **temporary file** in the system's temporary folder (one name per recording, deleted at the end, on cancel, on quit, and at the next start if one is left over). At 60 seconds, or on `rec_stop`, it ends.
 - **The encoder** reads the file back, makes the palette from a sample (21.1, step 2), compares each frame with the one before to find what changed, and writes the GIF to a second temporary file (steps 1 to 5 of 21.1), reporting progress with a page event (`getCurrentWebviewWindow().listen`, as the other pages); then the Save dialog moves the file to the chosen place. Cancel deletes it.
 - Time and size for the bar come from the thread through the same event, twice a second.
-- Pure functions with tests, as `capture.rs` has: the frame's clamping and the placing of the four windows; the working size for a quality and a width; the equal-frame test with its threshold; the palette from a histogram and its size for a quality; the bounding box of the changed pixels and the transparent fill; the ordered dither; the delay in hundredths of a second from timestamps.
+- Pure functions with tests, as `capture.rs` has: the frame's clamping and the placing of the four windows; the working size for a quality and a width; the equal-frame test with its threshold; the palette from a histogram and its size for a quality; the bounding box of the changed pixels and the transparent fill; the delay in hundredths of a second from timestamps.
 - Errors are returned to the bar as text (disk full, no permission, no picture); nothing panics on a bad value.
 
 ### 21.4 TypeScript
@@ -1160,7 +1160,27 @@ Each step is its own pull request; GIF first.
 
 | Step | What | Done when |
 |---|---|---|
-| R1 | `recorder.rs`: frames from `xcap` into the temporary file, working size, pointer on Windows; the GIF encoder **with its compression** (21.1: equal frames, one palette, changed rectangle, no or ordered dither), with tests; a debug command that records 5 seconds of the screen's middle to a file (not in the release build, not in the page). Also 21.6 items 1, 3 and 4 measured, a plain GIF against the compressed one, and the numbers written into 19.3 | `cargo test` passes; a GIF of a real screen is made on a Mac and on Windows and plays right, with no flicker and no leftovers of earlier frames; speed and the size of both kinds noted |
+| R1 (built, `gifenc.rs` and `recorder.rs`; results in 21.8) | `recorder.rs`: frames from `xcap` into the temporary file, working size, pointer on Windows; the GIF encoder **with its compression** (21.1: equal frames, one palette, changed rectangle, no or ordered dither), with tests; a debug command that records 5 seconds of the screen's middle to a file (not in the release build, not in the page). Also 21.6 items 1, 3 and 4 measured, a plain GIF against the compressed one, and the numbers written into 19.3 | `cargo test` passes; a GIF of a real screen is made on a Mac and on Windows and plays right, with no flicker and no leftovers of earlier frames; speed and the size of both kinds noted |
 | R2 | The frame (21.2): `rec.html`, `rec.ts`, `rec-bar.ts`, the four windows, move and resize, the button in My desk, **Record**, 1 second, **Stop**, 60 seconds, the progress and the Save dialog; one fixed quality (Medium) and 8 FPS | A GIF is recorded and saved from the frame, on both systems; 21.6 items 2 and 5 answered |
 | R3 | The choices (FPS, quality, remembered in `settings.json`; the quality only sets colours, scale and the ordered dither, the compression stays on), the size and time in the bar, the errors and the clean-up (quit, cancel, leftover files), README and changelog; the checklist of 19.5 walked through | The checklist is ticked on a Mac and on Windows, except what is listed as not tried |
 | R4 | **MP4**: a spike for the encoder (21.1), then the format in the bar and the bitrate for each quality; the file saved the same way | An MP4 is recorded, saved and played on both systems; the choice is remembered |
+
+### 21.8 Results of R1 (2026-12-20, on a Mac)
+
+Built: `gifenc.rs` (quality, working size, equal-frame test, palette, changed box, the GIF; 11 tests), `recorder.rs` (`Spool` in a temporary file, `record` over `xcap`, the pointer's arrow, `debug_from_env`; 4 tests). Added `gif` 0.14 (without its own `color_quant`) and `color_quant` 2.0; nothing else. A debug build started with `DESKNOTES_REC_DEBUG=<path>` records the main screen's middle and writes the GIF (the variables are in the comment on `debug_from_env`); `DESKNOTES_REC_KEEP=1` keeps the frames, and `DESKNOTES_REC_RAW=<path> cargo test measure_a_kept_clip -- --ignored` compares ways to encode them. None of it is in a release build.
+
+Measured on a Mac with a Retina main screen, on a test window that is the worst case for a GIF on purpose (text scrolling every frame, a moving button, a blinking cursor, a smooth strip of colour that moves): 63 frames of 1000 × 563 in 8 seconds. Optimised build; an unoptimised one is about 15 times slower in the scaling.
+
+| | Size | Share of the plain GIF |
+|---|---|---|
+| Plain: a palette for each whole frame, 256 colours | 6.5 MB | 100 % |
+| Whole frames, one palette, 64 / 128 / 256 colours | 4.1 / 5.4 / 6.2 MB | 64 / 84 / 96 % |
+| **Changed box only, one palette, 64 / 128 / 256 colours** | **1.0 / 1.4 / 1.7 MB** | **16 / 22 / 26 %** |
+| The same with an ordered dither | 1.4 / 2.0 / 2.3 MB | 21 / 30 / 36 % |
+
+- **The changed box is what pays:** about 4 times smaller than whole frames at every palette size, on a clip where text moves all the time. A still screen with one thing changing gains much more. One palette alone gains little against a palette for each frame.
+- **The dither is out** (above); with it a flat grey background had a visible dotted texture.
+- **`xcap` sends a frame only when the screen changes** (macOS; Windows duplication does the same): a still screen gave 1 frame in 8 seconds. The end of the film is therefore the clock's, not the last frame's (`record` does so), and the last frame is shown until then.
+- **Speed:** 63 frames received in 8 s at a cap of 8 (7.9 a second); making a frame ready (scaling, comparing, writing) took 19 ms. Making the GIF from 63 frames of 1000 × 563 took about 0.5 s.
+- **The temporary file** was 142 MB for those 8 seconds (about 18 MB a second at High, 1000 × 563, 8 FPS): a full minute at High is about 1 GB, at Medium (750 wide) about 0.6 GB, at Low about 0.3 GB, and 15 FPS nearly twice that. It is deleted when the recording ends. If that proves too much (R3), a frame can be kept as indexes once the palette is made from the first seconds.
+- **Not measured:** a screen that is mostly still (the usual demo), where the gain should be far larger; Windows at all; a second screen; the pointer's arrow on Windows (drawn by `draw_pointer`, tested for its shape only); the real quality choice by eye on a page of text (the numbers of 19.3 stand until then).

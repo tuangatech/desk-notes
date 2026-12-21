@@ -1,5 +1,14 @@
 # TODO for the Windows Claude session
 
+## Request (Mac, 2026-12-20): `feature/screen-recording-core` (step R1), on top of `docs/screen-recording`
+
+Spec 19 and technical design 21 (21.8 has the results). **Rust only, no window, no button**: `src-tauri/src/gifenc.rs` (the compressed GIF encoder, 11 tests), `src-tauri/src/recorder.rs` (frames from `xcap`, a temporary file, the mouse arrow, 4 tests), `Cargo.toml` (`gif` without its own `color_quant`, and `color_quant` 2.0), `capture.rs` (`access` is `pub(crate)`), `lib.rs` (two modules and a debug-only start). The branch holds the commit of `docs/screen-recording` too: if that PR is merged first, merge `main` into this branch (the docs are the same); if not, this PR includes it.
+
+- **Checked on the Mac:** `cargo fmt`, `clippy -D warnings`, `cargo test` (192), `tsc`, `npm test`; a real recording of the main screen, measured (21.8). **Never compiled or run on Windows.**
+- **Please do:** open the PR ("Screen recording R1: the GIF encoder and the recorder"), no AI text, no version bump; CI on both systems. **The part most likely to fail on Windows is `pointer_in` in `recorder.rs`** (`GetCursorPos` and `POINT`; the `windows` features are already on): fix a compile error there if there is one and say what.
+- **If you can, by hand on Windows** with a debug build: `DESKNOTES_REC_DEBUG=C:\temp\rec` (PowerShell: `$env:DESKNOTES_REC_DEBUG="C:\temp\rec"`, then start the app), move something on the main screen for about 10 seconds after the 3 s wait; the app writes `rec-medium.gif` and `rec-plain.gif` there, prints the numbers on stderr and quits. Report: frames received a second (it should be near 8), the sizes of the two files, that the GIF plays, shows the mouse **arrow** where the mouse was, and has the right area at 125 % and 150 %; also whether the frames come only when the screen changes, as on a Mac (a still screen gives one frame).
+- This file conflicts at the top with the other open requests: keep all of them.
+
 ## Request (Mac, 2026-12-20): `docs/screen-recording`, on top of `main` (after #73)
 
 Docs only: functional spec 19 and technical design 21 (Screen recording to a GIF, MP4 later; the GIF compression is in 21.1) and a line in `CLAUDE.md`. No code, no changelog entry (nothing is built).

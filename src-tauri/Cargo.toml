@@ -29,6 +29,8 @@ uuid = { version = "1", features = ["v4"] }
 tauri-plugin-clipboard-manager = "2.5"
 tauri-plugin-dialog = "2.9"
 tauri-plugin-global-shortcut = "2.4"
+gif = { version = "0.14.2", default-features = false, features = ["std", "raii_no_panic"] }
+color_quant = "2.0.0"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # One call: the picker's window level, above the menu bar (capture.rs). Already built for Tauri.

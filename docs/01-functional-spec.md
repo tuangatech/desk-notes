@@ -995,8 +995,8 @@ Asked for by the owner on 2026-12-20, now that rung reminders tick themselves an
 
 ### 19.3 What the file is
 
-- **GIF, compression.** Always on, at every quality, with nothing lost to the eye: a frame holds **only the part that changed** since the one before (the rest is left transparent); **one palette** is made for the whole recording, so that colours do not flicker; a frame that is the same as the one before (or all but a few pixels, such as a blinking cursor) is not stored, and the one before is shown for longer; no dithering by default, because its noise would make every frame differ. The picture loops.
-- **GIF, quality.** **Quality** only sets how much is given up for a smaller file: **Low** 64 colours at half the size, **Medium** 128 colours at three quarters, **High** 256 colours at full size, with dithering. A picture wider than 1000 px is scaled to 1000 px at any quality. It does not turn the compression off.
+- **GIF, compression.** Always on, at every quality, with nothing lost to the eye: a frame holds **only the part that changed** since the one before (the rest is left transparent); **one palette** is made for the whole recording, so that colours do not flicker; a frame that is the same as the one before (give or take colour noise) is not stored, and the one before is shown for longer; **no dithering** at any quality (measured in R1: it made the file 35 to 40 % bigger and put a dotted texture on flat colours). The picture loops.
+- **GIF, quality.** **Quality** only sets how much is given up for a smaller file: **Low** 64 colours at half the size, **Medium** 128 colours at three quarters, **High** 256 colours at full size. A picture wider than 1000 px is scaled to 1000 px at any quality. It does not turn the compression off.
 - **MP4** (a later step, 19.6): H.264, the same area and frame rate, a bitrate for each quality, no sound.
 - On a Retina or scaled screen the area is recorded in the screen's real pixels, then made smaller as above.
 
