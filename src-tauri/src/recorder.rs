@@ -13,6 +13,7 @@ use std::time::Duration;
 use xcap::image::{RgbaImage, imageops};
 use xcap::{CaptureRegion, Monitor, VideoRecorderOptions};
 
+use crate::disk;
 use crate::gifenc::{self, Quality};
 
 /// The frame rates the bar offers (spec 19.1), and the one it starts with.
@@ -114,8 +115,13 @@ impl Spool {
                 "a frame of the wrong size",
             ));
         }
-        self.file.seek(SeekFrom::End(0))?;
-        self.file.write_all(rgba)?;
+        // A write that fails halfway (a full disk) leaves no half of a frame behind.
+        let start = self.times.len() as u64 * self.frame_bytes();
+        self.file.seek(SeekFrom::Start(start))?;
+        if let Err(error) = self.file.write_all(rgba) {
+            let _ = self.file.set_len(start);
+            return Err(error);
+        }
         self.times.push(at_ms);
         self.areas.push(area);
         Ok(())
@@ -164,6 +170,8 @@ pub struct Recording {
     pub end_ms: u64,
     /// Time spent making frames ready (scaling and comparing), in milliseconds.
     pub busy_ms: u64,
+    /// The recording ended before Stop or the longest time, because the disk is nearly full.
+    pub cut_short: bool,
 }
 
 /// What the recording thread is told, and tells: the window sets `stop` and `pause`, the thread
@@ -197,6 +205,9 @@ impl Control {
             .take()
     }
 }
+
+/// How often the free space of the disk is looked at while recording.
+const DISK_CHECK_EVERY: Duration = Duration::from_secs(1);
 
 /// The longest recording in milliseconds.
 const LONGEST_MS: u64 = LONGEST.as_millis() as u64;
@@ -272,6 +283,31 @@ type Held = (u32, u32, Vec<u8>);
 
 /// Makes a frame the size of the file, draws the pointer, and keeps it unless it equals the
 /// one before.
+/// Why a frame could not be added: the disk (the file of the frames) or anything else.
+enum Failed {
+    Disk(io::Error),
+    Other(String),
+}
+
+impl Failed {
+    fn text(self) -> String {
+        match self {
+            Failed::Disk(error) => disk::io_text(&error),
+            Failed::Other(text) => text,
+        }
+    }
+}
+
+/// What a failed `add_frame` means: a disk that fails after some frames were kept ends the
+/// recording there (true), any other failure is an error (the frames are of no use then).
+fn absorb(added: Result<(), Failed>, spool: &Option<Spool>) -> Result<bool, String> {
+    match added {
+        Ok(()) => Ok(false),
+        Err(Failed::Disk(_)) if spool.as_ref().is_some_and(|kept| kept.len() > 0) => Ok(true),
+        Err(failed) => Err(failed.text()),
+    }
+}
+
 fn add_frame(
     monitor: &Monitor,
     job: &Job,
@@ -280,9 +316,9 @@ fn add_frame(
     last: &mut Vec<u8>,
     (width, height, raw): Held,
     at_ms: u64,
-) -> Result<(), String> {
+) -> Result<(), Failed> {
     let mut image = RgbaImage::from_raw(width, height, raw)
-        .ok_or_else(|| "a frame of the wrong size".to_string())?;
+        .ok_or_else(|| Failed::Other("a frame of the wrong size".to_string()))?;
     if let Some(at) = pointer_in(monitor, region) {
         let scale = monitor.scale_factor().unwrap_or(1.0);
         draw_pointer(&mut image, at.0, at.1, scale.round().max(1.0) as u32);
@@ -294,7 +330,7 @@ fn add_frame(
         imageops::resize(&image, ww, wh, imageops::FilterType::Triangle)
     };
     if spool.is_none() {
-        *spool = Some(Spool::create(ww, wh).map_err(|e| e.to_string())?);
+        *spool = Some(Spool::create(ww, wh).map_err(Failed::Disk)?);
     }
     let Some(kept) = spool.as_mut() else {
         return Ok(());
@@ -311,7 +347,7 @@ fn add_frame(
         } else {
             gifenc::changed_area(last, &rgba, sw as usize)
         };
-        kept.append(&rgba, at_ms, area).map_err(|e| e.to_string())?;
+        kept.append(&rgba, at_ms, area).map_err(Failed::Disk)?;
         *last = rgba;
     }
     Ok(())
@@ -378,6 +414,8 @@ pub fn record(
         let mut held: Option<Held> = None;
         let (mut first, mut received) = (None::<Duration>, 0usize);
         let mut busy = Duration::ZERO;
+        let mut cut_short = false;
+        let mut checked = std::time::Instant::now();
         let end_ms;
         loop {
             // Wall time since the first frame, which is also when the film starts.
@@ -399,6 +437,16 @@ pub fn record(
             }
             if recorded >= LONGEST_MS {
                 end_ms = LONGEST_MS;
+                break;
+            }
+            // A disk that is nearly full ends the recording here, while the GIF still fits. Only
+            // a recording that writes is looked at, once a second.
+            if !timeline.is_paused() && spool.is_some() && checked.elapsed() >= DISK_CHECK_EVERY {
+                checked = std::time::Instant::now();
+                cut_short = disk::is_low(disk::free_bytes(&std::env::temp_dir()));
+            }
+            if cut_short {
+                end_ms = recorded;
                 break;
             }
             // A pause waits for the first frame: the two clocks are the same only after it.
@@ -424,7 +472,7 @@ pub fn record(
                 } else if let Some(frame) = held.take() {
                     let began = std::time::Instant::now();
                     let at = timeline.recorded(wall);
-                    add_frame(
+                    let added = add_frame(
                         &capture.monitor,
                         job,
                         capture.region,
@@ -432,7 +480,8 @@ pub fn record(
                         &mut last,
                         frame,
                         at,
-                    )?;
+                    );
+                    cut_short = absorb(added, &spool)?;
                     busy += began.elapsed();
                 }
             }
@@ -456,7 +505,7 @@ pub fn record(
             let began = std::time::Instant::now();
             let started = *first.get_or_insert(frame.timestamp);
             let at_ms = timeline.frame(frame.timestamp.saturating_sub(started).as_millis() as u64);
-            add_frame(
+            let added = add_frame(
                 &capture.monitor,
                 job,
                 capture.region,
@@ -464,7 +513,8 @@ pub fn record(
                 &mut last,
                 (frame.width, frame.height, frame.raw),
                 at_ms,
-            )?;
+            );
+            cut_short = absorb(added, &spool)?;
             busy += began.elapsed();
             tick(at_ms, spool.as_ref().map_or(0, Spool::pixels));
         }
@@ -476,6 +526,7 @@ pub fn record(
             received,
             end_ms,
             busy_ms: busy.as_millis() as u64,
+            cut_short,
         })
     })();
     let _ = capture.recorder.stop();
@@ -791,6 +842,41 @@ mod tests {
         assert!(path.exists());
         drop(spool);
         assert!(!path.exists());
+    }
+
+    #[test]
+    fn a_frame_that_cannot_be_written_is_not_kept() {
+        let mut spool = Spool::create(1, 1).unwrap();
+        spool.append(&[1, 2, 3, 4], 0, 1).unwrap();
+        // The same file opened for reading only: its writes fail, as a full disk's do.
+        spool.file = File::open(spool.path()).unwrap();
+        assert!(spool.append(&[5, 6, 7, 8], 100, 1).is_err());
+        assert_eq!((spool.len(), spool.pixels()), (1, 1));
+        let mut back = Vec::new();
+        spool.read(0, &mut back).unwrap();
+        assert_eq!(back, [1, 2, 3, 4]);
+    }
+
+    #[test]
+    fn a_disk_that_fails_ends_a_recording_that_has_frames_and_is_an_error_otherwise() {
+        let full = || Failed::Disk(io::Error::from(io::ErrorKind::StorageFull));
+        let mut none: Option<Spool> = None;
+        assert_eq!(absorb(Ok(()), &none), Ok(false));
+        assert_eq!(
+            absorb(Err(full()), &none),
+            Err("The disk is full.".to_string())
+        );
+        none = Some(Spool::create(1, 1).unwrap());
+        assert_eq!(
+            absorb(Err(full()), &none),
+            Err("The disk is full.".to_string())
+        );
+        none.as_mut().unwrap().append(&[0; 4], 0, 1).unwrap();
+        assert_eq!(absorb(Err(full()), &none), Ok(true));
+        assert_eq!(
+            absorb(Err(Failed::Other("odd".into())), &none),
+            Err("odd".to_string())
+        );
     }
 
     #[test]

@@ -3,6 +3,7 @@ mod capture;
 mod clip;
 mod clocks;
 mod color;
+mod disk;
 mod favorites;
 mod gifenc;
 // Used on macOS only; built everywhere so its tests run everywhere.

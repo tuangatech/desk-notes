@@ -1,5 +1,12 @@
 # TODO for the Windows Claude session
 
+## Request (Mac, 2026-12-21): `feature/screen-recording-disk-full` (R3, a full disk), on top of `main` (after #79)
+
+Spec 19.4, technical design 21.13. A nearly full disk no longer loses a recording: it stops with 300 MB left, makes the GIF of what it has, says so in the bar and in the Save dialog's title; Record is refused with less than 500 MB free. New: `src-tauri/src/disk.rs` (`free_bytes`: `statvfs` on a Mac, **`GetDiskFreeSpaceExW` on Windows**, feature `Win32_Storage_FileSystem` added); `libc` (Unix only) in `Cargo.toml`; changed `recorder.rs`, `rec.rs`, `gifenc.rs`, `rec-bar.ts`, docs.
+
+- **Checked on the Mac:** `cargo fmt`, `clippy -D warnings`, `cargo test`, `tsc`, `npm test`. The Windows `free_bytes` was type-checked on its own with `cargo check --target x86_64-pc-windows-msvc` (the whole crate cannot be built on a Mac); **never run on Windows**.
+- **Please do:** open the PR ("Screen recording: stop with a full disk and keep the recording"), no AI text, no version bump; CI on both systems. Fix a Windows compile error in `disk.rs` and say what.
+- **By hand on Windows, if you can:** a small virtual disk (a VHD of about 700 MB: `diskpart`, `create vdisk`, attach, format) with `TEMP` and `TMP` set to a folder on it for the test copy; Record a busy screen: it should stop by itself with "Disk nearly full: stopped at …", make the GIF and open the Save dialog (title says it); with less than 500 MB free Record should be refused with a message in the bar. Nothing left in that folder afterwards.
 ## Result (Windows, 2026-12-21): `fix/rec-frame-not-focusable` tried and merged, PR https://github.com/tuangatech/desk-notes/pull/79
 
 **Merged** as `371a37c` after CI was green on Windows and macOS; the branch is deleted on GitHub, delete it locally. It compiles on Windows without a change. `cargo fmt`, `clippy -D warnings`, `cargo test` (229, 3 ignored), `tsc`, `vitest` (478) and the build pass.

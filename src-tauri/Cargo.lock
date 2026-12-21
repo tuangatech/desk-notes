@@ -970,6 +970,7 @@ dependencies = [
  "color_quant",
  "gif",
  "keyring",
+ "libc",
  "objc2",
  "reqwest",
  "serde",

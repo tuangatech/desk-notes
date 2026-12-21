@@ -21,6 +21,7 @@ use tauri_plugin_dialog::DialogExt;
 use xcap::Monitor;
 
 use crate::capture::{self, Shots, access};
+use crate::disk;
 use crate::gifenc::{self, Quality};
 use crate::recorder::{self, FPS_CHOICES, Job, LONGEST};
 use crate::settings;
@@ -330,6 +331,8 @@ pub struct View {
     pub ms: u64,
     /// About how many bytes the GIF will be.
     pub bytes: u64,
+    /// Said in the bar while the GIF is made: the recording ended early (the disk is nearly full).
+    pub notice: Option<String>,
     /// While saving: how far the file is made, from 0 to 1.
     pub progress: f64,
     /// What went wrong, for the bar; the frame is open again.
@@ -355,6 +358,7 @@ struct Inner {
     placed: [Option<Rect>; 4],
     ms: u64,
     bytes: u64,
+    notice: Option<String>,
     progress: f64,
     error: Option<String>,
 }
@@ -386,6 +390,7 @@ impl Inner {
             height: self.frame.h,
             ms: self.ms,
             bytes: self.bytes,
+            notice: self.notice.clone(),
             progress: self.progress,
             error: self.error.clone(),
         }
@@ -739,6 +744,7 @@ pub async fn rec_start(app: AppHandle, rec: State<'_, Rec>, name: String) -> Res
         inner.phase = Phase::Starting;
         inner.ms = 0;
         inner.bytes = 0;
+        inner.notice = None;
         inner.progress = 0.0;
         inner.error = None;
         (inner.frame, inner.screen, inner.fps, inner.quality)
@@ -746,6 +752,15 @@ pub async fn rec_start(app: AppHandle, rec: State<'_, Rec>, name: String) -> Res
     rec.reset_control();
     place_all(&app, &rec);
     announce(&app);
+    if !disk::enough_to_start(disk::free_bytes(&std::env::temp_dir())) {
+        return fail(
+            &app,
+            &format!(
+                "There is not enough room on the disk to record: {} MB must be free.",
+                disk::START_NEEDS / (1024 * 1024)
+            ),
+        );
+    }
     let inset = i32::from(cfg!(windows));
     let Some(region) = region_of(frame, screen, inset) else {
         return fail(&app, "The frame is too small to record.");
@@ -931,6 +946,9 @@ async fn run(app: AppHandle, job: Job, name: String) {
         inner.phase = Phase::Saving;
         inner.ms = recording.end_ms.min(LONGEST.as_millis() as u64);
         inner.progress = 0.0;
+        inner.notice = recording
+            .cut_short
+            .then(|| format!("Disk nearly full: stopped at {}.", clock(inner.ms)));
     }
     announce(&app);
 
@@ -969,6 +987,11 @@ async fn run(app: AppHandle, job: Job, name: String) {
     }
 }
 
+/// A time as the bar shows it: minutes and seconds.
+fn clock(ms: u64) -> String {
+    format!("{:02}:{:02}", ms / 60_000, ms / 1000 % 60)
+}
+
 /// What the bar says for an error text.
 fn message(error: &str) -> String {
     if error.len() > 120 {
@@ -986,7 +1009,7 @@ fn make_gif(app: &AppHandle, job: &Job, recording: recorder::Recording) -> Resul
     let (width, height) = spool.size();
     let delays = spool.delays(end_ms, job.fps);
     let file = Temp(temp_name("gif"));
-    let out = fs::File::create(&file.0).map_err(|error| error.to_string())?;
+    let out = fs::File::create(&file.0).map_err(|error| disk::io_text(&error))?;
     let mut told = Instant::now();
     gifenc::encode(
         std::io::BufWriter::new(out),
@@ -1004,17 +1027,22 @@ fn make_gif(app: &AppHandle, job: &Job, recording: recorder::Recording) -> Resul
             }
         },
     )
-    .map_err(|error| error.to_string())?;
+    .map_err(|error| error.text())?;
     Ok(file)
 }
 
 /// The Save dialog; the file goes where it says. Cancel keeps nothing.
 fn save_dialog(app: &AppHandle, file: &Temp, name: &str) -> Result<bool, String> {
     let proposed = format!("{}.gif", name.trim_end_matches(".png"));
+    // A recording that ended early says so here too: the bar may be gone by now.
+    let title = match app.state::<Rec>().lock().notice.clone() {
+        Some(notice) => format!("Save recording ({notice})"),
+        None => "Save recording".to_string(),
+    };
     let mut dialog = app
         .dialog()
         .file()
-        .set_title("Save recording")
+        .set_title(title)
         .set_file_name(proposed)
         .add_filter("GIF picture", &["gif"]);
     if let Ok(pictures) = app.path().picture_dir() {
@@ -1027,7 +1055,7 @@ fn save_dialog(app: &AppHandle, file: &Temp, name: &str) -> Result<bool, String>
     if path.extension().is_none() {
         path.set_extension("gif");
     }
-    move_file(&file.0, &path).map_err(|error| error.to_string())?;
+    move_file(&file.0, &path).map_err(|error| disk::io_text(&error))?;
     Ok(true)
 }
 
@@ -1053,6 +1081,13 @@ pub fn handle_event(window: &Window, event: &WindowEvent) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_clock_of_the_notice_is_minutes_and_seconds() {
+        assert_eq!(clock(0), "00:00");
+        assert_eq!(clock(41_900), "00:41");
+        assert_eq!(clock(60_000), "01:00");
+    }
 
     const SCREEN: Screen = (0, 0, 1440, 900);
 
