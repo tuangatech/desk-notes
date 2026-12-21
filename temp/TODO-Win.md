@@ -1,5 +1,13 @@
 # TODO for the Windows Claude session
 
+## Request (Mac, 2026-12-20): `feature/capture-key-everywhere`, on top of `main` (after #73)
+
+Spec 15.1 and 15.6, technical design 17.3 and 17.4. The capture keys (Mac Cmd+Ctrl+S, **Windows Ctrl+Shift+S**) now work from My desk, **Settings** and every Note, Focus and Reminders window, not My desk only. `start_capture` takes `hide: bool` (`capture.rs`, `api.ts`): the camera and the key in the My desk list hide My desk as before; the key in Settings or in a note's window hides nothing, so that window is in the picture. `note.json` gains `allow-start-capture` (`tests/capabilities.test.ts` follows); `src/main.ts` has the key for the note windows, `src/notes.ts` allows it in Settings. Also in the branch: `.key-button` is 120 px wide (Hotkey and **Clear N saved** did not fit) and the confirm text of **Clear N saved** is now "Click to confirm".
+
+- **Checked on the Mac:** `cargo fmt`, `clippy -D warnings`, `cargo test` (177), `tsc`, `npm test` (456), build; by hand by the owner on a Mac (the keys in My desk, Settings and a note; the buttons). **Not tried on Windows.**
+- **Please do:** open the PR ("Capture keys in every window, wider Settings buttons"), no AI text, no version bump; CI on both systems. Then by hand on Windows: Ctrl+Shift+S from My desk (My desk hidden), from Settings (Settings in the picture), from a Note, a Focus and a Reminders window (that window in the picture), and that the picker opens on the screen the window is on; typing Ctrl+Shift+S in a note's text does nothing else; in Settings the two buttons (Hotkey and Favorites) are the same width at 125 % and 150 %, and **Clear N saved** asks "Click to confirm".
+- `CHANGELOG.md` and this file may conflict at the top: keep both sides.
+
 ## Request (Mac, 2026-12-19): `feature/desk-footer`, on top of `main` (after #70)
 
 Spec 18.9, technical design 20.7; web side only (no Rust): `notes.html`, `index.html`, `src/notes.ts`, `src/styles.css`, docs, changelog. **+ New** leaves the header of My desk and is **+ Note** in a slim footer at the bottom left (hidden on Settings, disabled at 20 notes); **no pattern anywhere**: the dots of a Focus and the ruled lines of a Reminders are gone from the rows and from the windows (`public/focus-dots.svg` is deleted); a Focus window and a Reminders window start their header with the play or bell sign (before "1 of 3 done" / "Editing").
