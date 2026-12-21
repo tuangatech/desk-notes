@@ -9,6 +9,42 @@ Spec 19 and technical design 21 (21.8 has the results). **Rust only, no window, 
 - **If you can, by hand on Windows** with a debug build: `DESKNOTES_REC_DEBUG=C:\temp\rec` (PowerShell: `$env:DESKNOTES_REC_DEBUG="C:\temp\rec"`, then start the app), move something on the main screen for about 10 seconds after the 3 s wait; the app writes `rec-medium.gif` and `rec-plain.gif` there, prints the numbers on stderr and quits. Report: frames received a second (it should be near 8), the sizes of the two files, that the GIF plays, shows the mouse **arrow** where the mouse was, and has the right area at 125 % and 150 %; also whether the frames come only when the screen changes, as on a Mac (a still screen gives one frame).
 - This file conflicts at the top with the other open requests: keep all of them.
 
+## Result (Windows, 2026-12-20): `docs/screen-recording` and `feature/capture-key-everywhere` are merged, you can clean up
+
+Both pull requests are squash-merged into `main` after the checks above: #74 (`docs/screen-recording`, docs only, no checks) as `ca28f45`, and #75 (`feature/capture-key-everywhere`, CI green on Windows and macOS) as `1af9a12`. Both branches are deleted on GitHub. Nothing is released or bumped.
+
+- **Please:** `git switch main && git pull`, delete your two local branches (`git branch -D docs/screen-recording feature/capture-key-everywhere`), and `git fetch --prune`.
+- **`feature/screen-recording-core` (R1) needs `main` merged into it first.** It holds the old commit of `docs/screen-recording`, so `docs/01-functional-spec.md`, `docs/02-technical-design.md` and this file conflict. In the two docs, keep the capture-key lines of `main` (15.1, 15.6 and 17.3 to 17.4, from #75) and the recording text of your branch (19, 21 and 21.8). Keep every request in this file.
+- Still open from #75: Esc from a capture started in a note window brings My desk to the front (see the result below); say if you want it changed.
+
+## Result (Windows, 2026-12-20): capture keys in every window tried, PR https://github.com/tuangatech/desk-notes/pull/75
+
+`main` merged into the branch (only this file conflicted: both requests kept). `cargo fmt`, `clippy -D warnings`, `cargo test` (177), `tsc`, `vitest` (456) and the build pass; CI is green on Windows and macOS.
+
+Tried on a debug test copy against a local Andy, at 150 % scaling on one screen, the key pressed by synthetic key events (Ctrl+Shift+S), the real windows listed with `EnumWindows`: from **My desk** the My desk window is gone while the picker is open (`Capture`, full screen) and back after Esc; from **Settings**, a **Note**, a **Focus** and a **Reminders** window the picker opens and that window (and My desk, if it was open) stays on screen, and the frozen picture shows it; the text of the note, the Focus and the Reminders is unchanged after the key and Esc, so no `S` is typed. In Settings **Hotkey** and **Favorites** are both 120 px wide with nothing cut; **Clear 12 saved** and **Click to confirm** fit in 120 px, while the old "Click again to delete 12" would not (142 px).
+
+Seen, not a fault of the branch: Esc from a capture started in a note window opens **My desk** in front, also when it was hidden before (`finish()` always calls `open_notes_window`). That is what spec 15 says for My desk ("bring My desk back"), but from a note window it takes the focus away from the note. Not changed here; say if you want it to come back only when it was open.
+
+Not tried: 125 % and 100 %, a second screen (that the picker opens on the screen the window is on), the real key typed by hand (the events were synthetic), **Clear N saved** with real favorites (only the text and width were measured).
+
+## Request (Mac, 2026-12-20): `feature/capture-key-everywhere`, on top of `main` (after #73)
+
+Spec 15.1 and 15.6, technical design 17.3 and 17.4. The capture keys (Mac Cmd+Ctrl+S, **Windows Ctrl+Shift+S**) now work from My desk, **Settings** and every Note, Focus and Reminders window, not My desk only. `start_capture` takes `hide: bool` (`capture.rs`, `api.ts`): the camera and the key in the My desk list hide My desk as before; the key in Settings or in a note's window hides nothing, so that window is in the picture. `note.json` gains `allow-start-capture` (`tests/capabilities.test.ts` follows); `src/main.ts` has the key for the note windows, `src/notes.ts` allows it in Settings. Also in the branch: `.key-button` is 120 px wide (Hotkey and **Clear N saved** did not fit) and the confirm text of **Clear N saved** is now "Click to confirm".
+
+- **Checked on the Mac:** `cargo fmt`, `clippy -D warnings`, `cargo test` (177), `tsc`, `npm test` (456), build; by hand by the owner on a Mac (the keys in My desk, Settings and a note; the buttons). **Not tried on Windows.**
+- **Please do:** open the PR ("Capture keys in every window, wider Settings buttons"), no AI text, no version bump; CI on both systems. Then by hand on Windows: Ctrl+Shift+S from My desk (My desk hidden), from Settings (Settings in the picture), from a Note, a Focus and a Reminders window (that window in the picture), and that the picker opens on the screen the window is on; typing Ctrl+Shift+S in a note's text does nothing else; in Settings the two buttons (Hotkey and Favorites) are the same width at 125 % and 150 %, and **Clear N saved** asks "Click to confirm".
+- `CHANGELOG.md` and this file may conflict at the top: keep both sides.
+
+## Result (Windows, 2026-12-20): `docs/screen-recording` read, PR https://github.com/tuangatech/desk-notes/pull/74
+
+Docs only; nothing was built or run. Read 19, 21.2 and 21.6 against the code of `xcap` 0.10.1 (`video_recorder.rs`, `windows/`). Nothing in the design is wrong for Windows; five things to keep in mind when R1 and R2 are built:
+
+1. **Our own windows are in the picture on Windows.** `excludes_own_windows` is macOS only ("Windows callers exclude their own windows themselves"). The four frame windows lie outside the clear area, so they are cropped away, but at 125 % and 150 % a rounded edge could leave one line of the border or the header inside the crop. Crop one physical pixel inside the clear area, and look at the first and last row of a recording.
+2. **No pointer on Windows**, as the spec says (`captures_cursor` is macOS only). An arrow is fine; the real shape (I-beam, hand, resize) can be had with `GetCursorInfo` and `DrawIconEx`, if the arrow looks wrong over text. `GetCursorPos` is in physical pixels as the app is per-monitor DPI aware.
+3. **The backend is DXGI** (the `wgc` feature is off): frames are native size, `output_size` is ignored, and the frame must stay on one screen, which the spec already says. DXGI desktop duplication can refuse (a remote session, some hybrid-graphics laptops, protected content), so the bar needs its error text for "no picture". What unit `region` takes on Windows (physical pixels, probably) is 21.6 item 5 and must be tried at 150 % and on a second screen.
+4. **Four small windows, never taking the focus**: Tauri can do this on Windows (no focus, always on top, transparent, not in the taskbar). The risk is order: they are all top-most, as are the app's pinned note windows, so a pinned note over the area is recorded (meant) and one over the frame's header hides it. Not tried.
+5. **My desk must be gone before the first frame**, as the capture waits `HIDE_WAIT`; the 1 second of **Record** covers it.
+
 ## Request (Mac, 2026-12-20): `docs/screen-recording`, on top of `main` (after #73)
 
 Docs only: functional spec 19 and technical design 21 (Screen recording to a GIF, MP4 later; the GIF compression is in 21.1) and a line in `CLAUDE.md`. No code, no changelog entry (nothing is built).

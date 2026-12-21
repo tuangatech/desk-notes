@@ -398,14 +398,17 @@ fn finish(app: &AppHandle) {
     open_notes_window(app);
 }
 
-/// From **Capture** in All notes: checks the permission, steps aside, takes the picture of the
-/// screen All notes was on, and opens the picker on it. Asynchronous: a capture takes a second
+/// From **Capture** in All notes, or the capture keys in any window: checks the permission, steps
+/// aside (`hide`: the window is not in the picture; the keys in Settings or in a note's window
+/// ask to keep it), takes the picture of the screen the window was on, and opens the picker on
+/// it. Asynchronous: a capture takes a second
 /// or two on a Retina screen, and it must not stop the windows from drawing.
 #[tauri::command]
 pub async fn start_capture(
     app: AppHandle,
     window: Window,
     shots: State<'_, Shots>,
+    hide: bool,
 ) -> Result<Started, String> {
     if !shots.begin() {
         return Ok(Started::Busy);
@@ -433,9 +436,11 @@ pub async fn start_capture(
     // Neither is the mouse pointer.
     let taken = {
         let _pointer = pointer::Hidden::new();
-        // All notes is not in the picture.
-        let _ = window.hide();
-        tokio::time::sleep(HIDE_WAIT).await;
+        if hide {
+            // The window is not in the picture.
+            let _ = window.hide();
+            tokio::time::sleep(HIDE_WAIT).await;
+        }
         tauri::async_runtime::spawn_blocking(move || grab(point)).await
     };
     let frozen = match taken {
