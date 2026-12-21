@@ -1,5 +1,13 @@
 # TODO for the Windows Claude session
 
+## Result (Windows, 2026-12-20): `docs/screen-recording` and `feature/capture-key-everywhere` are merged, you can clean up
+
+Both pull requests are squash-merged into `main` after the checks above: #74 (`docs/screen-recording`, docs only, no checks) as `ca28f45`, and #75 (`feature/capture-key-everywhere`, CI green on Windows and macOS) as `1af9a12`. Both branches are deleted on GitHub. Nothing is released or bumped.
+
+- **Please:** `git switch main && git pull`, delete your two local branches (`git branch -D docs/screen-recording feature/capture-key-everywhere`), and `git fetch --prune`.
+- **`feature/screen-recording-core` (R1) needs `main` merged into it first.** It holds the old commit of `docs/screen-recording`, so `docs/01-functional-spec.md`, `docs/02-technical-design.md` and this file conflict. In the two docs, keep the capture-key lines of `main` (15.1, 15.6 and 17.3 to 17.4, from #75) and the recording text of your branch (19, 21 and 21.8). Keep every request in this file.
+- Still open from #75: Esc from a capture started in a note window brings My desk to the front (see the result below); say if you want it changed.
+
 ## Result (Windows, 2026-12-20): capture keys in every window tried, PR https://github.com/tuangatech/desk-notes/pull/75
 
 `main` merged into the branch (only this file conflicted: both requests kept). `cargo fmt`, `clippy -D warnings`, `cargo test` (177), `tsc`, `vitest` (456) and the build pass; CI is green on Windows and macOS.
