@@ -6,6 +6,7 @@ mod color;
 mod disk;
 mod favorites;
 mod gifenc;
+mod mp4enc;
 // Used on macOS only; built everywhere so its tests run everywhere.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 mod drag;

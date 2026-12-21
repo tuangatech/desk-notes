@@ -19,15 +19,20 @@ import {
 import { element } from "./dom";
 import { Coalescer } from "./rec-drag";
 import {
+  FORMATS,
   FPS_CHOICES,
   QUALITIES,
+  SHAPES,
   type ButtonName,
   type Edge,
+  type RecFormat,
   type RecQuality,
+  type RecShape,
   type RecView,
   allowed,
   barOf,
   headerOf,
+  shapeIcon,
   isPaused,
   isRed,
 } from "./rec-bar";
@@ -73,11 +78,56 @@ function choice(group: HTMLElement, value: string, label: string, pick: () => vo
   group.append(button);
 }
 
-const pickFps = (fps: number) => void recSet(fps, view?.quality ?? "medium").catch(() => {});
-const pickQuality = (quality: RecQuality) => void recSet(view?.fps ?? 8, quality).catch(() => {});
+const formatGroup = element("#format");
+const shapeGroup = element("#shape");
+
+/** Tells Rust the choices of the bar, with the one that changed. */
+function choose(over: { fps?: number; quality?: RecQuality; format?: RecFormat; shape?: RecShape }): void {
+  const now = { fps: view?.fps ?? 8, quality: view?.quality ?? "medium", format: view?.format ?? "gif", shape: view?.shape ?? "free" };
+  const next = { ...now, ...over };
+  void recSet(next.fps, next.quality, next.format, next.shape).catch(() => {});
+}
+const pickFps = (fps: number) => choose({ fps });
+const pickQuality = (quality: RecQuality) => choose({ quality });
+const pickFormat = (format: RecFormat) => choose({ format });
+const pickShape = (shape: RecShape) => choose({ shape });
 
 for (const fps of FPS_CHOICES) choice(fpsGroup, String(fps), String(fps), () => pickFps(fps));
 for (const { name, label } of QUALITIES) choice(qualityGroup, name, label, () => pickQuality(name));
+for (const { name, label } of FORMATS) choice(formatGroup, name, label, () => pickFormat(name));
+/** Free: a rectangle with a small square on each corner, as a box that can be pulled any way. */
+function freeIcon(): SVGSVGElement {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 18 12");
+  svg.setAttribute("aria-hidden", "true");
+  svg.classList.add("shape-free");
+  const box = document.createElementNS(ns, "rect");
+  for (const [key, value] of Object.entries({ x: "1.6", y: "1.6", width: "14.8", height: "8.8", class: "frame" })) box.setAttribute(key, value);
+  svg.append(box);
+  for (const [x, y] of [[0, 0], [14.8, 0], [0, 8.8], [14.8, 8.8]]) {
+    const handle = document.createElementNS(ns, "rect");
+    for (const [key, value] of Object.entries({ x: String(x), y: String(y), width: "3.2", height: "3.2", rx: "0.5" })) handle.setAttribute(key, value);
+    svg.append(handle);
+  }
+  return svg;
+}
+
+for (const { name, label, ratio } of SHAPES) {
+  choice(shapeGroup, name, label, () => pickShape(name));
+  // The rectangle before the label shows the shape.
+  const button = shapeGroup.lastElementChild;
+  if (ratio === null) {
+    button?.prepend(freeIcon());
+    continue;
+  }
+  const icon = document.createElement("i");
+  const { width, height } = shapeIcon(ratio);
+  icon.className = "shape-icon";
+  icon.style.width = `${width}px`;
+  icon.style.height = `${height}px`;
+  button?.prepend(icon);
+}
 
 /** Marks the chosen button of a group. */
 function mark(group: HTMLElement, value: string, enabled: boolean): void {
@@ -105,6 +155,11 @@ function render(next: RecView): void {
   choices.hidden = !bar.choices;
   mark(fpsGroup, String(next.fps), allowed(next).choose);
   mark(qualityGroup, next.quality, allowed(next).choose);
+  mark(formatGroup, next.format, allowed(next).choose);
+  mark(shapeGroup, next.shape, allowed(next).choose);
+  // Where there is no MP4 yet the format is a label, as before.
+  formatGroup.hidden = !next.mp4;
+  element("#gif-only").hidden = next.mp4;
   readout.hidden = bar.readout === null;
   if (bar.readout) {
     element("#time").textContent = bar.readout.time;

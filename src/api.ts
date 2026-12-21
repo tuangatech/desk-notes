@@ -12,7 +12,7 @@ import type { CaptureStarted, RecOpened } from "./capture-reply";
 import type { Clock } from "./clock";
 import type { FocusSettings } from "./focus";
 import { type Kind, kindNamed, type ListKind } from "./kind";
-import type { Edge, RecQuality, RecView } from "./rec-bar";
+import type { Edge, RecFormat, RecQuality, RecShape, RecView } from "./rec-bar";
 import type { Area } from "./picker";
 import type { ApiResult, ListRound } from "./reply";
 import type { Server } from "./session";
@@ -113,9 +113,9 @@ export const openCaptureSettings = (): Promise<void> => invoke("open_capture_set
 /** From My desk: hides it and opens the frame. */
 export const recOpen = (): Promise<RecOpened> => invoke<RecOpened>("rec_open");
 export const recStatus = (): Promise<RecView> => invoke<RecView>("rec_status");
-/** FPS and quality, before Record; kept for next time. */
-export const recSet = (fps: number, quality: RecQuality): Promise<void> =>
-  invoke("rec_set", { fps, quality });
+/** FPS, quality, format and shape, before Record; kept for next time. */
+export const recSet = (fps: number, quality: RecQuality, format: RecFormat, shape: RecShape): Promise<void> =>
+  invoke("rec_set", { fps, quality, format, shape });
 /** The header was dragged: how far the pointer went, in logical pixels; `last`: it was let go,
  * and the frame is dropped on one screen. */
 export const recMove = (dx: number, dy: number, last: boolean): Promise<void> =>

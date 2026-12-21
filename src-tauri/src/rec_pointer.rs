@@ -271,7 +271,7 @@ mod tests {
         assert_eq!(at(393.0, 400.0), None);
         assert_eq!(at(1046.0, 400.0), None);
         assert_eq!(at(700.0, 235.0), None, "above the header");
-        assert_eq!(at(700.0, 678.0), None, "below the bar");
+        assert_eq!(at(700.0, 710.0), None, "below the bar");
     }
 
     #[test]
@@ -283,9 +283,9 @@ mod tests {
             None,
             "the title, the size and the close button"
         );
-        assert_eq!(at(700.0, 677.0), Some("s"));
-        assert_eq!(at(700.0, 670.0), Some("s"));
-        assert_eq!(at(700.0, 660.0), None, "the buttons of the bar");
+        assert_eq!(at(700.0, 709.0), Some("s"));
+        assert_eq!(at(700.0, 702.0), Some("s"));
+        assert_eq!(at(700.0, 690.0), None, "the buttons of the bar");
     }
 
     #[test]
@@ -299,10 +299,10 @@ mod tests {
         );
         assert_eq!(at(1045.0, 236.0), Some("ne"));
         assert_eq!(at(1035.0, 250.0), Some("ne"));
-        assert_eq!(at(394.0, 677.0), Some("sw"));
-        assert_eq!(at(405.0, 664.0), Some("sw"));
-        assert_eq!(at(1045.0, 677.0), Some("se"));
-        assert_eq!(at(1040.0, 663.0), Some("se"));
+        assert_eq!(at(394.0, 709.0), Some("sw"));
+        assert_eq!(at(405.0, 696.0), Some("sw"));
+        assert_eq!(at(1045.0, 709.0), Some("se"));
+        assert_eq!(at(1040.0, 695.0), Some("se"));
     }
 
     #[test]

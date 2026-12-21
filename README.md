@@ -18,7 +18,7 @@ Plain-text notes that stay on top of your windows and stay the same on your Wind
 - **Focus**, one task list beside your notes, the same on every computer: short tasks, one on each line (up to 40 characters unless changed in Settings), each with a countdown clock (20 minutes unless changed) and a chime when it is done. The one you are on stands at the top with a large dial.
 - **Reminders**, one list of things to be reminded of: at a time, on a date, or again and again (`[Tue Thu 3pm] Standup`). It rings also with its window closed, while Desktop Toolkit is running.
 - **Capture** (the camera in **My desk**): drag over part of the screen, mark it with arrows, rectangles and text, then copy it or save it as a PNG. The picture is never sent anywhere (see below).
-- **Screen recording** (the film strip in **My desk**): a frame over part of the screen, up to 60 seconds, saved as a GIF. The recording is never sent anywhere.
+- **Screen recording** (the film strip in **My desk**): a frame over part of the screen, up to 60 seconds, saved as a GIF, or as an MP4 on a Mac. The recording is never sent anywhere.
 - The text size is adjustable.
 - Settings (Andy address and token, start at login, the Focus and Reminder settings) are in the **My desk** window.
 - A note let go near another note or a screen edge snaps into place, and a resized one takes the width or height of a note beside it.
@@ -73,19 +73,19 @@ On Windows nothing is asked.
 
 ## Record the screen
 
-The **film strip** button in the **My desk** header, next to the camera, records part of the screen to a GIF. (An MP4 is planned.)
+The **film strip** button in the **My desk** header, next to the camera, records part of the screen to a GIF or, on a Mac, an MP4 (H.264, no sound, usually a good deal smaller than the GIF; Windows gets it in a later version).
 
 1. **My desk** hides and a **frame** opens: a thin border with a header and a bottom bar. What lies between them, the clear area, is what is recorded, and the apps behind it keep working. Drag the header to move the frame (also to another screen) and drag an edge or corner to resize it; the header shows the size in pixels.
-2. In the bar choose **FPS** (5, 8, 10 or 15) and **quality** (Low, Medium, High); they are kept for next time. FPS is a ceiling: the screen sends a picture only when something changes. Press **Record**.
+2. In the bar choose **FPS** (5, 8, 10 or 15), **quality** (Low, Medium, High) and, on a Mac, the **format** (GIF or MP4); a second row holds the **shape** of the frame (Free, 1:1, 4:3, 3:2 or 16:9: the frame takes that ratio and keeps it while you resize). They are kept for next time. FPS is a ceiling: the screen sends a picture only when something changes. Press **Record**.
 3. After 1 second the frame turns red and the bar shows the time (of 01:00) and about how big the file will be, a guide that is high for a flat or still picture. The pointer is in the recording. There is no sound, and no clicks or keys are shown.
-4. **Pause** (the frame turns amber) holds the recording, and **Resume** goes on from what the screen shows then, with no gap in the GIF. A paused frame can be moved to another screen. The paused time is not counted in the 60 seconds, and there is no limit on a pause.
-5. **Stop**, or the 60 seconds, ends it. The bar says **Saving…** while the GIF is made, then the **Save** dialog opens with a name like `Screen-Record-2026-12-21-12-07.gif`. **Cancel** throws the recording away. Then **My desk** comes back.
+4. **Pause** (the frame turns amber) holds the recording, and **Resume** goes on from what the screen shows then, with no gap in the file. A paused frame can be moved to another screen. The paused time is not counted in the 60 seconds, and there is no limit on a pause.
+5. **Stop**, or the 60 seconds, ends it. The bar says **Saving…** while the file is made, then the **Save** dialog opens with a name like `Screen-Record-2026-12-21-12-07.gif` (`.mp4` for an MP4). **Cancel** throws the recording away. Then **My desk** comes back.
 
 **Privacy.** The recording stays on this computer. While it runs, the frames are held in a temporary file, which is removed at the end, on Cancel and when the app is quit. Nothing of it is logged or uploaded.
 
 **A full disk.** With less than 500 MB free, **Record** says there is not enough room. If the disk fills up during a recording (300 MB left), it stops as if you pressed **Stop**, and you can still save what was recorded.
 
-**Limits.** One screen at a time (the one the frame is on), 60 seconds at most, no trimming or editing. A picture wider than 1000 px is made smaller. Only one recording or capture at a time.
+**Limits.** One screen at a time (the one the frame is on), 60 seconds at most, no trimming or editing. A GIF wider than 1000 px (an MP4, 1280 px) is made smaller. Only one recording or capture at a time.
 
 **Mac:** the recording needs the same **Screen Recording** permission as the capture (see above). **Windows:** nothing is asked.
 
