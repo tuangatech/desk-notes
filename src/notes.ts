@@ -19,7 +19,6 @@ import {
   newNote,
   onList,
   onListChangedLocally,
-  onSay,
   openCaptureSettings,
   openList,
   openNote,
@@ -44,6 +43,7 @@ import { type Card, focusCard, reminderCard } from "./focus-card";
 import { isList, type ListKind } from "./kind";
 import { countWords, loadRung } from "./reminder";
 import { type ApiResult, deleteProblem, problem } from "./reply";
+import { installEdgeGrips } from "./edge-grips";
 import { restoreOnDoubleClick } from "./restore";
 import { when } from "./when";
 
@@ -53,6 +53,7 @@ const MOST_MARKS = 8;
 
 const window_ = getCurrentWindow();
 restoreOnDoubleClick(element("header"), restoreSize);
+installEdgeGrips();
 const lists = element("#lists");
 const rows = element("#rows");
 const trashIcon = element<HTMLTemplateElement>("#trash-icon");
@@ -761,7 +762,6 @@ async function start(): Promise<void> {
     void showList();
   });
   await onListChangedLocally(() => void showList());
-  await onSay(say);
   // The cards first: the next line waits while macOS asks about the keychain.
   await showList();
   saveAddress = await connection().catch(() => null);

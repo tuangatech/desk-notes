@@ -3,6 +3,8 @@
 
 export type RecPhase = "ready" | "starting" | "recording" | "paused" | "saving";
 export type RecQuality = "low" | "medium" | "high";
+export type RecFormat = "gif" | "mp4";
+export type RecShape = "free" | "1:1" | "4:3" | "3:2" | "16:9";
 
 /** What Rust sends with the `rec-state` event, and answers `rec_status` with. */
 export type RecView = {
@@ -10,15 +12,19 @@ export type RecView = {
   /** The choices of the bar. */
   fps: number;
   quality: RecQuality;
-  format: "gif";
+  format: RecFormat;
+  /** The shape the frame keeps while it is resized. */
+  shape: RecShape;
+  /** This computer can make an MP4, so the bar offers it (not yet on Windows). */
+  mp4: boolean;
   /** The clear area, in the unit of the screen (points on a Mac, pixels on Windows). */
   width: number;
   height: number;
   /** Milliseconds since the recording began. */
   ms: number;
-  /** About how many bytes the GIF will be. */
+  /** About how many bytes the file will be. */
   bytes: number;
-  /** Said while the GIF is made: the recording ended early (the disk is nearly full). */
+  /** Said while the file is made: the recording ended early (the disk is nearly full). */
   notice: string | null;
   /** While saving: from 0 to 1. */
   progress: number;
@@ -31,6 +37,27 @@ export const LONGEST_MS = 60_000;
 
 /** What the bar offers, as in `FPS_CHOICES` in `recorder.rs` and the names of `Quality`. */
 export const FPS_CHOICES = [5, 8, 10, 15] as const;
+export const FORMATS: readonly { name: RecFormat; label: string }[] = [
+  { name: "gif", label: "GIF" },
+  { name: "mp4", label: "MP4" },
+];
+/** The shapes of the frame, as `Shape` in `rec.rs`: none for free. Portrait ones are not offered:
+ * the smallest frame is 480 wide for its bar, which would make 9:16 too tall for a laptop. */
+export const SHAPES: readonly { name: RecShape; label: string; ratio: readonly [number, number] | null }[] = [
+  { name: "free", label: "Free", ratio: null },
+  { name: "1:1", label: "1:1", ratio: [1, 1] },
+  { name: "4:3", label: "4:3", ratio: [4, 3] },
+  { name: "3:2", label: "3:2", ratio: [3, 2] },
+  { name: "16:9", label: "16:9", ratio: [16, 9] },
+];
+
+/** The little rectangle before a ratio's label (Free has its own drawing in `rec.ts`): the same area for each, so that none looks bigger. */
+export function shapeIcon(ratio: readonly [number, number]): { width: number; height: number } {
+  const area = 150;
+  const [a, b] = ratio;
+  return { width: Math.round(Math.sqrt((area * a) / b) * 10) / 10, height: Math.round(Math.sqrt((area * b) / a) * 10) / 10 };
+}
+
 export const QUALITIES: readonly { name: RecQuality; label: string }[] = [
   { name: "low", label: "Low" },
   { name: "medium", label: "Medium" },
@@ -125,6 +152,8 @@ export type Bar = {
 
 export type ButtonName = "record" | "pause" | "resume" | "stop";
 
+const making = (view: RecView): string => `Making the ${view.format === "mp4" ? "MP4" : "GIF"}…`;
+
 export function barOf(view: RecView): Bar {
   const none = { choices: false, readout: null, note: null, isError: false, progress: null, buttons: [] as ButtonName[] };
   switch (view.phase) {
@@ -144,7 +173,7 @@ export function barOf(view: RecView): Bar {
         buttons: view.phase === "paused" ? ["resume", "stop"] : ["pause", "stop"],
       };
     case "saving":
-      return { ...none, note: view.notice ? `${view.notice} Making the GIF…` : "Making the GIF…", progress: Math.min(Math.max(view.progress, 0), 1) };
+      return { ...none, note: view.notice ? `${view.notice} ${making(view)}` : making(view), progress: Math.min(Math.max(view.progress, 0), 1) };
     case "ready":
       // An error takes the place of the choices until Record is pressed again.
       return view.error

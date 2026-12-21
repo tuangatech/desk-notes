@@ -18,15 +18,16 @@ Plain-text notes that stay on top of your windows and stay the same on your Wind
 - **Focus**, one task list beside your notes, the same on every computer: short tasks, one on each line (up to 40 characters unless changed in Settings), each with a countdown clock (20 minutes unless changed) and a chime when it is done. The one you are on stands at the top with a large dial.
 - **Reminders**, one list of things to be reminded of: at a time, on a date, or again and again (`[Tue Thu 3pm] Standup`). It rings also with its window closed, while Desktop Toolkit is running.
 - **Capture** (the camera in **My desk**): drag over part of the screen, mark it with arrows, rectangles and text, then copy it or save it as a PNG. The picture is never sent anywhere (see below).
+- **Screen recording** (the film strip in **My desk**): a frame over part of the screen, up to 60 seconds, saved as a GIF, or as an MP4 on a Mac. The recording is never sent anywhere.
 - The text size is adjustable.
 - Settings (Andy address and token, start at login, the Focus and Reminder settings) are in the **My desk** window.
 - A note let go near another note or a screen edge snaps into place, and a resized one takes the width or height of a note beside it.
 
 ## How to use
 
-- **New note:** **+** at the bottom left of a note, or Ctrl+N (Cmd+N on Mac), or **New note** in the tray (menu bar) menu.
-- **Focus:** click **Focus** at the top of **My desk**, or **Focus** in the tray menu. **+ Focus** at the bottom left opens a box for one task: type it and press **Save** or Enter. The **pencil** in the header shows all the lines, to change or remove them, where `[x]` marks a task done. Press **play** on a task to start its clock and click the dial to pause it. Click a task's circle to mark it done (a short chime sounds), and a done task's checkmark to run it again. **Clear done** at the bottom right removes the ticked lines, here and in Reminders, with **Undo** for a few seconds (a ticked repeating reminder stays: it is only switched off).
-- **Reminders:** click **Reminders** in **My desk**, or **Reminders** in the tray menu. Press **+ Reminder** at the bottom left and fill in the form, or press the **pencil** and write one item on each line. A line that starts with a time in brackets rings:
+- **New note:** **+** at the bottom left of a note, or Ctrl+N (Cmd+N on Mac), or **+ Note** in **My desk**.
+- **Focus:** click **Focus** at the top of **My desk**. **+ Focus** at the bottom left opens a box for one task: type it and press **Save** or Enter. The **pencil** in the header shows all the lines, to change or remove them, where `[x]` marks a task done. Press **play** on a task to start its clock and click the dial to pause it. Click a task's circle to mark it done (a short chime sounds), and a done task's checkmark to run it again. **Clear done** at the bottom right removes the ticked lines, here and in Reminders, with **Undo** for a few seconds (a ticked repeating reminder stays: it is only switched off).
+- **Reminders:** click **Reminders** in **My desk**. Press **+ Reminder** at the bottom left and fill in the form, or press the **pencil** and write one item on each line. A line that starts with a time in brackets rings:
 
   | You type | It rings |
   |---|---|
@@ -42,7 +43,7 @@ Plain-text notes that stay on top of your windows and stay the same on your Wind
 - **Colour:** the **palette** button in a note's header, then pick one. Every computer shows it.
 - **Checkbox:** type `[ ]` and a space at the start of a line (or after `-` or `1.`). Click the box, or press Ctrl+Enter (Cmd+Enter on Mac), to tick or untick it. Enter starts the next one; Enter on an empty one ends the list.
 - **Lists:** Tab and Shift+Tab indent and outdent a list line.
-- **Show all:** right-click the tray (menu bar) icon → **Show all** brings every note to the front. A left click does the same, or hides them all if they are all showing and pinned.
+- **Show all:** right-click the tray (menu bar) icon → **Show all** brings every note and **My desk** to the front. A left click does the same, or hides them all if they are all showing and pinned.
 - **Pin:** the pin button turns staying on top on or off for one note.
 - **Close:** **−** puts a note away without deleting it. Open it again from **My desk**, which opens with the app; hide it with its **−** and bring it back from the tray.
 - **Delete:** the **palette** button → **Delete…** in the note, or point at its card in **My desk** and click the bin. A note with no text is deleted at once; any other asks first. The first note, labelled **Main**, cannot be deleted, and neither can what is in the Focus and Reminders rows. To restore a deleted note, use **Show deleted** on the web page.
@@ -69,6 +70,24 @@ The **camera** button in the **My desk** header (not shown in Settings) takes a 
 Because the app is not signed with a paid certificate, macOS may ask again after an update, as it does for the keychain: switch **Desktop Toolkit** off and on again in the same list, then quit and open the app.
 
 On Windows nothing is asked.
+
+## Record the screen
+
+The **film strip** button in the **My desk** header, next to the camera, records part of the screen to a GIF or, on a Mac, an MP4 (H.264, no sound, usually a good deal smaller than the GIF; Windows gets it in a later version).
+
+1. **My desk** hides and a **frame** opens: a thin border with a header and a bottom bar. What lies between them, the clear area, is what is recorded, and the apps behind it keep working. Drag the header to move the frame (also to another screen) and drag an edge or corner to resize it; the header shows the size in pixels.
+2. In the bar choose **FPS** (5, 8, 10 or 15), **quality** (Low, Medium, High) and, on a Mac, the **format** (GIF or MP4); a second row holds the **shape** of the frame (Free, 1:1, 4:3, 3:2 or 16:9: the frame takes that ratio and keeps it while you resize). They are kept for next time. FPS is a ceiling: the screen sends a picture only when something changes. Press **Record**.
+3. After 1 second the frame turns red and the bar shows the time (of 01:00) and about how big the file will be, a guide that is high for a flat or still picture. The pointer is in the recording. There is no sound, and no clicks or keys are shown.
+4. **Pause** (the frame turns amber) holds the recording, and **Resume** goes on from what the screen shows then, with no gap in the file. A paused frame can be moved to another screen. The paused time is not counted in the 60 seconds, and there is no limit on a pause.
+5. **Stop**, or the 60 seconds, ends it. The bar says **Saving…** while the file is made, then the **Save** dialog opens with a name like `Screen-Record-2026-12-21-12-07.gif` (`.mp4` for an MP4). **Cancel** throws the recording away. Then **My desk** comes back.
+
+**Privacy.** The recording stays on this computer. While it runs, the frames are held in a temporary file, which is removed at the end, on Cancel and when the app is quit. Nothing of it is logged or uploaded.
+
+**A full disk.** With less than 500 MB free, **Record** says there is not enough room. If the disk fills up during a recording (300 MB left), it stops as if you pressed **Stop**, and you can still save what was recorded.
+
+**Limits.** One screen at a time (the one the frame is on), 60 seconds at most, no trimming or editing. A GIF wider than 1000 px (an MP4, 1280 px) is made smaller. Only one recording or capture at a time.
+
+**Mac:** the recording needs the same **Screen Recording** permission as the capture (see above). **Windows:** nothing is asked.
 
 ## Install on Windows
 

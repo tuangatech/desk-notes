@@ -1,0 +1,204 @@
+//! The MP4 of a screen recording (spec 19.3, technical design 21.15): H.264, no sound, made by
+//! the system's own encoder, so that no codec is shipped and its patent licence is the system's
+//! (AVFoundation on a Mac; Windows has its own part, `mp4_win.rs`, when that is built).
+//!
+//! What is here and tested without a system: the size of the pictures, the bitrate for a quality,
+//! the times of the frames and the estimate of the file. The system's part is in `platform`.
+
+use std::io;
+use std::path::Path;
+
+use crate::gifenc::Quality;
+
+/// A picture wider than this is made smaller, at any quality. Wider than the GIF's 1000: an MP4
+/// is small, but the recording is kept raw until Stop, so it is not left unlimited.
+pub const MAX_WIDTH: u32 = 1280;
+/// The least H.264 is asked for, bits a second.
+const LEAST_BITRATE: u64 = 100_000;
+/// How much of the bitrate the file turns out to be: a screen that mostly stands still takes
+/// less than the rate allows (about 0.4 on a scrolling page in the R4 spike). On the owner's
+/// recordings: 450 KB estimated at 0.5 and 820 KB made (0.9), then 2.6 MB estimated at 0.9 and
+/// 2.9 MB made (1.0). Calibrate on more recordings, a video above all.
+const FILE_SHARE: f64 = 1.0;
+
+/// The size of the pictures in the file: the quality's share of the area (as for a GIF), never
+/// wider than [`MAX_WIDTH`], and **even** each way, which H.264 needs.
+pub fn working_size(width: u32, height: u32, quality: Quality) -> (u32, u32) {
+    let mut scale = quality.scale();
+    if f64::from(width) * scale > f64::from(MAX_WIDTH) {
+        scale = f64::from(MAX_WIDTH) / f64::from(width);
+    }
+    let size = |n: u32| (((f64::from(n) * scale).round() as u32) / 2 * 2).max(2);
+    (size(width), size(height))
+}
+
+/// Bits a second asked of the encoder: bits for each pixel of each frame, by quality. It is a
+/// ceiling; a still screen takes less.
+pub fn bitrate(width: u32, height: u32, fps: u32, quality: Quality) -> u64 {
+    let per_pixel = match quality {
+        Quality::Low => 0.03,
+        Quality::Medium => 0.06,
+        Quality::High => 0.12,
+    };
+    let rate = f64::from(width) * f64::from(height) * f64::from(fps) * per_pixel;
+    (rate as u64).max(LEAST_BITRATE)
+}
+
+/// About how many bytes the file is after `ms` of recording, for the bar.
+pub fn estimated_bytes(ms: u64, size: (u32, u32), fps: u32, quality: Quality) -> u64 {
+    let bits = bitrate(size.0, size.1, fps, quality) as f64 * ms as f64 / 1000.0;
+    (bits / 8.0 * FILE_SHARE) as u64
+}
+
+/// When each picture starts, in milliseconds, from how long each is shown.
+pub fn starts(delays_ms: &[u32]) -> Vec<u64> {
+    let mut at = 0u64;
+    delays_ms
+        .iter()
+        .map(|&delay| {
+            let start = at;
+            at += u64::from(delay);
+            start
+        })
+        .collect()
+}
+
+/// Whether this computer can make an MP4. The bar offers the format only then.
+pub fn available() -> bool {
+    platform::available()
+}
+
+/// Writes the clip to `path`: `delays_ms[i]` is how long picture `i` is shown, and `load(i, buf)`
+/// puts it (RGBA, `width` by `height`, both even) in `buf`. `progress(done, all)` follows each.
+#[allow(clippy::too_many_arguments)]
+pub fn encode(
+    path: &Path,
+    width: u32,
+    height: u32,
+    fps: u32,
+    quality: Quality,
+    delays_ms: &[u32],
+    load: impl FnMut(usize, &mut Vec<u8>) -> io::Result<()>,
+    progress: impl FnMut(usize, usize),
+) -> Result<(), String> {
+    if delays_ms.is_empty() {
+        return Err("nothing was recorded".to_string());
+    }
+    if width < 2 || height < 2 || !width.is_multiple_of(2) || !height.is_multiple_of(2) {
+        return Err("the picture is of a size that an MP4 cannot have".to_string());
+    }
+    let job = Clip {
+        width,
+        height,
+        bitrate: bitrate(width, height, fps, quality),
+        fps,
+        starts: starts(delays_ms),
+        end_ms: delays_ms.iter().map(|&d| u64::from(d)).sum(),
+    };
+    platform::encode(path, &job, load, progress)
+}
+
+/// What the system's encoder is given. Only the Mac's encoder reads it so far.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub struct Clip {
+    pub width: u32,
+    pub height: u32,
+    /// Bits a second.
+    pub bitrate: u64,
+    pub fps: u32,
+    /// When each picture starts, in milliseconds.
+    pub starts: Vec<u64>,
+    /// When the last one ends.
+    pub end_ms: u64,
+}
+
+#[cfg(target_os = "macos")]
+#[path = "mp4_mac.rs"]
+mod platform;
+
+/// Where there is no encoder yet: no MP4 (Windows has its part in its own step).
+#[cfg(not(target_os = "macos"))]
+mod platform {
+    use super::Clip;
+    use std::io;
+    use std::path::Path;
+
+    pub fn available() -> bool {
+        false
+    }
+
+    pub fn encode(
+        _path: &Path,
+        _clip: &Clip,
+        _load: impl FnMut(usize, &mut Vec<u8>) -> io::Result<()>,
+        _progress: impl FnMut(usize, usize),
+    ) -> Result<(), String> {
+        Err("MP4 is not available on this computer".to_string())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_size_is_even_and_follows_the_quality() {
+        assert_eq!(working_size(1000, 600, Quality::High), (1000, 600));
+        assert_eq!(working_size(1000, 600, Quality::Medium), (750, 450));
+        assert_eq!(working_size(1000, 600, Quality::Low), (500, 300));
+        // An odd result is made even, down.
+        assert_eq!(working_size(1001, 601, Quality::High), (1000, 600));
+        assert_eq!(working_size(999, 333, Quality::Medium), (748, 250));
+    }
+
+    #[test]
+    fn a_wide_area_is_cut_to_the_widest_and_keeps_its_shape() {
+        let (w, h) = working_size(2560, 1440, Quality::High);
+        assert_eq!((w, h), (1280, 720));
+        let (w, h) = working_size(3000, 1000, Quality::Medium);
+        assert_eq!(w, 1280);
+        assert!((1280.0 / f64::from(h) - 3.0).abs() < 0.05);
+    }
+
+    #[test]
+    fn a_tiny_area_keeps_two_pixels_each_way() {
+        assert_eq!(working_size(1, 1, Quality::Low), (2, 2));
+    }
+
+    #[test]
+    fn a_better_quality_asks_for_more_bits() {
+        let rate = |q| bitrate(960, 540, 8, q);
+        assert!(rate(Quality::Low) < rate(Quality::Medium));
+        assert!(rate(Quality::Medium) < rate(Quality::High));
+        assert_eq!(bitrate(2, 2, 5, Quality::Low), LEAST_BITRATE);
+    }
+
+    #[test]
+    fn more_frames_a_second_ask_for_more_bits() {
+        assert!(bitrate(960, 540, 15, Quality::Medium) > bitrate(960, 540, 5, Quality::Medium));
+    }
+
+    #[test]
+    fn the_estimate_grows_with_time() {
+        let at = |ms| estimated_bytes(ms, (960, 540), 8, Quality::Medium);
+        assert_eq!(at(0), 0);
+        assert!(at(10_000) > 0);
+        let (a, b) = (at(20_000), at(10_000));
+        assert!(a.abs_diff(2 * b) <= 1);
+    }
+
+    #[test]
+    fn the_starts_are_the_sums_of_the_delays() {
+        assert_eq!(starts(&[125, 125, 500, 250]), vec![0, 125, 250, 750]);
+        assert!(starts(&[]).is_empty());
+    }
+
+    #[test]
+    fn nothing_to_write_or_an_odd_size_is_refused_before_the_system_is_asked() {
+        let path = std::env::temp_dir().join("never-made.mp4");
+        let load = |_: usize, _: &mut Vec<u8>| Ok(());
+        assert!(encode(&path, 100, 100, 8, Quality::Low, &[], load, |_, _| {}).is_err());
+        assert!(encode(&path, 101, 100, 8, Quality::Low, &[125], load, |_, _| {}).is_err());
+        assert!(!path.exists());
+    }
+}

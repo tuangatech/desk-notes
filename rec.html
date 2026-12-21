@@ -37,17 +37,24 @@
     <!-- rec-bottom: the bar. -->
     <footer id="bottom" hidden>
       <div id="choices">
-        <span class="label">FPS</span>
-        <div id="fps" class="seg" role="radiogroup" aria-label="Frames a second"></div>
-        <div id="quality" class="seg" role="radiogroup" aria-label="Quality"></div>
-        <span class="chip" title="The format. MP4 comes later.">GIF</span>
+        <div class="row">
+          <span class="label">FPS</span>
+          <div id="fps" class="seg" role="radiogroup" aria-label="Frames a second"></div>
+          <div id="quality" class="seg" role="radiogroup" aria-label="Quality"></div>
+          <div id="format" class="seg" role="radiogroup" aria-label="Format" hidden></div>
+          <span id="gif-only" class="chip" title="The format. MP4 comes later on this computer.">GIF</span>
+        </div>
+        <div class="row">
+          <span class="label" title="The shape of the frame: free, or one ratio of width to height">Shape</span>
+          <div id="shape" class="seg" role="radiogroup" aria-label="Shape of the frame"></div>
+        </div>
       </div>
       <div id="readout" hidden>
         <span class="live-dot"></span>
         <b id="time"></b>
         <span id="of"></span>
         <div class="track"><div id="live-fill"></div></div>
-        <span id="bytes" title="About how big the GIF will be"></span>
+        <span id="bytes" title="About how big the file will be"></span>
       </div>
       <div id="note" hidden></div>
       <div id="progress" class="track" hidden><div id="progress-fill"></div></div>

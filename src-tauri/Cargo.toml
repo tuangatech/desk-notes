@@ -35,6 +35,12 @@ color_quant = "2.0.0"
 [target.'cfg(target_os = "macos")'.dependencies]
 # One call: the picker's window level, above the menu bar (capture.rs). Already built for Tauri.
 objc2 = "0.6"
+# The MP4 (mp4_mac.rs): AVAssetWriter, with the pictures as pixel buffers. Same family as objc2.
+block2 = "0.6"
+objc2-av-foundation = { version = "0.3", default-features = false, features = ["std", "AVAsset", "AVAssetWriter", "AVAssetWriterInput", "AVMediaFormat", "AVVideoSettings", "objc2-core-media", "objc2-core-video", "block2"] }
+objc2-core-media = { version = "0.3", default-features = false, features = ["std", "CMTime"] }
+objc2-core-video = { version = "0.3", default-features = false, features = ["std", "CVBuffer", "CVImageBuffer", "CVPixelBuffer", "CVReturn"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSDictionary", "NSError", "NSObject", "NSString", "NSURL", "NSValue"] }
 
 [target.'cfg(unix)'.dependencies]
 # `statvfs`, for the free space of the temporary folder (disk.rs). Already built for Tauri.

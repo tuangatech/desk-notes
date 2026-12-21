@@ -12,7 +12,7 @@ import type { CaptureStarted, RecOpened } from "./capture-reply";
 import type { Clock } from "./clock";
 import type { FocusSettings } from "./focus";
 import { type Kind, kindNamed, type ListKind } from "./kind";
-import type { Edge, RecQuality, RecView } from "./rec-bar";
+import type { Edge, RecFormat, RecQuality, RecShape, RecView } from "./rec-bar";
 import type { Area } from "./picker";
 import type { ApiResult, ListRound } from "./reply";
 import type { Server } from "./session";
@@ -113,9 +113,9 @@ export const openCaptureSettings = (): Promise<void> => invoke("open_capture_set
 /** From My desk: hides it and opens the frame. */
 export const recOpen = (): Promise<RecOpened> => invoke<RecOpened>("rec_open");
 export const recStatus = (): Promise<RecView> => invoke<RecView>("rec_status");
-/** FPS and quality, before Record; kept for next time. */
-export const recSet = (fps: number, quality: RecQuality): Promise<void> =>
-  invoke("rec_set", { fps, quality });
+/** FPS, quality, format and shape, before Record; kept for next time. */
+export const recSet = (fps: number, quality: RecQuality, format: RecFormat, shape: RecShape): Promise<void> =>
+  invoke("rec_set", { fps, quality, format, shape });
 /** The header was dragged: how far the pointer went, in logical pixels; `last`: it was let go,
  * and the frame is dropped on one screen. */
 export const recMove = (dx: number, dy: number, last: boolean): Promise<void> =>
@@ -123,6 +123,11 @@ export const recMove = (dx: number, dy: number, last: boolean): Promise<void> =>
 /** An edge or a corner was dragged. */
 export const recResize = (edge: Edge, dx: number, dy: number): Promise<void> =>
   invoke("rec_resize", { edge, dx, dy });
+/** On a Mac: the mouse went down on a grip of this window (src/edge-grips.ts). */
+export const edgeBegin = (): Promise<void> => invoke("edge_begin");
+/** On a Mac: the mouse went `dx` and `dy` further on a grip; `last`: it was let go. */
+export const edgeResize = (edge: string, dx: number, dy: number, last: boolean): Promise<void> =>
+  invoke("edge_resize", { edge, dx, dy, last });
 /** Record: `name` is what the Save dialog starts with, without its ending. */
 export const recStart = (name: string): Promise<void> => invoke("rec_start", { name });
 export const recPause = (): Promise<void> => invoke("rec_pause");
@@ -212,4 +217,3 @@ export const onClosing = (handler: () => void) => on("closing", handler);
 export const onOpened = (handler: () => void) => on("opened", handler);
 export const onDeleteRequest = (handler: () => void) => on("delete-request", handler);
 /** For My desk: something a tray item could not do. */
-export const onSay = (handler: (message: string) => void) => on("say", handler);

@@ -12,7 +12,7 @@
   --track: #eef2f6;
   --chip: #f1f4f8;
   --red: #e5383b;
-  --side: 4px;
+  --side: 6px;
   /* The outer border, round the header, the strips and the bar. */
   --edge: #a7b2be;
   /* The inner border, round the clear area: the strips minus the outer line. */
@@ -239,49 +239,49 @@ body.noresize .strip {
 
 header .grip[data-edge="n"] {
   top: 0;
-  left: 14px;
-  right: 14px;
-  height: 6px;
+  left: 16px;
+  right: 16px;
+  height: 8px;
   cursor: ns-resize;
 }
 
 header .grip[data-edge="nw"] {
   top: 0;
   left: 0;
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   cursor: nwse-resize;
 }
 
 header .grip[data-edge="ne"] {
   top: 0;
   right: 0;
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   cursor: nesw-resize;
 }
 
 footer .grip[data-edge="s"] {
   bottom: 0;
-  left: 14px;
-  right: 14px;
-  height: 6px;
+  left: 16px;
+  right: 16px;
+  height: 8px;
   cursor: ns-resize;
 }
 
 footer .grip[data-edge="sw"] {
   bottom: 0;
   left: 0;
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   cursor: nesw-resize;
 }
 
 footer .grip[data-edge="se"] {
   bottom: 0;
   right: 0;
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   cursor: nwse-resize;
 }
 
@@ -301,13 +301,52 @@ footer .grip[data-edge="se"] {
 #choices {
   display: flex;
   flex: 1;
-  align-items: center;
-  gap: 8px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
   min-width: 0;
   white-space: nowrap;
 }
 
+#choices[hidden] {
+  display: none;
+}
+
+#choices .row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* The rectangle before a shape's label. */
+.shape-icon {
+  flex: none;
+  display: inline-block;
+  margin-right: 5px;
+  vertical-align: -1px;
+  border: 1.5px solid currentColor;
+  border-radius: 2px;
+  box-sizing: border-box;
+}
+
+/* Free: the box is a thin line, the handles on its corners are solid. */
+.shape-free {
+  flex: none;
+  width: 18px;
+  height: 12px;
+  margin-right: 4px;
+  vertical-align: -2px;
+  fill: currentColor;
+}
+
+.shape-free .frame {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.2;
+}
+
 .label {
+  min-width: 36px;
   color: var(--muted);
   font-weight: 600;
   font-size: 11px;
@@ -323,9 +362,9 @@ footer .grip[data-edge="se"] {
 }
 
 .seg button {
-  min-width: 24px;
+  min-width: 20px;
   height: 22px;
-  padding: 0 8px;
+  padding: 0 5px;
   border-radius: 6px;
   color: var(--ink-soft);
   font-weight: 500;

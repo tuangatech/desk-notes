@@ -1,13 +1,15 @@
 import { describe, expect, it } from "vitest";
 
 import { Coalescer } from "../src/rec-drag";
-import { type RecView, allowed, barOf, clock, fileSizeText, headerOf, isRed, sizeText } from "../src/rec-bar";
+import { SHAPES, type RecView, allowed, barOf, clock, fileSizeText, headerOf, isRed, shapeIcon, sizeText } from "../src/rec-bar";
 
 const view = (over: Partial<RecView> = {}): RecView => ({
   phase: "ready",
   fps: 8,
   quality: "medium",
   format: "gif",
+  shape: "free",
+  mp4: false,
   width: 640,
   height: 360,
   ms: 0,
@@ -122,6 +124,7 @@ describe("the bar", () => {
     expect(barOf(view({ phase: "saving", progress: 7 })).progress).toBe(1);
     expect(barOf(view({ phase: "saving", progress: -1 })).progress).toBe(0);
     expect(barOf(view({ phase: "saving" })).note).toBe("Making the GIF…");
+    expect(barOf(view({ phase: "saving", format: "mp4" })).note).toBe("Making the MP4…");
     expect(barOf(view({ phase: "saving", notice: "Disk nearly full: stopped at 00:41." })).note).toBe(
       "Disk nearly full: stopped at 00:41. Making the GIF…",
     );
@@ -202,5 +205,27 @@ describe("the drag", () => {
     coalescer.add(1, 1);
     coalescer.finish();
     expect(sent[0]).toEqual([1, 1, false]);
+  });
+});
+
+describe("the shapes of the frame", () => {
+  it("offers free and four landscape ratios, free first", () => {
+    expect(SHAPES.map((shape) => shape.name)).toEqual(["free", "1:1", "4:3", "3:2", "16:9"]);
+    expect(SHAPES[0].ratio).toBeNull();
+    for (const { name, ratio } of SHAPES.slice(1)) {
+      const [a, b] = ratio!;
+      expect(name).toBe(`${a}:${b}`);
+      expect(a).toBeGreaterThanOrEqual(b);
+    }
+  });
+
+  it("draws each ratio as a rectangle of that shape and about the same area", () => {
+    for (const { ratio } of SHAPES.slice(1)) {
+      const { width, height } = shapeIcon(ratio!);
+      expect(width / height).toBeCloseTo(ratio![0] / ratio![1], 1);
+      expect(width * height).toBeGreaterThan(140);
+      expect(width * height).toBeLessThan(160);
+    }
+    expect(shapeIcon([1, 1])).toEqual({ width: 12.2, height: 12.2 });
   });
 });

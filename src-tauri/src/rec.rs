@@ -23,7 +23,8 @@ use xcap::Monitor;
 use crate::capture::{self, Shots, access};
 use crate::disk;
 use crate::gifenc::{self, Quality};
-use crate::recorder::{self, FPS_CHOICES, Job, LONGEST};
+use crate::mp4enc;
+use crate::recorder::{self, FPS_CHOICES, Format, Job, LONGEST};
 use crate::settings;
 use crate::shot;
 use crate::windows::open_notes_window;
@@ -43,15 +44,18 @@ const PAGE: &str = "rec.html";
 const EVENT: &str = "rec-state";
 
 /// Sizes in logical pixels (one on a Mac point; on Windows scaled by the screen).
-const HEADER: f64 = 34.0;
-const BAR: f64 = 48.0;
-const SIDE: f64 = 4.0;
+pub const HEADER: f64 = 34.0;
+pub const BAR: f64 = 80.0;
+pub const SIDE: f64 = 6.0;
 const SMALLEST_WIDTH: f64 = 480.0;
 const SMALLEST_HEIGHT: f64 = 100.0;
 const FIRST_SIZE: (u32, u32) = (640, 360);
 
 /// Record waits this long, so that the mouse can leave the button (spec 19.2).
 const START_AFTER: Duration = Duration::from_secs(1);
+/// How long a quit waits for a recording to let go of its file.
+const QUIT_WAITS: Duration = Duration::from_secs(3);
+
 /// How often the pages are told the time and the size.
 const TELL_EVERY: Duration = Duration::from_millis(400);
 
@@ -192,6 +196,116 @@ pub fn resized(frame: Frame, edge: &str, dx: i32, dy: i32, screen: Screen, ui: f
     )
 }
 
+/// The shape the frame keeps while it is resized (spec 19.1): free, or one ratio of width to
+/// height. Portrait ratios are not offered: the smallest frame is 480 wide for its bar, which
+/// would make a 9:16 one 853 high, more than a laptop screen has room for.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Shape {
+    #[default]
+    Free,
+    Square,
+    FourThree,
+    ThreeTwo,
+    SixteenNine,
+}
+
+impl Shape {
+    /// The name the settings file and the pages know it by.
+    pub fn name(self) -> &'static str {
+        match self {
+            Shape::Free => "free",
+            Shape::Square => "1:1",
+            Shape::FourThree => "4:3",
+            Shape::ThreeTwo => "3:2",
+            Shape::SixteenNine => "16:9",
+        }
+    }
+
+    pub fn named(name: &str) -> Option<Shape> {
+        [
+            Shape::Free,
+            Shape::Square,
+            Shape::FourThree,
+            Shape::ThreeTwo,
+            Shape::SixteenNine,
+        ]
+        .into_iter()
+        .find(|shape| shape.name() == name)
+    }
+
+    /// Width and height of the ratio; none when free.
+    fn ratio(self) -> Option<(i64, i64)> {
+        match self {
+            Shape::Free => None,
+            Shape::Square => Some((1, 1)),
+            Shape::FourThree => Some((4, 3)),
+            Shape::ThreeTwo => Some((3, 2)),
+            Shape::SixteenNine => Some((16, 9)),
+        }
+    }
+}
+
+/// The frame made to the shape, after a resize by `edge` (`dx`, `dy` units) or, with an empty
+/// `edge`, when the shape is chosen (the width is kept). A side that is dragged sets the other
+/// one; a corner follows the way the pointer moved more. The size stays inside the screen and
+/// above the smallest, and the side that was not dragged stays where it was.
+pub fn shaped(
+    frame: Frame,
+    edge: &str,
+    (dx, dy): (i32, i32),
+    shape: Shape,
+    screen: Screen,
+    ui: f64,
+) -> Frame {
+    let Some((a, b)) = shape.ratio() else {
+        return frame;
+    };
+    let lim = Limits::of(screen, ui);
+    let room = (
+        i64::from((lim.right - lim.left).max(1)),
+        i64::from((lim.bottom - lim.top).max(1)),
+    );
+    let smallest = (i64::from(lim.smallest.0), i64::from(lim.smallest.1));
+    let (w, h) = (i64::from(frame.w), i64::from(frame.h));
+    // The widths that give a height the screen and the smallest size allow.
+    let least = smallest.0.max((smallest.1 * a + b - 1) / b);
+    let most = room.0.min(room.1 * a / b);
+    let side = edge.contains('e') || edge.contains('w');
+    let upright = edge.contains('n') || edge.contains('s');
+    let by_height = match (side, upright) {
+        (false, true) => true,
+        (true, true) => i64::from(dy).abs() * a > i64::from(dx).abs() * b,
+        _ => false,
+    };
+    let wanted = if by_height { h * a / b } else { w };
+    let width = if least > most {
+        most.max(1)
+    } else {
+        wanted.clamp(least, most)
+    };
+    let height = ((width * b + a / 2) / a).max(1);
+    let x = if edge.contains('w') {
+        frame.x + frame.w as i32 - width as i32
+    } else {
+        frame.x
+    };
+    let y = if edge.contains('n') {
+        frame.y + frame.h as i32 - height as i32
+    } else {
+        frame.y
+    };
+    fitted(
+        Frame {
+            x,
+            y,
+            w: width as u32,
+            h: height as u32,
+        },
+        screen,
+        ui,
+    )
+}
+
 /// A screen with the number of its units that make a logical pixel (1 on a Mac, its own scale on
 /// Windows).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -325,6 +439,10 @@ pub struct View {
     pub fps: u32,
     pub quality: &'static str,
     pub format: &'static str,
+    /// The shape the frame keeps: "free", "1:1", "4:3", "3:2" or "16:9".
+    pub shape: &'static str,
+    /// This computer can make an MP4, so the bar offers it.
+    pub mp4: bool,
     /// The size of the clear area, in the unit of the screen.
     pub width: u32,
     pub height: u32,
@@ -355,6 +473,8 @@ struct Inner {
     /// The choices of the bar, kept in the settings.
     fps: u32,
     quality: Quality,
+    format: Format,
+    shape: Shape,
     placed: [Option<Rect>; 4],
     ms: u64,
     bytes: u64,
@@ -385,7 +505,9 @@ impl Inner {
             },
             fps: self.fps,
             quality: self.quality.name(),
-            format: "gif",
+            format: self.format.name(),
+            shape: self.shape.name(),
+            mp4: mp4enc::available(),
             width: self.frame.w,
             height: self.frame.h,
             ms: self.ms,
@@ -411,9 +533,14 @@ impl Rec {
         self.inner.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Ends a recording that is going on, for the app's quit.
+    /// Ends a recording that is going on and throws it away, for the app's quit (spec 19.2): the
+    /// recording thread is told to stop and given a moment to drop its file (Windows cannot
+    /// delete an open one), then every file of a recording that is left is removed.
     pub fn discard(&self) {
-        self.control.stop.store(true, Ordering::Relaxed);
+        self.lock().phase = Phase::Closed;
+        self.control.stop.store(true, Ordering::SeqCst);
+        wait_until_let_go(&self.control.running, QUIT_WAITS);
+        sweep_leftovers();
     }
 
     fn reset_control(&self) {
@@ -486,6 +613,21 @@ fn open_part(app: &AppHandle, label: &str) -> Result<WebviewWindow, String> {
         .map_err(|error| error.to_string())
 }
 
+/// What the pointer watcher needs to know of the frame (`rec_pointer`).
+#[cfg(target_os = "macos")]
+fn pointer_look(app: &AppHandle) -> crate::rec_pointer::Look {
+    let rec = app.state::<Rec>();
+    let inner = rec.lock();
+    match inner.phase {
+        Phase::Closed => crate::rec_pointer::Look::Gone,
+        Phase::Open => crate::rec_pointer::Look::Open {
+            frame: inner.frame,
+            ui: inner.ui,
+        },
+        _ => crate::rec_pointer::Look::Fixed,
+    }
+}
+
 /// Shows the four windows together, or hides them (for the Save dialog).
 fn show_all(app: &AppHandle, shown: bool) {
     for label in LABELS {
@@ -507,7 +649,14 @@ fn close_all(app: &AppHandle) {
             return;
         }
         // What was chosen and the size are kept for next time.
-        settings::store(app).set_recording(app, inner.fps, inner.quality.name(), inner.size);
+        settings::store(app).set_recording(
+            app,
+            inner.fps,
+            inner.quality.name(),
+            inner.format.name(),
+            inner.shape.name(),
+            inner.size,
+        );
         *inner = Inner::default();
     }
     rec.reset_control();
@@ -604,9 +753,10 @@ pub async fn rec_open(
     {
         let kept = settings::store(&app).get();
         let size = kept.rec_size.unwrap_or(FIRST_SIZE);
+        let shape = Shape::named(&kept.rec_shape).unwrap_or_default();
         *rec.lock() = Inner {
             phase: Phase::Open,
-            frame: centred(screen, size, ui),
+            frame: shaped(centred(screen, size, ui), "", (0, 0), shape, screen, ui),
             screen,
             ui,
             displays: if displays.iter().any(|d| d.screen == screen) {
@@ -617,6 +767,11 @@ pub async fn rec_open(
             size: kept.rec_size,
             fps: kept.rec_fps,
             quality: Quality::named(&kept.rec_quality).unwrap_or_default(),
+            // An MP4 kept in the settings of a computer that cannot make one is a GIF.
+            shape,
+            format: Format::named(&kept.rec_format)
+                .filter(|format| *format != Format::Mp4 || mp4enc::available())
+                .unwrap_or_default(),
             ..Inner::default()
         };
     }
@@ -629,6 +784,11 @@ pub async fn rec_open(
     }
     place_all(&app, &rec);
     show_all(&app, true);
+    #[cfg(target_os = "macos")]
+    crate::rec_pointer::watch(app.clone(), {
+        let app = app.clone();
+        move || pointer_look(&app)
+    });
     // My desk is not in the picture; the second before Record gives it time to leave.
     let _ = window.hide();
     Ok(Opened::Ready)
@@ -687,14 +847,9 @@ pub async fn rec_resize(
             return Ok(());
         }
         let ui = inner.ui;
-        inner.frame = resized(
-            inner.frame,
-            &edge,
-            units(dx, ui),
-            units(dy, ui),
-            inner.screen,
-            ui,
-        );
+        let (dx, dy) = (units(dx, ui), units(dy, ui));
+        let free = resized(inner.frame, &edge, dx, dy, inner.screen, ui);
+        inner.frame = shaped(free, &edge, (dx, dy), inner.shape, inner.screen, ui);
         let (w, h) = (inner.frame.w, inner.frame.h);
         inner.size = Some((
             (f64::from(w) / ui).round() as u32,
@@ -706,17 +861,28 @@ pub async fn rec_resize(
     Ok(())
 }
 
-/// The choices of the bar, before Record: frames a second and the quality's name.
+/// The choices of the bar, before Record: frames a second, and the names of the quality, the
+/// format and the shape.
 #[tauri::command]
 pub async fn rec_set(
     app: AppHandle,
     rec: State<'_, Rec>,
     fps: u32,
     quality: String,
+    format: String,
+    shape: String,
 ) -> Result<(), String> {
-    let (Some(quality), true) = (Quality::named(&quality), FPS_CHOICES.contains(&fps)) else {
+    let (Some(quality), Some(format), Some(shape), true) = (
+        Quality::named(&quality),
+        Format::named(&format),
+        Shape::named(&shape),
+        FPS_CHOICES.contains(&fps),
+    ) else {
         return Err("not a choice of the bar".into());
     };
+    if format == Format::Mp4 && !mp4enc::available() {
+        return Err("this computer cannot make an MP4".into());
+    }
     {
         let mut inner = rec.lock();
         if inner.phase != Phase::Open {
@@ -724,17 +890,37 @@ pub async fn rec_set(
         }
         inner.fps = fps;
         inner.quality = quality;
-        settings::store(&app).set_recording(&app, fps, quality.name(), None);
+        inner.format = format;
+        inner.shape = shape;
+        // A shape chosen sets the frame to it, keeping the width; the size is kept for next time.
+        let (screen, ui) = (inner.screen, inner.ui);
+        inner.frame = shaped(inner.frame, "", (0, 0), shape, screen, ui);
+        let (w, h) = (inner.frame.w, inner.frame.h);
+        let size = Some((
+            (f64::from(w) / ui).round() as u32,
+            (f64::from(h) / ui).round() as u32,
+        ));
+        inner.size = size;
+        settings::store(&app).set_recording(
+            &app,
+            fps,
+            quality.name(),
+            format.name(),
+            shape.name(),
+            size,
+        );
     }
+    // A shape chosen moves and resizes the four windows of the frame.
+    place_all(&app, &rec);
     announce(&app);
     Ok(())
 }
 
 /// **Record**: after a second the recording starts; at **Stop**, or after 60 seconds, the file is
-/// made and the Save dialog opens. `name` is what the dialog starts with, without the `.gif`.
+/// made and the Save dialog opens. `name` is what the dialog starts with, without the extension.
 #[tauri::command]
 pub async fn rec_start(app: AppHandle, rec: State<'_, Rec>, name: String) -> Result<(), String> {
-    let (frame, screen, fps, quality) = {
+    let (frame, screen, fps, quality, format) = {
         let mut inner = rec.lock();
         if inner.phase != Phase::Open {
             return Err("the frame is not ready".into());
@@ -747,7 +933,13 @@ pub async fn rec_start(app: AppHandle, rec: State<'_, Rec>, name: String) -> Res
         inner.notice = None;
         inner.progress = 0.0;
         inner.error = None;
-        (inner.frame, inner.screen, inner.fps, inner.quality)
+        (
+            inner.frame,
+            inner.screen,
+            inner.fps,
+            inner.quality,
+            inner.format,
+        )
     };
     rec.reset_control();
     place_all(&app, &rec);
@@ -770,6 +962,7 @@ pub async fn rec_start(app: AppHandle, rec: State<'_, Rec>, name: String) -> Res
         region,
         fps,
         quality,
+        format,
     };
     tauri::async_runtime::spawn(run(app, job, shot::safe_name(&name)));
     Ok(())
@@ -871,9 +1064,26 @@ fn temp_name(extension: &str) -> PathBuf {
 /// What the files of a recording in the temporary folder start with.
 pub const TEMP_PREFIX: &str = "desktop-toolkit-rec-";
 
-/// Files of recordings that a quit or a crash left behind: removed when the app starts.
+/// Waits until `running` is false, at most `limit`; says whether it is.
+fn wait_until_let_go(running: &std::sync::atomic::AtomicBool, limit: Duration) -> bool {
+    let until = Instant::now() + limit;
+    while running.load(Ordering::SeqCst) {
+        if Instant::now() >= until {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    true
+}
+
+/// Files of recordings that a quit or a crash left behind: removed when the app starts and
+/// when it quits.
 pub fn sweep_leftovers() {
-    let Ok(entries) = fs::read_dir(std::env::temp_dir()) else {
+    sweep_in(&std::env::temp_dir());
+}
+
+fn sweep_in(dir: &Path) {
+    let Ok(entries) = fs::read_dir(dir) else {
         return;
     };
     for entry in entries.flatten() {
@@ -885,6 +1095,9 @@ pub fn sweep_leftovers() {
 
 /// The whole run, after Record: the second, the recording, the file, the dialog.
 async fn run(app: AppHandle, job: Job, name: String) {
+    // Until the GIF is made the frames are in a file that a quit has to wait for.
+    let state = app.state::<Rec>();
+    let holding = recorder::Running::start(&state.control.running);
     tokio::time::sleep(START_AFTER).await;
     {
         let rec = app.state::<Rec>();
@@ -919,8 +1132,11 @@ async fn run(app: AppHandle, job: Job, name: String) {
         let app = app.clone();
         tauri::async_runtime::spawn_blocking(move || {
             let rec = app.state::<Rec>();
-            recorder::record(&job, &rec.control, |_, pixels| {
-                rec.lock().bytes = gifenc::estimated_bytes(pixels, job.quality);
+            recorder::record(&job, &rec.control, |ms, pixels, size| {
+                rec.lock().bytes = match job.format {
+                    Format::Gif => gifenc::estimated_bytes(pixels, job.quality),
+                    Format::Mp4 => mp4enc::estimated_bytes(ms, size, job.fps, job.quality),
+                };
             })
         })
         .await
@@ -954,9 +1170,10 @@ async fn run(app: AppHandle, job: Job, name: String) {
 
     let made = {
         let app = app.clone();
-        tauri::async_runtime::spawn_blocking(move || make_gif(&app, &job, recording))
+        tauri::async_runtime::spawn_blocking(move || make_file(&app, &job, recording))
     }
     .await;
+    drop(holding);
     let file = match made {
         Ok(Ok(file)) => file,
         Ok(Err(error)) => {
@@ -973,7 +1190,7 @@ async fn run(app: AppHandle, job: Job, name: String) {
     show_all(&app, false);
     let saved = {
         let app = app.clone();
-        tauri::async_runtime::spawn_blocking(move || save_dialog(&app, &file, &name))
+        tauri::async_runtime::spawn_blocking(move || save_dialog(&app, &file, &name, job.format))
     }
     .await;
     match saved {
@@ -1001,39 +1218,59 @@ fn message(error: &str) -> String {
     }
 }
 
-/// Makes the GIF of a recording in a temporary file, telling the pages how far it is.
-fn make_gif(app: &AppHandle, job: &Job, recording: recorder::Recording) -> Result<Temp, String> {
+/// Makes the file of a recording (a GIF or an MP4) in a temporary file, telling the pages how far
+/// it is.
+fn make_file(app: &AppHandle, job: &Job, recording: recorder::Recording) -> Result<Temp, String> {
     let recorder::Recording {
         mut spool, end_ms, ..
     } = recording;
     let (width, height) = spool.size();
     let delays = spool.delays(end_ms, job.fps);
-    let file = Temp(temp_name("gif"));
-    let out = fs::File::create(&file.0).map_err(|error| disk::io_text(&error))?;
+    let file = Temp(temp_name(job.format.name()));
     let mut told = Instant::now();
-    gifenc::encode(
-        std::io::BufWriter::new(out),
-        width,
-        height,
-        job.quality,
-        &delays,
-        |i, buffer| spool.read(i, buffer),
-        |done, all| {
-            let rec = app.state::<Rec>();
-            rec.lock().progress = done as f64 / all.max(1) as f64;
-            if told.elapsed() >= TELL_EVERY {
-                told = Instant::now();
-                announce(app);
-            }
-        },
-    )
-    .map_err(|error| error.text())?;
+    let progress = |done: usize, all: usize| {
+        let rec = app.state::<Rec>();
+        rec.lock().progress = done as f64 / all.max(1) as f64;
+        if told.elapsed() >= TELL_EVERY {
+            told = Instant::now();
+            announce(app);
+        }
+    };
+    let load = |i: usize, buffer: &mut Vec<u8>| spool.read(i, buffer);
+    match job.format {
+        Format::Gif => {
+            let out = fs::File::create(&file.0).map_err(|error| disk::io_text(&error))?;
+            gifenc::encode(
+                std::io::BufWriter::new(out),
+                width,
+                height,
+                job.quality,
+                &delays,
+                load,
+                progress,
+            )
+            .map_err(|error| error.text())?;
+        }
+        Format::Mp4 => {
+            mp4enc::encode(
+                &file.0,
+                width,
+                height,
+                job.fps,
+                job.quality,
+                &delays,
+                load,
+                progress,
+            )?;
+        }
+    }
     Ok(file)
 }
 
 /// The Save dialog; the file goes where it says. Cancel keeps nothing.
-fn save_dialog(app: &AppHandle, file: &Temp, name: &str) -> Result<bool, String> {
-    let proposed = format!("{}.gif", name.trim_end_matches(".png"));
+fn save_dialog(app: &AppHandle, file: &Temp, name: &str, format: Format) -> Result<bool, String> {
+    let extension = format.name();
+    let proposed = format!("{}.{extension}", name.trim_end_matches(".png"));
     // A recording that ended early says so here too: the bar may be gone by now.
     let title = match app.state::<Rec>().lock().notice.clone() {
         Some(notice) => format!("Save recording ({notice})"),
@@ -1044,7 +1281,13 @@ fn save_dialog(app: &AppHandle, file: &Temp, name: &str) -> Result<bool, String>
         .file()
         .set_title(title)
         .set_file_name(proposed)
-        .add_filter("GIF picture", &["gif"]);
+        .add_filter(
+            match format {
+                Format::Gif => "GIF picture",
+                Format::Mp4 => "MP4 video",
+            },
+            &[extension],
+        );
     if let Ok(pictures) = app.path().picture_dir() {
         dialog = dialog.set_directory(pictures);
     }
@@ -1053,7 +1296,7 @@ fn save_dialog(app: &AppHandle, file: &Temp, name: &str) -> Result<bool, String>
     };
     let mut path = chosen.into_path().map_err(|error| error.to_string())?;
     if path.extension().is_none() {
-        path.set_extension("gif");
+        path.set_extension(extension);
     }
     move_file(&file.0, &path).map_err(|error| disk::io_text(&error))?;
     Ok(true)
@@ -1083,6 +1326,42 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_quit_waits_for_a_recording_to_let_go_of_its_file() {
+        use std::sync::atomic::AtomicBool;
+        let running = AtomicBool::new(false);
+        assert!(wait_until_let_go(&running, Duration::from_millis(10)));
+        std::thread::scope(|scope| {
+            let hold = recorder::Running::start(&running);
+            scope.spawn(move || {
+                std::thread::sleep(Duration::from_millis(100));
+                drop(hold);
+            });
+            assert!(running.load(Ordering::SeqCst));
+            assert!(wait_until_let_go(&running, Duration::from_secs(5)));
+        });
+        // One that never lets go is not waited for for ever.
+        running.store(true, Ordering::SeqCst);
+        assert!(!wait_until_let_go(&running, Duration::from_millis(60)));
+    }
+
+    #[test]
+    fn the_sweep_removes_the_files_of_recordings_and_no_others() {
+        let dir = std::env::temp_dir().join(format!("{TEMP_PREFIX}sweep-{}", uuid::Uuid::new_v4()));
+        fs::create_dir(&dir).unwrap();
+        let (raw, gif, other) = (
+            dir.join(format!("{TEMP_PREFIX}1.raw")),
+            dir.join(format!("{TEMP_PREFIX}2.gif")),
+            dir.join("notes.txt"),
+        );
+        for file in [&raw, &gif, &other] {
+            fs::write(file, b"x").unwrap();
+        }
+        sweep_in(&dir);
+        assert!(!raw.exists() && !gif.exists() && other.exists());
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
     fn the_clock_of_the_notice_is_minutes_and_seconds() {
         assert_eq!(clock(0), "00:00");
         assert_eq!(clock(41_900), "00:41");
@@ -1093,6 +1372,94 @@ mod tests {
 
     fn frame(x: i32, y: i32, w: u32, h: u32) -> Frame {
         Frame { x, y, w, h }
+    }
+
+    fn ratio_of(f: Frame) -> f64 {
+        f64::from(f.w) / f64::from(f.h)
+    }
+
+    #[test]
+    fn the_shapes_are_known_by_their_names() {
+        for shape in ["free", "1:1", "4:3", "3:2", "16:9"] {
+            assert_eq!(Shape::named(shape).unwrap().name(), shape);
+        }
+        assert_eq!(Shape::named("9:16"), None);
+        assert_eq!(Shape::default(), Shape::Free);
+    }
+
+    #[test]
+    fn a_free_frame_is_left_as_it_is() {
+        let f = frame(400, 270, 640, 300);
+        assert_eq!(shaped(f, "", (0, 0), Shape::Free, SCREEN, 1.0), f);
+        assert_eq!(shaped(f, "se", (9, 9), Shape::Free, SCREEN, 1.0), f);
+    }
+
+    #[test]
+    fn choosing_a_shape_keeps_the_width_and_the_corner() {
+        let f = frame(400, 270, 640, 300);
+        let g = shaped(f, "", (0, 0), Shape::SixteenNine, SCREEN, 1.0);
+        assert_eq!((g.x, g.y, g.w, g.h), (400, 270, 640, 360));
+        let g = shaped(f, "", (0, 0), Shape::FourThree, SCREEN, 1.0);
+        assert_eq!((g.w, g.h), (640, 480));
+        let g = shaped(f, "", (0, 0), Shape::Square, SCREEN, 1.0);
+        assert_eq!((g.w, g.h), (640, 640));
+    }
+
+    #[test]
+    fn a_shape_too_tall_for_the_screen_is_made_smaller_not_cut() {
+        // Room: 786 high on this screen (900 less the header and the bar).
+        let f = frame(300, 100, 1000, 400);
+        let g = shaped(f, "", (0, 0), Shape::Square, SCREEN, 1.0);
+        assert_eq!((g.w, g.h), (786, 786));
+        assert!(g.y + g.h as i32 <= 900 - 80);
+    }
+
+    #[test]
+    fn a_shape_never_goes_under_the_smallest_width() {
+        let f = frame(400, 270, 480, 120);
+        let g = shaped(f, "", (0, 0), Shape::SixteenNine, SCREEN, 1.0);
+        assert_eq!((g.w, g.h), (480, 270));
+    }
+
+    #[test]
+    fn dragging_a_side_sets_the_other_one_and_keeps_the_far_side() {
+        let f = frame(400, 270, 640, 360);
+        let free = resized(f, "e", 80, 0, SCREEN, 1.0);
+        let g = shaped(free, "e", (80, 0), Shape::SixteenNine, SCREEN, 1.0);
+        assert_eq!((g.x, g.y, g.w, g.h), (400, 270, 720, 405));
+        let free = resized(f, "s", 0, 90, SCREEN, 1.0);
+        let g = shaped(free, "s", (0, 90), Shape::SixteenNine, SCREEN, 1.0);
+        assert_eq!((g.x, g.y, g.h), (400, 270, 450));
+        assert!((ratio_of(g) - 16.0 / 9.0).abs() < 0.01);
+        // From the left or the top the opposite side stays.
+        let free = resized(f, "w", -80, 0, SCREEN, 1.0);
+        let g = shaped(free, "w", (-80, 0), Shape::SixteenNine, SCREEN, 1.0);
+        assert_eq!(g.x + g.w as i32, 400 + 640);
+        let free = resized(f, "n", 0, -90, SCREEN, 1.0);
+        let g = shaped(free, "n", (0, -90), Shape::SixteenNine, SCREEN, 1.0);
+        assert_eq!(g.y + g.h as i32, 270 + 360);
+    }
+
+    #[test]
+    fn a_corner_follows_the_longer_move_and_can_shrink() {
+        let f = frame(400, 270, 640, 360);
+        let free = resized(f, "se", -80, 0, SCREEN, 1.0);
+        let g = shaped(free, "se", (-80, 0), Shape::SixteenNine, SCREEN, 1.0);
+        assert_eq!(g.w, 560);
+        let free = resized(f, "se", 0, 90, SCREEN, 1.0);
+        let g = shaped(free, "se", (0, 90), Shape::SixteenNine, SCREEN, 1.0);
+        assert_eq!(g.h, 450);
+        let free = resized(f, "nw", -80, -10, SCREEN, 1.0);
+        let g = shaped(free, "nw", (-80, -10), Shape::SixteenNine, SCREEN, 1.0);
+        assert_eq!((g.x + g.w as i32, g.y + g.h as i32), (1040, 630));
+    }
+
+    #[test]
+    fn a_shaped_frame_in_a_scaled_screen_keeps_its_ratio() {
+        let screen = (0, 0, 3840, 2160);
+        let f = frame(800, 500, 1280, 700);
+        let g = shaped(f, "", (0, 0), Shape::ThreeTwo, screen, 2.0);
+        assert_eq!((g.w, g.h), (1280, 853));
     }
 
     #[test]
@@ -1119,13 +1486,13 @@ mod tests {
     fn a_drag_cannot_take_the_frame_off_the_screen() {
         let f = frame(400, 270, 640, 360);
         let left = moved(f, -5000, 0, SCREEN, 1.0);
-        assert_eq!(left.x, 4);
+        assert_eq!(left.x, 6);
         let right = moved(f, 5000, 0, SCREEN, 1.0);
-        assert_eq!(right.x + right.w as i32, 1440 - 4);
+        assert_eq!(right.x + right.w as i32, 1440 - 6);
         let up = moved(f, 0, -5000, SCREEN, 1.0);
         assert_eq!(up.y, 34);
         let down = moved(f, 0, 5000, SCREEN, 1.0);
-        assert_eq!(down.y + down.h as i32, 900 - 48);
+        assert_eq!(down.y + down.h as i32, 900 - 80);
         assert_eq!((down.w, down.h), (640, 360));
     }
 
@@ -1187,11 +1554,11 @@ mod tests {
     fn the_frame_stops_at_the_edges_of_the_screen() {
         let f = frame(400, 270, 640, 360);
         let g = resized(f, "e", 5000, 0, SCREEN, 1.0);
-        assert_eq!(g.x + g.w as i32, 1440 - 4);
+        assert_eq!(g.x + g.w as i32, 1440 - 6);
         let g = resized(f, "s", 0, 5000, SCREEN, 1.0);
-        assert_eq!(g.y + g.h as i32, 900 - 48);
+        assert_eq!(g.y + g.h as i32, 900 - 80);
         let g = resized(f, "nw", -5000, -5000, SCREEN, 1.0);
-        assert_eq!((g.x, g.y), (4, 34));
+        assert_eq!((g.x, g.y), (6, 34));
     }
 
     #[test]
@@ -1218,15 +1585,15 @@ mod tests {
         assert_eq!(right.x, f.x + f.w as i32);
         // The four make one closed border: the header and the bar are as wide as the strips
         // and the area together.
-        assert_eq!(top.w, f.w + 8);
-        assert_eq!(bottom.w, f.w + 8);
+        assert_eq!(top.w, f.w + 12);
+        assert_eq!(bottom.w, f.w + 12);
         assert_eq!((left.h, right.h), (f.h, f.h));
     }
 
     #[test]
     fn the_windows_are_sized_by_the_screens_scale() {
         let [top, bottom, left, _] = placed(frame(600, 600, 960, 540), 1.5);
-        assert_eq!((top.h, bottom.h, left.w), (51, 72, 6));
+        assert_eq!((top.h, bottom.h, left.w), (51, 120, 9));
     }
 
     #[test]
@@ -1295,7 +1662,7 @@ mod tests {
         assert_eq!(g.x, 1300);
         // It stops at the edge of the whole desktop, not of the first screen.
         let h = moved(f, 9000, 0, area, 1.0);
-        assert_eq!(h.x + h.w as i32, 3360 - 4);
+        assert_eq!(h.x + h.w as i32, 3360 - 6);
     }
 
     #[test]
@@ -1304,11 +1671,11 @@ mod tests {
         // 440 px on the first screen, 200 on the second.
         let (f, index) = settled(frame(1000, 270, 640, 360), &screens, 1.0).unwrap();
         assert_eq!(index, 0);
-        assert_eq!(f.x + f.w as i32, 1440 - 4);
+        assert_eq!(f.x + f.w as i32, 1440 - 6);
         // 200 px on the first, 440 on the second.
         let (f, index) = settled(frame(1240, 270, 640, 360), &screens, 1.0).unwrap();
         assert_eq!(index, 1);
-        assert_eq!(f.x, 1440 + 4);
+        assert_eq!(f.x, 1440 + 6);
         assert_eq!((f.w, f.h), (640, 360));
     }
 

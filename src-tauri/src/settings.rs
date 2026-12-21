@@ -108,6 +108,10 @@ pub struct Settings {
     /// of the frame in logical pixels.
     pub rec_fps: u32,
     pub rec_quality: String,
+    /// "gif" or "mp4".
+    pub rec_format: String,
+    /// "free", "1:1", "4:3", "3:2" or "16:9".
+    pub rec_shape: String,
     pub rec_size: Option<(u32, u32)>,
     pub notes: BTreeMap<String, NoteSettings>,
 }
@@ -125,6 +129,8 @@ impl Default for Settings {
             reminders_front: true,
             rec_fps: crate::recorder::FPS_DEFAULT,
             rec_quality: Quality::default().name().to_string(),
+            rec_format: crate::recorder::Format::default().name().to_string(),
+            rec_shape: crate::rec::Shape::default().name().to_string(),
             rec_size: None,
             notes: BTreeMap::new(),
         }
@@ -199,6 +205,20 @@ pub fn parse(json: &str) -> Option<Settings> {
             .unwrap_or_default()
             .name()
             .to_string(),
+        rec_format: value
+            .get("rec_format")
+            .and_then(Value::as_str)
+            .and_then(crate::recorder::Format::named)
+            .unwrap_or_default()
+            .name()
+            .to_string(),
+        rec_shape: value
+            .get("rec_shape")
+            .and_then(Value::as_str)
+            .and_then(crate::rec::Shape::named)
+            .unwrap_or_default()
+            .name()
+            .to_string(),
         rec_size: rec_size_of(&value),
         notes: BTreeMap::new(),
     };
@@ -270,6 +290,8 @@ pub fn to_json(settings: &Settings) -> String {
         "reminders_front": settings.reminders_front,
         "rec_fps": settings.rec_fps,
         "rec_quality": settings.rec_quality,
+        "rec_format": settings.rec_format,
+        "rec_shape": settings.rec_shape,
         "rec_size": settings.rec_size,
         "notes": notes,
     })
@@ -424,12 +446,16 @@ impl Store {
         app: &AppHandle,
         fps: u32,
         quality: &str,
+        format: &str,
+        shape: &str,
         size: Option<(u32, u32)>,
     ) {
         {
             let mut settings = self.lock();
             settings.rec_fps = fps;
             settings.rec_quality = quality.to_string();
+            settings.rec_format = format.to_string();
+            settings.rec_shape = shape.to_string();
             if size.is_some() {
                 settings.rec_size = size;
             }
@@ -516,9 +542,15 @@ mod tests {
             ),
             (8, "medium", None)
         );
+        assert_eq!(
+            (settings.rec_format.as_str(), settings.rec_shape.as_str()),
+            ("gif", "free")
+        );
         let chosen = Settings {
             rec_fps: 15,
             rec_quality: "high".into(),
+            rec_format: "mp4".into(),
+            rec_shape: "16:9".into(),
             rec_size: Some((700, 400)),
             ..Settings::default()
         };
@@ -527,8 +559,7 @@ mod tests {
 
     #[test]
     fn a_bad_recording_choice_gets_its_default() {
-        let json =
-            r#"{"schema":2,"rec_fps":7,"rec_quality":"best","rec_size":[0,99999999],"notes":{}}"#;
+        let json = r#"{"schema":2,"rec_fps":7,"rec_quality":"best","rec_format":"avi","rec_shape":"5:4","rec_size":[0,99999999],"notes":{}}"#;
         let settings = parse(json).unwrap();
         assert_eq!(
             (
@@ -537,6 +568,10 @@ mod tests {
                 settings.rec_size
             ),
             (8, "medium", None)
+        );
+        assert_eq!(
+            (settings.rec_format.as_str(), settings.rec_shape.as_str()),
+            ("gif", "free")
         );
     }
 

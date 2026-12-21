@@ -34,6 +34,8 @@
     "allow-sticky-delete",
     "allow-read-clocks",
     "allow-write-clocks",
+    "allow-edge-begin",
+    "allow-edge-resize",
     "allow-start-capture"
   ]
 }

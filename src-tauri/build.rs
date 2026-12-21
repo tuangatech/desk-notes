@@ -3,6 +3,8 @@
 // to `generate_handler!` in `src/lib.rs` (`tests/capabilities.test.ts` checks).
 const COMMANDS: &[&str] = &[
     "read_note",
+    "edge_begin",
+    "edge_resize",
     "write_note",
     "set_aside_note",
     "note_state",

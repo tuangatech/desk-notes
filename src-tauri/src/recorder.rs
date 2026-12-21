@@ -20,6 +20,38 @@ use crate::gifenc::{self, Quality};
 pub const FPS_CHOICES: [u32; 4] = [5, 8, 10, 15];
 pub const FPS_DEFAULT: u32 = 8;
 
+/// The file the recording is made into (spec 19.1).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Format {
+    #[default]
+    Gif,
+    Mp4,
+}
+
+impl Format {
+    /// The name the settings file and the pages know it by; also the file's extension.
+    pub fn name(self) -> &'static str {
+        match self {
+            Format::Gif => "gif",
+            Format::Mp4 => "mp4",
+        }
+    }
+
+    pub fn named(name: &str) -> Option<Format> {
+        [Format::Gif, Format::Mp4]
+            .into_iter()
+            .find(|format| format.name() == name)
+    }
+
+    /// The size of the pictures kept: each format's own rule for a quality.
+    pub fn working_size(self, width: u32, height: u32, quality: Quality) -> (u32, u32) {
+        match self {
+            Format::Gif => gifenc::working_size(width, height, quality),
+            Format::Mp4 => crate::mp4enc::working_size(width, height, quality),
+        }
+    }
+}
+
 /// The longest recording (spec 19.2).
 pub const LONGEST: Duration = Duration::from_secs(60);
 
@@ -32,6 +64,7 @@ pub struct Job {
     pub region: (u32, u32, u32, u32),
     pub fps: u32,
     pub quality: Quality,
+    pub format: Format,
 }
 
 /// The frames kept so far, in a temporary file: all of one size, one after the other, so that
@@ -182,6 +215,8 @@ pub struct Control {
     pub pause: AtomicBool,
     /// Milliseconds recorded so far; time spent paused is not counted.
     pub recorded_ms: AtomicU64,
+    /// Whether a recording holds its temporary file (see [`Running`]); the quit waits for it.
+    pub running: AtomicBool,
     /// Where to record from at the next Resume, when the frame was moved during the pause.
     pub retarget: Mutex<Option<Target>>,
 }
@@ -203,6 +238,24 @@ impl Control {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .take()
+    }
+}
+
+/// Says that a recording holds its temporary file, until it is dropped: a quit waits for it, as
+/// Windows cannot delete an open file. Made before the first frame and let go once the GIF is
+/// made (or the recording is thrown away), so the dialog does not keep a quit waiting.
+pub struct Running<'a>(&'a AtomicBool);
+
+impl<'a> Running<'a> {
+    pub fn start(flag: &'a AtomicBool) -> Running<'a> {
+        flag.store(true, Ordering::SeqCst);
+        Running(flag)
+    }
+}
+
+impl Drop for Running<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::SeqCst);
     }
 }
 
@@ -323,7 +376,9 @@ fn add_frame(
         let scale = monitor.scale_factor().unwrap_or(1.0);
         draw_pointer(&mut image, at.0, at.1, scale.round().max(1.0) as u32);
     }
-    let (ww, wh) = gifenc::working_size(image.width(), image.height(), job.quality);
+    let (ww, wh) = job
+        .format
+        .working_size(image.width(), image.height(), job.quality);
     let ready = if (ww, wh) == (image.width(), image.height()) {
         image
     } else {
@@ -399,11 +454,12 @@ fn open_capture(
 /// Records until `control.stop` is set or [`LONGEST`] of recorded time has passed; while
 /// `control.pause` is set, frames are let go and the clock stands still. A Resume after the
 /// frame was moved (`control.retarget`) goes on from the new place into the same recording.
-/// `tick(milliseconds, pixels)` (the pixels the kept frames write, for the size) is called for each frame that is kept or looked at.
+/// `tick(milliseconds, pixels, size)` (the pixels the kept frames write, and the size of a picture
+/// kept, for the size of the file) is called for each frame that is kept or looked at.
 pub fn record(
     job: &Job,
     control: &Control,
-    mut tick: impl FnMut(u64, u64),
+    mut tick: impl FnMut(u64, u64, (u32, u32)),
 ) -> Result<Recording, String> {
     let mut capture = open_capture(job.on_monitor, job.region, job.fps)?;
 
@@ -516,7 +572,11 @@ pub fn record(
             );
             cut_short = absorb(added, &spool)?;
             busy += began.elapsed();
-            tick(at_ms, spool.as_ref().map_or(0, Spool::pixels));
+            tick(
+                at_ms,
+                spool.as_ref().map_or(0, Spool::pixels),
+                spool.as_ref().map_or((0, 0), Spool::size),
+            );
         }
         let mut spool = spool.ok_or_else(|| "nothing was recorded".to_string())?;
         spool.truncate_after(end_ms).map_err(|e| e.to_string())?;
@@ -664,6 +724,7 @@ fn debug_run(prefix: &str) -> Result<(), String> {
         region: ((mw - w) / 2, (mh - h) / 2, w, h),
         fps,
         quality,
+        format: Format::Gif,
     };
     let control = Control::default();
     let seconds = number("DESKNOTES_REC_SECONDS", 5);
@@ -672,7 +733,7 @@ fn debug_run(prefix: &str) -> Result<(), String> {
             std::thread::sleep(Duration::from_secs(seconds));
             control.stop.store(true, Ordering::Relaxed);
         });
-        record(&job, &control, |_, _| {})
+        record(&job, &control, |_, _, _| {})
     })?;
     let (width, height) = recording.spool.size();
     let delays = recording.spool.delays(recording.end_ms, fps);
@@ -754,6 +815,31 @@ fn debug_run(prefix: &str) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_formats_are_known_by_their_names() {
+        assert_eq!(Format::named("gif"), Some(Format::Gif));
+        assert_eq!(Format::named("mp4"), Some(Format::Mp4));
+        assert_eq!(Format::named("avi"), None);
+        assert_eq!(Format::default(), Format::Gif);
+        assert_eq!(Format::Mp4.name(), "mp4");
+    }
+
+    #[test]
+    fn each_format_has_its_own_picture_size() {
+        // An odd area: the GIF keeps it, the MP4 is made even.
+        assert_eq!(
+            Format::Gif.working_size(501, 301, Quality::High),
+            (501, 301)
+        );
+        assert_eq!(
+            Format::Mp4.working_size(501, 301, Quality::High),
+            (500, 300)
+        );
+        // Wider than a GIF may be.
+        assert_eq!(Format::Gif.working_size(1200, 600, Quality::High).0, 1000);
+        assert_eq!(Format::Mp4.working_size(1200, 600, Quality::High).0, 1200);
+    }
 
     /// Run by hand on a clip kept by a debug start (`DESKNOTES_REC_KEEP=1`):
     /// `DESKNOTES_REC_RAW=<prefix> cargo test --release measure_a_kept_clip -- --ignored --nocapture`.

@@ -49,6 +49,7 @@ import { options } from "./options";
 import { isColor } from "./preferences";
 import { reminderItems } from "./reminder-view";
 import { movedCursor } from "./reply";
+import { installEdgeGrips } from "./edge-grips";
 import { restoreOnDoubleClick } from "./restore";
 import { Session } from "./session";
 import { isRoutine } from "./sync";
@@ -63,6 +64,7 @@ richHost.hidden = editor !== rich.box;
 const status = element("#status");
 const window_ = getCurrentWindow();
 restoreOnDoubleClick(element("header"), restoreSize);
+installEdgeGrips();
 const uid = noteUid();
 let composing = false;
 /** The note was put away: its window goes as soon as nothing is unsent. */

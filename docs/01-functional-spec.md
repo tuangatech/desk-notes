@@ -338,6 +338,8 @@ The header has **palette**, **pin** and **−** on the right. It has no title an
 
 **Normal size back.** A frameless window has no title bar, so the system can make a note fill the screen (on a Mac, a drag to the top edge) with no way to undo it. A **double-click on the header** (not on a button) gives it its normal size back: the size and place it had before, when they were noted at rest for a moment, else 320 × 360 for a note (340 × 420 for My desk) from the window's corner, always on the screen. It acts only on a window that is 90 % or more of the screen's free width or height, which covers the whole screen and its halves; any other window, a large one made by hand included, is left alone. Quarters of the screen are not covered: the window can be resized by its edges.
 
+**Resizing by the edges.** Any edge or corner of a note or My desk can be dragged. On a Mac the page draws its own grips (5 px along the edges, 10 px squares at the corners) so that the resize pointer shows and the edge is easy to hit; Windows uses the system's border. The window never gets smaller than 240 × 200.
+
 **Size snapping.** A note let go after a resize adjusts the sides that were dragged, by at most 12 px. The others stay where they are. Nothing changes while it is being dragged.
 
 | Dragged side comes within 12 px of | Result |
@@ -365,7 +367,7 @@ Open from the start, and from the palette's menu or the tray once hidden. It doe
 ### 13.4 Tray, start and quit
 
 - **Left click:** if every open note is visible and pinned, hides them all; otherwise brings them all forward. This does not close them. With no note open, it opens the one closed last.
-- **Menu:** Show all, New note, Focus, Reminders, My desk, Quit. Settings is behind the gear in **My desk**, **Open backups** is at the bottom of Settings, and each note has its own pin button.
+- **Menu:** Show all (every open note and My desk), My desk, a divider, Quit. A note, a Focus and the Reminders are made or opened from **My desk** (owner, 2026-12-21). Settings is behind the gear in **My desk**, **Open backups** is at the bottom of Settings, and each note has its own pin button.
 - **Start:** **My desk** opens, and the open notes come back. Starting the app a second time brings the notes forward.
 - **Quit:** every note is saved on the laptop and tries to send, waiting about 2 seconds at most in total.
 
@@ -419,6 +421,7 @@ W2 (header), W3 and W11 (pin and colour become per note, and the colour is share
 - [ ] Snapping works at 100 % and a larger scaling, and on a second screen.
 - [ ] A note resized to within 12 px of the width or height of one beside it takes exactly that size; the side not dragged does not move, and the size is still there after **Quit**.
 - [ ] A note resized far from any other keeps the size it was let go at.
+- [ ] On a Mac, a note and My desk show the resize pointer along every edge and at every corner (5 px in), and a drag there resizes, down to 240 × 200, with the top and left edges moving the right way; the camera, the buttons and the text near the edge still work. The recording frame shows the pointer on its sides, header, bar and corners.
 - [ ] A note dragged to the top edge of a Mac screen fills it; a double-click on its header gives back the size and place it had. The same in My desk. A double-click on a note of ordinary size changes nothing.
 
 ### 13.12 Chosen while writing, confirmed on 2026-12-11
@@ -437,7 +440,7 @@ A third kind, **Reminder**, is apart ([section 17](#17-reminder)). A Focus has n
 
 ### 14.1 Making one
 
-- There is one Focus (18.3). It is opened by its row in **My desk** or by **Focus** in the tray menu, and is made the first time it is opened.
+- There is one Focus (18.3). It is opened by its row in **My desk**, and is made the first time it is opened.
 - In its window the one button that adds is **+ Focus**, at the bottom left (18.4). Ctrl+N (Cmd+N on a Mac) does the same.
 - Its row in **My desk** has a play sign and the word **Focus**, on plain paper (18.9). It counts towards the limit of 20.
 
@@ -505,7 +508,7 @@ In **Settings**, under **Focus**. Kept on each computer and taken by open window
 
 ### 14.7 Tray menu
 
-**Show all, New note, Focus, Reminders, My desk, Quit** (13.4).
+**Show all, My desk, Quit**, with a divider above Quit (13.4; since 2026-12-21).
 
 - **Settings** is reached with the gear in **My desk**.
 - **Open backups** becomes a button at the bottom of Settings.
@@ -525,7 +528,7 @@ In **Settings**, under **Focus**. Kept on each computer and taken by open window
 - [ ] The checkmark asks first; **Cancel** changes nothing, **OK** starts again.
 - [ ] A new task time applies to tasks not yet started.
 - [ ] An unpinned Focus stays on top only while its clock runs.
-- [ ] The tray menu has the six items, and **Open backups** works from Settings.
+- [ ] The tray menu has Show all, My desk and Quit, with a divider above Quit, and **Open backups** works from Settings.
 - [ ] A task `[HH:MM] words` shows its time as a chip and its words; `[24:00]`, `[14:3]`, `[13:00pm]` and `[0:30am]` stay plain tasks.
 - [ ] The forms people type work too: `[ 21:25] Sleep`, `[21:25 ] Sleep`, `[21:25]Sleep` and `[21.25] Sleep` are all a reminder at 21:25.
 - [ ] 12-hour times work: `[9:30pm]` and `[9:30 PM]` ring at 21:30 and the chip says 21:30; `[9:30am]` at 09:30; `[12:00am]` at 00:00; `[12:00pm]` at 12:00.
@@ -713,8 +716,8 @@ It replaces what section 14 says about reminders (14.2, 14.9 and their items in 
 
 ### 17.1 Making one
 
-- There is one list of **Reminders** (18.3), opened by its row in **My desk** or by **Reminders** in the tray menu, and made the first time it is opened.
-- The tray menu is **Show all, New note, Focus, Reminders, My desk, Quit**.
+- There is one list of **Reminders** (18.3), opened by its row in **My desk**, and made the first time it is opened.
+- The tray menu is **Show all, My desk, Quit** (13.4).
 - In its window the one button that adds is **+ Reminder**, at the bottom left (17.5). Ctrl+N (Cmd+N on a Mac) does the same.
 - The kind never changes. It counts towards the limit of 20.
 
@@ -897,7 +900,7 @@ Not built: every other week, the first Monday of a month, "in 20 minutes", "tomo
 - It cannot be deleted from the app: empty it with the pencil. Its window's menu has no **Delete…**. If it is deleted on the web page, its window stays, empty, its row says there is nothing, and the next task typed brings it back. The window then says that another device changed it, and the notice opens the backup with the old list.
 - **Focus and Reminder notes made before this.** While there is no Focus of the fixed id (technical design 20.1), the row takes the one changed last, as Andy's page does, so that the phone and the computers open the same one. The same for Reminders. One that fills a row is not deleted from the app either: neither its row nor its window offers **Delete** (owner, 2026-12-20). The others stay as ordinary cards, with **Delete**, until the owner deletes them. Nothing is merged or deleted by the app.
 - **New note** is the only thing that can be made any number of times. **+** in a Note window makes a Note, as now.
-- The tray menu is **Show all, New note, Focus, Reminders, My desk, Quit**.
+- The tray menu is **Show all, My desk, Quit** (13.4).
 
 ### 18.4 Adding a task or a reminder
 
@@ -975,13 +978,13 @@ Asked for by the owner on 2026-12-20, now that rung reminders tick themselves an
 
 ## 19. Screen recording
 
-**Designed on 2026-12-20; step R2 (the frame, FPS and quality, Record and Stop, the GIF saved from the Save dialog) is built, MP4 and the rest of the checklist are not (technical design 21.7).** A button in **My desk** opens a small frame that is placed over what is to be recorded; **Record** films that area and **Stop** ends it, and the result is a **GIF** (later also an **MP4**) that is saved to a file. Owner's choices, 2026-12-20: the frame has a header and a bottom bar (the bar holds size, frames per second, format, quality and Record); the film is at most 60 seconds; Record waits 1 second; the frames per second are chosen before recording, 8 at first; GIF first, MP4 after it.
+**Designed on 2026-12-20; steps R2 (the frame, FPS and quality, Record and Stop, the GIF saved from the Save dialog), R3 (the rest of the errors and the clean-up) and the MP4 on a Mac (R4, technical design 21.15) are built; the MP4 on Windows and the rest of the checklist are not (technical design 21.7).** A button in **My desk** opens a small frame that is placed over what is to be recorded; **Record** films that area and **Stop** ends it, and the result is a **GIF** (later also an **MP4**) that is saved to a file. Owner's choices, 2026-12-20: the frame has a header and a bottom bar (the bar holds size, frames per second, format, quality and Record); the film is at most 60 seconds; Record waits 1 second; the frames per second are chosen before recording, 8 at first; GIF first, MP4 after it.
 
 ### 19.1 The frame
 
 1. **Screen recording** (a film-strip icon) in the header of **My desk**, next to the camera. It hides **My desk** and opens the frame; closing the frame or saving brings **My desk** back.
 2. The frame is **a thin border with a header and a bottom bar**; between them the **clear area** is what is recorded, and the apps behind it keep working (clicks go through). The header says **Screen recorder** and has a close button (**x**) at the far right; a drag on the header moves the frame, and a drag on an edge or a corner resizes it. The frame is always on top. It can be **dragged to another screen**: while it is dragged it may lie across two screens, and when it is dropped it goes entirely onto the screen that holds most of it (with the same size in logical pixels on a screen of another scale). What is recorded is always one screen.
-3. The **header** shows the **size of the clear area in px** at its right (it changes while the frame is resized). The bottom bar shows, from the left, **FPS** (5, 8, 10 or 15; 8 at first) and the **quality** (Low, Medium, High; Medium at first) as two rows of buttons with the chosen one lit, the **format** (GIF; MP4 when it is built), and **Record** at the right. The choices are kept for next time.
+3. The **header** shows the **size of the clear area in px** at its right (it changes while the frame is resized). The bottom bar shows, from the left, **FPS** (5, 8, 10 or 15; 8 at first) and the **quality** (Low, Medium, High; Medium at first) as rows of buttons with the chosen one lit, the **format** (**GIF**, and **MP4** where the computer can make one: a Mac now, Windows later; until then a label **GIF**), and **Record** at the right. A **second row** holds the **Shape** of the frame: **Free**, **1:1**, **4:3**, **3:2** or **16:9**, each with a small rectangle of that shape before its label (Free has a box with a small square on each corner; Free at first). The bar is 80 px high (it was 48, one row). The choices are kept for next time.
 4. **The header, the border and the bar are outside the clear area and are never in the picture.** Nothing the app draws is in the recording but what is meant: the mouse pointer (below).
 5. The smallest frame is wide enough for its bar (about 480 px) and its clear area is at least 100 px high. The size is kept for the next time; the place is not.
 
@@ -998,7 +1001,7 @@ Asked for by the owner on 2026-12-20, now that rung reminders tick themselves an
 
 - **GIF, compression.** Always on, at every quality, with nothing lost to the eye: a frame holds **only the part that changed** since the one before (the rest is left transparent); **one palette** is made for the whole recording, so that colours do not flicker; a frame that is the same as the one before (give or take colour noise) is not stored, and the one before is shown for longer; **no dithering** at any quality (measured in R1: it made the file 35 to 40 % bigger and put a dotted texture on flat colours). The picture loops.
 - **GIF, quality.** **Quality** only sets how much is given up for a smaller file: **Low** 64 colours at half the size, **Medium** 128 colours at three quarters, **High** 256 colours at full size. A picture wider than 1000 px is scaled to 1000 px at any quality. It does not turn the compression off.
-- **MP4** (a later step, 19.6): H.264, the same area and frame rate, a bitrate for each quality, no sound.
+- **MP4** (built on a Mac, 19.6): H.264, made by the computer's own encoder, the same area and frame rate, no sound, and **much smaller than the GIF** (about a quarter on a test of a scrolling page; a recording with video in it will be bigger). **Quality** sets the picture's size (Low half, Medium three quarters, High the full area) and the bitrate the encoder is given (Low 0.03, Medium 0.06, High 0.12 bits for each pixel of each frame, a ceiling that a still screen stays well under). A picture wider than 1280 px is scaled to 1280 px, and its width and height are made even (H.264 needs that), so an area of 501 × 301 px is 500 × 300 px in the file. A frame that is the same as the one before is not stored, and the one before is shown for longer, as in a GIF. It does not loop. The Save dialog starts with `Screen-Record-….mp4`.
 - On a Retina or scaled screen the area is recorded in the screen's real pixels, then made smaller as above.
 
 ### 19.4 Permission and errors
@@ -1020,15 +1023,19 @@ Asked for by the owner on 2026-12-20, now that rung reminders tick themselves an
 - [ ] **Cancel** in the Save dialog keeps nothing; quitting during a recording keeps nothing; no temporary file is left behind.
 - [ ] Without the Mac permission the button says what to do.
 - [ ] The frame can be dragged to another screen and, when dropped, lies entirely on one; the recording is of that screen; the same while paused (Resume goes on from the new place); a screen of another scale keeps the size in logical pixels.
-- [ ] The Save dialog starts with `Screen-Record-yyyy-mm-dd-hh-mm.gif`.
+- [ ] **Shape:** choosing 16:9, 4:3, 3:2 or 1:1 sets the frame to that ratio at once, keeping its width and its top left corner (made smaller if it would not fit the screen); dragging a side sets the other one, dragging a corner follows the longer move, and the far side stays where it was; it stops at the screen and at the smallest width (480 px); **Free** lets every edge move on its own again. The choice and the size are remembered.
+- [ ] The Save dialog starts with `Screen-Record-yyyy-mm-dd-hh-mm.gif` (`.mp4` when the format is MP4).
+- [ ] **MP4** (Mac): the bar offers GIF and MP4 and remembers the choice; an MP4 of the same area plays in QuickTime and in a browser, shows only the clear area and the pointer, has the right length (pauses are not in it) and is smaller than the GIF of the same recording; the bar says **Making the MP4…** while it is made; Cancel keeps nothing; the bar still fits at the smallest frame width (480 px).
+- [ ] **MP4** (Windows): the bar shows only a **GIF** label until the Windows encoder is built.
 - [ ] Windows and Mac both; a second screen.
 
 ### 19.6 Chosen while writing (to be confirmed by the owner)
 
 - The film is **60 seconds at most**, with no setting for it; the owner first asked for none and then chose 60.
-- **MP4** is built after the GIF, in its own step (technical design 21.7), and the format list shows only GIF until then.
+- **MP4** is built after the GIF, in its own step (technical design 21.7 and 21.15). The computer's own encoder is used (Media Foundation on Windows, AVFoundation on a Mac), not a codec of our own: no codec is shipped, so the installer grows by almost nothing, and the H.264 patent licence is the system's. A computer without the encoder (a Windows N edition without its media pack, or Windows before the step is built) shows the format as **GIF** only.
 - FPS 5, 8, 10 and 15; Medium quality at first; the quality table of 19.3 (numbers to be tried and changed once step R1 has measured real recordings).
 - The GIF compression of 19.3 is not a setting. A tool that compresses a GIF by losing detail (lossy LZW, as `gifsicle --lossy` does) and the `imagequant` library (GPL-3.0, and the project has no licence file yet) are not used.
-- **The border is two lines**: a solid grey line round the whole frame (header, strips and bar), and, inside it round the clear area, a 3 px line that is blue (red while recording). The strips at the sides, 4 px wide, are what you drag; the header and the bar are as wide as the strips and the area together. No transparency is used, because a transparent window on a Mac needs a private API.
+- **The border is two lines**: a solid grey line round the whole frame (header, strips and bar), and, inside it round the clear area, a 5 px line that is blue (red while recording). The strips at the sides, 6 px wide (4 until 2026-12-21: too hard to hit), are what you drag, with the header and the bar's outer 8 px and the corners; the header and the bar are as wide as the strips and the area together. No transparency is used, because a transparent window on a Mac needs a private API.
+- **Shape**: only landscape ratios and square are offered. A portrait one such as 9:16 would be 853 px high at the smallest width of 480 px, more than the room of a laptop screen (about 786 px on 1440 × 900), because the bar needs that width. The word was chosen over "Ratio" and "Aspect" as plainer; the hover text says "the shape of the frame: free, or one ratio of width to height". Other ratios (21:9, 2:1) can be added to the list in `Shape` and `SHAPES`.
 - No trimming, no editing, no sound, no clicks or keys shown, no keyboard shortcut, no delay setting, no choice of screen other than the one the frame is on.
-- The recording is held in a temporary file while it runs and made into the GIF at **Stop**, so a long one at a large size takes a few seconds to save.
+- The recording is held in a temporary file while it runs and made into the GIF or MP4 at **Stop**, so a long one at a large size takes a few seconds to save.
