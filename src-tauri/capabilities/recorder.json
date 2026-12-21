@@ -12,6 +12,8 @@
     "allow-rec-move",
     "allow-rec-resize",
     "allow-rec-start",
+    "allow-rec-pause",
+    "allow-rec-resume",
     "allow-rec-stop",
     "allow-rec-close"
   ]

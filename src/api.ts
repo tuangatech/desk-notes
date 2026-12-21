@@ -116,13 +116,17 @@ export const recStatus = (): Promise<RecView> => invoke<RecView>("rec_status");
 /** FPS and quality, before Record; kept for next time. */
 export const recSet = (fps: number, quality: RecQuality): Promise<void> =>
   invoke("rec_set", { fps, quality });
-/** The header was dragged: how far the pointer went, in logical pixels. */
-export const recMove = (dx: number, dy: number): Promise<void> => invoke("rec_move", { dx, dy });
+/** The header was dragged: how far the pointer went, in logical pixels; `last`: it was let go,
+ * and the frame is dropped on one screen. */
+export const recMove = (dx: number, dy: number, last: boolean): Promise<void> =>
+  invoke("rec_move", { dx, dy, last });
 /** An edge or a corner was dragged. */
 export const recResize = (edge: Edge, dx: number, dy: number): Promise<void> =>
   invoke("rec_resize", { edge, dx, dy });
 /** Record: `name` is what the Save dialog starts with, without its ending. */
 export const recStart = (name: string): Promise<void> => invoke("rec_start", { name });
+export const recPause = (): Promise<void> => invoke("rec_pause");
+export const recResume = (): Promise<void> => invoke("rec_resume");
 export const recStop = (): Promise<void> => invoke("rec_stop");
 export const recClose = (): Promise<void> => invoke("rec_close");
 /** Rust tells the frame how things are, now and then (`rec-state`, a `RecView`). */

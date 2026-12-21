@@ -6,7 +6,8 @@
 use std::fs::{self, File};
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 use xcap::image::{RgbaImage, imageops};
@@ -81,6 +82,21 @@ impl Spool {
         u64::from(self.width) * u64::from(self.height) * 4
     }
 
+    /// Drops the frames that came after `ms`, but never the first.
+    pub fn truncate_after(&mut self, ms: u64) -> io::Result<()> {
+        let keep = self
+            .times
+            .iter()
+            .take_while(|&&t| t <= ms)
+            .count()
+            .max(self.times.len().min(1));
+        if keep < self.times.len() {
+            self.times.truncate(keep);
+            self.file.set_len(keep as u64 * self.frame_bytes())?;
+        }
+        Ok(())
+    }
+
     pub fn append(&mut self, rgba: &[u8], at_ms: u64) -> io::Result<()> {
         if rgba.len() as u64 != self.frame_bytes() {
             return Err(io::Error::new(
@@ -139,23 +155,176 @@ pub struct Recording {
     pub busy_ms: u64,
 }
 
-/// Records until `stop` is set or [`LONGEST`] has passed. `tick(milliseconds, kept)` is called
-/// for each frame that comes.
-pub fn record(
+/// What the recording thread is told, and tells: the window sets `stop` and `pause`, the thread
+/// writes how much it has recorded.
+#[derive(Default)]
+pub struct Control {
+    pub stop: AtomicBool,
+    pub pause: AtomicBool,
+    /// Milliseconds recorded so far; time spent paused is not counted.
+    pub recorded_ms: AtomicU64,
+    /// Where to record from at the next Resume, when the frame was moved during the pause.
+    pub retarget: Mutex<Option<Target>>,
+}
+
+/// A new place to record from, as in a [`Job`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Target {
+    pub on_monitor: (i32, i32),
+    pub region: (u32, u32, u32, u32),
+}
+
+impl Control {
+    pub fn set_retarget(&self, target: Option<Target>) {
+        *self.retarget.lock().unwrap_or_else(PoisonError::into_inner) = target;
+    }
+
+    fn take_retarget(&self) -> Option<Target> {
+        self.retarget
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take()
+    }
+}
+
+/// The longest recording in milliseconds.
+const LONGEST_MS: u64 = LONGEST.as_millis() as u64;
+
+/// A stretch that ends with a click on Pause or Stop loses its last part: the pointer was on its
+/// way to the button then.
+pub const TRIM_MS: u64 = 400;
+
+/// The clock of a recording that is paused now and then: wall time, less the time spent paused.
+/// The frames of a recording are put on it, so that a pause leaves no gap in the GIF.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Timeline {
+    /// Where the clock starts, in milliseconds: not 0 after the capture was restarted elsewhere.
+    base: u64,
+    /// Wall time spent paused so far, in milliseconds.
+    skipped: u64,
+    /// When the pause that is going on began (wall time, trim included).
+    paused_from: Option<u64>,
+    /// The recorded time at which the stretch that is going on began; a trim never goes before it.
+    stretch_from: u64,
+}
+
+impl Timeline {
+    /// A clock that starts at `base` (the capture was restarted, wall time and frames begin anew).
+    pub fn rebased(base: u64) -> Timeline {
+        Timeline {
+            base,
+            stretch_from: base,
+            ..Timeline::default()
+        }
+    }
+
+    pub fn is_paused(&self) -> bool {
+        self.paused_from.is_some()
+    }
+
+    /// The time recorded when the wall clock says `wall`: it stands still while paused.
+    pub fn recorded(&self, wall: u64) -> u64 {
+        self.base
+            + self
+                .paused_from
+                .unwrap_or(wall)
+                .saturating_sub(self.skipped)
+    }
+
+    /// A frame that came `at` after the first one, on the recorded clock.
+    pub fn frame(&self, at: u64) -> u64 {
+        self.base + at.saturating_sub(self.skipped)
+    }
+
+    /// Pauses at `wall`, giving up the last `trim` of what was recorded (at most half of it).
+    /// Gives the time at which the stretch ends: frames after it are to be dropped.
+    pub fn pause(&mut self, wall: u64, trim: u64) -> u64 {
+        if self.is_paused() {
+            return self.recorded(wall);
+        }
+        let now = self.recorded(wall);
+        let trim = trim.min(now.saturating_sub(self.stretch_from) / 2);
+        self.paused_from = Some(wall.saturating_sub(trim));
+        now - trim
+    }
+
+    pub fn resume(&mut self, wall: u64) {
+        if let Some(from) = self.paused_from.take() {
+            self.skipped += wall.saturating_sub(from);
+            self.stretch_from = self.recorded(wall);
+        }
+    }
+}
+
+/// A frame as `xcap` gave it, kept while paused so that Resume starts from what the screen shows.
+type Held = (u32, u32, Vec<u8>);
+
+/// Makes a frame the size of the file, draws the pointer, and keeps it unless it equals the
+/// one before.
+fn add_frame(
+    monitor: &Monitor,
     job: &Job,
-    stop: &AtomicBool,
-    mut tick: impl FnMut(u64, usize),
-) -> Result<Recording, String> {
-    let monitor =
-        Monitor::from_point(job.on_monitor.0, job.on_monitor.1).map_err(|e| e.to_string())?;
-    let (x, y, w, h) = job.region;
+    region: (u32, u32, u32, u32),
+    spool: &mut Option<Spool>,
+    last: &mut Vec<u8>,
+    (width, height, raw): Held,
+    at_ms: u64,
+) -> Result<(), String> {
+    let mut image = RgbaImage::from_raw(width, height, raw)
+        .ok_or_else(|| "a frame of the wrong size".to_string())?;
+    if let Some(at) = pointer_in(monitor, region) {
+        let scale = monitor.scale_factor().unwrap_or(1.0);
+        draw_pointer(&mut image, at.0, at.1, scale.round().max(1.0) as u32);
+    }
+    let (ww, wh) = gifenc::working_size(image.width(), image.height(), job.quality);
+    let ready = if (ww, wh) == (image.width(), image.height()) {
+        image
+    } else {
+        imageops::resize(&image, ww, wh, imageops::FilterType::Triangle)
+    };
+    if spool.is_none() {
+        *spool = Some(Spool::create(ww, wh).map_err(|e| e.to_string())?);
+    }
+    let Some(kept) = spool.as_mut() else {
+        return Ok(());
+    };
+    let (sw, sh) = kept.size();
+    let rgba = if ready.dimensions() == (sw, sh) {
+        ready.into_raw()
+    } else {
+        imageops::resize(&ready, sw, sh, imageops::FilterType::Triangle).into_raw()
+    };
+    if kept.len() == 0 || !gifenc::same_frame(last, &rgba) {
+        kept.append(&rgba, at_ms).map_err(|e| e.to_string())?;
+        *last = rgba;
+    }
+    Ok(())
+}
+
+/// The capture of one place, started.
+struct Capture {
+    monitor: Monitor,
+    recorder: xcap::VideoRecorder,
+    frames: xcap::FrameReceiver,
+    region: (u32, u32, u32, u32),
+    /// When it started: the clock that `wall` time is counted on.
+    created: std::time::Instant,
+}
+
+fn open_capture(
+    on_monitor: (i32, i32),
+    region: (u32, u32, u32, u32),
+    fps: u32,
+) -> Result<Capture, String> {
+    let monitor = Monitor::from_point(on_monitor.0, on_monitor.1).map_err(|e| e.to_string())?;
+    let (x, y, width, height) = region;
     let options = VideoRecorderOptions::default()
-        .fps(job.fps)
+        .fps(fps)
         .region(CaptureRegion {
             x,
             y,
-            width: w,
-            height: h,
+            width,
+            height,
         })
         .captures_cursor(true)
         .channel_capacity(4);
@@ -166,63 +335,126 @@ pub fn record(
         .video_recorder_with_options(options)
         .map_err(|e| e.to_string())?;
     recorder.start().map_err(|e| e.to_string())?;
+    Ok(Capture {
+        monitor,
+        recorder,
+        frames,
+        region,
+        created,
+    })
+}
+
+/// Records until `control.stop` is set or [`LONGEST`] of recorded time has passed; while
+/// `control.pause` is set, frames are let go and the clock stands still. A Resume after the
+/// frame was moved (`control.retarget`) goes on from the new place into the same recording.
+/// `tick(milliseconds, kept)` is called for each frame that is kept or looked at.
+pub fn record(
+    job: &Job,
+    control: &Control,
+    mut tick: impl FnMut(u64, usize),
+) -> Result<Recording, String> {
+    let mut capture = open_capture(job.on_monitor, job.region, job.fps)?;
 
     let outcome = (|| {
         let mut spool: Option<Spool> = None;
         let mut last = Vec::new();
-        let (mut first, mut end_ms, mut received) = (None::<Duration>, 0u64, 0usize);
+        let mut timeline = Timeline::default();
+        let mut held: Option<Held> = None;
+        let (mut first, mut received) = (None::<Duration>, 0usize);
         let mut busy = Duration::ZERO;
+        let end_ms;
         loop {
-            // Time on the recorder's clock since the first frame, which is also when the film starts.
-            let clock = created.elapsed().saturating_sub(first.unwrap_or_default());
-            if stop.load(Ordering::Relaxed) || clock >= LONGEST {
-                end_ms = end_ms.max(clock.as_millis() as u64);
+            // Wall time since the first frame, which is also when the film starts.
+            let wall = capture
+                .created
+                .elapsed()
+                .saturating_sub(first.unwrap_or_default());
+            let wall = wall.as_millis() as u64;
+            let recorded = timeline.recorded(wall);
+            control.recorded_ms.store(recorded, Ordering::Relaxed);
+            if control.stop.load(Ordering::Relaxed) {
+                // From Pause the end is already trimmed; from a run the pointer's walk to Stop goes.
+                end_ms = if timeline.is_paused() {
+                    recorded
+                } else {
+                    timeline.pause(wall, TRIM_MS)
+                };
                 break;
             }
-            let frame = match frames.recv_timeout(Duration::from_millis(100)) {
+            if recorded >= LONGEST_MS {
+                end_ms = LONGEST_MS;
+                break;
+            }
+            // A pause waits for the first frame: the two clocks are the same only after it.
+            let paused = control.pause.load(Ordering::Relaxed) && first.is_some();
+            if paused && !timeline.is_paused() {
+                let end = timeline.pause(wall, TRIM_MS);
+                if let Some(kept) = spool.as_mut() {
+                    kept.truncate_after(end).map_err(|e| e.to_string())?;
+                    last.clear();
+                }
+                held = None;
+            } else if !paused && timeline.is_paused() {
+                timeline.resume(wall);
+                if let Some(target) = control.take_retarget() {
+                    // The frame was moved while paused: the capture goes on from there, with a
+                    // clock that starts where the stretch before ended.
+                    let point = timeline.recorded(wall);
+                    let _ = capture.recorder.stop();
+                    capture = open_capture(target.on_monitor, target.region, job.fps)?;
+                    timeline = Timeline::rebased(point);
+                    first = None;
+                    held = None;
+                } else if let Some(frame) = held.take() {
+                    let began = std::time::Instant::now();
+                    let at = timeline.recorded(wall);
+                    add_frame(
+                        &capture.monitor,
+                        job,
+                        capture.region,
+                        &mut spool,
+                        &mut last,
+                        frame,
+                        at,
+                    )?;
+                    busy += began.elapsed();
+                }
+            }
+            let frame = match capture.frames.recv_timeout(Duration::from_millis(100)) {
                 Ok(frame) => frame,
                 Err(std::sync::mpsc::RecvTimeoutError::Timeout) => continue,
-                Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
+                Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
+                    end_ms = recorded;
+                    break;
+                }
             };
-            let began = std::time::Instant::now();
             received += 1;
-            let started = *first.get_or_insert(frame.timestamp);
-            let at_ms = frame.timestamp.saturating_sub(started).as_millis() as u64;
-            end_ms = end_ms.max(at_ms);
             if frame.raw.is_empty() {
                 return Err("This screen shows more colours than a GIF can (HDR).".to_string());
             }
-            let image = RgbaImage::from_raw(frame.width, frame.height, frame.raw)
-                .ok_or_else(|| "a frame of the wrong size".to_string())?;
-            let mut image = image;
-            if let Some(at) = pointer_in(&monitor, job.region) {
-                let scale = monitor.scale_factor().unwrap_or(1.0);
-                draw_pointer(&mut image, at.0, at.1, scale.round().max(1.0) as u32);
+            if timeline.is_paused() {
+                // Only the newest is kept: it is what the screen shows when Resume is pressed.
+                held = Some((frame.width, frame.height, frame.raw));
+                continue;
             }
-            let (ww, wh) = gifenc::working_size(image.width(), image.height(), job.quality);
-            let ready = if (ww, wh) == (image.width(), image.height()) {
-                image
-            } else {
-                imageops::resize(&image, ww, wh, imageops::FilterType::Triangle)
-            };
-            if spool.is_none() {
-                spool = Some(Spool::create(ww, wh).map_err(|e| e.to_string())?);
-            }
-            let Some(kept) = spool.as_mut() else { continue };
-            let (sw, sh) = kept.size();
-            let rgba = if ready.dimensions() == (sw, sh) {
-                ready.into_raw()
-            } else {
-                imageops::resize(&ready, sw, sh, imageops::FilterType::Triangle).into_raw()
-            };
-            if kept.len() == 0 || !gifenc::same_frame(&last, &rgba) {
-                kept.append(&rgba, at_ms).map_err(|e| e.to_string())?;
-                last = rgba;
-            }
+            let began = std::time::Instant::now();
+            let started = *first.get_or_insert(frame.timestamp);
+            let at_ms = timeline.frame(frame.timestamp.saturating_sub(started).as_millis() as u64);
+            add_frame(
+                &capture.monitor,
+                job,
+                capture.region,
+                &mut spool,
+                &mut last,
+                (frame.width, frame.height, frame.raw),
+                at_ms,
+            )?;
             busy += began.elapsed();
-            tick(at_ms, kept.len());
+            tick(at_ms, spool.as_ref().map_or(0, Spool::len));
         }
-        let spool = spool.ok_or_else(|| "nothing was recorded".to_string())?;
+        let mut spool = spool.ok_or_else(|| "nothing was recorded".to_string())?;
+        spool.truncate_after(end_ms).map_err(|e| e.to_string())?;
+        control.recorded_ms.store(end_ms, Ordering::Relaxed);
         Ok(Recording {
             spool,
             received,
@@ -230,7 +462,7 @@ pub fn record(
             busy_ms: busy.as_millis() as u64,
         })
     })();
-    let _ = recorder.stop();
+    let _ = capture.recorder.stop();
     outcome
 }
 
@@ -366,14 +598,14 @@ fn debug_run(prefix: &str) -> Result<(), String> {
         fps,
         quality,
     };
-    let stop = AtomicBool::new(false);
+    let control = Control::default();
     let seconds = number("DESKNOTES_REC_SECONDS", 5);
     let mut recording = std::thread::scope(|scope| {
         scope.spawn(|| {
             std::thread::sleep(Duration::from_secs(seconds));
-            stop.store(true, Ordering::Relaxed);
+            control.stop.store(true, Ordering::Relaxed);
         });
-        record(&job, &stop, |_, _| {})
+        record(&job, &control, |_, _| {})
     })?;
     let (width, height) = recording.spool.size();
     let delays = recording.spool.delays(recording.end_ms, fps);
@@ -541,6 +773,115 @@ mod tests {
         assert!(path.exists());
         drop(spool);
         assert!(!path.exists());
+    }
+
+    #[test]
+    fn frames_after_a_time_are_dropped_and_the_file_goes_on_from_there() {
+        let mut spool = Spool::create(1, 1).unwrap();
+        for (i, t) in [0u64, 100, 200, 300].into_iter().enumerate() {
+            spool.append(&[i as u8; 4], t).unwrap();
+        }
+        spool.truncate_after(150).unwrap();
+        assert_eq!(spool.len(), 2);
+        spool.append(&[9; 4], 160).unwrap();
+        let mut buf = Vec::new();
+        spool.read(2, &mut buf).unwrap();
+        assert_eq!(buf, [9; 4]);
+        assert_eq!(spool.delays(400, 8), vec![100, 60, 240]);
+        // The first frame stays whatever the time.
+        spool.truncate_after(0).unwrap();
+        assert_eq!(spool.len(), 1);
+        spool.truncate_after(0).unwrap();
+        assert_eq!(spool.len(), 1);
+    }
+
+    #[test]
+    fn a_pause_leaves_no_gap_and_the_clock_stands_still_in_it() {
+        let mut clock = Timeline::default();
+        assert_eq!(clock.recorded(5_000), 5_000);
+        // Paused at 5 s, 400 ms of it given up: the stretch ends at 4.6 s.
+        assert_eq!(clock.pause(5_000, 400), 4_600);
+        assert!(clock.is_paused());
+        assert_eq!(clock.recorded(7_000), 4_600);
+        assert_eq!(clock.recorded(60_000), 4_600);
+        // Resumed 20 s later: the time goes on from where the stretch ended.
+        clock.resume(25_000);
+        assert!(!clock.is_paused());
+        assert_eq!(clock.recorded(25_000), 4_600);
+        assert_eq!(clock.recorded(26_000), 5_600);
+        // A frame that came 21 s after the first is 1 s into the second stretch.
+        assert_eq!(clock.frame(26_000), 5_600);
+    }
+
+    #[test]
+    fn pauses_add_up_and_the_cap_counts_recorded_time_only() {
+        let mut clock = Timeline::default();
+        clock.pause(10_000, 0);
+        clock.resume(40_000);
+        clock.pause(50_000, 0);
+        clock.resume(80_000);
+        // 10 s, then 10 s, then 10 s: 30 s recorded by wall time 90 s, the 60 s paused not counted.
+        assert_eq!(clock.recorded(90_000), 30_000);
+        // The cap is reached when the recorded time is, not the wall time.
+        assert!(clock.recorded(110_000) < 60_000);
+        assert_eq!(clock.recorded(120_000), 60_000);
+    }
+
+    #[test]
+    fn a_short_stretch_gives_up_at_most_half_of_itself() {
+        let mut clock = Timeline::default();
+        assert_eq!(clock.pause(500, 400), 250);
+        let mut clock = Timeline::default();
+        assert_eq!(clock.pause(0, 400), 0);
+    }
+
+    #[test]
+    fn a_short_second_stretch_never_cuts_into_the_first() {
+        let mut clock = Timeline::default();
+        assert_eq!(clock.pause(10_000, 400), 9_600);
+        clock.resume(30_000);
+        // The stretch since Resume is 300 ms long: at most 150 ms of it can go.
+        assert_eq!(clock.recorded(30_300), 9_900);
+        assert_eq!(clock.pause(30_300, 400), 9_750);
+        assert!(clock.pause(30_300, 400) >= 9_600);
+    }
+
+    #[test]
+    fn a_clock_started_after_a_restart_counts_from_where_the_stretch_before_ended() {
+        let mut clock = Timeline::rebased(9_600);
+        assert_eq!(clock.recorded(0), 9_600);
+        assert_eq!(clock.recorded(1_000), 10_600);
+        assert_eq!(clock.frame(1_000), 10_600);
+        // The first stretch's frames are not touched by a trim in the new one.
+        assert_eq!(clock.pause(300, 400), 9_600 + 150);
+        clock.resume(5_300);
+        assert_eq!(clock.recorded(5_300), 9_750);
+        assert_eq!(clock.frame(5_400), 9_850);
+    }
+
+    #[test]
+    fn a_new_place_is_handed_over_once() {
+        let control = Control::default();
+        let target = Target {
+            on_monitor: (10, 20),
+            region: (1, 2, 3, 4),
+        };
+        control.set_retarget(Some(target));
+        assert_eq!(control.take_retarget(), Some(target));
+        assert_eq!(control.take_retarget(), None);
+        control.set_retarget(Some(target));
+        control.set_retarget(None);
+        assert_eq!(control.take_retarget(), None);
+    }
+
+    #[test]
+    fn pausing_twice_or_resuming_when_not_paused_changes_nothing() {
+        let mut clock = Timeline::default();
+        clock.resume(1_000);
+        assert_eq!(clock, Timeline::default());
+        let first = clock.pause(2_000, 400);
+        assert_eq!(clock.pause(3_000, 400), first);
+        assert_eq!(clock.recorded(9_000), first);
     }
 
     #[test]

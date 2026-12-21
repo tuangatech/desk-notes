@@ -21,6 +21,9 @@
           </svg>
         </span>
         <span id="live" class="live-dot" hidden></span>
+        <svg id="held" viewBox="0 0 24 24" aria-hidden="true" hidden>
+          <path d="M9 6v12M15 6v12" />
+        </svg>
         <span id="title">Screen recorder</span>
         <span id="size" class="chip" title="The size of the clear area" hidden></span>
       </div>
@@ -51,6 +54,18 @@
       <button id="record" type="button" hidden>
         <span class="dot"></span>
         Record
+      </button>
+      <button id="pause" type="button" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M9 6v12M15 6v12" />
+        </svg>
+        Pause
+      </button>
+      <button id="resume" type="button" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M8 5.5v13l10.5-6.5z" />
+        </svg>
+        Resume
       </button>
       <button id="stop" type="button" hidden>
         <span class="square"></span>

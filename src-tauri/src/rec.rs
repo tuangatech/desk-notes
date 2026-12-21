@@ -8,7 +8,7 @@
 //! anywhere else and nothing of it is logged.
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::Ordering;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -191,6 +191,71 @@ pub fn resized(frame: Frame, edge: &str, dx: i32, dy: i32, screen: Screen, ui: f
     )
 }
 
+/// A screen with the number of its units that make a logical pixel (1 on a Mac, its own scale on
+/// Windows).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Display {
+    pub screen: Screen,
+    pub ui: f64,
+}
+
+/// The smallest area that holds every screen: a frame dragged across screens may be anywhere in it
+/// until it is dropped.
+pub fn union(displays: &[Display]) -> Option<Screen> {
+    let first = displays.first()?.screen;
+    let (mut left, mut top) = (first.0, first.1);
+    let (mut right, mut bottom) = (first.0 + first.2 as i32, first.1 + first.3 as i32);
+    for d in displays {
+        left = left.min(d.screen.0);
+        top = top.min(d.screen.1);
+        right = right.max(d.screen.0 + d.screen.2 as i32);
+        bottom = bottom.max(d.screen.1 + d.screen.3 as i32);
+    }
+    Some((left, top, (right - left) as u32, (bottom - top) as u32))
+}
+
+/// How much of the frame's clear area lies on the screen, in square units.
+fn overlap(frame: Frame, screen: Screen) -> i64 {
+    let across = (frame.x + frame.w as i32).min(screen.0 + screen.2 as i32) - frame.x.max(screen.0);
+    let down = (frame.y + frame.h as i32).min(screen.1 + screen.3 as i32) - frame.y.max(screen.1);
+    i64::from(across.max(0)) * i64::from(down.max(0))
+}
+
+/// The frame dropped where it is: it goes entirely onto the screen that holds most of it (the
+/// nearest one if it is on none), with the same size in logical pixels. Gives that screen's
+/// number in `displays`. `ui` is the scale the frame was in.
+pub fn settled(frame: Frame, displays: &[Display], ui: f64) -> Option<(Frame, usize)> {
+    let centre = |f: Frame| {
+        (
+            f64::from(f.x) + f64::from(f.w) / 2.0,
+            f64::from(f.y) + f64::from(f.h) / 2.0,
+        )
+    };
+    let (cx, cy) = centre(frame);
+    let distance = |d: &Display| {
+        let (sx, sy) = (
+            f64::from(d.screen.0) + f64::from(d.screen.2) / 2.0,
+            f64::from(d.screen.1) + f64::from(d.screen.3) / 2.0,
+        );
+        ((cx - sx).powi(2) + (cy - sy).powi(2)) as i64
+    };
+    let best = (0..displays.len()).max_by_key(|&i| {
+        (
+            overlap(frame, displays[i].screen),
+            // The nearer wins a tie, and a frame on no screen.
+            -distance(&displays[i]),
+        )
+    })?;
+    let display = displays[best];
+    let scale = if ui > 0.0 { display.ui / ui } else { 1.0 };
+    let scaled = Frame {
+        w: (f64::from(frame.w) * scale).round().max(1.0) as u32,
+        h: (f64::from(frame.h) * scale).round().max(1.0) as u32,
+        ..frame
+    };
+    Some((fitted(scaled, display.screen, display.ui), best))
+}
+
 /// Where the four windows go for a frame, in the order of `LABELS`: the header above the clear
 /// area, the bar below it, a strip at each side. None of them is over the clear area.
 pub fn placed(frame: Frame, ui: f64) -> [Rect; 4] {
@@ -246,6 +311,8 @@ enum Phase {
     Open,
     Starting,
     Recording,
+    /// The recording is held; the frame stays as it is until Resume or Stop.
+    Paused,
     Saving,
 }
 
@@ -275,6 +342,10 @@ struct Inner {
     screen: Screen,
     /// Units to a logical pixel: 1 on a Mac, the screen's scale on Windows.
     ui: f64,
+    /// Every screen, so that the frame can be dragged from one to another.
+    displays: Vec<Display>,
+    /// Where the frame was when it was paused: Resume restarts the capture if it moved.
+    held_at: Option<(Frame, Screen)>,
     /// The size to open with next time, in logical pixels.
     size: Option<(u32, u32)>,
     /// The choices of the bar, kept in the settings.
@@ -288,12 +359,23 @@ struct Inner {
 }
 
 impl Inner {
+    /// Drops the frame on the screen that holds most of it.
+    fn settle(&mut self) {
+        if let Some((frame, index)) = settled(self.frame, &self.displays, self.ui) {
+            let display = self.displays[index];
+            self.frame = frame;
+            self.screen = display.screen;
+            self.ui = display.ui;
+        }
+    }
+
     fn view(&self) -> View {
         View {
             phase: match self.phase {
                 Phase::Closed | Phase::Open => "ready",
                 Phase::Starting => "starting",
                 Phase::Recording => "recording",
+                Phase::Paused => "paused",
                 Phase::Saving => "saving",
             },
             fps: self.fps,
@@ -313,8 +395,9 @@ impl Inner {
 #[derive(Default)]
 pub struct Rec {
     inner: Mutex<Inner>,
-    /// Set by Stop (and when the app quits) to end the recording.
-    stop: AtomicBool,
+    /// What the recording thread is told: Stop (also when the app quits) and Pause, and how much
+    /// it has recorded.
+    control: recorder::Control,
 }
 
 impl Rec {
@@ -324,7 +407,14 @@ impl Rec {
 
     /// Ends a recording that is going on, for the app's quit.
     pub fn discard(&self) {
-        self.stop.store(true, Ordering::Relaxed);
+        self.control.stop.store(true, Ordering::Relaxed);
+    }
+
+    fn reset_control(&self) {
+        self.control.stop.store(false, Ordering::Relaxed);
+        self.control.pause.store(false, Ordering::Relaxed);
+        self.control.recorded_ms.store(0, Ordering::Relaxed);
+        self.control.set_retarget(None);
     }
 }
 
@@ -412,7 +502,7 @@ fn close_all(app: &AppHandle) {
         settings::store(app).set_recording(app, inner.fps, inner.quality.name(), inner.size);
         *inner = Inner::default();
     }
-    rec.stop.store(false, Ordering::Relaxed);
+    rec.reset_control();
     for label in LABELS {
         if let Some(window) = app.get_webview_window(label) {
             let _ = window.destroy();
@@ -477,6 +567,27 @@ pub async fn rec_open(
         };
         Some((screen, ui))
     })();
+    let displays: Vec<Display> = Monitor::all()
+        .map(|all| {
+            all.iter()
+                .filter_map(|monitor| {
+                    Some(Display {
+                        screen: (
+                            monitor.x().ok()?,
+                            monitor.y().ok()?,
+                            monitor.width().ok()?,
+                            monitor.height().ok()?,
+                        ),
+                        ui: if cfg!(target_os = "macos") {
+                            1.0
+                        } else {
+                            f64::from(monitor.scale_factor().ok()?).max(1.0)
+                        },
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
     let Some((screen, ui)) = found else {
         eprintln!("recording: the window's place is not known");
         shots.end();
@@ -490,6 +601,11 @@ pub async fn rec_open(
             frame: centred(screen, size, ui),
             screen,
             ui,
+            displays: if displays.iter().any(|d| d.screen == screen) {
+                displays
+            } else {
+                vec![Display { screen, ui }]
+            },
             size: kept.rec_size,
             fps: kept.rec_fps,
             quality: Quality::named(&kept.rec_quality).unwrap_or_default(),
@@ -516,18 +632,35 @@ pub async fn rec_status(rec: State<'_, Rec>) -> Result<View, String> {
     Ok(rec.lock().view())
 }
 
-/// The header was dragged: `dx` and `dy` are how far the pointer went, in logical pixels.
+/// The header was dragged: `dx` and `dy` are how far the pointer went, in logical pixels. The
+/// frame may be anywhere on the desktop while it is dragged; `last` says it was dropped, and it
+/// then goes entirely onto one screen. Also while paused, when the capture goes on from the new
+/// place at Resume; not while recording.
 #[tauri::command]
-pub async fn rec_move(app: AppHandle, rec: State<'_, Rec>, dx: f64, dy: f64) -> Result<(), String> {
+pub async fn rec_move(
+    app: AppHandle,
+    rec: State<'_, Rec>,
+    dx: f64,
+    dy: f64,
+    last: bool,
+) -> Result<(), String> {
     {
         let mut inner = rec.lock();
-        if inner.phase != Phase::Open || !dx.is_finite() || !dy.is_finite() {
+        if !matches!(inner.phase, Phase::Open | Phase::Paused) || !dx.is_finite() || !dy.is_finite()
+        {
             return Ok(());
         }
         let ui = inner.ui;
-        inner.frame = moved(inner.frame, units(dx, ui), units(dy, ui), inner.screen, ui);
+        let area = union(&inner.displays).unwrap_or(inner.screen);
+        inner.frame = moved(inner.frame, units(dx, ui), units(dy, ui), area, ui);
+        if last {
+            inner.settle();
+        }
     }
     place_all(&app, &rec);
+    if last {
+        announce(&app);
+    }
     Ok(())
 }
 
@@ -598,6 +731,8 @@ pub async fn rec_start(app: AppHandle, rec: State<'_, Rec>, name: String) -> Res
         if inner.phase != Phase::Open {
             return Err("the frame is not ready".into());
         }
+        // A frame left across two screens is dropped on one of them first.
+        inner.settle();
         inner.phase = Phase::Starting;
         inner.ms = 0;
         inner.frames = 0;
@@ -605,7 +740,8 @@ pub async fn rec_start(app: AppHandle, rec: State<'_, Rec>, name: String) -> Res
         inner.error = None;
         (inner.frame, inner.screen, inner.fps, inner.quality)
     };
-    rec.stop.store(false, Ordering::Relaxed);
+    rec.reset_control();
+    place_all(&app, &rec);
     announce(&app);
     let inset = i32::from(cfg!(windows));
     let Some(region) = region_of(frame, screen, inset) else {
@@ -624,9 +760,53 @@ pub async fn rec_start(app: AppHandle, rec: State<'_, Rec>, name: String) -> Res
 /// **Stop**.
 #[tauri::command]
 pub async fn rec_stop(rec: State<'_, Rec>) -> Result<(), String> {
-    if rec.lock().phase == Phase::Recording {
-        rec.stop.store(true, Ordering::Relaxed);
+    if matches!(rec.lock().phase, Phase::Recording | Phase::Paused) {
+        rec.control.stop.store(true, Ordering::Relaxed);
     }
+    Ok(())
+}
+
+/// **Pause**: the frames stop and the clock stands still; the frame stays locked.
+#[tauri::command]
+pub async fn rec_pause(app: AppHandle, rec: State<'_, Rec>) -> Result<(), String> {
+    {
+        let mut inner = rec.lock();
+        if inner.phase != Phase::Recording {
+            return Ok(());
+        }
+        inner.phase = Phase::Paused;
+        inner.held_at = Some((inner.frame, inner.screen));
+        rec.control.pause.store(true, Ordering::Relaxed);
+    }
+    announce(&app);
+    Ok(())
+}
+
+/// **Resume**: the recording goes on into the same file, from where the screen is now.
+#[tauri::command]
+pub async fn rec_resume(app: AppHandle, rec: State<'_, Rec>) -> Result<(), String> {
+    {
+        let mut inner = rec.lock();
+        if inner.phase != Phase::Paused {
+            return Ok(());
+        }
+        // The frame may have been moved while paused: the capture then goes on from there.
+        if inner.held_at != Some((inner.frame, inner.screen)) {
+            let frame = inner.frame;
+            let inset = i32::from(cfg!(windows));
+            let Some(region) = region_of(frame, inner.screen, inset) else {
+                return Err("The frame is not on the screen.".into());
+            };
+            rec.control.set_retarget(Some(recorder::Target {
+                on_monitor: (frame.x + frame.w as i32 / 2, frame.y + frame.h as i32 / 2),
+                region,
+            }));
+        }
+        inner.held_at = None;
+        inner.phase = Phase::Recording;
+        rec.control.pause.store(false, Ordering::Relaxed);
+    }
+    announce(&app);
     Ok(())
 }
 
@@ -698,8 +878,8 @@ async fn run(app: AppHandle, job: Job, name: String) {
     }
     announce(&app);
 
-    // The clock of the bar is the wall clock: a still screen sends no frames to count by.
-    let began = Instant::now();
+    // The clock of the bar is the recorder's, which counts recorded time and not the time paused:
+    // a still screen sends no frames to count by.
     {
         let app = app.clone();
         tauri::async_runtime::spawn(async move {
@@ -708,10 +888,10 @@ async fn run(app: AppHandle, job: Job, name: String) {
                 {
                     let rec = app.state::<Rec>();
                     let mut inner = rec.lock();
-                    if inner.phase != Phase::Recording {
+                    if !matches!(inner.phase, Phase::Recording | Phase::Paused) {
                         break;
                     }
-                    inner.ms = began.elapsed().as_millis() as u64;
+                    inner.ms = rec.control.recorded_ms.load(Ordering::Relaxed);
                 }
                 announce(&app);
             }
@@ -721,7 +901,7 @@ async fn run(app: AppHandle, job: Job, name: String) {
         let app = app.clone();
         tauri::async_runtime::spawn_blocking(move || {
             let rec = app.state::<Rec>();
-            recorder::record(&job, &rec.stop, |_, kept| rec.lock().frames = kept)
+            recorder::record(&job, &rec.control, |_, kept| rec.lock().frames = kept)
         })
         .await
     };
@@ -744,9 +924,7 @@ async fn run(app: AppHandle, job: Job, name: String) {
         let rec = app.state::<Rec>();
         let mut inner = rec.lock();
         inner.phase = Phase::Saving;
-        inner.ms = inner
-            .ms
-            .max(recording.end_ms.min(LONGEST.as_millis() as u64));
+        inner.ms = recording.end_ms.min(LONGEST.as_millis() as u64);
         inner.progress = 0.0;
     }
     announce(&app);
@@ -1036,6 +1214,112 @@ mod tests {
             None
         );
         assert_eq!(region_of(frame(10, 10, 2, 2), (0, 0, 1440, 900), 1), None);
+    }
+
+    fn two_screens() -> Vec<Display> {
+        vec![
+            Display {
+                screen: (0, 0, 1440, 900),
+                ui: 1.0,
+            },
+            Display {
+                screen: (1440, 0, 1920, 1080),
+                ui: 1.0,
+            },
+        ]
+    }
+
+    #[test]
+    fn the_union_of_two_screens_holds_both() {
+        assert_eq!(union(&two_screens()), Some((0, 0, 3360, 1080)));
+        assert_eq!(union(&[]), None);
+        let below = [
+            Display {
+                screen: (0, 0, 100, 100),
+                ui: 1.0,
+            },
+            Display {
+                screen: (-50, 100, 100, 100),
+                ui: 1.0,
+            },
+        ];
+        assert_eq!(union(&below), Some((-50, 0, 150, 200)));
+    }
+
+    #[test]
+    fn a_frame_dragged_across_two_screens_may_straddle_them() {
+        let screens = two_screens();
+        let area = union(&screens).unwrap();
+        let f = frame(1200, 270, 640, 360);
+        let g = moved(f, 100, 0, area, 1.0);
+        assert_eq!(g.x, 1300);
+        // It stops at the edge of the whole desktop, not of the first screen.
+        let h = moved(f, 9000, 0, area, 1.0);
+        assert_eq!(h.x + h.w as i32, 3360 - 4);
+    }
+
+    #[test]
+    fn a_frame_dropped_across_two_screens_goes_to_the_one_with_more_of_it() {
+        let screens = two_screens();
+        // 440 px on the first screen, 200 on the second.
+        let (f, index) = settled(frame(1000, 270, 640, 360), &screens, 1.0).unwrap();
+        assert_eq!(index, 0);
+        assert_eq!(f.x + f.w as i32, 1440 - 4);
+        // 200 px on the first, 440 on the second.
+        let (f, index) = settled(frame(1240, 270, 640, 360), &screens, 1.0).unwrap();
+        assert_eq!(index, 1);
+        assert_eq!(f.x, 1440 + 4);
+        assert_eq!((f.w, f.h), (640, 360));
+    }
+
+    #[test]
+    fn a_frame_on_no_screen_goes_to_the_nearest() {
+        let screens = [
+            Display {
+                screen: (0, 0, 1000, 800),
+                ui: 1.0,
+            },
+            Display {
+                screen: (1500, 0, 1000, 800),
+                ui: 1.0,
+            },
+        ];
+        let (_, index) = settled(frame(1000, 270, 480, 300), &screens, 1.0).unwrap();
+        assert_eq!(index, 0);
+        let (_, index) = settled(frame(1020, 270, 480, 300), &screens, 1.0).unwrap();
+        assert_eq!(index, 1);
+    }
+
+    #[test]
+    fn the_size_in_logical_pixels_is_kept_on_a_screen_of_another_scale() {
+        let screens = [
+            Display {
+                screen: (0, 0, 1920, 1080),
+                ui: 1.0,
+            },
+            Display {
+                screen: (1920, 0, 2880, 1620),
+                ui: 1.5,
+            },
+        ];
+        let (f, index) = settled(frame(2200, 300, 640, 360), &screens, 1.0).unwrap();
+        assert_eq!(index, 1);
+        assert_eq!((f.w, f.h), (960, 540));
+        // And back.
+        let (f, index) = settled(frame(100, 300, 960, 540), &screens, 1.5).unwrap();
+        assert_eq!(index, 0);
+        assert_eq!((f.w, f.h), (640, 360));
+    }
+
+    #[test]
+    fn dropping_changes_nothing_for_one_screen() {
+        let one = [Display {
+            screen: SCREEN,
+            ui: 1.0,
+        }];
+        let f = frame(400, 270, 640, 360);
+        assert_eq!(settled(f, &one, 1.0), Some((f, 0)));
+        assert_eq!(settled(f, &[], 1.0), None);
     }
 
     #[test]

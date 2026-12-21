@@ -1123,10 +1123,11 @@ New `src-tauri/src/recorder.rs`, state `Recorder` (managed): the frame, the sett
 | Command | Window | Does |
 |---|---|---|
 | `rec_open` | My desk | Checks the permission (as `start_capture`), refuses while a capture or a recording goes on, hides My desk, opens the four windows around the middle of the screen, with the last size |
-| `rec_move(dx, dy)`, `rec_resize(edge, dx, dy)` | `rec-*` | Move or resize the one frame, keep it on its screen and above the smallest size, place the four windows |
+| `rec_move(dx, dy, last)`, `rec_resize(edge, dx, dy)` | `rec-*` | Move (also while paused, 21.11) or resize the one frame, above the smallest size, place the four windows; a move may cross screens until `last` drops it on one |
 | `rec_settings`, `rec_set(fps, format, quality)` | `rec-bottom` | Read and keep the choices; refused while recording |
 | `rec_start` | `rec-bottom` | Waits 1 second, then starts the thread; locks the frame |
-| `rec_stop` | `rec-bottom` | Ends it; the encoder runs and the page is told its progress |
+| `rec_pause`, `rec_resume` | `rec-bottom` | Hold and go on with the recording (21.9) |
+| `rec_stop` | `rec-bottom` | Ends it, also while paused; the encoder runs and the page is told its progress |
 | `rec_close` | `rec-top` | Closes the four windows and brings My desk back; refused while recording or saving |
 
 - **The thread** reads frames from `xcap` (`region` the clear area), turns each into the working size (scaled by the quality of 19.3, at most 1000 px wide), draws the pointer on Windows, drops it if it equals the one before (the delay of the one before grows), and appends it with its timestamp to a **temporary file** in the system's temporary folder (one name per recording, deleted at the end, on cancel, on quit, and at the next start if one is left over). At 60 seconds, or on `rec_stop`, it ends.
@@ -1199,5 +1200,23 @@ Built: `rec.rs` (the frame, the four windows, the commands, the run), `rec.html`
 - **Look.** The header and the bar are white with the ink and the soft greys of My desk: the title, a film badge and the size at the right in the header; FPS and quality as two segmented controls (the chosen one raised and white), a GIF chip and a red **Record** in the bar. While recording the bar has a breathing red dot, the time, a progress line of the 60 seconds, the frames and a dark **Stop**; the header says **Recording**. The state of each part is worked out in `src/rec-bar.ts` (tested).
 - Not in R2: format other than GIF, the README, the approximate file size in the bar.
 
-**Not tried:** anything on Windows; a second screen; 125 % and 150 %; a full-screen app on a Mac (21.6, 2); the pointer arrow on Windows (21.6, 5); a recording of 60 seconds.
+
+### 21.10 Pause and Resume (2026-12-21)
+
+Spec 19.2, item 3a. **Nothing is appended to a GIF**: the frames are already written to the raw temporary file as they come, so a pause does not save anything, and the GIF is made once at Stop from the whole file (one palette for the whole recording, each frame against the one before it, which a GIF made piece by piece could not have).
+
+- **The recorder** (`recorder.rs`) takes a `Control` (stop, pause, and the recorded milliseconds it writes) in place of the stop flag. While paused it keeps the `xcap` recorder running (no restart cost, no new failure on Windows) but lets each frame go, keeping only the newest: it is what the screen shows at Resume, and is added then at the moment of the pause on the recorded clock, so that the GIF does not show a stale picture until the next change on a screen that only changes when it changes.
+- **The clock** is a `Timeline`: wall time less the time paused. A frame's time is its time since the first frame less the time paused, so the picture before a pause is shown until the next frame after Resume, with no gap. The 60 seconds are `recorded` against `LONGEST`. A pause waits for the first frame (before it the two clocks are not the same).
+- **The trim.** A stretch that ends with Pause or Stop gives up its last 400 ms (`TRIM_MS`, at most half of the stretch): `Timeline::pause` moves the end back, and `Spool::truncate_after` drops the frames after it (the file is cut and goes on from there). The one before is compared against nothing after a cut (`last` is cleared), which at worst keeps one frame that equals its neighbour.
+- **Rust** (`rec.rs`): a `Paused` phase, `rec_pause` and `rec_resume` (a no-op from any other phase), `rec_stop` also from `Paused`; the bar's clock reads `Control::recorded_ms`, so it stands still. `rec_close` stays refused. The state reaches the pages as `paused`.
+- **TypeScript:** `rec-bar.ts` gives the bar a list of buttons for each state (`record`; `pause`, `stop`; `resume`, `stop`), the header says **Paused** with a pause sign, and the frame is amber (`:root.paused`); `rec.css`, `rec.html`, `rec.ts`. Tested: what each state allows, the bar and the header (`tests/rec-bar.test.ts`), and in Rust the timeline (a pause, several, the cap on recorded time, a short stretch, pausing twice) and `truncate_after`.
+- **Not tried:** anything on Windows; that holding the recorder through a pause is fine for a long pause (a minute or more) on both systems; a pause on a screen that is still; many pauses in one recording; the cut at the join by eye.
+
+### 21.11 Other screens, moving while paused, the file's name (2026-12-21)
+
+- **The name.** `Screen-Record-yyyy-mm-dd-hh-mm`, from the computer's clock (`recordingStem` in `shot-file.ts`), plus `.gif`; letters, digits and hyphens only. The saved pictures keep `Desktop Toolkit … .png`.
+- **Screens.** `rec_open` lists every screen (`Display`: its place and size in the unit of `xcap`, and its `ui`). `rec_move(dx, dy, last)` moves the frame inside the **union** of the screens, so that it can lie across two; `last` (the page sends it with the last movement, or alone, from `Coalescer::finish` on pointer up) calls `settled`: the screen that holds most of the clear area (the nearest one if it is on none) takes the frame, with its size scaled by the two screens' `ui` so that it stays the same in logical pixels, and `fitted` makes it lie inside. `rec_start` settles too, in case the drop was lost. Pure functions with tests: `union`, `settled`, `moved` over the union. Resizing keeps to the one screen.
+- **Moving while paused.** `rec_move` is accepted while `Open` and while `Paused`, `rec_resize` only while `Open`. `rec_pause` notes where the frame was; if it is somewhere else at `rec_resume`, the new monitor point and region go to the thread (`Control::retarget`) before the pause flag is cleared. The thread, at Resume, stops its `xcap` recorder and opens a new one there (`open_capture`), drops the frame it was holding, and starts a new clock at the time the stretch before ended (`Timeline::rebased`: wall time and frame times begin anew, the recorded time goes on). The spool keeps its frame size; a frame of another size (another screen's scale) is resized to it, as every frame is.
+- **The trim** never goes before where the stretch that is going on began (`Timeline::stretch_from`), so a short stretch after a Resume cannot cut into the one before.
+- **Not tried:** anything on Windows; a second screen at all (this Mac was tried by hand with one active screen only unless noted below); a screen of another scale; many moves across screens; a long pause and then a move.
 

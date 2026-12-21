@@ -980,7 +980,7 @@ Asked for by the owner on 2026-12-20, now that rung reminders tick themselves an
 ### 19.1 The frame
 
 1. **Screen recording** (a film-strip icon) in the header of **My desk**, next to the camera. It hides **My desk** and opens the frame; closing the frame or saving brings **My desk** back.
-2. The frame is **a thin border with a header and a bottom bar**; between them the **clear area** is what is recorded, and the apps behind it keep working (clicks go through). The header says **Screen recorder** and has a close button (**x**) at the far right; a drag on the header moves the frame, and a drag on an edge or a corner resizes it. The frame stays on one screen, the one it is on, and always on top.
+2. The frame is **a thin border with a header and a bottom bar**; between them the **clear area** is what is recorded, and the apps behind it keep working (clicks go through). The header says **Screen recorder** and has a close button (**x**) at the far right; a drag on the header moves the frame, and a drag on an edge or a corner resizes it. The frame is always on top. It can be **dragged to another screen**: while it is dragged it may lie across two screens, and when it is dropped it goes entirely onto the screen that holds most of it (with the same size in logical pixels on a screen of another scale). What is recorded is always one screen.
 3. The **header** shows the **size of the clear area in px** at its right (it changes while the frame is resized). The bottom bar shows, from the left, **FPS** (5, 8, 10 or 15; 8 at first) and the **quality** (Low, Medium, High; Medium at first) as two rows of buttons with the chosen one lit, the **format** (GIF; MP4 when it is built), and **Record** at the right. The choices are kept for next time.
 4. **The header, the border and the bar are outside the clear area and are never in the picture.** Nothing the app draws is in the recording but what is meant: the mouse pointer (below).
 5. The smallest frame is wide enough for its bar (about 480 px) and its clear area is at least 100 px high. The size is kept for the next time; the place is not.
@@ -988,8 +988,9 @@ Asked for by the owner on 2026-12-20, now that rung reminders tick themselves an
 ### 19.2 Recording
 
 1. **Record** starts after **1 second**, so that the mouse can leave the button; the bar says **Starting…**. The frame turns **red**, its handles go, the header says **Recording**, and the close button, FPS, format and quality cannot be changed. The frame can no longer be moved or resized.
-2. While recording the bar shows the **time** (**00:07** of **01:00**), the number of frames and about how big the file will be, and **Stop** at the right. There are no keys.
-3. **Stop** or the **60 seconds** end the recording; the bar says **Saving…** with a progress line while the file is made (a few seconds). Then the system **Save** dialog opens with a name like that of a saved picture (`Desktop Toolkit … .gif`). **Cancel** in it throws the recording away; nothing is kept anywhere else. Afterwards the frame closes and **My desk** comes back.
+2. While recording the bar shows the **time** (**00:07** of **01:00**), the number of frames and about how big the file will be, **Pause** and **Stop** at the right. There are no keys.
+3a. **Pause** holds the recording: nothing is filmed, the border turns **amber**, the header says **Paused**, and the time and frames stand still. The bar then has **Resume** (where Pause was) and **Stop**. **Resume** goes on at once, with no wait, into the same recording, from what the screen shows then; the picture does not jump, and the time that was paused is not in the GIF. A recording can be paused and resumed as often as wanted. While paused the frame can be **moved**, also to another screen, and **Resume** then goes on from the new place into the same recording (the GIF goes from the old place to the new one at that moment, with no gap); it cannot be resized or closed, and FPS, size and quality stay as they were: every picture of one GIF is of one size. The **60 seconds** are of recorded time: the time paused does not count. A pause has no time limit. **Stop** works while paused. The last **0.4 second** before a click on **Pause** or **Stop** is left out (up to half of a short stretch), because the pointer is on its way to the button then.
+3. **Stop** or the **60 seconds** end the recording; the bar says **Saving…** with a progress line while the file is made (a few seconds). Then the system **Save** dialog opens with a name like that of a saved picture (`Screen-Record-2026-12-21-12-07.gif`, the computer's date and time; no spaces). **Cancel** in it throws the recording away; nothing is kept anywhere else. Afterwards the frame closes and **My desk** comes back.
 4. Quitting the app while recording throws the recording away. A recording is never uploaded, and nothing of it is logged.
 5. **The mouse pointer** is in the recording, drawn as an arrow, on both systems. There is no sound, no keys shown, and no clicks shown.
 
@@ -1011,11 +1012,14 @@ Asked for by the owner on 2026-12-20, now that rung reminders tick themselves an
 - [ ] The button opens the frame with its header, thin border and bottom bar; the clear area lets clicks through to the apps behind it; **x** closes it and brings **My desk** back.
 - [ ] The frame can be moved by its header and resized by its edges and corners, down to its smallest size; the size in px follows.
 - [ ] **FPS**, format and quality are chosen before **Record** and cannot be changed after it.
+- [ ] **Pause** turns the border amber and freezes the time and frames; **Resume** goes on at once and the GIF has no gap or jump at the join, and none of the paused time; a few pauses in one recording work; the 60 seconds count recorded time only; **Stop** works while paused; the pointer's walk to the button is not at the end of a stretch.
 - [ ] **Record** waits 1 second; the recording shows time, frames and size, and **Stop** ends it; 60 seconds end it by itself.
 - [ ] The saved GIF shows only the clear area (no header, bar or border), with the pointer, and the right speed for the chosen FPS; Low, Medium and High differ in size and look; it has no flicker of colours and no traces of earlier frames, and a recording of a still screen is small.
 - [ ] A Retina or 150 % screen gives the right area; an area wider than 1000 px is scaled.
 - [ ] **Cancel** in the Save dialog keeps nothing; quitting during a recording keeps nothing; no temporary file is left behind.
 - [ ] Without the Mac permission the button says what to do.
+- [ ] The frame can be dragged to another screen and, when dropped, lies entirely on one; the recording is of that screen; the same while paused (Resume goes on from the new place); a screen of another scale keeps the size in logical pixels.
+- [ ] The Save dialog starts with `Screen-Record-yyyy-mm-dd-hh-mm.gif`.
 - [ ] Windows and Mac both; a second screen.
 
 ### 19.6 Chosen while writing (to be confirmed by the owner)

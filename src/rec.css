@@ -23,6 +23,11 @@
   --tone: #e5383b;
 }
 
+/* Paused: the screen is not being filmed. */
+:root.paused {
+  --tone: #f59e0b;
+}
+
 html,
 body {
   margin: 0;
@@ -126,7 +131,7 @@ footer::before {
   cursor: grab;
 }
 
-body.fixed #handle {
+body.nomove #handle {
   cursor: default;
 }
 
@@ -138,6 +143,10 @@ body.fixed #handle {
   border-radius: 6px;
   background: color-mix(in srgb, var(--tone) 14%, white);
   color: var(--tone);
+}
+
+:root.paused .badge {
+  color: #b7791f;
 }
 
 .badge svg {
@@ -189,6 +198,18 @@ body.fixed #handle {
   cursor: default;
 }
 
+/* The pause sign in the header, in the amber of a held recording. */
+#held {
+  width: 14px;
+  height: 14px;
+  color: #b7791f;
+}
+
+/* While held, the dot of the readout is gone: nothing is being filmed. */
+:root.paused #readout .live-dot {
+  display: none;
+}
+
 /* A dot that breathes while the frame is recording. */
 .live-dot {
   flex: none;
@@ -211,8 +232,8 @@ body.fixed #handle {
   z-index: 1;
 }
 
-body.fixed .grip,
-body.fixed .strip {
+body.noresize .grip,
+body.noresize .strip {
   cursor: default !important;
 }
 
@@ -366,7 +387,7 @@ footer .grip[data-edge="se"] {
 }
 
 #live-fill {
-  background: var(--red);
+  background: var(--tone);
 }
 
 #progress-fill {
@@ -389,6 +410,8 @@ footer .grip[data-edge="se"] {
 }
 
 #record,
+#pause,
+#resume,
 #stop {
   display: flex;
   align-items: center;
@@ -418,7 +441,37 @@ footer .grip[data-edge="se"] {
   background: #2d4057;
 }
 
+#pause {
+  background: var(--track);
+  color: var(--ink);
+}
+
+#pause:hover {
+  background: #e1e7ee;
+}
+
+#resume {
+  background: var(--red);
+  color: #fff;
+}
+
+#resume:hover {
+  background: #cf2e31;
+}
+
+#pause svg,
+#resume svg {
+  width: 14px;
+  height: 14px;
+}
+
+#resume svg {
+  fill: currentColor;
+}
+
 #record:active,
+#pause:active,
+#resume:active,
 #stop:active {
   transform: translateY(0.5px);
 }

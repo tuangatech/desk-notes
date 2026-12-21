@@ -9,6 +9,13 @@ export function fileStem(now: Date): string {
   return `Desktop Toolkit ${day} ${two(now.getHours())}.${two(now.getMinutes())}`;
 }
 
+/** The name of a recording, without its ending: `Screen-Record-2026-12-21-12-07`. No spaces and no
+ * dots, so that no program has to quote or encode it. */
+export function recordingStem(now: Date): string {
+  const day = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+  return `Screen-Record-${day}-${two(now.getHours())}-${two(now.getMinutes())}`;
+}
+
 /** A saved picture: `Desktop Toolkit 2026-12-17 14.30.png`. */
 export const saveName = (now: Date): string => `${fileStem(now)}.png`;
 

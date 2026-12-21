@@ -104,6 +104,8 @@ pub fn run() {
             rec::rec_move,
             rec::rec_resize,
             rec::rec_start,
+            rec::rec_pause,
+            rec::rec_resume,
             rec::rec_stop,
             rec::rec_close,
             shot::shot_image,

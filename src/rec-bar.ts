@@ -1,7 +1,7 @@
 // What the parts of the recording frame show and allow, for what Rust says is going on
 // (`View` in `rec.rs`). No DOM, no Tauri imports, so that it is tested.
 
-export type RecPhase = "ready" | "starting" | "recording" | "saving";
+export type RecPhase = "ready" | "starting" | "recording" | "paused" | "saving";
 export type RecQuality = "low" | "medium" | "high";
 
 /** What Rust sends with the `rec-state` event, and answers `rec_status` with. */
@@ -47,23 +47,52 @@ export const sizeText = (view: RecView): string => `${view.width} × ${view.heig
 /** The frame is red from Record until the recording ends. */
 export const isRed = (view: RecView): boolean => view.phase === "starting" || view.phase === "recording";
 
-/** What may be done in each state. The frame moves and resizes, and closes, only when ready. */
-export type Allowed = { move: boolean; close: boolean; record: boolean; stop: boolean; choose: boolean };
+/** What may be done in each state. The frame resizes, and closes, only when ready; it moves also
+ * while paused (the capture then goes on from the new place), but not while recording. */
+export type Allowed = {
+  move: boolean;
+  resize: boolean;
+  close: boolean;
+  record: boolean;
+  pause: boolean;
+  resume: boolean;
+  stop: boolean;
+  choose: boolean;
+};
 
 export function allowed(view: RecView): Allowed {
   const ready = view.phase === "ready";
-  return { move: ready, close: ready, record: ready, stop: view.phase === "recording", choose: ready };
+  return {
+    move: ready || view.phase === "paused",
+    resize: ready,
+    close: ready,
+    record: ready,
+    pause: view.phase === "recording",
+    resume: view.phase === "paused",
+    stop: view.phase === "recording" || view.phase === "paused",
+    choose: ready,
+  };
 }
 
+/** The frame is amber while the recording is held. */
+export const isPaused = (view: RecView): boolean => view.phase === "paused";
+
 /** The header: the title, and the size of the clear area while the frame can still be changed. */
-export type Header = { title: string; size: string | null; live: boolean };
+export type Header = { title: string; size: string | null; live: boolean; paused: boolean };
 
 export function headerOf(view: RecView): Header {
   const ready = view.phase === "ready";
   return {
-    title: isRed(view) ? "Recording" : view.phase === "saving" ? "Saving" : "Screen recorder",
+    title: isRed(view)
+      ? "Recording"
+      : isPaused(view)
+        ? "Paused"
+        : view.phase === "saving"
+          ? "Saving"
+          : "Screen recorder",
     size: ready ? sizeText(view) : null,
     live: isRed(view),
+    paused: isPaused(view),
   };
 }
 
@@ -80,15 +109,20 @@ export type Bar = {
   isError: boolean;
   /** Under the note while saving, from 0 to 1. */
   progress: number | null;
-  button: "record" | "stop" | null;
+  /** The buttons at the right, in order. */
+  buttons: ButtonName[];
 };
 
+export type ButtonName = "record" | "pause" | "resume" | "stop";
+
 export function barOf(view: RecView): Bar {
-  const none = { choices: false, readout: null, note: null, isError: false, progress: null, button: null };
+  const none = { choices: false, readout: null, note: null, isError: false, progress: null, buttons: [] as ButtonName[] };
   switch (view.phase) {
     case "starting":
       return { ...none, note: "Starting…" };
     case "recording":
+    case "paused":
+      // The same readout; while paused the clock stands still and the one button is Resume.
       return {
         ...none,
         readout: {
@@ -97,15 +131,15 @@ export function barOf(view: RecView): Bar {
           frames: view.frames === 1 ? "1 frame" : `${view.frames} frames`,
           fraction: Math.min(Math.max(view.ms / LONGEST_MS, 0), 1),
         },
-        button: "stop",
+        buttons: view.phase === "paused" ? ["resume", "stop"] : ["pause", "stop"],
       };
     case "saving":
       return { ...none, note: "Making the GIF…", progress: Math.min(Math.max(view.progress, 0), 1) };
     case "ready":
       // An error takes the place of the choices until Record is pressed again.
       return view.error
-        ? { ...none, note: view.error, isError: true, button: "record" }
-        : { ...none, choices: true, button: "record" };
+        ? { ...none, note: view.error, isError: true, buttons: ["record"] }
+        : { ...none, choices: true, buttons: ["record"] };
   }
 }
 

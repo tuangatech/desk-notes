@@ -4,21 +4,34 @@
 
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 
-import { REC_EVENT, recClose, recMove, recResize, recSet, recStart, recStatus, recStop } from "./api";
+import {
+  REC_EVENT,
+  recClose,
+  recMove,
+  recPause,
+  recResize,
+  recResume,
+  recSet,
+  recStart,
+  recStatus,
+  recStop,
+} from "./api";
 import { element } from "./dom";
 import { Coalescer } from "./rec-drag";
 import {
   FPS_CHOICES,
   QUALITIES,
+  type ButtonName,
   type Edge,
   type RecQuality,
   type RecView,
   allowed,
   barOf,
   headerOf,
+  isPaused,
   isRed,
 } from "./rec-bar";
-import { fileStem } from "./shot-file";
+import { recordingStem } from "./shot-file";
 
 const here = getCurrentWebviewWindow();
 const parts: Record<string, string> = {
@@ -39,7 +52,12 @@ const note = element("#note");
 const progress = element("#progress");
 const fill = element("#progress-fill");
 const recordButton = element<HTMLButtonElement>("#record");
-const stopButton = element<HTMLButtonElement>("#stop");
+const buttons: Record<ButtonName, HTMLButtonElement> = {
+  record: recordButton,
+  pause: element<HTMLButtonElement>("#pause"),
+  resume: element<HTMLButtonElement>("#resume"),
+  stop: element<HTMLButtonElement>("#stop"),
+};
 const closeButton = element<HTMLButtonElement>("#close");
 const fpsGroup = element("#fps");
 const qualityGroup = element("#quality");
@@ -74,9 +92,11 @@ function mark(group: HTMLElement, value: string, enabled: boolean): void {
 function render(next: RecView): void {
   view = next;
   document.documentElement.classList.toggle("red", isRed(next));
+  document.documentElement.classList.toggle("paused", isPaused(next));
   const header = headerOf(next);
   element("#title").textContent = header.title;
   element("#live").hidden = !header.live;
+  element("#held").hidden = !header.paused;
   const size = element("#size");
   size.hidden = header.size === null;
   size.textContent = header.size;
@@ -97,19 +117,25 @@ function render(next: RecView): void {
   note.classList.toggle("error", bar.isError);
   progress.hidden = bar.progress === null;
   fill.style.width = `${Math.round((bar.progress ?? 0) * 100)}%`;
-  recordButton.hidden = bar.button !== "record";
-  stopButton.hidden = bar.button !== "stop";
+  for (const [name, button] of Object.entries(buttons)) {
+    button.hidden = !bar.buttons.includes(name as ButtonName);
+  }
   closeButton.disabled = !allowed(next).close;
-  document.body.classList.toggle("fixed", !allowed(next).move);
+  document.body.classList.toggle("nomove", !allowed(next).move);
+  document.body.classList.toggle("noresize", !allowed(next).resize);
 }
 
 /** A drag of the pointer: `screenX` and `screenY` do not change when the window under the pointer
  * moves, so the movement is right however late the windows follow. */
-function drag(handle: HTMLElement, send: (dx: number, dy: number) => Promise<unknown>): void {
+function drag(
+  handle: HTMLElement,
+  allows: (view: RecView) => boolean,
+  send: (dx: number, dy: number, last: boolean) => Promise<unknown>,
+): void {
   const coalescer = new Coalescer(send);
   let last: { x: number; y: number } | null = null;
   handle.addEventListener("pointerdown", (event) => {
-    if (event.button !== 0 || !view || !allowed(view).move) return;
+    if (event.button !== 0 || !view || !allows(view)) return;
     if (event.target instanceof Element && event.target.closest("button")) return;
     last = { x: event.screenX, y: event.screenY };
     handle.setPointerCapture(event.pointerId);
@@ -121,21 +147,24 @@ function drag(handle: HTMLElement, send: (dx: number, dy: number) => Promise<unk
     last = { x: event.screenX, y: event.screenY };
   });
   const end = () => {
+    if (last) coalescer.finish();
     last = null;
   };
   handle.addEventListener("pointerup", end);
   handle.addEventListener("pointercancel", end);
 }
 
-drag(element("#handle"), recMove);
+drag(element("#handle"), (view) => allowed(view).move, recMove);
 for (const grip of document.querySelectorAll<HTMLElement>("[data-edge]")) {
   const edge = grip.dataset.edge as Edge;
-  drag(grip, (dx, dy) => recResize(edge, dx, dy));
+  drag(grip, (view) => allowed(view).resize, (dx, dy) => recResize(edge, dx, dy));
 }
 
 closeButton.addEventListener("click", () => void recClose().catch(() => {}));
-recordButton.addEventListener("click", () => void recStart(fileStem(new Date())).catch(() => {}));
-stopButton.addEventListener("click", () => void recStop().catch(() => {}));
+recordButton.addEventListener("click", () => void recStart(recordingStem(new Date())).catch(() => {}));
+buttons.pause.addEventListener("click", () => void recPause().catch(() => {}));
+buttons.resume.addEventListener("click", () => void recResume().catch(() => {}));
+buttons.stop.addEventListener("click", () => void recStop().catch(() => {}));
 
 void here.listen<RecView>(REC_EVENT, (event) => render(event.payload));
 void recStatus().then(render, () => {});
