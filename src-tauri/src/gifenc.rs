@@ -101,6 +101,54 @@ pub fn same_frame(a: &[u8], b: &[u8]) -> bool {
             })
 }
 
+/// How many pixels the changed box of two RGBA pictures of the same width holds, as the
+/// encoder will write it: the bounding box of the pixels that differ by more than `TOLERANCE`.
+pub fn changed_area(a: &[u8], b: &[u8], width: usize) -> u64 {
+    if width == 0 || a.len() != b.len() {
+        return 0;
+    }
+    let row = width * 4;
+    let (mut left, mut right) = (usize::MAX, 0);
+    let (mut top, mut bottom) = (usize::MAX, 0);
+    for (y, (ra, rb)) in a.chunks_exact(row).zip(b.chunks_exact(row)).enumerate() {
+        let differs = |(p, q): (&[u8; 4], &[u8; 4])| {
+            p[..3]
+                .iter()
+                .zip(&q[..3])
+                .any(|(u, v)| u.abs_diff(*v) > TOLERANCE)
+        };
+        let mut pixels = ra
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .zip(rb.as_chunks::<4>().0.iter());
+        let Some(first) = pixels.clone().position(differs) else {
+            continue;
+        };
+        let last = pixels.rposition(differs).unwrap_or(first);
+        left = left.min(first);
+        right = right.max(last);
+        top = top.min(y);
+        bottom = y;
+    }
+    if top == usize::MAX {
+        return 0;
+    }
+    ((right - left + 1) * (bottom - top + 1)) as u64
+}
+
+/// About how many bytes of GIF a changed box of `pixels` costs, for 64, 128 and 256 colours:
+/// the figures of technical design 21.8 (0.12, 0.15, 0.18) times 1.93, from four real recordings
+/// of a game (technical design 21.12), which came out 1.7 to 2.2 times bigger than that.
+pub fn estimated_bytes(pixels: u64, quality: Quality) -> u64 {
+    let per_pixel = match quality {
+        Quality::Low => 0.232,
+        Quality::Medium => 0.29,
+        Quality::High => 0.348,
+    };
+    (pixels as f64 * per_pixel) as u64
+}
+
 /// The box (left, top, width, height) where two pictures of indexes differ; none when they do not.
 pub fn changed_box(a: &[u8], b: &[u8], width: usize) -> Option<(usize, usize, usize, usize)> {
     if width == 0 || a.len() != b.len() {
@@ -512,6 +560,29 @@ mod tests {
 
     const W: usize = 40;
     const H: usize = 30;
+
+    #[test]
+    fn the_changed_area_is_the_box_round_what_moved() {
+        let one = picture([10, 10, 10], [200, 0, 0], (2, 3));
+        let two = picture([10, 10, 10], [200, 0, 0], (12, 13));
+        // The square left (2..7, 3..8) and came (12..17, 13..18): the box is 15 by 15.
+        assert_eq!(changed_area(&one, &two, W), 15 * 15);
+        assert_eq!(changed_area(&one, &one, W), 0);
+        // Noise within the tolerance is no change.
+        let mut noisy = one.clone();
+        noisy[0] += TOLERANCE;
+        assert_eq!(changed_area(&one, &noisy, W), 0);
+        noisy[0] += 1;
+        assert_eq!(changed_area(&one, &noisy, W), 1);
+        assert_eq!(changed_area(&one, &two[..8], W), 0);
+    }
+
+    #[test]
+    fn the_estimate_grows_with_the_pixels_and_the_colours() {
+        assert_eq!(estimated_bytes(0, Quality::Medium), 0);
+        assert_eq!(estimated_bytes(1_000_000, Quality::Medium), 290_000);
+        assert!(estimated_bytes(1000, Quality::Low) < estimated_bytes(1000, Quality::High));
+    }
 
     /// A flat picture of one colour with a square of another.
     fn picture(background: [u8; 3], square: [u8; 3], at: (usize, usize)) -> Vec<u8> {

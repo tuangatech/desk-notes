@@ -349,7 +349,7 @@ footer .grip[data-edge="se"] {
   cursor: default;
 }
 
-/* While it records: the time, how far of the longest, the frames. */
+/* While it records: the time, how far of the longest, the file's size. */
 #readout {
   display: flex;
   flex: 1;
@@ -366,7 +366,7 @@ footer .grip[data-edge="se"] {
 }
 
 #of,
-#frames {
+#bytes {
   color: var(--muted);
 }
 
