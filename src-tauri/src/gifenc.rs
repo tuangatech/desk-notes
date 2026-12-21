@@ -325,6 +325,18 @@ impl std::fmt::Display for EncodeError {
     }
 }
 
+impl EncodeError {
+    /// What the bar says: a full disk in plain words, else the error as it is.
+    pub fn text(&self) -> String {
+        match self {
+            EncodeError::Io(e) | EncodeError::Gif(gif::EncodingError::Io(e)) => {
+                crate::disk::io_text(e)
+            }
+            other => other.to_string(),
+        }
+    }
+}
+
 impl From<io::Error> for EncodeError {
     fn from(e: io::Error) -> Self {
         EncodeError::Io(e)

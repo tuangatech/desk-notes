@@ -1,5 +1,13 @@
 # TODO for the Windows Claude session
 
+## Request (Mac, 2026-12-21): `feature/screen-recording-disk-full` (R3, a full disk), on top of `fix/rec-frame-not-focusable`
+
+Spec 19.4, technical design 21.13. A nearly full disk no longer loses a recording: it stops with 300 MB left, makes the GIF of what it has, says so in the bar and in the Save dialog's title; Record is refused with less than 500 MB free. New: `src-tauri/src/disk.rs` (`free_bytes`: `statvfs` on a Mac, **`GetDiskFreeSpaceExW` on Windows**, feature `Win32_Storage_FileSystem` added); `libc` (Unix only) in `Cargo.toml`; changed `recorder.rs`, `rec.rs`, `gifenc.rs`, `rec-bar.ts`, docs.
+
+- **Checked on the Mac:** `cargo fmt`, `clippy -D warnings`, `cargo test`, `tsc`, `npm test`. The Windows `free_bytes` was type-checked on its own with `cargo check --target x86_64-pc-windows-msvc` (the whole crate cannot be built on a Mac); **never run on Windows**.
+- **Please do:** merge `fix/rec-frame-not-focusable` first (this branch is cut from it), then open the PR ("Screen recording: stop with a full disk and keep the recording"), no AI text, no version bump; CI on both systems. Fix a Windows compile error in `disk.rs` and say what.
+- **By hand on Windows, if you can:** a small virtual disk (a VHD of about 700 MB: `diskpart`, `create vdisk`, attach, format) with `TEMP` and `TMP` set to a folder on it for the test copy; Record a busy screen: it should stop by itself with "Disk nearly full: stopped at …", make the GIF and open the Save dialog (title says it); with less than 500 MB free Record should be refused with a message in the bar. Nothing left in that folder afterwards.
+
 ## Request (Mac, 2026-12-21): `fix/rec-frame-not-focusable`, on top of `main` (after #78)
 
 Two small changes. **`.focusable(false)`** in `open_part` (`rec.rs`), as your result asked (the frame no longer takes the focus from the app behind when clicked; tried on a Mac by the owner: buttons and dragging still work). **The bar shows the approximate file size** ("≈ 240 KB") in place of the number of frames (technical design 21.12): `gifenc::changed_area` and `estimated_bytes`, `Spool` keeps the pixels of each frame's changed box, the view carries `bytes`. On the Mac the number of frames confused the owner (9 frames in 12 s, 119 in 35 s are both right: FPS is a ceiling and a frame comes only when the screen changes).

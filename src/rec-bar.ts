@@ -18,6 +18,8 @@ export type RecView = {
   ms: number;
   /** About how many bytes the GIF will be. */
   bytes: number;
+  /** Said while the GIF is made: the recording ended early (the disk is nearly full). */
+  notice: string | null;
   /** While saving: from 0 to 1. */
   progress: number;
   /** What went wrong; the frame is then ready again. */
@@ -142,7 +144,7 @@ export function barOf(view: RecView): Bar {
         buttons: view.phase === "paused" ? ["resume", "stop"] : ["pause", "stop"],
       };
     case "saving":
-      return { ...none, note: "Making the GIF…", progress: Math.min(Math.max(view.progress, 0), 1) };
+      return { ...none, note: view.notice ? `${view.notice} Making the GIF…` : "Making the GIF…", progress: Math.min(Math.max(view.progress, 0), 1) };
     case "ready":
       // An error takes the place of the choices until Record is pressed again.
       return view.error

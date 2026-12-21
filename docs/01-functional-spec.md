@@ -1004,7 +1004,7 @@ Asked for by the owner on 2026-12-20, now that rung reminders tick themselves an
 ### 19.4 Permission and errors
 
 - On a Mac the **Screen Recording** permission is the one of the capture (15.3): without it the button says what to do, as the camera does.
-- If the picture cannot be taken, or the file cannot be written, the frame says so in its bar and nothing is saved. A disk that fills up ends the recording with the same message.
+- If the picture cannot be taken, or the file cannot be written, the frame says so in its bar and nothing is saved. **A disk that fills up** does not lose the recording: while it records, the app looks at the free space once a second, and when less than **300 MB** is left it **stops as if Stop was pressed**, makes the GIF of what it has and opens the Save dialog; the bar and the dialog's title say **Disk nearly full: stopped at 00:41.** **Record** is refused with less than **500 MB** free ("There is not enough room on the disk to record: 500 MB must be free."). If a write fails all the same, a recording with some frames ends the same way; with none, the bar says **The disk is full.** The temporary file is the part that grows (technical design 21.3: about 0.6 GB for a minute at Medium, 1 GB at High, more at 15 FPS).
 - Only one recording or capture at a time: the camera and the film button do nothing while the other is going on.
 
 ### 19.5 Acceptance checklist
@@ -1016,6 +1016,7 @@ Asked for by the owner on 2026-12-20, now that rung reminders tick themselves an
 - [ ] **Record** waits 1 second; the recording shows time and the approximate size, and **Stop** ends it; 60 seconds end it by itself.
 - [ ] The saved GIF shows only the clear area (no header, bar or border), with the pointer, and the right speed for the chosen FPS; Low, Medium and High differ in size and look; it has no flicker of colours and no traces of earlier frames, and a recording of a still screen is small.
 - [ ] A Retina or 150 % screen gives the right area; an area wider than 1000 px is scaled.
+- [ ] A nearly full disk ends the recording with the notice, keeps what was recorded and saves it; with almost no room Record is refused, and nothing is left in the temporary folder after either.
 - [ ] **Cancel** in the Save dialog keeps nothing; quitting during a recording keeps nothing; no temporary file is left behind.
 - [ ] Without the Mac permission the button says what to do.
 - [ ] The frame can be dragged to another screen and, when dropped, lies entirely on one; the recording is of that screen; the same while paused (Resume goes on from the new place); a screen of another scale keeps the size in logical pixels.

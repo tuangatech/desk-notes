@@ -12,6 +12,7 @@ const view = (over: Partial<RecView> = {}): RecView => ({
   height: 360,
   ms: 0,
   bytes: 0,
+  notice: null,
   progress: 0,
   error: null,
   ...over,
@@ -120,6 +121,10 @@ describe("the bar", () => {
     expect(barOf(view({ phase: "saving", progress: 0.4 }))).toMatchObject({ progress: 0.4, buttons: [], choices: false });
     expect(barOf(view({ phase: "saving", progress: 7 })).progress).toBe(1);
     expect(barOf(view({ phase: "saving", progress: -1 })).progress).toBe(0);
+    expect(barOf(view({ phase: "saving" })).note).toBe("Making the GIF…");
+    expect(barOf(view({ phase: "saving", notice: "Disk nearly full: stopped at 00:41." })).note).toBe(
+      "Disk nearly full: stopped at 00:41. Making the GIF…",
+    );
   });
 
   it("puts an error in place of the choices, and still offers Record", () => {
