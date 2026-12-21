@@ -359,25 +359,31 @@ captureButton.title = captureTitle(onMac);
 captureButton.setAttribute("aria-label", captureTitle(onMac));
 captureButton.setAttribute("aria-keyshortcuts", onMac ? "Control+Meta+S" : "Control+Shift+S");
 
-function capture(): void {
+/** The message goes where the page being looked at has a line for it. */
+const tellCapture = (text: string) => {
+  (page.hidden ? status : message).textContent = text;
+};
+
+/** `hide`: My desk steps aside; in Settings it stays, so that Settings is what is photographed. */
+function capture(hide: boolean): void {
   if (captureButton.disabled) return;
-  status.textContent = "";
+  tellCapture("");
   captureSettings.hidden = true;
   captureButton.disabled = true;
-  void startCapture()
+  void startCapture(hide)
     .then((answer) => {
       const note = captureNote(answer);
       if (!note) return;
-      status.textContent = note.text;
-      captureSettings.hidden = !note.settings;
+      tellCapture(note.text);
+      captureSettings.hidden = !note.settings || !page.hidden;
     })
-    .catch(say)
+    .catch((error: unknown) => tellCapture(error instanceof Error ? error.message : String(error)))
     .finally(() => {
       captureButton.disabled = false;
     });
 }
 
-captureButton.addEventListener("click", capture);
+captureButton.addEventListener("click", () => capture(true));
 captureSettings.addEventListener("click", () => void openCaptureSettings().catch(say));
 
 // ---- Settings ----
@@ -624,7 +630,7 @@ favClear.addEventListener("click", () => {
   const count = Number(favClear.dataset.count ?? "0");
   if (!favClear.classList.contains("choosing")) {
     favClear.classList.add("choosing");
-    favClear.textContent = `Click again to delete ${count}`;
+    favClear.textContent = "Click to confirm";
     favAsk = window.setTimeout(() => showFavorites(count), 4000);
     return;
   }
@@ -704,11 +710,11 @@ backups.addEventListener("click", () => {
 });
 element("#releases").addEventListener("click", () => void openReleases().catch(() => {}));
 window.addEventListener("keydown", (event) => {
-  // The capture key does what the camera does, where the camera is: not in Settings, and not
-  // while the question about deleting a note is open.
+  // The capture key does what the camera does, also in Settings (which is then in the picture),
+  // but not while the question about deleting a note is open.
   if (isCaptureKey(event, onMac)) {
     event.preventDefault();
-    if (page.hidden && asking === null) capture();
+    if (asking === null) capture(Boolean(page.hidden));
     return;
   }
   if (event.key !== "Escape" || event.isComposing) return;
