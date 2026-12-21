@@ -7,6 +7,9 @@ export type CaptureStarted =
   | { status: "busy" }
   | { status: "failed" };
 
+/** What Rust answers to the film button (`Opened` in `rec.rs`). */
+export type RecOpened = { status: "ready" } | { status: "denied" } | { status: "busy" } | { status: "failed" };
+
 export type CaptureNote = {
   text: string;
   /** Show the button that opens System Settings. */
@@ -18,7 +21,7 @@ export const DENIED =
 export const FAILED = "Can't capture the screen";
 
 /** Null when there is nothing to say: the picker is opening, or a capture is already going on. */
-export function captureNote(answer: CaptureStarted): CaptureNote | null {
+export function captureNote(answer: CaptureStarted | RecOpened): CaptureNote | null {
   switch (answer.status) {
     case "denied":
       return { text: DENIED, settings: true };

@@ -178,7 +178,7 @@ impl Shots {
     }
 
     /// Claims the right to start a capture: false while another one is going on.
-    fn begin(&self) -> bool {
+    pub(crate) fn begin(&self) -> bool {
         !self.busy.swap(true, Ordering::AcqRel)
     }
 
@@ -191,7 +191,7 @@ impl Shots {
     }
 
     /// The capture is over, whichever way: its picture goes and another can start.
-    fn end(&self) {
+    pub(crate) fn end(&self) {
         if let Some(id) = self
             .picker
             .lock()
@@ -329,7 +329,7 @@ fn cover(window: &WebviewWindow, screen: (i32, i32, u32, u32)) {
 /// bar's (24) covers them, so the whole screen can be chosen from. AppKit may be called from
 /// the main thread only (it stops the app otherwise), and a command runs on another one.
 #[cfg(target_os = "macos")]
-fn above_menu_bar(window: &WebviewWindow) {
+pub(crate) fn above_menu_bar(window: &WebviewWindow) {
     use objc2::msg_send;
     use objc2::runtime::AnyObject;
     let own = window.clone();
@@ -350,7 +350,7 @@ fn above_menu_bar(window: &WebviewWindow) {
 }
 
 #[cfg(not(target_os = "macos"))]
-fn above_menu_bar(_window: &WebviewWindow) {}
+pub(crate) fn above_menu_bar(_window: &WebviewWindow) {}
 
 /// Opens the picker over `screen`. It stays hidden until its page has the picture and says so.
 fn open_picker(app: &AppHandle, screen: (i32, i32, u32, u32)) -> Result<(), String> {

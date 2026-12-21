@@ -1076,7 +1076,7 @@ Spec 18.10. No Rust.
 
 ## 21. Screen recording
 
-Spec 19. Designed on 2026-12-20, not built. Rust, a new set of small windows, and one new encoder dependency for the GIF.
+Spec 19. Designed on 2026-12-20; R1 and R2 are built (21.8, 21.9). Rust, a new set of small windows, and one new encoder dependency for the GIF.
 
 ### 21.1 Parts and new dependencies
 
@@ -1123,10 +1123,11 @@ New `src-tauri/src/recorder.rs`, state `Recorder` (managed): the frame, the sett
 | Command | Window | Does |
 |---|---|---|
 | `rec_open` | My desk | Checks the permission (as `start_capture`), refuses while a capture or a recording goes on, hides My desk, opens the four windows around the middle of the screen, with the last size |
-| `rec_move(dx, dy)`, `rec_resize(edge, dx, dy)` | `rec-*` | Move or resize the one frame, keep it on its screen and above the smallest size, place the four windows |
+| `rec_move(dx, dy, last)`, `rec_resize(edge, dx, dy)` | `rec-*` | Move (also while paused, 21.11) or resize the one frame, above the smallest size, place the four windows; a move may cross screens until `last` drops it on one |
 | `rec_settings`, `rec_set(fps, format, quality)` | `rec-bottom` | Read and keep the choices; refused while recording |
 | `rec_start` | `rec-bottom` | Waits 1 second, then starts the thread; locks the frame |
-| `rec_stop` | `rec-bottom` | Ends it; the encoder runs and the page is told its progress |
+| `rec_pause`, `rec_resume` | `rec-bottom` | Hold and go on with the recording (21.9) |
+| `rec_stop` | `rec-bottom` | Ends it, also while paused; the encoder runs and the page is told its progress |
 | `rec_close` | `rec-top` | Closes the four windows and brings My desk back; refused while recording or saving |
 
 - **The thread** reads frames from `xcap` (`region` the clear area), turns each into the working size (scaled by the quality of 19.3, at most 1000 px wide), draws the pointer on Windows, drops it if it equals the one before (the delay of the one before grows), and appends it with its timestamp to a **temporary file** in the system's temporary folder (one name per recording, deleted at the end, on cancel, on quit, and at the next start if one is left over). At 60 seconds, or on `rec_stop`, it ends.
@@ -1161,8 +1162,8 @@ Each step is its own pull request; GIF first.
 | Step | What | Done when |
 |---|---|---|
 | R1 (built, `gifenc.rs` and `recorder.rs`; results in 21.8) | `recorder.rs`: frames from `xcap` into the temporary file, working size, pointer on Windows; the GIF encoder **with its compression** (21.1: equal frames, one palette, changed rectangle, no or ordered dither), with tests; a debug command that records 5 seconds of the screen's middle to a file (not in the release build, not in the page). Also 21.6 items 1, 3 and 4 measured, a plain GIF against the compressed one, and the numbers written into 19.3 | `cargo test` passes; a GIF of a real screen is made on a Mac and on Windows and plays right, with no flicker and no leftovers of earlier frames; speed and the size of both kinds noted |
-| R2 | The frame (21.2): `rec.html`, `rec.ts`, `rec-bar.ts`, the four windows, move and resize, the button in My desk, **Record**, 1 second, **Stop**, 60 seconds, the progress and the Save dialog; one fixed quality (Medium) and 8 FPS | A GIF is recorded and saved from the frame, on both systems; 21.6 items 2 and 5 answered |
-| R3 | The choices (FPS, quality, remembered in `settings.json`; the quality only sets colours, scale and the ordered dither, the compression stays on), the size and time in the bar, the errors and the clean-up (quit, cancel, leftover files), README and changelog; the checklist of 19.5 walked through | The checklist is ticked on a Mac and on Windows, except what is listed as not tried |
+| R2 (built, `rec.rs`, `rec.html`; 21.9) | The frame (21.2): `rec.html`, `rec.ts`, `rec-bar.ts`, the four windows, move and resize, the button in My desk, **Record**, 1 second, **Stop**, 60 seconds, the progress and the Save dialog; one fixed quality (Medium) and 8 FPS | A GIF is recorded and saved from the frame, on both systems; 21.6 items 2 and 5 answered |
+| R3 | (The choices FPS and quality, remembered in `settings.json`, came with R2.) The approximate file size in the bar, the errors and the clean-up (quit, cancel, leftover files), README and changelog; the checklist of 19.5 walked through | The checklist is ticked on a Mac and on Windows, except what is listed as not tried |
 | R4 | **MP4**: a spike for the encoder (21.1), then the format in the bar and the bitrate for each quality; the file saved the same way | An MP4 is recorded, saved and played on both systems; the choice is remembered |
 
 ### 21.8 Results of R1 (2026-12-20, on a Mac)
@@ -1184,3 +1185,38 @@ Measured on a Mac with a Retina main screen, on a test window that is the worst 
 - **Speed:** 63 frames received in 8 s at a cap of 8 (7.9 a second); making a frame ready (scaling, comparing, writing) took 19 ms. Making the GIF from 63 frames of 1000 × 563 took about 0.5 s.
 - **The temporary file** was 142 MB for those 8 seconds (about 18 MB a second at High, 1000 × 563, 8 FPS): a full minute at High is about 1 GB, at Medium (750 wide) about 0.6 GB, at Low about 0.3 GB, and 15 FPS nearly twice that. It is deleted when the recording ends. If that proves too much (R3), a frame can be kept as indexes once the palette is made from the first seconds.
 - **Not measured:** a screen that is mostly still (the usual demo), where the gain should be far larger; Windows at all; a second screen; the pointer's arrow on Windows (drawn by `draw_pointer`, tested for its shape only); the real quality choice by eye on a page of text (the numbers of 19.3 stand until then).
+
+### 21.9 R2 as built (2026-12-20)
+
+Built: `rec.rs` (the frame, the four windows, the commands, the run), `rec.html`, `src/rec.ts`, `src/rec-bar.ts` and `src/rec-drag.ts` (with `tests/rec-bar.test.ts`), `src/rec.css`, the film button in My desk (`notes.html`, `notes.ts`), `capabilities/recorder.json` for `rec-*`. Changes from 21.2 to 21.3, made while building:
+
+- **The windows are opaque.** A transparent window on a Mac needs `macOSPrivateApi`, which the app does not use. So the two side strips are the border itself, 4 logical pixels wide: a 1 px grey outer line and a 3 px inner line, blue (red from Record on). The header and the bar are white panels as wide as the area and the two strips together; they have the grey line round their outside and continue the blue or red line under and over the clear area. The clear area is still the one place with no window over it.
+- **Units.** The frame is held in `xcap`'s unit (points on a Mac, pixels on Windows); `ui` is how many of them make a logical pixel (1 on a Mac, the screen's scale on Windows). Header 34, bar 48, strip 4, smallest frame 480 × 100 and first size 640 × 360 are logical pixels. The pure functions `fitted`, `centred`, `moved`, `resized`, `placed` and `region_of` are tested; a screen smaller than the smallest frame does not panic.
+- **Commands.** `rec_open` (My desk), `rec_status`, `rec_move(dx, dy)`, `rec_resize(edge, dx, dy)`, `rec_start(name)`, `rec_stop`, `rec_close` (the frame). `rec_set(fps, quality)` sets the choices of the bar (only while ready) and keeps them, with the frame's size when the frame closes, in `settings.json` (`rec_fps`, `rec_quality`, `rec_size`; a value that is not one of the choices gets its default); there is no `rec_settings`, `rec_status` carries them. The pages are told with one event, `rec-state`, whose payload is a `View` (phase, size, milliseconds, frames, progress, error). A drag sends the pointer's `screenX` and `screenY` movement, added up while a call is on its way (`Coalescer`), so a fast drag does not queue calls; the window under the pointer moving does not change it.
+- **One claim.** A recording and a capture share `Shots::begin` and `end`, so the camera, its keys and the film button do nothing while the other goes on (spec 19.4).
+- **The run** (`rec::run`): one second, then `recorder::record` on a blocking thread, with the bar's clock the wall clock (a still screen sends no frames), then `gifenc::encode` to a temporary `.gif` with progress, then the four windows are **hidden** and the system Save dialog opens (no parent window: on a Mac a sheet would hang from a bar 44 px high); **Cancel** or a saved file closes the frame and brings My desk back. An error at any point (no picture, disk, the dialog) shows in the bar and leaves the frame open and ready. The file moves to its place by rename, or copy where the disks differ. All temporary files (`desktop-toolkit-rec-*`) are deleted by a guard, and the ones a quit or a crash left are swept when the app starts.
+- **Quitting during a recording** sets the stop flag; the frames are in a temporary file that the start sweep removes.
+- **Windows:** the recorded area is one pixel smaller on each side (`region_of` with an inset), so that a rounded edge of the frame cannot leave a line in the picture.
+- **Look.** The header and the bar are white with the ink and the soft greys of My desk: the title, a film badge and the size at the right in the header; FPS and quality as two segmented controls (the chosen one raised and white), a GIF chip and a red **Record** in the bar. While recording the bar has a breathing red dot, the time, a progress line of the 60 seconds, the frames and a dark **Stop**; the header says **Recording**. The state of each part is worked out in `src/rec-bar.ts` (tested).
+- Not in R2: format other than GIF, the README, the approximate file size in the bar.
+
+
+### 21.10 Pause and Resume (2026-12-21)
+
+Spec 19.2, item 3a. **Nothing is appended to a GIF**: the frames are already written to the raw temporary file as they come, so a pause does not save anything, and the GIF is made once at Stop from the whole file (one palette for the whole recording, each frame against the one before it, which a GIF made piece by piece could not have).
+
+- **The recorder** (`recorder.rs`) takes a `Control` (stop, pause, and the recorded milliseconds it writes) in place of the stop flag. While paused it keeps the `xcap` recorder running (no restart cost, no new failure on Windows) but lets each frame go, keeping only the newest: it is what the screen shows at Resume, and is added then at the moment of the pause on the recorded clock, so that the GIF does not show a stale picture until the next change on a screen that only changes when it changes.
+- **The clock** is a `Timeline`: wall time less the time paused. A frame's time is its time since the first frame less the time paused, so the picture before a pause is shown until the next frame after Resume, with no gap. The 60 seconds are `recorded` against `LONGEST`. A pause waits for the first frame (before it the two clocks are not the same).
+- **The trim.** A stretch that ends with Pause or Stop gives up its last 400 ms (`TRIM_MS`, at most half of the stretch): `Timeline::pause` moves the end back, and `Spool::truncate_after` drops the frames after it (the file is cut and goes on from there). The one before is compared against nothing after a cut (`last` is cleared), which at worst keeps one frame that equals its neighbour.
+- **Rust** (`rec.rs`): a `Paused` phase, `rec_pause` and `rec_resume` (a no-op from any other phase), `rec_stop` also from `Paused`; the bar's clock reads `Control::recorded_ms`, so it stands still. `rec_close` stays refused. The state reaches the pages as `paused`.
+- **TypeScript:** `rec-bar.ts` gives the bar a list of buttons for each state (`record`; `pause`, `stop`; `resume`, `stop`), the header says **Paused** with a pause sign, and the frame is amber (`:root.paused`); `rec.css`, `rec.html`, `rec.ts`. Tested: what each state allows, the bar and the header (`tests/rec-bar.test.ts`), and in Rust the timeline (a pause, several, the cap on recorded time, a short stretch, pausing twice) and `truncate_after`.
+- **Not tried:** anything on Windows; that holding the recorder through a pause is fine for a long pause (a minute or more) on both systems; a pause on a screen that is still; many pauses in one recording; the cut at the join by eye.
+
+### 21.11 Other screens, moving while paused, the file's name (2026-12-21)
+
+- **The name.** `Screen-Record-yyyy-mm-dd-hh-mm`, from the computer's clock (`recordingStem` in `shot-file.ts`), plus `.gif`; letters, digits and hyphens only. The saved pictures keep `Desktop Toolkit … .png`.
+- **Screens.** `rec_open` lists every screen (`Display`: its place and size in the unit of `xcap`, and its `ui`). `rec_move(dx, dy, last)` moves the frame inside the **union** of the screens, so that it can lie across two; `last` (the page sends it with the last movement, or alone, from `Coalescer::finish` on pointer up) calls `settled`: the screen that holds most of the clear area (the nearest one if it is on none) takes the frame, with its size scaled by the two screens' `ui` so that it stays the same in logical pixels, and `fitted` makes it lie inside. `rec_start` settles too, in case the drop was lost. Pure functions with tests: `union`, `settled`, `moved` over the union. Resizing keeps to the one screen.
+- **Moving while paused.** `rec_move` is accepted while `Open` and while `Paused`, `rec_resize` only while `Open`. `rec_pause` notes where the frame was; if it is somewhere else at `rec_resume`, the new monitor point and region go to the thread (`Control::retarget`) before the pause flag is cleared. The thread, at Resume, stops its `xcap` recorder and opens a new one there (`open_capture`), drops the frame it was holding, and starts a new clock at the time the stretch before ended (`Timeline::rebased`: wall time and frame times begin anew, the recorded time goes on). The spool keeps its frame size; a frame of another size (another screen's scale) is resized to it, as every frame is.
+- **The trim** never goes before where the stretch that is going on began (`Timeline::stretch_from`), so a short stretch after a Resume cannot cut into the one before.
+- **Not tried:** anything on Windows; a second screen at all (this Mac was tried by hand with one active screen only unless noted below); a screen of another scale; many moves across screens; a long pause and then a move.
+
