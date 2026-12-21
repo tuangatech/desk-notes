@@ -365,12 +365,6 @@ pub async fn open_list_command(
     open_list(&app, Kind::named(Some(&kind)))
 }
 
-/// Says something in My desk, for a tray item that could not do what it names.
-pub fn say_on_desk(app: &AppHandle, message: &str) {
-    open_notes_window(app);
-    let _ = app.emit_to(NOTES, "say", message);
-}
-
 #[tauri::command]
 pub async fn open_note_command(
     app: AppHandle,

@@ -25,9 +25,9 @@ Plain-text notes that stay on top of your windows and stay the same on your Wind
 
 ## How to use
 
-- **New note:** **+** at the bottom left of a note, or Ctrl+N (Cmd+N on Mac), or **New note** in the tray (menu bar) menu.
-- **Focus:** click **Focus** at the top of **My desk**, or **Focus** in the tray menu. **+ Focus** at the bottom left opens a box for one task: type it and press **Save** or Enter. The **pencil** in the header shows all the lines, to change or remove them, where `[x]` marks a task done. Press **play** on a task to start its clock and click the dial to pause it. Click a task's circle to mark it done (a short chime sounds), and a done task's checkmark to run it again. **Clear done** at the bottom right removes the ticked lines, here and in Reminders, with **Undo** for a few seconds (a ticked repeating reminder stays: it is only switched off).
-- **Reminders:** click **Reminders** in **My desk**, or **Reminders** in the tray menu. Press **+ Reminder** at the bottom left and fill in the form, or press the **pencil** and write one item on each line. A line that starts with a time in brackets rings:
+- **New note:** **+** at the bottom left of a note, or Ctrl+N (Cmd+N on Mac), or **+ Note** in **My desk**.
+- **Focus:** click **Focus** at the top of **My desk**. **+ Focus** at the bottom left opens a box for one task: type it and press **Save** or Enter. The **pencil** in the header shows all the lines, to change or remove them, where `[x]` marks a task done. Press **play** on a task to start its clock and click the dial to pause it. Click a task's circle to mark it done (a short chime sounds), and a done task's checkmark to run it again. **Clear done** at the bottom right removes the ticked lines, here and in Reminders, with **Undo** for a few seconds (a ticked repeating reminder stays: it is only switched off).
+- **Reminders:** click **Reminders** in **My desk**. Press **+ Reminder** at the bottom left and fill in the form, or press the **pencil** and write one item on each line. A line that starts with a time in brackets rings:
 
   | You type | It rings |
   |---|---|
@@ -43,7 +43,7 @@ Plain-text notes that stay on top of your windows and stay the same on your Wind
 - **Colour:** the **palette** button in a note's header, then pick one. Every computer shows it.
 - **Checkbox:** type `[ ]` and a space at the start of a line (or after `-` or `1.`). Click the box, or press Ctrl+Enter (Cmd+Enter on Mac), to tick or untick it. Enter starts the next one; Enter on an empty one ends the list.
 - **Lists:** Tab and Shift+Tab indent and outdent a list line.
-- **Show all:** right-click the tray (menu bar) icon → **Show all** brings every note to the front. A left click does the same, or hides them all if they are all showing and pinned.
+- **Show all:** right-click the tray (menu bar) icon → **Show all** brings every note and **My desk** to the front. A left click does the same, or hides them all if they are all showing and pinned.
 - **Pin:** the pin button turns staying on top on or off for one note.
 - **Close:** **−** puts a note away without deleting it. Open it again from **My desk**, which opens with the app; hide it with its **−** and bring it back from the tray.
 - **Delete:** the **palette** button → **Delete…** in the note, or point at its card in **My desk** and click the bin. A note with no text is deleted at once; any other asks first. The first note, labelled **Main**, cannot be deleted, and neither can what is in the Focus and Reminders rows. To restore a deleted note, use **Show deleted** on the web page.

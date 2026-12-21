@@ -169,7 +169,7 @@ type ApiResult = { status: number; retryAfter: number | null; body: Record<strin
 - Tray icon: a left click hides the window when it is visible and pinned, and otherwise shows and focuses it (an unpinned window may be covered, so a click must bring it forward). A right click opens the menu. Same on both systems.
 - A second start shows the running window (`single-instance`); this also stops two copies writing the same files. On macOS a click on the Dock icon shows it too.
 - Plugins: `window-state` (position and size only), `single-instance`, `autostart` and `opener`.
-- Tray menu: Show all, New note, New focus, All notes, Quit. **Open backups** is a button in Settings (disabled without a connection).
+- Tray menu: Show all (every open note and My desk), My desk, a separator, Quit (13.4). **Open backups** is a button in Settings (disabled without a connection).
 - At start the UI reads `settings.json` and applies the pin, the text size and the colour; until then the window is pinned, as in `tauri.conf.json`.
 - The colours are CSS variables in `styles.css`, chosen by `data-color` on the root element. `public/color.js` applies the last one before the first paint, from a copy in `localStorage`; `settings.json` is the record. `color.rs` repeats the seven note colours for the window background, and a test keeps the two the same.
 - **Colour names are letters only.** The name is also what Andy stores, and Andy refuses anything but 1 to 20 lowercase letters with `422` ([spec 13.7](03-andy-spec.md#137-colour-per-note-v13)), after which the pick would never be shared. A new colour is `darkblue`, not `dark-blue`. To add one: the name in `COLORS` (`preferences.ts`), a `:root[data-color]` block and a swatch in `styles.css`, and a line in `PAPERS` (`color.rs`). Tests check the name's shape in both lists and that `PAPERS` and `styles.css` agree; `api.rs` also refuses a bad name before sending. An older app shows a colour it does not know as blue and never sends it back.
@@ -1021,7 +1021,7 @@ vitest: reading every form of 17.3 and writing it back; `last` and `next` over m
 
 - Two fixed ids, `focus` and `reminders`, as the main note has `main`. Andy takes any id of lowercase letters, digits and dashes (Andy spec 13.1), so two computers that make one offline make the same note. No change to the API.
 - `notes::home_of` says which note a row stands for, as Andy's page chooses (Andy spec 13.12): the fixed id, listed or with unsent text here; else the note of that kind changed last, listed or with unsent text here; else the fixed id, not made yet. Nothing is remembered.
-- The two rows (`open_list_command`) and the two tray items open it. One that is not on the list is made as a new note is (`created_here`), so nothing is sent until something is typed. `new_note` makes Notes only, and only a Note window has **+**.
+- The two rows (`open_list_command`) open it; the tray no longer has items for them (2026-12-21). One that is not on the list is made as a new note is (`created_here`), so nothing is sent until something is typed. `new_note` makes Notes only, and only a Note window has **+**.
 - `list_notes` answers `{ focus, reminders, notes, full }`: the two rows are taken out of the cards, and are there, empty, when there is nothing.
 - **In `sync.ts`, for the two fixed ids only**, with tests:
   - One made here is read all the same, at the start and once it is listed: another computer may have made it. Text typed before that is sent and replaces the other, which Andy keeps as a backup.

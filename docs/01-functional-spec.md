@@ -367,7 +367,7 @@ Open from the start, and from the palette's menu or the tray once hidden. It doe
 ### 13.4 Tray, start and quit
 
 - **Left click:** if every open note is visible and pinned, hides them all; otherwise brings them all forward. This does not close them. With no note open, it opens the one closed last.
-- **Menu:** Show all, New note, Focus, Reminders, My desk, Quit. Settings is behind the gear in **My desk**, **Open backups** is at the bottom of Settings, and each note has its own pin button.
+- **Menu:** Show all (every open note and My desk), My desk, a divider, Quit. A note, a Focus and the Reminders are made or opened from **My desk** (owner, 2026-12-21). Settings is behind the gear in **My desk**, **Open backups** is at the bottom of Settings, and each note has its own pin button.
 - **Start:** **My desk** opens, and the open notes come back. Starting the app a second time brings the notes forward.
 - **Quit:** every note is saved on the laptop and tries to send, waiting about 2 seconds at most in total.
 
@@ -440,7 +440,7 @@ A third kind, **Reminder**, is apart ([section 17](#17-reminder)). A Focus has n
 
 ### 14.1 Making one
 
-- There is one Focus (18.3). It is opened by its row in **My desk** or by **Focus** in the tray menu, and is made the first time it is opened.
+- There is one Focus (18.3). It is opened by its row in **My desk**, and is made the first time it is opened.
 - In its window the one button that adds is **+ Focus**, at the bottom left (18.4). Ctrl+N (Cmd+N on a Mac) does the same.
 - Its row in **My desk** has a play sign and the word **Focus**, on plain paper (18.9). It counts towards the limit of 20.
 
@@ -508,7 +508,7 @@ In **Settings**, under **Focus**. Kept on each computer and taken by open window
 
 ### 14.7 Tray menu
 
-**Show all, New note, Focus, Reminders, My desk, Quit** (13.4).
+**Show all, My desk, Quit**, with a divider above Quit (13.4; since 2026-12-21).
 
 - **Settings** is reached with the gear in **My desk**.
 - **Open backups** becomes a button at the bottom of Settings.
@@ -528,7 +528,7 @@ In **Settings**, under **Focus**. Kept on each computer and taken by open window
 - [ ] The checkmark asks first; **Cancel** changes nothing, **OK** starts again.
 - [ ] A new task time applies to tasks not yet started.
 - [ ] An unpinned Focus stays on top only while its clock runs.
-- [ ] The tray menu has the six items, and **Open backups** works from Settings.
+- [ ] The tray menu has Show all, My desk and Quit, with a divider above Quit, and **Open backups** works from Settings.
 - [ ] A task `[HH:MM] words` shows its time as a chip and its words; `[24:00]`, `[14:3]`, `[13:00pm]` and `[0:30am]` stay plain tasks.
 - [ ] The forms people type work too: `[ 21:25] Sleep`, `[21:25 ] Sleep`, `[21:25]Sleep` and `[21.25] Sleep` are all a reminder at 21:25.
 - [ ] 12-hour times work: `[9:30pm]` and `[9:30 PM]` ring at 21:30 and the chip says 21:30; `[9:30am]` at 09:30; `[12:00am]` at 00:00; `[12:00pm]` at 12:00.
@@ -716,8 +716,8 @@ It replaces what section 14 says about reminders (14.2, 14.9 and their items in 
 
 ### 17.1 Making one
 
-- There is one list of **Reminders** (18.3), opened by its row in **My desk** or by **Reminders** in the tray menu, and made the first time it is opened.
-- The tray menu is **Show all, New note, Focus, Reminders, My desk, Quit**.
+- There is one list of **Reminders** (18.3), opened by its row in **My desk**, and made the first time it is opened.
+- The tray menu is **Show all, My desk, Quit** (13.4).
 - In its window the one button that adds is **+ Reminder**, at the bottom left (17.5). Ctrl+N (Cmd+N on a Mac) does the same.
 - The kind never changes. It counts towards the limit of 20.
 
@@ -900,7 +900,7 @@ Not built: every other week, the first Monday of a month, "in 20 minutes", "tomo
 - It cannot be deleted from the app: empty it with the pencil. Its window's menu has no **Delete…**. If it is deleted on the web page, its window stays, empty, its row says there is nothing, and the next task typed brings it back. The window then says that another device changed it, and the notice opens the backup with the old list.
 - **Focus and Reminder notes made before this.** While there is no Focus of the fixed id (technical design 20.1), the row takes the one changed last, as Andy's page does, so that the phone and the computers open the same one. The same for Reminders. One that fills a row is not deleted from the app either: neither its row nor its window offers **Delete** (owner, 2026-12-20). The others stay as ordinary cards, with **Delete**, until the owner deletes them. Nothing is merged or deleted by the app.
 - **New note** is the only thing that can be made any number of times. **+** in a Note window makes a Note, as now.
-- The tray menu is **Show all, New note, Focus, Reminders, My desk, Quit**.
+- The tray menu is **Show all, My desk, Quit** (13.4).
 
 ### 18.4 Adding a task or a reminder
 

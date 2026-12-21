@@ -217,4 +217,3 @@ export const onClosing = (handler: () => void) => on("closing", handler);
 export const onOpened = (handler: () => void) => on("opened", handler);
 export const onDeleteRequest = (handler: () => void) => on("delete-request", handler);
 /** For My desk: something a tray item could not do. */
-export const onSay = (handler: (message: string) => void) => on("say", handler);

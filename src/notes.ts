@@ -19,7 +19,6 @@ import {
   newNote,
   onList,
   onListChangedLocally,
-  onSay,
   openCaptureSettings,
   openList,
   openNote,
@@ -763,7 +762,6 @@ async function start(): Promise<void> {
     void showList();
   });
   await onListChangedLocally(() => void showList());
-  await onSay(say);
   // The cards first: the next line waits while macOS asks about the keychain.
   await showList();
   saveAddress = await connection().catch(() => null);

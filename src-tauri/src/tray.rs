@@ -1,29 +1,19 @@
 //! The tray (menu bar) icon and its menu.
 
-use tauri::menu::{Menu, MenuItem};
+use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{App, AppHandle};
 
-use crate::notes::Kind;
 use crate::windows;
 
 const SHOW: &str = "show";
-const NEW: &str = "new";
-const FOCUS: &str = "focus";
-const REMINDERS: &str = "reminders";
 const ALL: &str = "all";
 const QUIT: &str = "quit";
 
-fn make(app: &AppHandle) {
-    if let Err(error) = windows::new_note(app) {
-        windows::say_on_desk(app, &error);
-    }
-}
-
-fn open(app: &AppHandle, kind: Kind) {
-    if let Err(error) = windows::open_list(app, kind) {
-        windows::say_on_desk(app, &error);
-    }
+/// **Show all**: every open note and My desk, with My desk last so that it has the focus.
+fn show_everything(app: &AppHandle) {
+    windows::show_all(app);
+    windows::open_notes_window(app);
 }
 
 pub fn create(app: &App) -> tauri::Result<()> {
@@ -31,10 +21,8 @@ pub fn create(app: &App) -> tauri::Result<()> {
         app,
         &[
             &MenuItem::with_id(app, SHOW, "Show all", true, None::<&str>)?,
-            &MenuItem::with_id(app, NEW, "New note", true, None::<&str>)?,
-            &MenuItem::with_id(app, FOCUS, "Focus", true, None::<&str>)?,
-            &MenuItem::with_id(app, REMINDERS, "Reminders", true, None::<&str>)?,
             &MenuItem::with_id(app, ALL, "My desk", true, None::<&str>)?,
+            &PredefinedMenuItem::separator(app)?,
             &MenuItem::with_id(app, QUIT, "Quit", true, None::<&str>)?,
         ],
     )?;
@@ -44,10 +32,7 @@ pub fn create(app: &App) -> tauri::Result<()> {
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id().as_ref() {
-            SHOW => windows::show_all(app),
-            NEW => make(app),
-            FOCUS => open(app, Kind::Focus),
-            REMINDERS => open(app, Kind::Reminder),
+            SHOW => show_everything(app),
             ALL => windows::open_notes_window(app),
             QUIT => windows::request_quit(app),
             _ => {}
