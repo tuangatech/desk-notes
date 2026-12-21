@@ -1072,3 +1072,95 @@ Spec 18.10. No Rust.
 - Clearing is one edit, written as typing is (`without` in `tasks.ts`), so it is saved and synced like any other. No new request and no `latest()` first: it is the person's own click, on the list they see.
 - **Undo** keeps the text before and after in memory and is dropped once the editor holds anything but the text after. It puts the old text back with an `input` event of type `historyUndo`, so that the Focus limit does not cut a long line that came from another computer.
 - CSS hides the bar while the **+ Focus** box is open; the reminder form lies over it.
+
+
+## 21. Screen recording
+
+Spec 19. Designed on 2026-12-20, not built. Rust, a new set of small windows, and one new encoder dependency for the GIF.
+
+### 21.1 Parts and new dependencies
+
+| Part | Choice | Why |
+|---|---|---|
+| Taking frames | `xcap` 0.10, already used: `Monitor::video_recorder_with_options` gives a stream of RGBA frames with timestamps, on macOS and Windows. `region` (the area, in monitor units), `fps` (a cap) and `channel_capacity` are used | No new dependency |
+| Pointer | macOS: `captures_cursor: true` (drawn by `xcap`). Windows excludes it, so the pointer is **drawn by us** (a small arrow bitmap at `GetCursorPos`) on Windows; the Mac position is not needed | Windows has no pointer in the frames |
+| Own windows | Our frame windows lie outside the area, so they are not in the crop; `excludes_own_windows` is left as `xcap`'s default | The frame is never in the picture |
+| GIF | `gif` (MIT or Apache-2.0) for writing (per-frame position, size, delay, transparent index and disposal, all of which the compression below needs) and `color_quant` (NeuQuant, MIT) for the palette; **checked first** against `xcap::image`'s own GIF encoder, which is used instead if it can set those same things | Add a dependency only when a few lines would not do |
+| Better palette | Not `imagequant` (GPL-3.0-or-later; there is no licence file in the repo). If NeuQuant smudges flat UI colours (21.6, 4), try a median cut of our own, a few dozen lines, on a histogram | The colours of a screen are few and flat |
+
+**The GIF compression** (spec 19.3), in the order the encoder does it, all lossless to the eye and always on:
+
+1. **Equal frames:** a frame equal to the one before, or different in at most a few pixels (a threshold of changed pixels to be measured, not in a block that moves), is not stored; the delay of the one before grows.
+2. **One global palette:** built once from a sample of the frames (about 20 spread over the recording, pixels counted in a histogram, then NeuQuant or a median cut to the quality's number of colours), one index kept for transparent. The same colour is always the same index, so equal pixels stay equal from frame to frame.
+3. **Changed rectangle:** the bounding box of the pixels that differ from the frame before (after the palette), written as the frame's own position and size, and, inside it, the unchanged pixels set to the transparent index; disposal "do not dispose", so the frame is drawn on top of the one before. The first frame is whole.
+4. **No error-diffusion dither** at Low and Medium (it adds noise that is different in each frame and defeats 3); at High an **ordered** dither with a fixed pattern, which gives the same index for the same pixel and place and so does not defeat it.
+5. **LZW** by the `gif` crate, as it is.
+
+The quality (19.3) only chooses the number of colours, the scale and the ordered dither; 1 to 5 are not switches.
+| Scaling | `xcap::image::imageops` (already in `capture.rs`) | As the picker |
+| MP4 | Decided in step R4 (21.7): `openh264` and a small MP4 writer, or Media Foundation on Windows and AVFoundation on a Mac | Two ways, one spike |
+| Save dialog | `tauri-plugin-dialog`, as the editor's **Save…** | Already there |
+
+### 21.2 Windows
+
+The middle of the frame must let the mouse through, and a window cannot do that in part (`set_ignore_cursor_events` is for the whole window). So the frame is **four small windows around the clear area**, all frameless, transparent where they are not drawn, always on top, not in the taskbar, none taking the focus when it opens, and moved together by Rust:
+
+| Label | Page | Is |
+|---|---|---|
+| `rec-top` | `rec.html` | The header: title, drag, **x** |
+| `rec-bottom` | `rec.html` | The bar: size, FPS, format, quality, **Record** or **Stop** |
+| `rec-left`, `rec-right` | `rec.html` | A thin strip each, the resize grip and the side of the border |
+
+- One page, `rec.html`, reads its label to show its part. The frame is a rectangle (x, y, width, height of the clear area, in physical pixels) held in Rust as the one truth; each window is placed from it (header above, bar below, strips at the sides). A drag sends the pointer's movement to Rust (`rec_move`, `rec_resize`) and Rust places the four, so they do not drift apart.
+- The window-state plugin ignores `rec-*` (add to `with_filter`). One capability file, `recorder.json`, for `rec-*`; `tests/capabilities.test.ts` gets the new label and the commands.
+- Mac: a window level above other apps, as the picker has (`above_menu_bar` in `capture.rs`); Windows: always on top.
+- The apps behind the area get the clicks because there is no window over it. A thin border drawn by the four windows (the top, the bottom, and the strips) is outside the area by one pixel.
+
+### 21.3 Rust
+
+New `src-tauri/src/recorder.rs`, state `Recorder` (managed): the frame, the settings, and, while recording, the thread and the temporary file. Settings `rec_fps`, `rec_format`, `rec_quality`, `rec_size` in `settings.json` (`settings.rs`, with defaults 8, `gif`, `medium`).
+
+| Command | Window | Does |
+|---|---|---|
+| `rec_open` | My desk | Checks the permission (as `start_capture`), refuses while a capture or a recording goes on, hides My desk, opens the four windows around the middle of the screen, with the last size |
+| `rec_move(dx, dy)`, `rec_resize(edge, dx, dy)` | `rec-*` | Move or resize the one frame, keep it on its screen and above the smallest size, place the four windows |
+| `rec_settings`, `rec_set(fps, format, quality)` | `rec-bottom` | Read and keep the choices; refused while recording |
+| `rec_start` | `rec-bottom` | Waits 1 second, then starts the thread; locks the frame |
+| `rec_stop` | `rec-bottom` | Ends it; the encoder runs and the page is told its progress |
+| `rec_close` | `rec-top` | Closes the four windows and brings My desk back; refused while recording or saving |
+
+- **The thread** reads frames from `xcap` (`region` the clear area), turns each into the working size (scaled by the quality of 19.3, at most 1000 px wide), draws the pointer on Windows, drops it if it equals the one before (the delay of the one before grows), and appends it with its timestamp to a **temporary file** in the system's temporary folder (one name per recording, deleted at the end, on cancel, on quit, and at the next start if one is left over). At 60 seconds, or on `rec_stop`, it ends.
+- **The encoder** reads the file back, makes the palette from a sample (21.1, step 2), compares each frame with the one before to find what changed, and writes the GIF to a second temporary file (steps 1 to 5 of 21.1), reporting progress with a page event (`getCurrentWebviewWindow().listen`, as the other pages); then the Save dialog moves the file to the chosen place. Cancel deletes it.
+- Time and size for the bar come from the thread through the same event, twice a second.
+- Pure functions with tests, as `capture.rs` has: the frame's clamping and the placing of the four windows; the working size for a quality and a width; the equal-frame test with its threshold; the palette from a histogram and its size for a quality; the bounding box of the changed pixels and the transparent fill; the ordered dither; the delay in hundredths of a second from timestamps.
+- Errors are returned to the bar as text (disk full, no permission, no picture); nothing panics on a bad value.
+
+### 21.4 TypeScript
+
+`rec.html` and `src/rec.ts` (one page, four parts, by label), `src/rec-bar.ts` (the choices and the states **ready**, **starting**, **recording**, **saving**, with no DOM or Tauri imports, like `sync.ts`, so it is tested), `src/rec.css`. The button and its icon are in `notes.html`, `src/notes.ts` calls `recOpen`; `src/api.ts` gets the commands.
+
+### 21.5 Testing
+
+- `cargo test`: the pure functions above, and the encoder on a few made-up frames (size, loop, delays, equal frames stored once).
+- `npm test`: `rec-bar.ts` states (what each state allows), `tests/capabilities.test.ts` (which window gets which command).
+- By hand on a Mac and on Windows: the checklist of spec 19.5.
+
+### 21.6 To try first, and risks
+
+1. **Speed.** That `xcap` gives 8 to 15 frames a second of a small area on a Retina Mac and on Windows with DXGI, and what it costs in processor time while a page is also running.
+2. **The four windows.** That they move together without a visible lag, never take the focus from the app being recorded, stay above a full-screen app on a Mac, and give a clean one-pixel border at 125 % and 150 %. If they do not, the fallback is one transparent window that lets the mouse through by following the pointer.
+3. **The file.** The temporary file for 60 seconds at the largest size (about 1000 × 600, 15 fps, 900 frames is about 2 GB of raw pixels before the equal-frame test): measure, and if it is too big, store each frame as it is made into a palette picture, or lower the size at High.
+4. **Quality and size.** The numbers of 19.3 against real recordings: what looks well enough, how large a minute of text on a page and of a video are. **The compression itself:** the same recordings as a plain GIF (a palette for each frame, dithered, whole frames) and as the compressed one, to see what each of steps 1 to 4 of 21.1 gains; and whether NeuQuant keeps flat colours (a window's grey, a button's blue) clean or needs the median cut.
+5. **The pointer on Windows.** That the arrow lands on the right pixel at 150 %, and on a second screen.
+6. **Own windows on Windows.** That none of ours (a note over the area is meant to be recorded) is wrongly left out.
+
+### 21.7 Build order
+
+Each step is its own pull request; GIF first.
+
+| Step | What | Done when |
+|---|---|---|
+| R1 | `recorder.rs`: frames from `xcap` into the temporary file, working size, pointer on Windows; the GIF encoder **with its compression** (21.1: equal frames, one palette, changed rectangle, no or ordered dither), with tests; a debug command that records 5 seconds of the screen's middle to a file (not in the release build, not in the page). Also 21.6 items 1, 3 and 4 measured, a plain GIF against the compressed one, and the numbers written into 19.3 | `cargo test` passes; a GIF of a real screen is made on a Mac and on Windows and plays right, with no flicker and no leftovers of earlier frames; speed and the size of both kinds noted |
+| R2 | The frame (21.2): `rec.html`, `rec.ts`, `rec-bar.ts`, the four windows, move and resize, the button in My desk, **Record**, 1 second, **Stop**, 60 seconds, the progress and the Save dialog; one fixed quality (Medium) and 8 FPS | A GIF is recorded and saved from the frame, on both systems; 21.6 items 2 and 5 answered |
+| R3 | The choices (FPS, quality, remembered in `settings.json`; the quality only sets colours, scale and the ordered dither, the compression stays on), the size and time in the bar, the errors and the clean-up (quit, cancel, leftover files), README and changelog; the checklist of 19.5 walked through | The checklist is ticked on a Mac and on Windows, except what is listed as not tried |
+| R4 | **MP4**: a spike for the encoder (21.1), then the format in the bar and the bitrate for each quality; the file saved the same way | An MP4 is recorded, saved and played on both systems; the choice is remembered |

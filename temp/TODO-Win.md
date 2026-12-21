@@ -1,5 +1,13 @@
 # TODO for the Windows Claude session
 
+## Request (Mac, 2026-12-20): `docs/screen-recording`, on top of `main` (after #73)
+
+Docs only: functional spec 19 and technical design 21 (Screen recording to a GIF, MP4 later; the GIF compression is in 21.1) and a line in `CLAUDE.md`. No code, no changelog entry (nothing is built).
+
+- **Please do:** open the PR ("Spec: screen recording"), no AI text, no version bump; the CI has nothing to build, so just let it pass. Squash-merge, delete the branch, and record it here.
+- **Also, if you can, read 21.2 and 21.6** and say in the result whether anything is wrong for Windows: a window that lets the mouse through (four small windows around the area), no mouse pointer in the `xcap` frames on Windows (we draw an arrow), DXGI and a second screen.
+- This file conflicts at the top with `feature/capture-key-everywhere` if that is merged first: keep both requests.
+
 ## Request (Mac, 2026-12-19): `feature/desk-footer`, on top of `main` (after #70)
 
 Spec 18.9, technical design 20.7; web side only (no Rust): `notes.html`, `index.html`, `src/notes.ts`, `src/styles.css`, docs, changelog. **+ New** leaves the header of My desk and is **+ Note** in a slim footer at the bottom left (hidden on Settings, disabled at 20 notes); **no pattern anywhere**: the dots of a Focus and the ruled lines of a Reminders are gone from the rows and from the windows (`public/focus-dots.svg` is deleted); a Focus window and a Reminders window start their header with the play or bell sign (before "1 of 3 done" / "Editing").
