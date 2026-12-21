@@ -182,6 +182,8 @@ pub struct Control {
     pub pause: AtomicBool,
     /// Milliseconds recorded so far; time spent paused is not counted.
     pub recorded_ms: AtomicU64,
+    /// Whether a recording holds its temporary file (see [`Running`]); the quit waits for it.
+    pub running: AtomicBool,
     /// Where to record from at the next Resume, when the frame was moved during the pause.
     pub retarget: Mutex<Option<Target>>,
 }
@@ -203,6 +205,24 @@ impl Control {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .take()
+    }
+}
+
+/// Says that a recording holds its temporary file, until it is dropped: a quit waits for it, as
+/// Windows cannot delete an open file. Made before the first frame and let go once the GIF is
+/// made (or the recording is thrown away), so the dialog does not keep a quit waiting.
+pub struct Running<'a>(&'a AtomicBool);
+
+impl<'a> Running<'a> {
+    pub fn start(flag: &'a AtomicBool) -> Running<'a> {
+        flag.store(true, Ordering::SeqCst);
+        Running(flag)
+    }
+}
+
+impl Drop for Running<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::SeqCst);
     }
 }
 

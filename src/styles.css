@@ -1975,3 +1975,74 @@ textarea::placeholder {
 :root[data-kind="reminder"] .kind-sign.reminder {
   display: grid;
 }
+
+/* The grips of src/edge-grips.ts, on a Mac: a strip along each edge and a square at each corner,
+ * over everything, so that the pointer shows resizing and the mouse finds the edge. */
+.edge-grip {
+  position: fixed;
+  z-index: 100;
+}
+
+.edge-n,
+.edge-s {
+  left: 10px;
+  right: 10px;
+  height: 5px;
+  cursor: ns-resize;
+}
+
+.edge-e,
+.edge-w {
+  top: 10px;
+  bottom: 10px;
+  width: 5px;
+  cursor: ew-resize;
+}
+
+.edge-n {
+  top: 0;
+}
+
+.edge-s {
+  bottom: 0;
+}
+
+.edge-e {
+  right: 0;
+}
+
+.edge-w {
+  left: 0;
+}
+
+.edge-nw,
+.edge-ne,
+.edge-sw,
+.edge-se {
+  width: 10px;
+  height: 10px;
+}
+
+.edge-nw {
+  top: 0;
+  left: 0;
+  cursor: nwse-resize;
+}
+
+.edge-ne {
+  top: 0;
+  right: 0;
+  cursor: nesw-resize;
+}
+
+.edge-sw {
+  bottom: 0;
+  left: 0;
+  cursor: nesw-resize;
+}
+
+.edge-se {
+  right: 0;
+  bottom: 0;
+  cursor: nwse-resize;
+}

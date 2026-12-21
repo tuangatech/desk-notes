@@ -9,6 +9,7 @@ mod gifenc;
 // Used on macOS only; built everywhere so its tests run everywhere.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 mod drag;
+mod edge;
 mod notes;
 mod notes_list;
 mod old_name;
@@ -16,6 +17,7 @@ mod pace;
 mod pasteboard;
 #[allow(dead_code)]
 mod rec;
+mod rec_pointer;
 mod recorder;
 mod restore;
 mod secrets;
@@ -73,6 +75,8 @@ pub fn run() {
         .on_window_event(windows::handle_event)
         .invoke_handler(tauri::generate_handler![
             state::read_note,
+            edge::edge_begin,
+            edge::edge_resize,
             state::write_note,
             state::set_aside_note,
             windows::note_state,

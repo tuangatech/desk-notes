@@ -1,5 +1,15 @@
 # TODO for the Windows Claude session
 
+## Request (Mac, 2026-12-21): `feature/screen-recording-r3-finish` (R3 finished: quit clean-up, README, easier resizing), on top of `main` (after #80)
+
+Two commits. **1. Quitting during a recording** (technical design 21.14): `Rec::discard` (on `RunEvent::Exit`) stops the recording, waits up to 3 s for the thread to let go of its `desktop-toolkit-rec-*.raw` file (`recorder::Running`, held from the top of `rec::run` until the GIF is made), then deletes the leftovers; Windows cannot delete an open file, hence the wait. Plus the README section "Record the screen". **2. Resizing** (technical design 15.10, spec 13.2 and 19.6), asked for by the owner after a hand check on a Mac:
+- **Notes and My desk, Mac only:** `src/edge-grips.ts` draws eight grips (5 px along the edges, 10 px corners) with the resize pointers; `edge.rs` (`edge_begin`, `edge_resize`, `dragged` tested) sizes the window from the mouse distance. It does nothing on Windows (the user agent is checked), so **Windows should behave exactly as before: please check a note and My desk still resize by their edges.**
+- **The frame:** the side strips are **6 px** (4) and the grips deeper (8 px on the header and the bar, 16 px corners); `SIDE` is now `pub`. On a Mac only, `rec_pointer.rs` sets the resize pointer itself (a thread looking at the mouse; one undocumented call, `SetsCursorInBackground`, via `dlsym`). **Windows: please look at the frame's pointers on its strips, the top of the header, the bottom of the bar and the corners** (they come from the page's `cursor` rules; the windows take no focus there either) and say if any is missing, and whether the 6 px strips look right at 150 %.
+
+- **Checked on the Mac:** `cargo fmt`, `clippy -D warnings` (debug and release), `cargo test` (250, 3 ignored), `tsc`, `npm test` (478). By hand: the quit with a 235 MB raw file left nothing (about 1 s); the pointer on notes, My desk and the frame (owner). **Not compiled on Windows** (`rec_pointer.rs` is `cfg(macos)` apart from `grip_at`, which is pure and tested, `Look` and `GRIP`/`CORNER`, all marked for dead code on Windows).
+- **Please do:** open the PR ("Screen recording: quit leaves no temp file; easier resizing on a Mac"), no AI text, no version bump; CI on both systems. Fix a Windows compile or clippy error (`rec_pointer.rs` unused items) and say what.
+- **By hand on Windows, if you can:** quit the app (tray, Quit) while recording: it should end within a few seconds and leave no `desktop-toolkit-rec-*` file in `%TEMP%`; the same during the Save dialog (the file is already gone then). The two screens, 125 % and 100 %, a pause of a minute or more and a full 60 s are still open from before.
+
 ## Result (Windows, 2026-12-21): `feature/screen-recording-disk-full` (R3) tried and merged, PR https://github.com/tuangatech/desk-notes/pull/80
 
 **Merged** as `9eca56e` after CI was green on Windows and macOS; the branch is deleted on GitHub, delete it locally. **`disk.rs` compiles on Windows without a change.** `cargo fmt`, `clippy -D warnings`, `cargo test` (237, 3 ignored, `disk::tests` included), `tsc`, `vitest` (478) and the build pass.

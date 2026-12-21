@@ -43,15 +43,18 @@ const PAGE: &str = "rec.html";
 const EVENT: &str = "rec-state";
 
 /// Sizes in logical pixels (one on a Mac point; on Windows scaled by the screen).
-const HEADER: f64 = 34.0;
-const BAR: f64 = 48.0;
-const SIDE: f64 = 4.0;
+pub const HEADER: f64 = 34.0;
+pub const BAR: f64 = 48.0;
+pub const SIDE: f64 = 6.0;
 const SMALLEST_WIDTH: f64 = 480.0;
 const SMALLEST_HEIGHT: f64 = 100.0;
 const FIRST_SIZE: (u32, u32) = (640, 360);
 
 /// Record waits this long, so that the mouse can leave the button (spec 19.2).
 const START_AFTER: Duration = Duration::from_secs(1);
+/// How long a quit waits for a recording to let go of its file.
+const QUIT_WAITS: Duration = Duration::from_secs(3);
+
 /// How often the pages are told the time and the size.
 const TELL_EVERY: Duration = Duration::from_millis(400);
 
@@ -411,9 +414,14 @@ impl Rec {
         self.inner.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Ends a recording that is going on, for the app's quit.
+    /// Ends a recording that is going on and throws it away, for the app's quit (spec 19.2): the
+    /// recording thread is told to stop and given a moment to drop its file (Windows cannot
+    /// delete an open one), then every file of a recording that is left is removed.
     pub fn discard(&self) {
-        self.control.stop.store(true, Ordering::Relaxed);
+        self.lock().phase = Phase::Closed;
+        self.control.stop.store(true, Ordering::SeqCst);
+        wait_until_let_go(&self.control.running, QUIT_WAITS);
+        sweep_leftovers();
     }
 
     fn reset_control(&self) {
@@ -484,6 +492,21 @@ fn open_part(app: &AppHandle, label: &str) -> Result<WebviewWindow, String> {
         .visible(false)
         .build()
         .map_err(|error| error.to_string())
+}
+
+/// What the pointer watcher needs to know of the frame (`rec_pointer`).
+#[cfg(target_os = "macos")]
+fn pointer_look(app: &AppHandle) -> crate::rec_pointer::Look {
+    let rec = app.state::<Rec>();
+    let inner = rec.lock();
+    match inner.phase {
+        Phase::Closed => crate::rec_pointer::Look::Gone,
+        Phase::Open => crate::rec_pointer::Look::Open {
+            frame: inner.frame,
+            ui: inner.ui,
+        },
+        _ => crate::rec_pointer::Look::Fixed,
+    }
 }
 
 /// Shows the four windows together, or hides them (for the Save dialog).
@@ -629,6 +652,11 @@ pub async fn rec_open(
     }
     place_all(&app, &rec);
     show_all(&app, true);
+    #[cfg(target_os = "macos")]
+    crate::rec_pointer::watch(app.clone(), {
+        let app = app.clone();
+        move || pointer_look(&app)
+    });
     // My desk is not in the picture; the second before Record gives it time to leave.
     let _ = window.hide();
     Ok(Opened::Ready)
@@ -871,9 +899,26 @@ fn temp_name(extension: &str) -> PathBuf {
 /// What the files of a recording in the temporary folder start with.
 pub const TEMP_PREFIX: &str = "desktop-toolkit-rec-";
 
-/// Files of recordings that a quit or a crash left behind: removed when the app starts.
+/// Waits until `running` is false, at most `limit`; says whether it is.
+fn wait_until_let_go(running: &std::sync::atomic::AtomicBool, limit: Duration) -> bool {
+    let until = Instant::now() + limit;
+    while running.load(Ordering::SeqCst) {
+        if Instant::now() >= until {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    true
+}
+
+/// Files of recordings that a quit or a crash left behind: removed when the app starts and
+/// when it quits.
 pub fn sweep_leftovers() {
-    let Ok(entries) = fs::read_dir(std::env::temp_dir()) else {
+    sweep_in(&std::env::temp_dir());
+}
+
+fn sweep_in(dir: &Path) {
+    let Ok(entries) = fs::read_dir(dir) else {
         return;
     };
     for entry in entries.flatten() {
@@ -885,6 +930,9 @@ pub fn sweep_leftovers() {
 
 /// The whole run, after Record: the second, the recording, the file, the dialog.
 async fn run(app: AppHandle, job: Job, name: String) {
+    // Until the GIF is made the frames are in a file that a quit has to wait for.
+    let state = app.state::<Rec>();
+    let holding = recorder::Running::start(&state.control.running);
     tokio::time::sleep(START_AFTER).await;
     {
         let rec = app.state::<Rec>();
@@ -957,6 +1005,7 @@ async fn run(app: AppHandle, job: Job, name: String) {
         tauri::async_runtime::spawn_blocking(move || make_gif(&app, &job, recording))
     }
     .await;
+    drop(holding);
     let file = match made {
         Ok(Ok(file)) => file,
         Ok(Err(error)) => {
@@ -1083,6 +1132,42 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_quit_waits_for_a_recording_to_let_go_of_its_file() {
+        use std::sync::atomic::AtomicBool;
+        let running = AtomicBool::new(false);
+        assert!(wait_until_let_go(&running, Duration::from_millis(10)));
+        std::thread::scope(|scope| {
+            let hold = recorder::Running::start(&running);
+            scope.spawn(move || {
+                std::thread::sleep(Duration::from_millis(100));
+                drop(hold);
+            });
+            assert!(running.load(Ordering::SeqCst));
+            assert!(wait_until_let_go(&running, Duration::from_secs(5)));
+        });
+        // One that never lets go is not waited for for ever.
+        running.store(true, Ordering::SeqCst);
+        assert!(!wait_until_let_go(&running, Duration::from_millis(60)));
+    }
+
+    #[test]
+    fn the_sweep_removes_the_files_of_recordings_and_no_others() {
+        let dir = std::env::temp_dir().join(format!("{TEMP_PREFIX}sweep-{}", uuid::Uuid::new_v4()));
+        fs::create_dir(&dir).unwrap();
+        let (raw, gif, other) = (
+            dir.join(format!("{TEMP_PREFIX}1.raw")),
+            dir.join(format!("{TEMP_PREFIX}2.gif")),
+            dir.join("notes.txt"),
+        );
+        for file in [&raw, &gif, &other] {
+            fs::write(file, b"x").unwrap();
+        }
+        sweep_in(&dir);
+        assert!(!raw.exists() && !gif.exists() && other.exists());
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
     fn the_clock_of_the_notice_is_minutes_and_seconds() {
         assert_eq!(clock(0), "00:00");
         assert_eq!(clock(41_900), "00:41");
@@ -1119,9 +1204,9 @@ mod tests {
     fn a_drag_cannot_take_the_frame_off_the_screen() {
         let f = frame(400, 270, 640, 360);
         let left = moved(f, -5000, 0, SCREEN, 1.0);
-        assert_eq!(left.x, 4);
+        assert_eq!(left.x, 6);
         let right = moved(f, 5000, 0, SCREEN, 1.0);
-        assert_eq!(right.x + right.w as i32, 1440 - 4);
+        assert_eq!(right.x + right.w as i32, 1440 - 6);
         let up = moved(f, 0, -5000, SCREEN, 1.0);
         assert_eq!(up.y, 34);
         let down = moved(f, 0, 5000, SCREEN, 1.0);
@@ -1187,11 +1272,11 @@ mod tests {
     fn the_frame_stops_at_the_edges_of_the_screen() {
         let f = frame(400, 270, 640, 360);
         let g = resized(f, "e", 5000, 0, SCREEN, 1.0);
-        assert_eq!(g.x + g.w as i32, 1440 - 4);
+        assert_eq!(g.x + g.w as i32, 1440 - 6);
         let g = resized(f, "s", 0, 5000, SCREEN, 1.0);
         assert_eq!(g.y + g.h as i32, 900 - 48);
         let g = resized(f, "nw", -5000, -5000, SCREEN, 1.0);
-        assert_eq!((g.x, g.y), (4, 34));
+        assert_eq!((g.x, g.y), (6, 34));
     }
 
     #[test]
@@ -1218,15 +1303,15 @@ mod tests {
         assert_eq!(right.x, f.x + f.w as i32);
         // The four make one closed border: the header and the bar are as wide as the strips
         // and the area together.
-        assert_eq!(top.w, f.w + 8);
-        assert_eq!(bottom.w, f.w + 8);
+        assert_eq!(top.w, f.w + 12);
+        assert_eq!(bottom.w, f.w + 12);
         assert_eq!((left.h, right.h), (f.h, f.h));
     }
 
     #[test]
     fn the_windows_are_sized_by_the_screens_scale() {
         let [top, bottom, left, _] = placed(frame(600, 600, 960, 540), 1.5);
-        assert_eq!((top.h, bottom.h, left.w), (51, 72, 6));
+        assert_eq!((top.h, bottom.h, left.w), (51, 72, 9));
     }
 
     #[test]
@@ -1295,7 +1380,7 @@ mod tests {
         assert_eq!(g.x, 1300);
         // It stops at the edge of the whole desktop, not of the first screen.
         let h = moved(f, 9000, 0, area, 1.0);
-        assert_eq!(h.x + h.w as i32, 3360 - 4);
+        assert_eq!(h.x + h.w as i32, 3360 - 6);
     }
 
     #[test]
@@ -1304,11 +1389,11 @@ mod tests {
         // 440 px on the first screen, 200 on the second.
         let (f, index) = settled(frame(1000, 270, 640, 360), &screens, 1.0).unwrap();
         assert_eq!(index, 0);
-        assert_eq!(f.x + f.w as i32, 1440 - 4);
+        assert_eq!(f.x + f.w as i32, 1440 - 6);
         // 200 px on the first, 440 on the second.
         let (f, index) = settled(frame(1240, 270, 640, 360), &screens, 1.0).unwrap();
         assert_eq!(index, 1);
-        assert_eq!(f.x, 1440 + 4);
+        assert_eq!(f.x, 1440 + 6);
         assert_eq!((f.w, f.h), (640, 360));
     }
 

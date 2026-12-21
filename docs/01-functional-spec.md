@@ -338,6 +338,8 @@ The header has **palette**, **pin** and **−** on the right. It has no title an
 
 **Normal size back.** A frameless window has no title bar, so the system can make a note fill the screen (on a Mac, a drag to the top edge) with no way to undo it. A **double-click on the header** (not on a button) gives it its normal size back: the size and place it had before, when they were noted at rest for a moment, else 320 × 360 for a note (340 × 420 for My desk) from the window's corner, always on the screen. It acts only on a window that is 90 % or more of the screen's free width or height, which covers the whole screen and its halves; any other window, a large one made by hand included, is left alone. Quarters of the screen are not covered: the window can be resized by its edges.
 
+**Resizing by the edges.** Any edge or corner of a note or My desk can be dragged. On a Mac the page draws its own grips (5 px along the edges, 10 px squares at the corners) so that the resize pointer shows and the edge is easy to hit; Windows uses the system's border. The window never gets smaller than 240 × 200.
+
 **Size snapping.** A note let go after a resize adjusts the sides that were dragged, by at most 12 px. The others stay where they are. Nothing changes while it is being dragged.
 
 | Dragged side comes within 12 px of | Result |
@@ -419,6 +421,7 @@ W2 (header), W3 and W11 (pin and colour become per note, and the colour is share
 - [ ] Snapping works at 100 % and a larger scaling, and on a second screen.
 - [ ] A note resized to within 12 px of the width or height of one beside it takes exactly that size; the side not dragged does not move, and the size is still there after **Quit**.
 - [ ] A note resized far from any other keeps the size it was let go at.
+- [ ] On a Mac, a note and My desk show the resize pointer along every edge and at every corner (5 px in), and a drag there resizes, down to 240 × 200, with the top and left edges moving the right way; the camera, the buttons and the text near the edge still work. The recording frame shows the pointer on its sides, header, bar and corners.
 - [ ] A note dragged to the top edge of a Mac screen fills it; a double-click on its header gives back the size and place it had. The same in My desk. A double-click on a note of ordinary size changes nothing.
 
 ### 13.12 Chosen while writing, confirmed on 2026-12-11
@@ -1029,6 +1032,6 @@ Asked for by the owner on 2026-12-20, now that rung reminders tick themselves an
 - **MP4** is built after the GIF, in its own step (technical design 21.7), and the format list shows only GIF until then.
 - FPS 5, 8, 10 and 15; Medium quality at first; the quality table of 19.3 (numbers to be tried and changed once step R1 has measured real recordings).
 - The GIF compression of 19.3 is not a setting. A tool that compresses a GIF by losing detail (lossy LZW, as `gifsicle --lossy` does) and the `imagequant` library (GPL-3.0, and the project has no licence file yet) are not used.
-- **The border is two lines**: a solid grey line round the whole frame (header, strips and bar), and, inside it round the clear area, a 3 px line that is blue (red while recording). The strips at the sides, 4 px wide, are what you drag; the header and the bar are as wide as the strips and the area together. No transparency is used, because a transparent window on a Mac needs a private API.
+- **The border is two lines**: a solid grey line round the whole frame (header, strips and bar), and, inside it round the clear area, a 5 px line that is blue (red while recording). The strips at the sides, 6 px wide (4 until 2026-12-21: too hard to hit), are what you drag, with the header and the bar's outer 8 px and the corners; the header and the bar are as wide as the strips and the area together. No transparency is used, because a transparent window on a Mac needs a private API.
 - No trimming, no editing, no sound, no clicks or keys shown, no keyboard shortcut, no delay setting, no choice of screen other than the one the frame is on.
 - The recording is held in a temporary file while it runs and made into the GIF at **Stop**, so a long one at a large size takes a few seconds to save.

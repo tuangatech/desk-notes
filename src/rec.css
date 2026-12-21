@@ -12,7 +12,7 @@
   --track: #eef2f6;
   --chip: #f1f4f8;
   --red: #e5383b;
-  --side: 4px;
+  --side: 6px;
   /* The outer border, round the header, the strips and the bar. */
   --edge: #a7b2be;
   /* The inner border, round the clear area: the strips minus the outer line. */
@@ -239,49 +239,49 @@ body.noresize .strip {
 
 header .grip[data-edge="n"] {
   top: 0;
-  left: 14px;
-  right: 14px;
-  height: 6px;
+  left: 16px;
+  right: 16px;
+  height: 8px;
   cursor: ns-resize;
 }
 
 header .grip[data-edge="nw"] {
   top: 0;
   left: 0;
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   cursor: nwse-resize;
 }
 
 header .grip[data-edge="ne"] {
   top: 0;
   right: 0;
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   cursor: nesw-resize;
 }
 
 footer .grip[data-edge="s"] {
   bottom: 0;
-  left: 14px;
-  right: 14px;
-  height: 6px;
+  left: 16px;
+  right: 16px;
+  height: 8px;
   cursor: ns-resize;
 }
 
 footer .grip[data-edge="sw"] {
   bottom: 0;
   left: 0;
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   cursor: nesw-resize;
 }
 
 footer .grip[data-edge="se"] {
   bottom: 0;
   right: 0;
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   cursor: nwse-resize;
 }
 

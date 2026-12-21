@@ -29,6 +29,8 @@
     "allow-connect",
     "allow-connection",
     "allow-restore-size",
+    "allow-edge-begin",
+    "allow-edge-resize",
     "allow-start-capture",
     "allow-open-capture-settings",
     "allow-rec-open",

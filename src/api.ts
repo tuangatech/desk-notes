@@ -123,6 +123,11 @@ export const recMove = (dx: number, dy: number, last: boolean): Promise<void> =>
 /** An edge or a corner was dragged. */
 export const recResize = (edge: Edge, dx: number, dy: number): Promise<void> =>
   invoke("rec_resize", { edge, dx, dy });
+/** On a Mac: the mouse went down on a grip of this window (src/edge-grips.ts). */
+export const edgeBegin = (): Promise<void> => invoke("edge_begin");
+/** On a Mac: the mouse went `dx` and `dy` further on a grip; `last`: it was let go. */
+export const edgeResize = (edge: string, dx: number, dy: number, last: boolean): Promise<void> =>
+  invoke("edge_resize", { edge, dx, dy, last });
 /** Record: `name` is what the Save dialog starts with, without its ending. */
 export const recStart = (name: string): Promise<void> => invoke("rec_start", { name });
 export const recPause = (): Promise<void> => invoke("rec_pause");
