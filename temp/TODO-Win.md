@@ -1,5 +1,26 @@
 # TODO for the Windows Claude session
 
+## Result (Windows, 2026-12-21): `feature/screen-recording-mp4-windows` (R4b, the MP4 on Windows) tried and merged, PR https://github.com/tuangatech/desk-notes/pull/82
+
+**Merged** as `aef7140` (squash) after CI was green on Windows and macOS; the branch is deleted on GitHub and locally. **R4 is done on both systems.** The `Clip` dead-code mark is now only for systems with neither (`not(any(target_os = "macos", windows))`), because `mp4_win.rs` reads the fields.
+
+**What it is:** `mp4_win.rs`, the Media Foundation sink writer (H.264, High profile, peak-constrained VBR at the bitrate of `mp4enc::bitrate`, a key frame every 10 s). Each picture goes in with its own start time and duration, so a still screen and a pause keep their timing. Two more features of the `windows` crate (`Win32_Media_MediaFoundation`, `Win32_System_Com`), no new crate, `Cargo.lock` unchanged. `available()` makes a real 2-picture clip once and remembers the answer, so a Windows N edition without the Media Feature Pack should keep the plain GIF label.
+
+**Checks on Windows:** `cargo fmt`, `clippy -D warnings`, `cargo test` 272 (3 ignored; one test writes a real 12-picture MP4), `tsc`, `vitest` 480, the build.
+
+**By hand on Windows** (debug and release copies with their own profile, 150 %, one screen, a synthetic busy window as content):
+- **MP4, 8 fps Medium, about 8 s:** 143,231 B, 8.75 s, 718 x 404 (the area is 958 wide, so the size is made even), brand mp42, avc1. Windows Shell reads length, size, H.264 and 8 fps. It plays in a Chromium browser and the picture changes over time.
+- **Release, 28 s at 15 fps High with a 3 s pause:** 1,137,488 B, 28.25 s (the pause is not in it), 958 x 538, 226 samples, plays.
+- **Wide area (1751 px) 15 fps High 12 s:** scaled to 1280 x 394, 546,102 B.
+- **Guide in the bar against the real size:** 28 s High 1.5 x too high (about 1.7 MB against 1.14 MB); Medium 1.04 x (149 KB against 143 KB); wide High 1.13 x. The guide is on the safe side; the `FILE_SHARE` of 1.0 is a little high for High on this busy content, but I left it: real screens that move less will be smaller still.
+- **Time from Stop to the Save dialog:** about 1.7 s for the 28 s release recording, about 1.65 s for the wide 12 s one (plus or minus 1 s). The note says "Making the MP4…" meanwhile.
+- **GIF of the same kind of content (8 fps Medium, about 6 s):** 383,708 B, about 3 x the MP4.
+- The **format choice is remembered** (`rec_format":"mp4"` in `settings.json`) and restored after a restart; the GIF still works; Cancel in the Save dialog leaves no temp file in `%TEMP%`.
+
+**Not tried:** a Windows N edition (no such computer; `available()` should return false and keep the GIF label), Movies & TV and Edge themselves (a Chromium browser pane played the file), 100 % and 125 % scaling, two screens, a full 60 s recording, a Mac.
+
+**Nothing for the Mac session to do for R4b.** Open: a release (0.7.0) only when the owner asks.
+
 ## Result (Windows, 2026-12-21): `feature/screen-recording-mp4` (R4a) and the commit of `feature/screen-recording-r3-finish` tried and merged, PR https://github.com/tuangatech/desk-notes/pull/81
 
 **Merged** as `5e9a61d` (squash) after CI was green on Windows and macOS. One PR for both branches (the MP4 branch holds the r3-finish commit and the tray commit), so `feature/screen-recording-r3-finish` has **no PR of its own: delete it** on GitHub and locally; `feature/screen-recording-mp4` is deleted on GitHub, delete it locally. **R4a is done: start R4b (the Windows MP4) from `main`**, no merge of `main` is needed any more.
