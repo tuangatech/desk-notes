@@ -1,6 +1,6 @@
 # Desktop Toolkit: Functional Spec
 
-**Status:** build steps 1 to 7 done, v0.6.0 released on 2026-12-17; v0.3.0 installed and tried on a Mac (connect, snapping, window places, the editor, Focus, All notes; a few Mac checks are open, technical design section 13); several notes, snapping and size snapping built (section 13); Focus: built (section 14); the two-speed timer (6.3) built, released in 0.5.0; screen capture with an image editor (section 15) built and released in 0.6.0; clipboard history (section 16) built, not yet released; a third kind of note, Reminder (section 17), built, not yet released, not tried on a Mac · **Owner:** Tuan · **Last updated:** 2026-12-19 **Section 18: no limit on tasks and 12 clipboard texts are built, not yet released; one Focus, one Reminders, My desk, the add buttons and the name Desktop Toolkit are built, not yet released. Sections 1 to 17 say how it is to be.**
+**Status:** build steps 1 to 7 done, v0.7.0 released on 2026-12-21; v0.3.0 installed and tried on a Mac (connect, snapping, window places, the editor, Focus, All notes; a few Mac checks are open, technical design section 13); several notes, snapping and size snapping built (section 13); Focus: built (section 14); the two-speed timer (6.3) built, released in 0.5.0; screen capture with an image editor (section 15) built and released in 0.6.0; clipboard history (section 16) built, released in 0.7.0; a third kind of note, Reminder (section 17), built, released in 0.7.0, not tried on a Mac · **Owner:** Tuan · **Last updated:** 2026-12-21 **Section 18: no limit on tasks and 12 clipboard texts, one Focus, one Reminders, My desk, the add buttons and the name Desktop Toolkit are released in 0.7.0; screen recording (section 19) is released in 0.7.0 too. Sections 1 to 17 say how it is to be.**
 
 Related: [technical design](02-technical-design.md) · [Andy sticky spec](03-andy-spec.md) (the server and its API)
 
@@ -710,7 +710,7 @@ A window of its own, in front, sized to the picture (at most 80 % of the screen;
 
 ## 17. Reminder
 
-**Designed and built on 2026-12-19, tried on Windows, not on a Mac; not yet released.** A third kind of note beside Note and Focus: a list of things to be reminded of. Owner's requests, 2026-12-19: the three kinds are apart, a Focus and a Reminder each hold several items, **+ New** offers all three, a reminder can repeat, and a form can write it for people who do not remember how to type it.
+**Designed and built on 2026-12-19, tried on Windows, not on a Mac; released in 0.7.0.** A third kind of note beside Note and Focus: a list of things to be reminded of. Owner's requests, 2026-12-19: the three kinds are apart, a Focus and a Reminder each hold several items, **+ New** offers all three, a reminder can repeat, and a form can write it for people who do not remember how to type it.
 
 It replaces what section 14 says about reminders (14.2, 14.9 and their items in 14.8), and every list of two kinds becomes a list of three.
 
@@ -872,7 +872,7 @@ Not built: every other week, the first Monday of a month, "in 20 minutes", "tomo
 
 ## 18. My desk, one Focus, one Reminders, Desktop Toolkit
 
-**Designed on 2026-12-19. Built, not yet released: all of this section.** Owner's choices: one Focus and one list of Reminders in place of any number of each; no limit on the number of tasks; a task added from the showing view; one add button in each of those two windows; 12 clipboard texts; the **All notes** window called **My desk**; the app called **Desktop Toolkit**.
+**Designed on 2026-12-19. Built, released in 0.7.0: all of this section.** Owner's choices: one Focus and one list of Reminders in place of any number of each; no limit on the number of tasks; a task added from the showing view; one add button in each of those two windows; 12 clipboard texts; the **All notes** window called **My desk**; the app called **Desktop Toolkit**.
 
 ### 18.1 The name
 
