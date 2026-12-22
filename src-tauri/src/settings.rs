@@ -547,7 +547,7 @@ mod tests {
             ("gif", "free")
         );
         let chosen = Settings {
-            rec_fps: 15,
+            rec_fps: 30,
             rec_quality: "high".into(),
             rec_format: "mp4".into(),
             rec_shape: "16:9".into(),

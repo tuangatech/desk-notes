@@ -754,6 +754,10 @@ pub async fn rec_open(
         let kept = settings::store(&app).get();
         let size = kept.rec_size.unwrap_or(FIRST_SIZE);
         let shape = Shape::named(&kept.rec_shape).unwrap_or_default();
+        // An MP4 kept in the settings of a computer that cannot make one is a GIF.
+        let format = Format::named(&kept.rec_format)
+            .filter(|format| *format != Format::Mp4 || mp4enc::available())
+            .unwrap_or_default();
         *rec.lock() = Inner {
             phase: Phase::Open,
             frame: shaped(centred(screen, size, ui), "", (0, 0), shape, screen, ui),
@@ -765,13 +769,10 @@ pub async fn rec_open(
                 vec![Display { screen, ui }]
             },
             size: kept.rec_size,
-            fps: kept.rec_fps,
+            fps: format.fit_fps(kept.rec_fps),
             quality: Quality::named(&kept.rec_quality).unwrap_or_default(),
-            // An MP4 kept in the settings of a computer that cannot make one is a GIF.
             shape,
-            format: Format::named(&kept.rec_format)
-                .filter(|format| *format != Format::Mp4 || mp4enc::available())
-                .unwrap_or_default(),
+            format,
             ..Inner::default()
         };
     }
@@ -883,6 +884,8 @@ pub async fn rec_set(
     if format == Format::Mp4 && !mp4enc::available() {
         return Err("this computer cannot make an MP4".into());
     }
+    // A rate the format does not offer becomes the nearest one it does (5 in an MP4, 30 in a GIF).
+    let fps = format.fit_fps(fps);
     {
         let mut inner = rec.lock();
         if inner.phase != Phase::Open {

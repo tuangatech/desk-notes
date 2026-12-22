@@ -1,7 +1,21 @@
 import { describe, expect, it } from "vitest";
 
 import { Coalescer } from "../src/rec-drag";
-import { SHAPES, type RecView, allowed, barOf, clock, fileSizeText, headerOf, isRed, shapeIcon, sizeText } from "../src/rec-bar";
+import {
+  FPS_CHOICES,
+  SHAPES,
+  type RecView,
+  allowed,
+  barOf,
+  clock,
+  fileSizeText,
+  fpsChoices,
+  headerOf,
+  isRed,
+  shapeIcon,
+  sizeText,
+  startingNote,
+} from "../src/rec-bar";
 
 const view = (over: Partial<RecView> = {}): RecView => ({
   phase: "ready",
@@ -101,8 +115,8 @@ describe("the bar", () => {
     expect(barOf(view())).toMatchObject({ choices: true, note: null, readout: null, buttons: ["record"] });
   });
 
-  it("says Starting… with no button", () => {
-    expect(barOf(view({ phase: "starting" }))).toMatchObject({ choices: false, note: "Starting…", buttons: [] });
+  it("says Starting... with no button", () => {
+    expect(barOf(view({ phase: "starting" }))).toMatchObject({ choices: false, note: "Starting...", buttons: [] });
   });
 
   it("shows the time of the longest and the file size, with Stop, while recording", () => {
@@ -205,6 +219,33 @@ describe("the drag", () => {
     coalescer.add(1, 1);
     coalescer.finish();
     expect(sent[0]).toEqual([1, 1, false]);
+  });
+});
+
+describe("the second before recording", () => {
+  it("loses a dot every quarter of a second, to none", () => {
+    expect([0, 100, 249, 250, 499, 500, 749, 750, 999, 1000, 5000].map(startingNote)).toEqual([
+      "Starting...",
+      "Starting...",
+      "Starting...",
+      "Starting..",
+      "Starting..",
+      "Starting.",
+      "Starting.",
+      "Starting",
+      "Starting",
+      "Starting",
+      "Starting",
+    ]);
+  });
+});
+
+describe("the frame rates", () => {
+  it("are four for each format, five together, as the recorder has them", () => {
+    expect(fpsChoices("gif")).toEqual([5, 8, 10, 15]);
+    expect(fpsChoices("mp4")).toEqual([8, 10, 15, 30]);
+    expect([...FPS_CHOICES]).toEqual([5, 8, 10, 15, 30]);
+    for (const format of ["gif", "mp4"] as const) for (const fps of fpsChoices(format)) expect(FPS_CHOICES).toContain(fps);
   });
 });
 
