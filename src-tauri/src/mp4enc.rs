@@ -1,6 +1,6 @@
 //! The MP4 of a screen recording (spec 19.3, technical design 21.15): H.264, no sound, made by
 //! the system's own encoder, so that no codec is shipped and its patent licence is the system's
-//! (AVFoundation on a Mac; Windows has its own part, `mp4_win.rs`, when that is built).
+//! (AVFoundation on a Mac, `mp4_mac.rs`; Media Foundation on Windows, `mp4_win.rs`).
 //!
 //! What is here and tested without a system: the size of the pictures, the bitrate for a quality,
 //! the times of the frames and the estimate of the file. The system's part is in `platform`.
@@ -18,7 +18,9 @@ const LEAST_BITRATE: u64 = 100_000;
 /// How much of the bitrate the file turns out to be: a screen that mostly stands still takes
 /// less than the rate allows (about 0.4 on a scrolling page in the R4 spike). On the owner's
 /// recordings: 450 KB estimated at 0.5 and 820 KB made (0.9), then 2.6 MB estimated at 0.9 and
-/// 2.9 MB made (1.0). Calibrate on more recordings, a video above all.
+/// 2.9 MB made (1.0). On Windows (Media Foundation) the guide came out 1.0 to 1.5 times the file
+/// (143 KB made at 149 KB said; 1.14 MB made at 1.7 MB said). Calibrate on more recordings, a
+/// video above all.
 const FILE_SHARE: f64 = 1.0;
 
 /// The size of the pictures in the file: the quality's share of the area (as for a GIF), never
@@ -98,8 +100,8 @@ pub fn encode(
     platform::encode(path, &job, load, progress)
 }
 
-/// What the system's encoder is given. Only the Mac's encoder reads it so far.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+/// What the system's encoder is given.
+#[cfg_attr(not(any(target_os = "macos", windows)), allow(dead_code))]
 pub struct Clip {
     pub width: u32,
     pub height: u32,
@@ -116,8 +118,12 @@ pub struct Clip {
 #[path = "mp4_mac.rs"]
 mod platform;
 
-/// Where there is no encoder yet: no MP4 (Windows has its part in its own step).
-#[cfg(not(target_os = "macos"))]
+#[cfg(windows)]
+#[path = "mp4_win.rs"]
+mod platform;
+
+/// Where there is no encoder: no MP4 (Linux is not built for).
+#[cfg(not(any(target_os = "macos", windows)))]
 mod platform {
     use super::Clip;
     use std::io;
