@@ -1,5 +1,21 @@
 # TODO for the Windows Claude session
 
+## Result (Windows, 2026-12-21): `feature/screen-recording-fps-starting` (30 FPS for an MP4, a packed temporary file, the dots of "Starting...") tried and merged, PR https://github.com/tuangatech/desk-notes/pull/83
+
+**Merged** as `d248076` (squash) after CI was green on Windows and macOS; the branch is deleted on GitHub and locally. No change of mine was needed (no Windows compile or clippy error). No version bump: the release is next.
+
+**Checks on Windows:** `cargo fmt`, `clippy -D warnings`, `cargo test` 277 (3 ignored), `tsc`, `vitest` 482, the build.
+
+**By hand on Windows** (a release copy with its own profile, 150 %, one screen, two synthetic busy windows: scrolling text with a moving box, and a photo-like picture with fine noise panned about 60 times a second, as video would be):
+- **FPS buttons:** GIF shows 5, 8, 10, 15; MP4 shows 8, 10, 15, 30. Choosing 30 on MP4 and then GIF gives 15; choosing 5 on GIF and then MP4 gives 8. The bar still fits at the smallest frame at 150 % (492 of 492 px, nothing clipped). Not tried at 100 %.
+- **"Starting...":** the note went Starting... , Starting.. , Starting. , Starting, then the recording.
+- **MP4 at 30 FPS, High, about 23 s, panned noisy picture (the worst case):** 709 samples in 23.63 s, so **30 frames a second kept up**; the bar's time (00:23) against the clock agrees to the second; **5,135,634 B against a guide of 5.5 MB**; encoding after Stop **about 4.6 s** (plus or minus 1 s) in a release build; **temporary `.raw` file 1.34 GB at the end** (109 MB after 3 s).
+- **Same, scrolling text with a moving box:** 709 samples in 23.63 s, 1,758,946 B against a guide of 5.5 MB (3 x too high; the text compresses well), encoding about 1.9 s, **the `.raw` file 9.2 MB** at the end (0.7 MB after 3 s).
+- **GIF at 15 FPS, Medium, about 4 s of text:** fine, `GIF89a`, 631,866 B, about 2.8 s to the Save dialog; the `.raw` 2.4 MB. The `.raw` file is gone when the Save dialog is open (only the `.mp4` or `.gif` is in `%TEMP%`), and gone after Cancel.
+- A recording stopped during "Starting..." still makes a tiny file and the Save dialog opens.
+
+**Not tried:** 100 % and 125 %, two screens, a full 60 s at 30 FPS (a busy picture would need about 3.5 GB of disk; the 500 MB / 300 MB limits are unchanged), a real video, a Mac.
+
 ## Request (Mac, 2026-12-21): `feature/screen-recording-fps-starting` (30 FPS for an MP4, a packed temporary file, the dots of "Starting..."), on top of `main` (after #82)
 
 Spec 19.1, 19.2, 19.6; technical design 21.15 (the new paragraph on 30 frames a second). **1. Frame rates by format:** a GIF offers 5, 8, 10, 15; an MP4 offers **8, 10, 15, 30** (`Format::fps_choices` and `fit_fps` in `recorder.rs`, `fpsChoices` in `rec-bar.ts`); switching format moves a rate the other lacks to the nearest (5 becomes 8, 30 becomes 15), also for a rate kept in `settings.json` (`rec_open`, `rec_set`). **2. "Starting..."** loses a dot every 250 ms of the 1 second before recording (`startingNote`, a timer in `rec.ts`; Rust is unchanged). **3. The temporary file is packed:** `Spool` compresses each frame with **`lz4_flex` 0.14** (one new crate, `Cargo.lock` +6 lines, safe code only) and keeps where each frame ends; a frame that does not shrink is kept as it came. A debug build also takes `DESKNOTES_REC_FORMAT=mp4` with `DESKNOTES_REC_DEBUG` (see `debug_run`) and prints the MP4's size, the bar's guide and the spool's size.
