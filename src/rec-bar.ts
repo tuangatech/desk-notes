@@ -36,7 +36,15 @@ export type RecView = {
 export const LONGEST_MS = 60_000;
 
 /** What the bar offers, as in `FPS_CHOICES` in `recorder.rs` and the names of `Quality`. */
-export const FPS_CHOICES = [5, 8, 10, 15] as const;
+export const FPS_CHOICES = [5, 8, 10, 15, 30] as const;
+/** The rates a format offers, as `Format::fps_choices`: an MP4 is cheap enough for 30, and 5 saves it almost nothing. */
+export const fpsChoices = (format: RecFormat): readonly number[] => (format === "mp4" ? [8, 10, 15, 30] : [5, 8, 10, 15]);
+
+/** The note while the second before recording runs: its dots go one by one, so that the wait can be seen. */
+export function startingNote(elapsedMs: number): string {
+  const dots = Math.max(0, 3 - Math.floor(elapsedMs / 250));
+  return `Starting${".".repeat(dots)}`;
+}
 export const FORMATS: readonly { name: RecFormat; label: string }[] = [
   { name: "gif", label: "GIF" },
   { name: "mp4", label: "MP4" },
@@ -158,7 +166,7 @@ export function barOf(view: RecView): Bar {
   const none = { choices: false, readout: null, note: null, isError: false, progress: null, buttons: [] as ButtonName[] };
   switch (view.phase) {
     case "starting":
-      return { ...none, note: "Starting…" };
+      return { ...none, note: startingNote(0) };
     case "recording":
     case "paused":
       // The same readout; while paused the clock stands still and the one button is Resume.

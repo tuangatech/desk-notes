@@ -21,6 +21,8 @@ import { Coalescer } from "./rec-drag";
 import {
   FORMATS,
   FPS_CHOICES,
+  fpsChoices,
+  startingNote,
   QUALITIES,
   SHAPES,
   type ButtonName,
@@ -50,6 +52,25 @@ if (selector) element(selector).hidden = false;
 
 /** The last thing Rust said; what a drag or a click may do depends on it. */
 let view: RecView | null = null;
+/** When the second before recording began, and the timer that thins the dots of "Starting…". */
+let startedAt = 0;
+let dotsTimer: number | null = null;
+
+/** While the frame starts, "Starting…" loses a dot every quarter of a second, to show the wait. */
+function showStarting(): void {
+  note.textContent = startingNote(performance.now() - startedAt);
+}
+
+function followStarting(next: RecView, before: RecView | null): void {
+  if (next.phase !== "starting") {
+    if (dotsTimer !== null) window.clearInterval(dotsTimer);
+    dotsTimer = null;
+    return;
+  }
+  if (before?.phase !== "starting") startedAt = performance.now();
+  showStarting();
+  dotsTimer ??= window.setInterval(showStarting, 80);
+}
 
 const choices = element("#choices");
 const readout = element("#readout");
@@ -140,6 +161,7 @@ function mark(group: HTMLElement, value: string, enabled: boolean): void {
 }
 
 function render(next: RecView): void {
+  const before = view;
   view = next;
   document.documentElement.classList.toggle("red", isRed(next));
   document.documentElement.classList.toggle("paused", isPaused(next));
@@ -153,6 +175,9 @@ function render(next: RecView): void {
 
   const bar = barOf(next);
   choices.hidden = !bar.choices;
+  // Each format offers some of the rates: the others are not shown.
+  const offered = fpsChoices(next.format);
+  for (const button of fpsGroup.querySelectorAll("button")) button.hidden = !offered.includes(Number(button.dataset.value));
   mark(fpsGroup, String(next.fps), allowed(next).choose);
   mark(qualityGroup, next.quality, allowed(next).choose);
   mark(formatGroup, next.format, allowed(next).choose);
@@ -170,6 +195,7 @@ function render(next: RecView): void {
   note.hidden = bar.note === null;
   note.textContent = bar.note;
   note.classList.toggle("error", bar.isError);
+  followStarting(next, before);
   progress.hidden = bar.progress === null;
   fill.style.width = `${Math.round((bar.progress ?? 0) * 100)}%`;
   for (const [name, button] of Object.entries(buttons)) {

@@ -1,6 +1,7 @@
-//! Room on the disk for a recording (spec 19.4, technical design 21.13). A recording is kept
-//! whole in a temporary file until Stop, up to about a gigabyte, so a full disk is a real case:
-//! the recording stops while there is still room to make its GIF, and none starts with too little.
+//! Room on the disk for a recording (spec 19.4, technical design 21.13). A recording is kept in a
+//! temporary file until Stop (packed: about 1 GB for a minute of a busy window at 30 FPS, up to about
+//! 5 GB for video), so a full disk is a real case: the recording stops while there is still room to
+//! make its GIF, and none starts with too little.
 
 use std::io;
 use std::path::Path;

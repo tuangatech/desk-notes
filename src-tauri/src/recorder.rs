@@ -17,7 +17,9 @@ use crate::disk;
 use crate::gifenc::{self, Quality};
 
 /// The frame rates the bar offers (spec 19.1), and the one it starts with.
-pub const FPS_CHOICES: [u32; 4] = [5, 8, 10, 15];
+/// Every rate that can be kept in the settings; each format offers some of them
+/// ([`Format::fps_choices`]).
+pub const FPS_CHOICES: [u32; 5] = [5, 8, 10, 15, 30];
 pub const FPS_DEFAULT: u32 = 8;
 
 /// The file the recording is made into (spec 19.1).
@@ -29,6 +31,30 @@ pub enum Format {
 }
 
 impl Format {
+    /// The frame rates the bar offers for this format (spec 19.1). A GIF stays at 15 at most
+    /// (it is big, and its delays are in hundredths of a second); an MP4 is cheap enough for 30,
+    /// and 5 saves it almost nothing, as a still screen costs next to nothing in it.
+    pub fn fps_choices(self) -> &'static [u32] {
+        match self {
+            Format::Gif => &[5, 8, 10, 15],
+            Format::Mp4 => &[8, 10, 15, 30],
+        }
+    }
+
+    /// `fps` if this format offers it, else the nearest rate it does (5 becomes 8 in an MP4, 30
+    /// becomes 15 in a GIF), so a choice survives a change of format.
+    pub fn fit_fps(self, fps: u32) -> u32 {
+        let choices = self.fps_choices();
+        if choices.contains(&fps) {
+            return fps;
+        }
+        choices
+            .iter()
+            .copied()
+            .min_by_key(|choice| choice.abs_diff(fps))
+            .unwrap_or(FPS_DEFAULT)
+    }
+
     /// The name the settings file and the pages know it by; also the file's extension.
     pub fn name(self) -> &'static str {
         match self {
@@ -67,13 +93,19 @@ pub struct Job {
     pub format: Format,
 }
 
-/// The frames kept so far, in a temporary file: all of one size, one after the other, so that
-/// one is read at its place. Deleted when this is dropped.
+/// The frames kept so far, in a temporary file, one after the other, each packed with LZ4 (a
+/// frame that does not get smaller is kept as it is), so that one is read at its place from
+/// `ends`. Deleted when this is dropped.
 pub struct Spool {
     file: File,
     path: PathBuf,
     width: u32,
     height: u32,
+    /// Where each kept frame ends in the file; it starts where the one before ends. A frame of
+    /// exactly `frame_bytes` is as it came, a shorter one is packed.
+    ends: Vec<u64>,
+    /// The packed frame being written or read, kept to be used again.
+    packed: Vec<u8>,
     /// When each kept frame came, in milliseconds from the first.
     times: Vec<u64>,
     /// The pixels each kept frame writes: the whole picture for the first, then its changed box.
@@ -97,6 +129,8 @@ impl Spool {
             path,
             width,
             height,
+            ends: Vec::new(),
+            packed: Vec::new(),
             times: Vec::new(),
             areas: Vec::new(),
         })
@@ -135,7 +169,8 @@ impl Spool {
         if keep < self.times.len() {
             self.times.truncate(keep);
             self.areas.truncate(keep);
-            self.file.set_len(keep as u64 * self.frame_bytes())?;
+            self.ends.truncate(keep);
+            self.file.set_len(self.ends.last().copied().unwrap_or(0))?;
         }
         Ok(())
     }
@@ -149,22 +184,50 @@ impl Spool {
             ));
         }
         // A write that fails halfway (a full disk) leaves no half of a frame behind.
-        let start = self.times.len() as u64 * self.frame_bytes();
+        let start = self.ends.last().copied().unwrap_or(0);
+        let packed = lz4_flex::block::compress(rgba);
+        let bytes = if packed.len() < rgba.len() {
+            &packed[..]
+        } else {
+            rgba
+        };
         self.file.seek(SeekFrom::Start(start))?;
-        if let Err(error) = self.file.write_all(rgba) {
+        if let Err(error) = self.file.write_all(bytes) {
             let _ = self.file.set_len(start);
             return Err(error);
         }
+        self.ends.push(start + bytes.len() as u64);
         self.times.push(at_ms);
         self.areas.push(area);
         Ok(())
     }
 
     pub fn read(&mut self, index: usize, into: &mut Vec<u8>) -> io::Result<()> {
+        let end = *self
+            .ends
+            .get(index)
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "no such frame"))?;
+        let start = index.checked_sub(1).map_or(0, |before| self.ends[before]);
         into.resize(self.frame_bytes() as usize, 0);
-        self.file
-            .seek(SeekFrom::Start(index as u64 * self.frame_bytes()))?;
-        self.file.read_exact(into)
+        self.file.seek(SeekFrom::Start(start))?;
+        if end - start == self.frame_bytes() {
+            return self.file.read_exact(into);
+        }
+        self.packed.resize((end - start) as usize, 0);
+        self.file.read_exact(&mut self.packed)?;
+        match lz4_flex::block::decompress_into(&self.packed, into) {
+            Ok(size) if size == into.len() => Ok(()),
+            _ => Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "a frame of the recording is damaged",
+            )),
+        }
+    }
+
+    /// How many bytes the kept frames take in the file (packed), for the debug start and the tests.
+    #[cfg_attr(not(any(debug_assertions, test)), allow(dead_code))]
+    pub fn file_bytes(&self) -> u64 {
+        self.ends.last().copied().unwrap_or(0)
     }
 
     /// How long each kept frame is shown: until the next one, the last one until `end_ms`
@@ -664,7 +727,8 @@ pub fn draw_pointer(image: &mut RgbaImage, x: i32, y: i32, scale: u32) {
 /// seconds after it starts, the middle of the main screen for 5 seconds, writes the GIF as
 /// `<path>-<quality>.gif` and, to measure the compression against, `<path>-plain.gif`, prints
 /// the numbers and quits. Also `DESKNOTES_REC_SECONDS`, `_FPS`, `_QUALITY` (low, medium,
-/// high), `_SIZE` (`640x360`, in screen units) and `_WAIT`. Not in a release build.
+/// high), `_SIZE` (`640x360`, in screen units), `_WAIT` and `_FORMAT` (`mp4`: records at the MP4's picture size
+/// and writes `<path>.mp4` in place of the GIFs). Not in a release build.
 #[cfg(debug_assertions)]
 pub fn debug_from_env(app: &tauri::AppHandle) {
     let Ok(prefix) = std::env::var("DESKNOTES_REC_DEBUG") else {
@@ -704,6 +768,10 @@ fn debug_run(prefix: &str) -> Result<(), String> {
         })
         .unwrap_or((640, 360));
     let fps = number("DESKNOTES_REC_FPS", 8) as u32;
+    let format = match std::env::var("DESKNOTES_REC_FORMAT").as_deref() {
+        Ok("mp4") => Format::Mp4,
+        _ => Format::Gif,
+    };
     std::thread::sleep(Duration::from_secs(number("DESKNOTES_REC_WAIT", 3)));
 
     let monitor = Monitor::all()
@@ -724,7 +792,7 @@ fn debug_run(prefix: &str) -> Result<(), String> {
         region: ((mw - w) / 2, (mh - h) / 2, w, h),
         fps,
         quality,
-        format: Format::Gif,
+        format,
     };
     let control = Control::default();
     let seconds = number("DESKNOTES_REC_SECONDS", 5);
@@ -747,6 +815,31 @@ fn debug_run(prefix: &str) -> Result<(), String> {
         height,
         recording.busy_ms,
     );
+
+    if format == Format::Mp4 {
+        let began = std::time::Instant::now();
+        let path = std::path::PathBuf::from(format!("{prefix}.mp4"));
+        crate::mp4enc::encode(
+            &path,
+            width,
+            height,
+            fps,
+            quality,
+            &delays,
+            |i, buf| recording.spool.read(i, buf),
+            |_, _| {},
+        )?;
+        let bytes = fs::metadata(&path).map_err(|e| e.to_string())?.len();
+        let ms = recording.end_ms;
+        eprintln!(
+            "rec debug: mp4 {width}x{height} at {fps}: {bytes} bytes in {} ms of encoding; the bar's guide for {ms} ms: {} bytes; the spool held {} bytes (of {} unpacked)",
+            began.elapsed().as_millis(),
+            crate::mp4enc::estimated_bytes(ms, (width, height), fps, quality),
+            recording.spool.file_bytes(),
+            recording.spool.len() as u64 * u64::from(width) * u64::from(height) * 4,
+        );
+        return Ok(());
+    }
 
     if std::env::var("DESKNOTES_REC_KEEP").is_ok() {
         // The frames and their delays, for `measure_a_kept_clip` below.
@@ -823,6 +916,34 @@ mod tests {
         assert_eq!(Format::named("avi"), None);
         assert_eq!(Format::default(), Format::Gif);
         assert_eq!(Format::Mp4.name(), "mp4");
+    }
+
+    #[test]
+    fn each_format_offers_its_own_frame_rates() {
+        assert_eq!(Format::Gif.fps_choices(), [5, 8, 10, 15]);
+        assert_eq!(Format::Mp4.fps_choices(), [8, 10, 15, 30]);
+        // Together they are what the settings may hold, and the first choice is in both.
+        for fps in FPS_CHOICES {
+            assert!(
+                Format::Gif.fps_choices().contains(&fps)
+                    || Format::Mp4.fps_choices().contains(&fps)
+            );
+        }
+        assert!(Format::Gif.fps_choices().contains(&FPS_DEFAULT));
+        assert!(Format::Mp4.fps_choices().contains(&FPS_DEFAULT));
+    }
+
+    #[test]
+    fn a_rate_the_format_lacks_becomes_the_nearest() {
+        for fps in Format::Gif.fps_choices() {
+            assert_eq!(Format::Gif.fit_fps(*fps), *fps);
+        }
+        for fps in Format::Mp4.fps_choices() {
+            assert_eq!(Format::Mp4.fit_fps(*fps), *fps);
+        }
+        assert_eq!(Format::Mp4.fit_fps(5), 8);
+        assert_eq!(Format::Gif.fit_fps(30), 15);
+        assert_eq!(Format::Gif.fit_fps(0), 5);
     }
 
     #[test]
@@ -928,6 +1049,80 @@ mod tests {
         assert!(path.exists());
         drop(spool);
         assert!(!path.exists());
+    }
+
+    /// A picture of 64 × 32 pixels: flat colour (packs well) or noise (does not pack).
+    fn picture(seed: u32, noise: bool) -> Vec<u8> {
+        let mut state = seed.wrapping_mul(2_654_435_761).wrapping_add(1);
+        (0..64 * 32 * 4)
+            .map(|i| {
+                if noise {
+                    state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                    (state >> 24) as u8
+                } else {
+                    (seed as usize + i / 256) as u8
+                }
+            })
+            .collect()
+    }
+
+    #[test]
+    fn flat_frames_are_packed_noisy_ones_are_not_and_all_come_back_whole() {
+        let mut spool = Spool::create(64, 32).unwrap();
+        let frames: Vec<Vec<u8>> = (0..6).map(|i| picture(i, i % 3 == 2)).collect();
+        for (i, frame) in frames.iter().enumerate() {
+            spool.append(frame, i as u64 * 100, 1).unwrap();
+        }
+        let whole = 6 * 64 * 32 * 4;
+        // Four flat frames take a small part of their size, two noisy ones all of it.
+        assert!(
+            spool.file_bytes() < whole * 4 / 10,
+            "{}",
+            spool.file_bytes()
+        );
+        assert!(spool.file_bytes() > 2 * 64 * 32 * 4);
+        let mut back = Vec::new();
+        // In any order, and again.
+        for i in [5, 0, 3, 2, 4, 1, 2] {
+            spool.read(i, &mut back).unwrap();
+            assert_eq!(back, frames[i], "frame {i}");
+        }
+        assert!(spool.read(6, &mut back).is_err());
+    }
+
+    #[test]
+    fn a_cut_spool_goes_on_with_packed_frames_after_the_cut() {
+        let mut spool = Spool::create(64, 32).unwrap();
+        for i in 0..5u32 {
+            spool
+                .append(&picture(i, i == 1), u64::from(i) * 100, 1)
+                .unwrap();
+        }
+        let before = spool.file_bytes();
+        spool.truncate_after(250).unwrap();
+        assert_eq!(spool.len(), 3);
+        assert!(spool.file_bytes() < before);
+        assert_eq!(
+            fs::metadata(spool.path()).unwrap().len(),
+            spool.file_bytes()
+        );
+        spool.append(&picture(9, false), 260, 1).unwrap();
+        let mut back = Vec::new();
+        spool.read(3, &mut back).unwrap();
+        assert_eq!(back, picture(9, false));
+        spool.read(1, &mut back).unwrap();
+        assert_eq!(back, picture(1, true));
+    }
+
+    #[test]
+    fn a_damaged_frame_is_an_error() {
+        let mut spool = Spool::create(64, 32).unwrap();
+        spool.append(&picture(0, false), 0, 1).unwrap();
+        // The packed bytes are overwritten with ones that cannot unpack to a whole frame.
+        spool.file.seek(SeekFrom::Start(0)).unwrap();
+        spool.file.write_all(&[0xFF; 8]).unwrap();
+        let mut back = Vec::new();
+        assert!(spool.read(0, &mut back).is_err());
     }
 
     #[test]
