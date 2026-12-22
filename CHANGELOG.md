@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.0 (2026-12-21)
 
 - **30 frames a second for an MP4.** An MP4 offers **8, 10, 15 and 30** FPS (a GIF keeps 5, 8, 10 and 15); switching format moves a rate the other format lacks to the nearest one. The pictures a recording waits in are now packed without loss while it runs (LZ4), so a minute at 30 FPS takes about 1 GB for text, windows and scrolling pages (7 times less than before), and up to about 5 GB when the whole area changes all the time, as in a full-screen video; it stops with the usual notice if the disk runs out. The wait after **Record** is still 1 second, and the bar's **Starting...** now loses a dot every quarter of a second, so that the wait can be seen.
 - **A shorter tray menu.** **Show all**, **My desk**, a divider and **Quit**. **Show all** now brings **My desk** forward too, with the notes. **New note**, **Focus** and **Reminders** are gone from the menu: they are in **My desk** (**+ Note**, and the two rows at its top).

@@ -1,6 +1,6 @@
 # Desktop Toolkit: Technical Design
 
-**Status:** build steps 1 to 7 done, v0.6.0 released on 2026-12-17; v0.3.0 installed and tried on a Mac (a few Mac checks are open, section 13); several notes and snapping built (section 15); Focus: built (section 16); screen capture designed, a Mac spike done (section 17); a third kind of note, Reminder (section 19), built, not yet released · **Last updated:** 2026-12-19
+**Status:** build steps 1 to 7 done, v0.7.0 released on 2026-12-21; v0.3.0 installed and tried on a Mac (a few Mac checks are open, section 13); several notes and snapping built (section 15); Focus: built (section 16); screen capture (section 17) built, released in 0.6.0; a third kind of note, Reminder (section 19), built, released in 0.7.0; screen recording (section 21) built, released in 0.7.0 · **Last updated:** 2026-12-21
 
 Related: [functional spec](01-functional-spec.md) · [Andy sticky spec](03-andy-spec.md)
 
@@ -1015,7 +1015,7 @@ vitest: reading every form of 17.3 and writing it back; `last` and `next` over m
 
 ## 20. My desk, one Focus, one Reminders
 
-**Designed on 2026-12-19. Steps D0 to D4 are built, not yet released.** The behaviour is in [functional spec section 18](01-functional-spec.md#18-my-desk-one-focus-one-reminders-desktop-toolkit). The pages, commands and labels keep their names in the code (`notes.html`, `NOTES`).
+**Designed on 2026-12-19. Steps D0 to D4 are built, released in 0.7.0.** The behaviour is in [functional spec section 18](01-functional-spec.md#18-my-desk-one-focus-one-reminders-desktop-toolkit). The pages, commands and labels keep their names in the code (`notes.html`, `NOTES`).
 
 ### 20.1 One of each
 
