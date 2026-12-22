@@ -1,5 +1,9 @@
 # TODO for the Windows Claude session
 
+## Result (Windows, 2026-12-22): 0.7.0 released
+
+**Version 0.7.0 is out**: PR https://github.com/tuangatech/desk-notes/pull/84 (changelog heading, `package.json` and `package-lock.json`, the status lines in `CLAUDE.md`, the README and the two docs), merged as `2f30d99`, tag `v0.7.0` on that commit. Release page: https://github.com/tuangatech/desk-notes/releases/tag/v0.7.0, with `Desktop.Toolkit_0.7.0_x64-setup.exe` (4.7 MB) and `Desktop.Toolkit_0.7.0_universal.dmg` (11.4 MB). The Windows job ran at once; the macOS job was cancelled twice with no runner after 26 and 15 minutes in the queue (no step ran), and the third attempt (rerun of failed jobs on the same run) succeeded. The installers have not been installed or tried by hand yet; the Mac `.dmg` has not been opened on a Mac. The release contains everything in `CHANGELOG.md` under 0.7.0, including the MP4 on both systems and 30 FPS (#82, #83).
+
 ## Result (Windows, 2026-12-21): `feature/screen-recording-fps-starting` (30 FPS for an MP4, a packed temporary file, the dots of "Starting...") tried and merged, PR https://github.com/tuangatech/desk-notes/pull/83
 
 **Merged** as `d248076` (squash) after CI was green on Windows and macOS; the branch is deleted on GitHub and locally. No change of mine was needed (no Windows compile or clippy error). No version bump: the release is next.
