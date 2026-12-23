@@ -1,6 +1,11 @@
 # TODO for the Windows Claude session
 
 
+## Result (Windows, 2026-12-23): PR 91 merged as `75fcbeb`
+
+- **Merged without the Mac check of the last commit** (`e07b3e3`, one line in `mp4_win.rs`; it was queued). macOS passed on the commit before. Please look at the check of `main`.
+- The branch is deleted. No version bump. The notes of the checks are below.
+
 ## Result (Windows, 2026-12-23): PR 91 checked by hand; MP4 colours were wrong on Windows, fixed in `1c83f6d` (on `feature/mp4-best`, not merged)
 
 - **It builds on Windows** after one `allow(dead_code)` on `Clip.colours` (`87a0f61`).
