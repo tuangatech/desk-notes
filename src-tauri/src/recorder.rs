@@ -78,6 +78,10 @@ impl Format {
     }
 }
 
+/// How a picture is made smaller: CatmullRom keeps the edges of text sharper than the soft
+/// Triangle that a GIF had until 2026-12-23 (and an MP4 until the same day).
+const SHRINK: imageops::FilterType = imageops::FilterType::CatmullRom;
+
 /// The longest recording (spec 19.2).
 pub const LONGEST: Duration = Duration::from_secs(60);
 
@@ -268,6 +272,8 @@ pub struct Recording {
     pub busy_ms: u64,
     /// The recording ended before Stop or the longest time, because the disk is nearly full.
     pub cut_short: bool,
+    /// What the pixels are written in (of the screen the recording began on), for an MP4's tags.
+    pub colours: crate::mp4enc::Colours,
 }
 
 /// What the recording thread is told, and tells: the window sets `stop` and `pause`, the thread
@@ -445,7 +451,7 @@ fn add_frame(
     let ready = if (ww, wh) == (image.width(), image.height()) {
         image
     } else {
-        imageops::resize(&image, ww, wh, imageops::FilterType::Triangle)
+        imageops::resize(&image, ww, wh, SHRINK)
     };
     if spool.is_none() {
         *spool = Some(Spool::create(ww, wh).map_err(Failed::Disk)?);
@@ -457,7 +463,7 @@ fn add_frame(
     let rgba = if ready.dimensions() == (sw, sh) {
         ready.into_raw()
     } else {
-        imageops::resize(&ready, sw, sh, imageops::FilterType::Triangle).into_raw()
+        imageops::resize(&ready, sw, sh, SHRINK).into_raw()
     };
     if kept.len() == 0 || !gifenc::same_frame(last, &rgba) {
         let area = if kept.len() == 0 {
@@ -525,6 +531,7 @@ pub fn record(
     mut tick: impl FnMut(u64, u64, (u32, u32)),
 ) -> Result<Recording, String> {
     let mut capture = open_capture(job.on_monitor, job.region, job.fps)?;
+    let colours = crate::mp4enc::colours_of(&capture.monitor);
 
     let outcome = (|| {
         let mut spool: Option<Spool> = None;
@@ -650,6 +657,7 @@ pub fn record(
             end_ms,
             busy_ms: busy.as_millis() as u64,
             cut_short,
+            colours,
         })
     })();
     let _ = capture.recorder.stop();
@@ -825,6 +833,7 @@ fn debug_run(prefix: &str) -> Result<(), String> {
             height,
             fps,
             quality,
+            recording.colours,
             &delays,
             |i, buf| recording.spool.read(i, buf),
             |_, _| {},
@@ -875,7 +884,13 @@ fn debug_run(prefix: &str) -> Result<(), String> {
         height,
         quality,
         &delays,
-        |i, buf| recording.spool.read(i, buf),
+        |i, buf| {
+            recording.spool.read(i, buf)?;
+            if recording.colours == crate::mp4enc::Colours::DisplayP3 {
+                crate::gamut::display_p3_to_srgb(buf);
+            }
+            Ok(())
+        },
         |_, _| {},
     )
     .map_err(|e| e.to_string())?;

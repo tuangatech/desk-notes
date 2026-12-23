@@ -10,9 +10,13 @@ use std::path::Path;
 
 use crate::gifenc::Quality;
 
-/// A picture wider than this is made smaller, at any quality. Wider than the GIF's 1000: an MP4
+/// A picture wider than this is made smaller, at Low and Medium. Wider than the GIF's 1000: an MP4
 /// is small, but the recording is kept raw until Stop, so it is not left unlimited.
 pub const MAX_WIDTH: u32 = 1280;
+/// The same for High, which keeps the screen's own pixels (a Retina area is twice its points):
+/// 2560 keeps a Retina area up to 1280 points wide at its own pixels; a picture of 4K is not
+/// tried (a higher H.264 level, and four times the pixels of 1280 again in the temporary file).
+pub const MAX_WIDTH_HIGH: u32 = 2560;
 /// The least H.264 is asked for, bits a second.
 const LEAST_BITRATE: u64 = 100_000;
 /// How much of the bitrate the file turns out to be: a screen that mostly stands still takes
@@ -23,19 +27,49 @@ const LEAST_BITRATE: u64 = 100_000;
 /// video above all.
 const FILE_SHARE: f64 = 1.0;
 
+/// The widest picture a quality keeps.
+pub fn max_width(quality: Quality) -> u32 {
+    match quality {
+        Quality::High => MAX_WIDTH_HIGH,
+        Quality::Low | Quality::Medium => MAX_WIDTH,
+    }
+}
+
+/// What the pixels of the pictures are written in. A Mac's built-in screen, and others of a
+/// wide gamut, give `xcap` pixels in Display P3 (measured: sRGB green 0,200,0 on the built-in
+/// screen came out of a recording as 91,197,59 when the file said sRGB), so the file says so;
+/// any other screen gives sRGB, and so does Windows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Colours {
+    #[default]
+    Srgb,
+    DisplayP3,
+}
+
+/// The colours of what `monitor` gives.
+pub fn colours_of(monitor: &xcap::Monitor) -> Colours {
+    match monitor.id() {
+        Ok(id) if platform::wide_gamut(id) => Colours::DisplayP3,
+        _ => Colours::Srgb,
+    }
+}
+
 /// The size of the pictures in the file: the quality's share of the area (as for a GIF), never
-/// wider than [`MAX_WIDTH`], and **even** each way, which H.264 needs.
+/// wider than [`max_width`], and **even** each way, which H.264 needs.
 pub fn working_size(width: u32, height: u32, quality: Quality) -> (u32, u32) {
     let mut scale = quality.scale();
-    if f64::from(width) * scale > f64::from(MAX_WIDTH) {
-        scale = f64::from(MAX_WIDTH) / f64::from(width);
+    let widest = f64::from(max_width(quality));
+    if f64::from(width) * scale > widest {
+        scale = widest / f64::from(width);
     }
     let size = |n: u32| (((f64::from(n) * scale).round() as u32) / 2 * 2).max(2);
     (size(width), size(height))
 }
 
 /// Bits a second asked of the encoder: bits for each pixel of each frame, by quality. It is a
-/// ceiling; a still screen takes less.
+/// ceiling; a still screen takes less (0.12 is about what a video stream of 1080p at 30 frames a
+/// second is given; a page of text moving on a Retina screen used a sixth of it, see the
+/// technical design 21.15).
 pub fn bitrate(width: u32, height: u32, fps: u32, quality: Quality) -> u64 {
     let per_pixel = match quality {
         Quality::Low => 0.03,
@@ -79,6 +113,7 @@ pub fn encode(
     height: u32,
     fps: u32,
     quality: Quality,
+    colours: Colours,
     delays_ms: &[u32],
     load: impl FnMut(usize, &mut Vec<u8>) -> io::Result<()>,
     progress: impl FnMut(usize, usize),
@@ -93,6 +128,7 @@ pub fn encode(
         width,
         height,
         bitrate: bitrate(width, height, fps, quality),
+        colours,
         fps,
         starts: starts(delays_ms),
         end_ms: delays_ms.iter().map(|&d| u64::from(d)).sum(),
@@ -107,6 +143,9 @@ pub struct Clip {
     pub height: u32,
     /// Bits a second.
     pub bitrate: u64,
+    /// Only a Mac has a choice to make; on Windows the pictures are always sRGB.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub colours: Colours,
     pub fps: u32,
     /// When each picture starts, in milliseconds.
     pub starts: Vec<u64>,
@@ -130,6 +169,10 @@ mod platform {
     use std::path::Path;
 
     pub fn available() -> bool {
+        false
+    }
+
+    pub fn wide_gamut(_display: u32) -> bool {
         false
     }
 
@@ -159,11 +202,23 @@ mod tests {
 
     #[test]
     fn a_wide_area_is_cut_to_the_widest_and_keeps_its_shape() {
-        let (w, h) = working_size(2560, 1440, Quality::High);
-        assert_eq!((w, h), (1280, 720));
         let (w, h) = working_size(3000, 1000, Quality::Medium);
         assert_eq!(w, 1280);
         assert!((1280.0 / f64::from(h) - 3.0).abs() < 0.05);
+        let (w, h) = working_size(5120, 2880, Quality::High);
+        assert_eq!((w, h), (2560, 1440));
+        // Low and Medium stop at 1280 and keep their share below it.
+        assert_eq!(working_size(5120, 2880, Quality::Low), (1280, 720));
+    }
+
+    #[test]
+    fn high_keeps_the_pixels_of_a_retina_area_that_the_others_make_smaller() {
+        // 1200 by 800 points on a Retina screen: 2400 by 1600 pixels.
+        assert_eq!(working_size(2400, 1600, Quality::High), (2400, 1600));
+        assert_eq!(working_size(2400, 1600, Quality::Medium), (1280, 852));
+        assert_eq!(working_size(2400, 1600, Quality::Low), (1200, 800));
+        // An area of 1437 by 807 pixels (958 by 538 at 150 %) was 1280 wide; now it is whole.
+        assert_eq!(working_size(1437, 807, Quality::High), (1436, 806));
     }
 
     #[test]
@@ -203,8 +258,34 @@ mod tests {
     fn nothing_to_write_or_an_odd_size_is_refused_before_the_system_is_asked() {
         let path = std::env::temp_dir().join("never-made.mp4");
         let load = |_: usize, _: &mut Vec<u8>| Ok(());
-        assert!(encode(&path, 100, 100, 8, Quality::Low, &[], load, |_, _| {}).is_err());
-        assert!(encode(&path, 101, 100, 8, Quality::Low, &[125], load, |_, _| {}).is_err());
+        assert!(
+            encode(
+                &path,
+                100,
+                100,
+                8,
+                Quality::Low,
+                Colours::Srgb,
+                &[],
+                load,
+                |_, _| {}
+            )
+            .is_err()
+        );
+        assert!(
+            encode(
+                &path,
+                101,
+                100,
+                8,
+                Quality::Low,
+                Colours::Srgb,
+                &[125],
+                load,
+                |_, _| {}
+            )
+            .is_err()
+        );
         assert!(!path.exists());
     }
 }

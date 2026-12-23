@@ -22,6 +22,7 @@ use xcap::Monitor;
 
 use crate::capture::{self, Shots, access};
 use crate::disk;
+use crate::gamut;
 use crate::gifenc::{self, Quality};
 use crate::mp4enc;
 use crate::recorder::{self, FPS_CHOICES, Format, Job, LONGEST};
@@ -1225,7 +1226,10 @@ fn message(error: &str) -> String {
 /// it is.
 fn make_file(app: &AppHandle, job: &Job, recording: recorder::Recording) -> Result<Temp, String> {
     let recorder::Recording {
-        mut spool, end_ms, ..
+        mut spool,
+        end_ms,
+        colours,
+        ..
     } = recording;
     let (width, height) = spool.size();
     let delays = spool.delays(end_ms, job.fps);
@@ -1242,6 +1246,15 @@ fn make_file(app: &AppHandle, job: &Job, recording: recorder::Recording) -> Resu
     let load = |i: usize, buffer: &mut Vec<u8>| spool.read(i, buffer);
     match job.format {
         Format::Gif => {
+            // A GIF cannot say which colours it holds: a wide-gamut screen's pixels are made sRGB.
+            let mut load = load;
+            let load = |i: usize, buffer: &mut Vec<u8>| {
+                load(i, buffer)?;
+                if colours == mp4enc::Colours::DisplayP3 {
+                    gamut::display_p3_to_srgb(buffer);
+                }
+                Ok(())
+            };
             let out = fs::File::create(&file.0).map_err(|error| disk::io_text(&error))?;
             gifenc::encode(
                 std::io::BufWriter::new(out),
@@ -1261,6 +1274,7 @@ fn make_file(app: &AppHandle, job: &Job, recording: recorder::Recording) -> Resu
                 height,
                 job.fps,
                 job.quality,
+                colours,
                 &delays,
                 load,
                 progress,
