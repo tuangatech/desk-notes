@@ -36,7 +36,7 @@ import {
   startCapture,
   wouldSetAside,
 } from "./api";
-import { captureTitle, isCaptureKey } from "./capture-key";
+import { captureTitle, isCaptureKey, isRecordKey, recordTitle } from "./capture-key";
 import { captureNote } from "./capture-reply";
 import { chooseHotkey } from "./clip-hotkey";
 import { element } from "./dom";
@@ -384,8 +384,12 @@ captureButton.addEventListener("click", () => capture(true));
 
 const recordButton = element<HTMLButtonElement>("#record-screen");
 
+recordButton.title = recordTitle(onMac);
+recordButton.setAttribute("aria-label", recordTitle(onMac));
+recordButton.setAttribute("aria-keyshortcuts", onMac ? "Control+Meta+R" : "Control+Shift+R");
+
 /** Opens the frame; My desk steps aside until the frame closes (spec 19.1). */
-recordButton.addEventListener("click", () => {
+function record(): void {
   if (recordButton.disabled) return;
   tellCapture("");
   captureSettings.hidden = true;
@@ -401,7 +405,9 @@ recordButton.addEventListener("click", () => {
     .finally(() => {
       recordButton.disabled = false;
     });
-});
+}
+
+recordButton.addEventListener("click", record);
 captureSettings.addEventListener("click", () => void openCaptureSettings().catch(say));
 
 // ---- Clipboard history ----
@@ -739,6 +745,12 @@ window.addEventListener("keydown", (event) => {
   if (isCaptureKey(event, onMac)) {
     event.preventDefault();
     if (asking === null) capture(Boolean(page.hidden));
+    return;
+  }
+  // The record key does what the film button does: in My desk, where the button is, not in Settings.
+  if (isRecordKey(event, onMac)) {
+    event.preventDefault();
+    if (page.hidden && asking === null) record();
     return;
   }
   if (event.key !== "Escape" || event.isComposing) return;

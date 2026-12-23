@@ -73,7 +73,7 @@ On Windows nothing is asked.
 
 ## Record the screen
 
-The **film strip** button in the footer of **My desk**, next to the camera, records part of the screen to a GIF or an MP4 (H.264, no sound, usually a good deal smaller than the GIF; a Windows N edition needs Microsoft's Media Feature Pack for it).
+The **film strip** button in the footer of **My desk**, next to the camera (keys with My desk in front: **Cmd+Ctrl+R** on a Mac, **Ctrl+Shift+R** on Windows), records part of the screen to a GIF or an MP4 (H.264, no sound, usually a good deal smaller than the GIF; a Windows N edition needs Microsoft's Media Feature Pack for it).
 
 1. **My desk** hides and a **frame** opens: a thin border with a header and a bottom bar. What lies between them, the clear area, is what is recorded, and the apps behind it keep working. Drag the header to move the frame (also to another screen) and drag an edge or corner to resize it; the header shows the size in pixels.
 2. In the bar choose **FPS** (5, 8, 10 or 15 for a GIF; 8, 10, 15 or 30 for an MP4), **quality** (Low, Medium, High) and the **format** (GIF or MP4); a second row holds the **shape** of the frame (Free, 1:1, 4:3, 3:2 or 16:9: the frame takes that ratio and keeps it while you resize). They are kept for next time. FPS is a ceiling: the screen sends a picture only when something changes. Press **Record**.
@@ -146,6 +146,7 @@ Open them with the gear button in the **My desk** window: start at login (off by
 | Ctrl / Cmd with W | Close (put away) the note |
 | Ctrl / Cmd with Enter | Tick or untick the checkbox on the line |
 | Cmd+Ctrl+S (Mac) / Ctrl+Shift+S (Windows) | In My desk: capture the screen |
+| Cmd+Ctrl+R (Mac) / Ctrl+Shift+R (Windows) | In My desk: record the screen |
 
 In the capture editor: V, A, R, T choose a tool; Ctrl / Cmd with C copies, S saves, Z undoes (with Shift, redoes), W closes; Esc lets go of a mark, then closes; Delete removes the selected mark.
 

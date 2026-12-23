@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **A key for Record.** With **My desk** in front, **Cmd+Ctrl+R** (Mac) or **Ctrl+Shift+R** (Windows) opens the recording frame, like the film button, whose hint is now **Record the screen (⌃⌘R)** (**Ctrl+Shift+R** on Windows). It is not global and does nothing in Settings or in a note's window.
 - **A more compact My desk.** The **Focus** and **Reminders** rows and each note are one line of 40 px (they were two or three rows), with 6 px between them, a lower header and footer: with two notes the window is about a third lower, and a new My desk opens 340 × 360 (it was 340 × 420; one already placed keeps its size, drag it lower). The header holds only the title, the gear and hide. **Capture** and **Record** move to the footer, at the right, bigger and each on a colour (blue, coral), with a new teal **Clipboard history** button that opens the list of copied texts beside the pointer (it says so when the history is off; a pick is pasted into the program you were in, as with the hotkey). **Focus** and **Reminders** show a **tag** with the number of items still open, in place of **0 of 2** and **2 reminders**, and a light grey check when none is open. A note's time stands at the right of its line. **+ Note**, **+ Focus**, **+ Reminder** and the **+** of a note are now one style (a pill 28 px high, the same soft fill and shadow).
 
 ## 0.7.0 (2026-12-21)
