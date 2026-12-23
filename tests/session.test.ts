@@ -127,6 +127,26 @@ describe("before a connection", () => {
   });
 });
 
+describe("a connection saved after the window started", () => {
+  it("fetches the note, and becomes editable", async () => {
+    const t = setup();
+    await t.start();
+    expect(t.screen).toMatchObject({ editable: false, message: "Not connected" });
+    await t.reconnect(URL_A);
+    expect(t.server.get).toHaveBeenCalledTimes(1);
+    expect(t.screen).toMatchObject({ value: "from the server", editable: true, message: "" });
+    await expect(t.onDisk()).resolves.toMatchObject({ server_url: URL_A, base_version: 5 });
+  });
+
+  it("stays read only while there is still no connection", async () => {
+    const t = setup();
+    await t.start();
+    await t.reconnect(null);
+    expect(t.screen).toMatchObject({ editable: false, message: "Not connected" });
+    expect(t.server.get).not.toHaveBeenCalled();
+  });
+});
+
 describe("starting with a connection", () => {
   it("reads the newer note", async () => {
     const t = setup({ disk: saved({}), url: URL_A });
