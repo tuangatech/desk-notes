@@ -1,5 +1,13 @@
 # TODO for the Windows Claude session
 
+## Request (Mac, 2026-12-23): `fix/crop-odd-pixel` (crop the odd pixel at High, not resize), on top of `main` (`dcc0c5c`)
+
+Technical design 21.15 ("An odd last row or column is cropped, not resized"). **`recorder.rs` only:** `is_odd_edge` and one branch in `add_frame`: when the working size is the capture's less at most one row and one column (1437 x 807 kept at 1436 x 806 for an MP4), the picture is cropped (0.6 ms) in place of resized with CatmullRom (10.5 ms on a Mac, more on a slower computer; it also softened the text). Cause of part of the 25 to 26 frames a second you measured at High; the rest is 25 % more pixels to compare and pack.
+
+- **Mac checks:** `cargo fmt`, `clippy -D warnings`, `cargo test` (283, 3 ignored; one new test), `tsc`, `vitest` (495). Not run on Windows.
+- **Please do:** open the PR ("Crop the odd pixel of an MP4 at High, not resize"), no AI text, no version bump; CI on both systems.
+- **By hand on Windows:** the same measure as before (1437 x 807, High, 30 FPS, a screen full of small text): the frames a second kept now (before 25 to 26; Medium or main before: about 30), and that small text is as sharp as in the screen (no softness from resampling). Say the numbers.
+
 
 ## Result (Windows, 2026-12-23): PR 91 merged as `75fcbeb`
 
