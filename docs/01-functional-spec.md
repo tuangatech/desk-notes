@@ -816,7 +816,7 @@ A Focus has timed tasks only. A time in brackets is part of the task's text: the
 
 ### 17.8 My desk
 
-The row of **Reminders** (18.2) names one item, with its chip's words: the first that has rung and is still open, else the one whose time comes next, else the first plain item not done. Under it, the count of 17.4. Without the whole text on this computer it names the first item, if that is open. With nothing open the row is its name alone.
+The row of **Reminders** (18.2) names one item: the first that has rung and is still open, else the one whose time comes next, else the first plain item not done. Beside it, **when it rings**, short whatever the schedule is (owner, 2026-12-23: **every weekday 10:00** pushed the count tag off a narrow window): the next time, or for one that has rung and is still open the time it rang for. On that day it is the time, **10:00**; in the six days after, the day and the time, **Mon 10:00**; else the date, **Jan 5**, with the year when it is not this one. A date a day or more gone is **Missed Dec 17**. How it repeats is said by the chip in the Reminders window only. My desk says the time again as each minute passes. Under it, the count of 17.4. Without the whole text on this computer it names the first item, if that is open. With nothing open the row is its name alone.
 
 ### 17.9 Settings
 

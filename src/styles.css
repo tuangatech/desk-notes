@@ -1791,8 +1791,9 @@ textarea::placeholder {
   flex: none;
 }
 
+/* A basis of nothing: it takes what the time and the tag leave, so it gives way before they do. */
 .row.home .line {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-width: 2.5em;
   overflow: hidden;
   font-size: 12px;
@@ -1805,9 +1806,13 @@ textarea::placeholder {
   text-decoration: line-through;
 }
 
-/* The time is what a reminder is for: it stays whole, and the line before it gives way. */
+/* The time is what a reminder is for: it is short, and the line before it gives way first. In a
+   window too narrow for that it is cut off too, so that the tag is never pushed out. */
 .row.home .due {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 12px;
   white-space: nowrap;
 }
