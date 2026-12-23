@@ -635,8 +635,10 @@ pub fn picked(app: &AppHandle, uid: &str, name: &str) -> settings::View {
     view
 }
 
-/// The connection was saved. A first connection opens the main note; another address means
-/// another set of notes; the same address with a new token only restarts the engines.
+/// The connection was saved. A first connection opens the main note, and tells the windows that
+/// are open already (a Reminders window kept from the list with no connection at the start) to
+/// take it; another address means another set of notes; the same address with a new token only
+/// restarts the engines.
 pub fn connection_changed(app: &AppHandle, before: Option<&str>, after: &str) {
     if before == Some(after) {
         app.state::<List>().lock().etag = None;
@@ -644,6 +646,8 @@ pub fn connection_changed(app: &AppHandle, before: Option<&str>, after: &str) {
     } else {
         *app.state::<List>().lock() = Known::default();
         if before.is_none() {
+            // Before the main note's window is made: that one starts with the connection.
+            let _ = app.emit("connection-changed", ());
             let _ = windows::open_note(app, notes::MAIN);
         } else {
             windows::reset_for_new_server(app);

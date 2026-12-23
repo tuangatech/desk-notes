@@ -145,6 +145,17 @@ export class Session {
       this.url = null;
     }
     this.message = this.url === null ? "Not connected" : "";
+    // A window that started with no connection holds no server's note: it takes this one's, as
+    // at a start. (A note of another server is not touched here: the windows are made again.)
+    if (this.url !== null && this.note !== null && this.note.server_url === null) {
+      try {
+        await this.replaceNote(this.url, null);
+      } catch (error) {
+        this.message = error instanceof Error ? error.message : String(error);
+        this.render();
+        return;
+      }
+    }
     this.render();
     if (this.url !== null && this.note?.server_url === this.url) void this.startSync();
   }

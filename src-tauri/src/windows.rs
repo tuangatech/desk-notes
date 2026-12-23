@@ -111,50 +111,126 @@ fn put_in_corner<R: Runtime>(window: &WebviewWindow<R>) {
     let _ = window.set_position(bottom_right(area.position, area.size, size, gap));
 }
 
-/// A pixel box: left, top, width, height.
-type Boxed = (i32, i32, u32, u32);
+/// A box: left, top, width, height. In pixels, except on macOS, where it is in points: there
+/// the pixel position of a window and of a screen are counted with the scale of each one's own
+/// screen, so only points can be compared.
+type Frame = (f64, f64, f64, f64);
 
 /// How much of a window must be on a screen for the user to reach it: the width of its header
 /// buttons and its title, and the height of the header.
-const REACHABLE: (i64, i64) = (120, 40);
+const REACHABLE: (f64, f64) = (120.0, 40.0);
+
+/// The width and the height of what two boxes share (not below 0).
+fn shared(a: Frame, b: Frame) -> (f64, f64) {
+    let wide = (a.0 + a.2).min(b.0 + b.2) - a.0.max(b.0);
+    let high = (a.1 + a.3).min(b.1 + b.3) - a.1.max(b.1);
+    (wide.max(0.0), high.max(0.0))
+}
 
 /// Whether the window can be reached: at least `REACHABLE` of its top left is on some screen.
-fn is_reachable(window: Boxed, screens: &[Boxed]) -> bool {
-    let (left, top) = (i64::from(window.0), i64::from(window.1));
-    let (right, bottom) = (left + i64::from(window.2), top + i64::from(window.3));
+fn is_reachable(window: Frame, screens: &[Frame]) -> bool {
     screens.iter().any(|screen| {
-        let (s_left, s_top) = (i64::from(screen.0), i64::from(screen.1));
-        let s_right = s_left + i64::from(screen.2);
-        let s_bottom = s_top + i64::from(screen.3);
-        let wide = right.min(s_right) - left.max(s_left);
-        let high = bottom.min(s_bottom) - top.max(s_top);
-        wide >= REACHABLE.0.min(i64::from(window.2)) && high >= REACHABLE.1.min(i64::from(window.3))
+        let (wide, high) = shared(window, *screen);
+        wide >= REACHABLE.0.min(window.2) && high >= REACHABLE.1.min(window.3)
     })
 }
 
-/// A window whose saved place is on no screen now (a screen that was unplugged or arranged
-/// again) cannot be reached: it goes to the bottom right of the main screen.
-fn keep_reachable<R: Runtime>(window: &WebviewWindow<R>) {
-    let (Ok(at), Ok(size), Ok(monitors)) = (
+/// Where a window belongs so that all of it is on one screen: the free area of the screen it
+/// shares the most with, as near as it was, and no bigger than the area. `None` when it is not
+/// reachable on any screen.
+fn fit_in(window: Frame, areas: &[Frame]) -> Option<Frame> {
+    if !is_reachable(window, areas) {
+        return None;
+    }
+    let area = areas.iter().copied().max_by(|a, b| {
+        let (a, b) = (shared(window, *a), shared(window, *b));
+        (a.0 * a.1).total_cmp(&(b.0 * b.1))
+    })?;
+    let (wide, high) = (window.2.min(area.2), window.3.min(area.3));
+    Some((
+        window.0.max(area.0).min(area.0 + area.2 - wide),
+        window.1.max(area.1).min(area.1 + area.3 - high),
+        wide,
+        high,
+    ))
+}
+
+/// The part of a window that can be seen. Windows counts a border that cannot be seen in the
+/// outer box of a window without a frame, `side` wide at the left, the right and the bottom: a
+/// window snapped to an edge reaches past it by that much and has to stay there. A Mac has none.
+fn seen(outer: Frame, side: f64) -> Frame {
+    (
+        outer.0 + side,
+        outer.1,
+        outer.2 - 2.0 * side,
+        outer.3 - side,
+    )
+}
+
+/// A window can be seen and reached only if it is on a screen. A saved place can be on none (a
+/// screen taken away or arranged again), or half below the bottom edge (a window saved on a
+/// screen of another scale): the window goes to the bottom right of the main screen when no
+/// part of it can be reached, and is moved, and made smaller if need be, to lie wholly on the
+/// screen it is on otherwise.
+fn keep_on_screen<R: Runtime>(window: &WebviewWindow<R>) {
+    let (Ok(scale), Ok(at), Ok(size), Ok(inner), Ok(monitors)) = (
+        window.scale_factor(),
         window.outer_position(),
         window.outer_size(),
+        window.inner_size(),
         window.available_monitors(),
     ) else {
         return;
     };
-    let screens: Vec<Boxed> = monitors
+    let unit = |scale: f64| {
+        if cfg!(target_os = "macos") {
+            scale
+        } else {
+            1.0
+        }
+    };
+    let own = unit(scale);
+    let side = f64::from(size.width.saturating_sub(inner.width)) / 2.0 / own;
+    let outer: Frame = (
+        f64::from(at.x) / own,
+        f64::from(at.y) / own,
+        f64::from(size.width) / own,
+        f64::from(size.height) / own,
+    );
+    let frame = seen(outer, side);
+    let areas: Vec<Frame> = monitors
         .iter()
         .map(|screen| {
+            let (area, unit) = (screen.work_area(), unit(screen.scale_factor()));
             (
-                screen.position().x,
-                screen.position().y,
-                screen.size().width,
-                screen.size().height,
+                f64::from(area.position.x) / unit,
+                f64::from(area.position.y) / unit,
+                f64::from(area.size.width) / unit,
+                f64::from(area.size.height) / unit,
             )
         })
         .collect();
-    if !screens.is_empty() && !is_reachable((at.x, at.y, size.width, size.height), &screens) {
+    if areas.is_empty() {
+        return;
+    }
+    let Some(fit) = fit_in(frame, &areas) else {
         put_in_corner(window);
+        return;
+    };
+    let near = |a: f64, b: f64| (a - b).abs() < 0.5;
+    if !near(fit.2, frame.2) || !near(fit.3, frame.3) {
+        // The size set is the inner one.
+        let under = f64::from(size.height.saturating_sub(inner.height)) / own - side;
+        let _ = window.set_size(PhysicalSize::new(
+            (fit.2 * own).round() as u32,
+            ((fit.3 - under) * own).round() as u32,
+        ));
+    }
+    if !near(fit.0, frame.0) || !near(fit.1, frame.1) {
+        let _ = window.set_position(PhysicalPosition::new(
+            ((fit.0 - side) * own).round() as i32,
+            (fit.1 * own).round() as i32,
+        ));
     }
 }
 
@@ -283,6 +359,7 @@ fn create_note(
     }
     let window = window.build().map_err(|error| error.to_string())?;
     keep_top_edge(&window, NOTE_SIZE.1);
+    keep_on_screen(&window);
     snapping::attach(&window);
     if !hidden {
         let _ = window.show();
@@ -305,6 +382,7 @@ pub fn open_note(app: &AppHandle, uid: &str) -> Result<(), String> {
         }
     });
     if let Some(window) = window_of(app, uid) {
+        keep_on_screen(&window);
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
@@ -429,7 +507,7 @@ pub async fn open_note_command(
 /// as at a start with no connection.
 pub fn open_notes_window(app: &AppHandle) {
     if let Some(window) = app.get_webview_window(NOTES) {
-        keep_reachable(&window);
+        keep_on_screen(&window);
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
@@ -447,7 +525,7 @@ pub fn open_notes_window(app: &AppHandle) {
                 put_in_corner(&window);
                 save_place(app);
             } else {
-                keep_reachable(&window);
+                keep_on_screen(&window);
             }
             let _ = window.show();
             let _ = window.set_focus();
@@ -469,6 +547,7 @@ pub fn show_all(app: &AppHandle) {
         return;
     }
     for (_, window) in open {
+        keep_on_screen(&window);
         let _ = window.unminimize();
         let _ = window.show();
         // `show` does not raise a window that is already visible, so an unpinned note under
@@ -909,21 +988,71 @@ mod tests {
 
     #[test]
     fn a_window_on_no_screen_is_not_reachable() {
+        // The main screen in points, the other two beside it.
         let screens = [
-            (0, 0, 3024, 1964),
-            (1512, 0, 1920, 1080),
-            (-1920, 0, 1920, 1080),
+            (0.0, 0.0, 1512.0, 982.0),
+            (1512.0, 0.0, 1920.0, 1080.0),
+            (-1920.0, 0.0, 1920.0, 1080.0),
         ];
+        let one = [(0.0, 0.0, 1920.0, 1080.0)];
         // Wholly on a screen, or only its top left corner on one.
-        assert!(is_reachable((100, 100, 340, 360), &screens));
-        assert!(is_reachable((1800, 1000, 340, 360), &screens));
+        assert!(is_reachable((100.0, 100.0, 340.0, 360.0), &screens));
+        assert!(is_reachable((1800.0, 1000.0, 340.0, 360.0), &screens));
         // Below every screen, as a screen taken away leaves it.
-        assert!(!is_reachable((4952, 2568, 552, 498), &screens));
+        assert!(!is_reachable((2476.0, 1284.0, 552.0, 498.0), &screens));
         // Only a sliver of the header on a screen: not reachable.
-        assert!(!is_reachable((100, 1060, 340, 360), &[(0, 0, 1920, 1080)]));
-        assert!(!is_reachable((-300, 100, 340, 360), &[(0, 0, 1920, 1080)]));
+        assert!(!is_reachable((100.0, 1060.0, 340.0, 360.0), &one));
+        assert!(!is_reachable((-300.0, 100.0, 340.0, 360.0), &one));
         // No screens known: nothing is claimed here (the caller does not ask).
-        assert!(!is_reachable((0, 0, 340, 360), &[]));
+        assert!(!is_reachable((0.0, 0.0, 340.0, 360.0), &[]));
+    }
+
+    #[test]
+    fn a_window_snapped_to_an_edge_stays_there_despite_its_unseen_border() {
+        let areas = [(0.0, 0.0, 2560.0, 1528.0)];
+        // Flush left, right and bottom: the outer box reaches 11 past the edge.
+        for outer in [
+            (-11.0, 300.0, 502.0, 553.0),
+            (2069.0, 300.0, 502.0, 553.0),
+            (600.0, 986.0, 502.0, 553.0),
+        ] {
+            let window = seen(outer, 11.0);
+            assert_eq!(fit_in(window, &areas), Some(window));
+        }
+        // No border, as on a Mac: the window is its outer box.
+        let outer = (100.0, 100.0, 340.0, 360.0);
+        assert_eq!(seen(outer, 0.0), outer);
+    }
+
+    #[test]
+    fn a_window_part_below_the_screen_is_moved_up_and_one_too_big_is_made_smaller() {
+        let areas = [(1512.0, 0.0, 1920.0, 1055.0)];
+        // Wholly on the screen: left as it is.
+        let inside = (1600.0, 100.0, 340.0, 360.0);
+        assert_eq!(fit_in(inside, &areas), Some(inside));
+        // Only its header on the screen: moved up until all of it shows.
+        assert_eq!(
+            fit_in((2246.0, 954.0, 596.0, 682.0), &areas),
+            Some((2246.0, 373.0, 596.0, 682.0))
+        );
+        // Over the right edge: moved left.
+        assert_eq!(
+            fit_in((3300.0, 100.0, 340.0, 360.0), &areas),
+            Some((3092.0, 100.0, 340.0, 360.0))
+        );
+        // Taller than the screen: made smaller, from the top of the area.
+        assert_eq!(
+            fit_in((1600.0, 300.0, 340.0, 2000.0), &areas),
+            Some((1600.0, 0.0, 340.0, 1055.0))
+        );
+        // On no screen: nothing is said, the caller puts it in the corner.
+        assert_eq!(fit_in((2206.0, 1154.0, 622.0, 494.0), &areas), None);
+        // On two screens: the one it shares more with.
+        let two = [(0.0, 0.0, 1512.0, 982.0), (1512.0, 0.0, 1920.0, 1080.0)];
+        assert_eq!(
+            fit_in((1400.0, 900.0, 400.0, 300.0), &two),
+            Some((1512.0, 780.0, 400.0, 300.0))
+        );
     }
 
     #[test]
