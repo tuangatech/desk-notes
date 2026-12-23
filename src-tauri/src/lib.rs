@@ -5,6 +5,7 @@ mod clocks;
 mod color;
 mod disk;
 mod favorites;
+mod gamut;
 mod gifenc;
 mod mp4enc;
 // Used on macOS only; built everywhere so its tests run everywhere.

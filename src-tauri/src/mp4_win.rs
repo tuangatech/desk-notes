@@ -12,11 +12,13 @@ use windows::Win32::Media::MediaFoundation::{
     CODECAPI_AVEncMPVGOPSize, IMFAttributes, IMFMediaType, IMFSinkWriter, MF_MT_AVG_BITRATE,
     MF_MT_DEFAULT_STRIDE, MF_MT_FRAME_RATE, MF_MT_FRAME_SIZE, MF_MT_INTERLACE_MODE,
     MF_MT_MAJOR_TYPE, MF_MT_MPEG2_PROFILE, MF_MT_PIXEL_ASPECT_RATIO, MF_MT_SUBTYPE,
+    MF_MT_TRANSFER_FUNCTION, MF_MT_VIDEO_NOMINAL_RANGE, MF_MT_VIDEO_PRIMARIES, MF_MT_YUV_MATRIX,
     MF_SINK_WRITER_DISABLE_THROTTLING, MF_VERSION, MFCreateAttributes, MFCreateMediaType,
     MFCreateMemoryBuffer, MFCreateSample, MFCreateSinkWriterFromURL, MFMediaType_Video,
-    MFSTARTUP_FULL, MFShutdown, MFStartup, MFVideoFormat_H264, MFVideoFormat_RGB32,
-    MFVideoInterlace_Progressive, eAVEncCommonRateControlMode_PeakConstrainedVBR,
-    eAVEncH264VProfile_High,
+    MFNominalRange_0_255, MFNominalRange_16_235, MFSTARTUP_FULL, MFShutdown, MFStartup,
+    MFVideoFormat_H264, MFVideoFormat_RGB32, MFVideoInterlace_Progressive, MFVideoPrimaries_BT709,
+    MFVideoTransFunc_sRGB, MFVideoTransferMatrix_BT709,
+    eAVEncCommonRateControlMode_PeakConstrainedVBR, eAVEncH264VProfile_High,
 };
 use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx, CoUninitialize};
 use windows::core::{GUID, HSTRING};
@@ -48,6 +50,7 @@ fn try_once() -> bool {
         width: 128,
         height: 96,
         bitrate: 200_000,
+        colours: super::Colours::Srgb,
         fps: 8,
         starts: vec![0, 125],
         end_ms: 250,
@@ -102,6 +105,11 @@ impl Drop for Session {
     }
 }
 
+/// Windows gives pixels in sRGB (a screen in HDR mode is not looked at).
+pub fn wide_gamut(_display: u32) -> bool {
+    false
+}
+
 fn text(what: &str, error: windows::core::Error) -> String {
     format!("{what}: {}", error.message().trim())
 }
@@ -127,6 +135,12 @@ fn media_type(clip: &Clip, subtype: GUID) -> Result<IMFMediaType, String> {
         kind.SetUINT64(&MF_MT_FRAME_RATE, pair(clip.fps.max(1), 1))
             .map_err(fail)?;
         kind.SetUINT64(&MF_MT_PIXEL_ASPECT_RATIO, pair(1, 1))
+            .map_err(fail)?;
+        // What the colours are: the primaries of sRGB (BT.709's are the same) and the sRGB curve
+        // that a screen's pixels are made with, so that a player shows them as they were.
+        kind.SetUINT32(&MF_MT_VIDEO_PRIMARIES, MFVideoPrimaries_BT709.0 as u32)
+            .map_err(fail)?;
+        kind.SetUINT32(&MF_MT_TRANSFER_FUNCTION, MFVideoTransFunc_sRGB.0 as u32)
             .map_err(fail)?;
         Ok(kind)
     }
@@ -191,9 +205,18 @@ fn open(path: &Path, clip: &Clip) -> Result<(IMFSinkWriter, u32), String> {
         .map_err(set)?;
         out.SetUINT32(&MF_MT_MPEG2_PROFILE, eAVEncH264VProfile_High.0 as u32)
             .map_err(set)?;
+        // The video is made from the RGB pictures with the BT.709 matrix, in the usual range of
+        // video; without it a player picks the matrix by the picture's size.
+        out.SetUINT32(&MF_MT_YUV_MATRIX, MFVideoTransferMatrix_BT709.0 as u32)
+            .map_err(set)?;
+        out.SetUINT32(&MF_MT_VIDEO_NOMINAL_RANGE, MFNominalRange_16_235.0 as u32)
+            .map_err(set)?;
         let stream = writer.AddStream(&out).map_err(set)?;
 
         let input = media_type(clip, MFVideoFormat_RGB32)?;
+        input
+            .SetUINT32(&MF_MT_VIDEO_NOMINAL_RANGE, MFNominalRange_0_255.0 as u32)
+            .map_err(set)?;
         // A stride above zero says that the rows are given top first.
         input
             .SetUINT32(&MF_MT_DEFAULT_STRIDE, clip.width * 4)
@@ -299,6 +322,7 @@ mod tests {
             width,
             height,
             bitrate: 200_000,
+            colours: super::super::Colours::Srgb,
             fps: 8,
             starts: super::super::starts(&delays),
             end_ms: delays.iter().map(|&d| u64::from(d)).sum(),
@@ -352,6 +376,7 @@ mod tests {
             width: 4,
             height: 4,
             bitrate: 100_000,
+            colours: super::super::Colours::Srgb,
             fps: 8,
             starts: vec![0],
             end_ms: 100,
@@ -367,6 +392,7 @@ mod tests {
             width: 4,
             height: 4,
             bitrate: 100_000,
+            colours: super::super::Colours::Srgb,
             fps: 8,
             starts: vec![0],
             end_ms: 100,

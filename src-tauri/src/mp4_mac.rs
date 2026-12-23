@@ -15,9 +15,12 @@ use objc2::runtime::AnyObject;
 use objc2_av_foundation::{
     AVAssetWriter, AVAssetWriterInput, AVAssetWriterInputPixelBufferAdaptor, AVAssetWriterStatus,
     AVFileTypeMPEG4, AVMediaTypeVideo, AVVideoAverageBitRateKey, AVVideoCodecKey,
-    AVVideoCodecTypeH264, AVVideoCompressionPropertiesKey, AVVideoExpectedSourceFrameRateKey,
-    AVVideoHeightKey, AVVideoMaxKeyFrameIntervalKey, AVVideoProfileLevelH264HighAutoLevel,
-    AVVideoProfileLevelKey, AVVideoWidthKey,
+    AVVideoCodecTypeH264, AVVideoColorPrimaries_ITU_R_709_2, AVVideoColorPrimaries_P3_D65,
+    AVVideoColorPrimariesKey, AVVideoColorPropertiesKey, AVVideoCompressionPropertiesKey,
+    AVVideoExpectedSourceFrameRateKey, AVVideoHeightKey, AVVideoMaxKeyFrameIntervalKey,
+    AVVideoProfileLevelH264HighAutoLevel, AVVideoProfileLevelKey, AVVideoTransferFunction_IEC_sRGB,
+    AVVideoTransferFunctionKey, AVVideoWidthKey, AVVideoYCbCrMatrix_ITU_R_709_2,
+    AVVideoYCbCrMatrixKey,
 };
 use objc2_core_media::{CMTime, CMTimeFlags};
 use objc2_core_video::{
@@ -27,12 +30,33 @@ use objc2_core_video::{
 };
 use objc2_foundation::{NSDictionary, NSNumber, NSString, NSURL};
 
-use super::Clip;
+use super::{Clip, Colours};
 
 /// How long the encoder may take to say it is ready for the next picture, or to finish.
 const WAIT: Duration = Duration::from_secs(60);
 /// A key frame this often, in seconds, so that a player can jump about.
 const KEY_FRAME_SECONDS: i32 = 10;
+
+#[link(name = "CoreGraphics", kind = "framework")]
+unsafe extern "C" {
+    fn CGDisplayCopyColorSpace(display: u32) -> *const std::ffi::c_void;
+    fn CGColorSpaceIsWideGamutRGB(space: *const std::ffi::c_void) -> bool;
+    fn CGColorSpaceRelease(space: *const std::ffi::c_void);
+}
+
+/// Whether a screen's colours are wider than sRGB (a Mac's built-in screen, a Display P3 one).
+pub fn wide_gamut(display: u32) -> bool {
+    // SAFETY: the space is a copy this function owns; it is released once, after it is asked.
+    unsafe {
+        let space = CGDisplayCopyColorSpace(display);
+        if space.is_null() {
+            return false;
+        }
+        let wide = CGColorSpaceIsWideGamutRGB(space);
+        CGColorSpaceRelease(space);
+        wide
+    }
+}
 
 pub fn available() -> bool {
     // AVFoundation is part of macOS; the constants are looked up by name and are there.
@@ -51,6 +75,35 @@ fn time(ms: u64) -> CMTime {
 fn number(value: i64) -> Retained<AnyObject> {
     let number = NSNumber::new_i64(value);
     Retained::into_super(Retained::into_super(number)).into()
+}
+
+/// How the colours of the pictures are to be read: the primaries of the screen (sRGB's, which
+/// BT.709's are the same, or Display P3's), the **sRGB curve** (what a screen's pixels are made with, not BT.709's camera curve)
+/// and the BT.709 matrix. Measured on a Mac with a chart of eight colours, read back by
+/// AVFoundation: with no tags a picture under 720 lines was read with the BT.601 matrix (red
+/// 255,0,0 came back as 229,33,0, green 0,200,0 as 61,234,0) and a larger one with BT.709's
+/// curve (grey 128 as 139, green 200 as 207); with these three tags the colours came back
+/// within 1 of what was written. `None` when the system lacks a constant: the file is then made
+/// untagged, as before.
+fn colour_tags(colours: Colours) -> Option<Retained<NSDictionary<NSString, AnyObject>>> {
+    unsafe {
+        let primaries = match colours {
+            Colours::Srgb => AVVideoColorPrimaries_ITU_R_709_2?,
+            Colours::DisplayP3 => AVVideoColorPrimaries_P3_D65?,
+        };
+        Some(NSDictionary::from_retained_objects(
+            &[
+                AVVideoColorPrimariesKey?,
+                AVVideoTransferFunctionKey?,
+                AVVideoYCbCrMatrixKey?,
+            ],
+            &[
+                primaries.retain().into(),
+                AVVideoTransferFunction_IEC_sRGB?.retain().into(),
+                AVVideoYCbCrMatrix_ITU_R_709_2?.retain().into(),
+            ],
+        ))
+    }
 }
 
 /// What the writer is told about the video (all keys are the system's own constants).
@@ -74,20 +127,23 @@ fn settings(clip: &Clip) -> Result<Retained<NSDictionary<NSString, AnyObject>>, 
                 number(i64::from(clip.fps) * i64::from(KEY_FRAME_SECONDS)),
             ],
         );
-        Ok(NSDictionary::from_retained_objects(
-            &[
-                AVVideoCodecKey.ok_or_else(missing)?,
-                AVVideoWidthKey.ok_or_else(missing)?,
-                AVVideoHeightKey.ok_or_else(missing)?,
-                AVVideoCompressionPropertiesKey.ok_or_else(missing)?,
-            ],
-            &[
-                AVVideoCodecTypeH264.ok_or_else(missing)?.retain().into(),
-                number(i64::from(clip.width)),
-                number(i64::from(clip.height)),
-                properties.into(),
-            ],
-        ))
+        let mut keys = vec![
+            AVVideoCodecKey.ok_or_else(missing)?,
+            AVVideoWidthKey.ok_or_else(missing)?,
+            AVVideoHeightKey.ok_or_else(missing)?,
+            AVVideoCompressionPropertiesKey.ok_or_else(missing)?,
+        ];
+        let mut values: Vec<Retained<AnyObject>> = vec![
+            AVVideoCodecTypeH264.ok_or_else(missing)?.retain().into(),
+            number(i64::from(clip.width)),
+            number(i64::from(clip.height)),
+            properties.into(),
+        ];
+        if let (Some(key), Some(tags)) = (AVVideoColorPropertiesKey, colour_tags(clip.colours)) {
+            keys.push(key);
+            values.push(tags.into());
+        }
+        Ok(NSDictionary::from_retained_objects(&keys, &values))
     }
 }
 
@@ -223,6 +279,7 @@ mod tests {
             width,
             height,
             bitrate: 200_000,
+            colours: Colours::Srgb,
             fps: 8,
             starts: super::super::starts(&delays),
             end_ms: delays.iter().map(|&d| u64::from(d)).sum(),

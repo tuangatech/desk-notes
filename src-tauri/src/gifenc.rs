@@ -28,8 +28,11 @@ pub const TOLERANCE: u8 = 4;
 const SAMPLE_FRAMES: usize = 20;
 /// Pixels given to NeuQuant, at most.
 const SAMPLE_PIXELS: usize = 400_000;
-/// NeuQuant's speed against quality (1 is best and slowest, 30 the quickest).
-const SAMPLE_FACTOR: i32 = 10;
+/// NeuQuant's speed against quality (1 is best and slowest, 30 the quickest). It was 10 until
+/// 2026-12-23; on a moving clip of 82 frames the palette's error fell from 43.4 dB (PSNR) at 10
+/// to 45.4 at 3 and 46.4 at 1, for a quarter of a second more once per clip, and the file size
+/// stayed within 3 %. More sample frames did not help (the pixels taken stay 400 000).
+const SAMPLE_FACTOR: i32 = 1;
 /// A delay under this is shown as 10 by browsers, so none is written shorter (hundredths of a second).
 const MIN_DELAY: i64 = 2;
 
