@@ -169,7 +169,7 @@ type ApiResult = { status: number; retryAfter: number | null; body: Record<strin
 - Tray icon: a left click hides the window when it is visible and pinned, and otherwise shows and focuses it (an unpinned window may be covered, so a click must bring it forward). A right click opens the menu. Same on both systems.
 - A second start shows the running window (`single-instance`); this also stops two copies writing the same files. On macOS a click on the Dock icon shows it too.
 - Plugins: `window-state` (position and size only), `single-instance`, `autostart` and `opener`.
-- Tray menu: Show all (every open note and My desk), My desk, a separator, Quit (13.4). **Open backups** is a button in Settings (disabled without a connection).
+- Tray menu: Show all (every open note and My desk), My desk, a separator, Quit (13.4). Show all also opens again what was put away with **Hide** (2026-12-23): `put_away` sets `hidden` in the note's settings, and `show_all_with_hidden` opens those with `open` false that are on Andy's list or have text here. The tray click and a second start (`show_all`) leave them closed. **Open backups** is a button in Settings (disabled without a connection).
 - At start the UI reads `settings.json` and applies the pin, the text size and the colour; until then the window is pinned, as in `tauri.conf.json`.
 - The colours are CSS variables in `styles.css`, chosen by `data-color` on the root element. `public/color.js` applies the last one before the first paint, from a copy in `localStorage`; `settings.json` is the record. `color.rs` repeats the seven note colours for the window background, and a test keeps the two the same.
 - **Colour names are letters only.** The name is also what Andy stores, and Andy refuses anything but 1 to 20 lowercase letters with `422` ([spec 13.7](03-andy-spec.md#137-colour-per-note-v13)), after which the pick would never be shared. A new colour is `darkblue`, not `dark-blue`. To add one: the name in `COLORS` (`preferences.ts`), a `:root[data-color]` block and a swatch in `styles.css`, and a line in `PAPERS` (`color.rs`). Tests check the name's shape in both lists and that `PAPERS` and `styles.css` agree; `api.rs` also refuses a bad name before sending. An older app shows a colour it does not know as blue and never sends it back.
@@ -995,7 +995,7 @@ No watcher and no second reader of schedules: **a closed Reminder keeps a hidden
 - `release_note` does not destroy a Reminder's window.
 - At the start, and when a list round brings a Reminder that has no window, Rust makes a hidden one.
 - When it rings, `bring_forward` also marks the note open. With the setting off, it shows the window behind the others and does not raise it.
-- `windows::keep_reminders` makes the hidden windows, at the start and after each round of the list. **Show all** and the tray click leave them alone.
+- `windows::keep_reminders` makes the hidden windows, at the start and after each round of the list. The tray click leaves them alone, and so does **Show all** unless the Reminders was put away with **Hide** (13.4).
 - **Tried on Windows (2026-12-19):** two windows hidden for 11 and 12 minutes rang at their minute, their one-minute timers a few milliseconds late; the audio engine ran (not listened to); each hidden window took about 35 to 50 MB of private memory.
 - **Still to try on a Mac:** the same, App Nap included.
 

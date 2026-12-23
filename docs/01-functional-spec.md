@@ -367,7 +367,7 @@ Open from the start, and from the palette's menu or the tray once hidden. It doe
 ### 13.4 Tray, start and quit
 
 - **Left click:** if every open note is visible and pinned, hides them all; otherwise brings them all forward. This does not close them. With no note open, it opens the one closed last.
-- **Menu:** Show all (every open note and My desk), My desk, a divider, Quit. A note, a Focus and the Reminders are made or opened from **My desk** (owner, 2026-12-21). Settings is behind the gear in **My desk**, **Open backups** is at the bottom of Settings, and each note has its own pin button.
+- **Menu:** Show all (every open note and My desk; a note, a Focus or the Reminders put away with its window's **Hide** (−) button opens again too, owner 2026-12-23), My desk, a divider, Quit. A note, a Focus and the Reminders are made or opened from **My desk** (owner, 2026-12-21). Settings is behind the gear in **My desk**, **Open backups** is at the bottom of Settings, and each note has its own pin button.
 - **Start:** **My desk** opens, and the open notes come back. Starting the app a second time brings the notes forward.
 - **Quit:** every note is saved on the laptop and tries to send, waiting about 2 seconds at most in total.
 

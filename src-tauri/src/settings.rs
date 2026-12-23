@@ -29,6 +29,9 @@ pub struct NoteSettings {
     /// Has a window on this computer (not put away). Only opening or making the note here
     /// sets it: settings made to remember something else must not bring a window.
     pub open: bool,
+    /// Put away by its window's Hide button, so **Show all** brings it back. It counts only
+    /// while `open` is false.
+    pub hidden: bool,
 }
 
 impl Default for NoteSettings {
@@ -39,6 +42,7 @@ impl Default for NoteSettings {
             color_pending: false,
             pinned: true,
             open: false,
+            hidden: false,
         }
     }
 }
@@ -236,6 +240,7 @@ pub fn parse(json: &str) -> Option<Settings> {
                     color_pending: set && flag(value.get("color_pending"), false),
                     pinned: flag(value.get("pinned"), true),
                     open: true,
+                    hidden: false,
                 },
             );
         }
@@ -254,6 +259,7 @@ pub fn parse(json: &str) -> Option<Settings> {
                         color,
                         pinned: flag(entry.get("pinned"), true),
                         open: flag(entry.get("open"), false),
+                        hidden: flag(entry.get("hidden"), false),
                     },
                 );
             }
@@ -274,6 +280,7 @@ pub fn to_json(settings: &Settings) -> String {
                 "color_pending": note.color_pending,
                 "pinned": note.pinned,
                 "open": note.open,
+                "hidden": note.hidden,
             });
             (uid.clone(), entry)
         })
@@ -598,7 +605,8 @@ mod tests {
                 color: Some("pink".into()),
                 color_pending: false,
                 pinned: false,
-                open: true
+                open: true,
+                hidden: false,
             }
         );
     }
@@ -663,9 +671,17 @@ mod tests {
                 color_pending: true,
                 pinned: false,
                 open: true,
+                hidden: false,
             },
         );
         settings.notes.insert("a-1".into(), NoteSettings::default());
+        settings.notes.insert(
+            "a-2".into(),
+            NoteSettings {
+                hidden: true,
+                ..NoteSettings::default()
+            },
+        );
         assert_eq!(parse(&to_json(&settings)), Some(settings));
     }
 

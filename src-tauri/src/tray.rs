@@ -10,9 +10,10 @@ const SHOW: &str = "show";
 const ALL: &str = "all";
 const QUIT: &str = "quit";
 
-/// **Show all**: every open note and My desk, with My desk last so that it has the focus.
+/// **Show all**: every note, also those put away with **Hide**, and My desk, with My desk last
+/// so that it has the focus.
 fn show_everything(app: &AppHandle) {
-    windows::show_all(app);
+    windows::show_all_with_hidden(app);
     windows::open_notes_window(app);
 }
 
