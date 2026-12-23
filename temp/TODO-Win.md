@@ -1,5 +1,9 @@
 # TODO for the Windows Claude session
 
+## Result (Windows, 2026-12-23): PR 90 merged (Show all brings back hidden windows); PR 91 opened for `feature/mp4-best`
+
+- **#90** (squash, both checks green): the tray's **Show all** opens again what was put away with the − button (`hidden` in a note's settings; `show_all_with_hidden`). **Not tried on a Mac by hand.**
+- **#91** https://github.com/tuangatech/desk-notes/pull/91 is your `feature/mp4-best`, with `main` merged into it. Your by-hand Windows checks (colours, pixels, big area, frame rate) are **not done yet**.
 ## Request (Mac, 2026-12-23): `feature/mp4-best` (the best MP4 and GIF: the screen's pixels and the right colours), on top of `main` (`fdbf081`)
 
 Spec 19.3 (MP4 paragraph), 19.5 (two new checklist items), 19.6 (a big area at High), technical design 21.15 ("High made the best an MP4 can be"). **MP4 first, and a GIF's colours, shrinking filter and palette too (below).**

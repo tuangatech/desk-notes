@@ -539,6 +539,29 @@ pub async fn open_all_notes(app: AppHandle) {
     open_notes_window(&app);
 }
 
+/// The tray's **Show all**: the notes put away with **Hide** open again, then every open one is
+/// shown. One that was deleted, or left blank and never kept, stays away.
+pub fn show_all_with_hidden(app: &AppHandle) {
+    let listed = app.state::<List>().entries();
+    let hidden: Vec<String> = settings::store(app)
+        .get()
+        .notes
+        .iter()
+        .filter(|(_, note)| note.hidden && !note.open)
+        .map(|(uid, _)| uid.clone())
+        .filter(|uid| {
+            listed.iter().any(|entry| &entry.uid == uid)
+                || notes_list::local_note(app, uid).is_some_and(|(text, _)| !text.trim().is_empty())
+        })
+        .collect();
+    for uid in hidden {
+        if let Err(error) = open_note(app, &uid) {
+            eprintln!("could not open a hidden note again: {error}");
+        }
+    }
+    show_all(app);
+}
+
 /// Shows every open note, brings it forward, and gives it the focus one at a time.
 pub fn show_all(app: &AppHandle) {
     let open = open_windows(app);
@@ -680,7 +703,10 @@ pub fn set_reminders_front(app: AppHandle, on: bool) {
 fn put_away(window: &Window) {
     let app = window.app_handle();
     if let Some(uid) = notes::uid_of(window.label()) {
-        settings::store(app).update(app, uid, |note| note.open = false);
+        settings::store(app).update(app, uid, |note| {
+            note.open = false;
+            note.hidden = true;
+        });
         clocks::pause(app, Some(uid));
         list_changed(app);
     }
