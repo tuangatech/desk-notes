@@ -155,16 +155,29 @@ fn fit_in(window: Frame, areas: &[Frame]) -> Option<Frame> {
     ))
 }
 
+/// The part of a window that can be seen. Windows counts a border that cannot be seen in the
+/// outer box of a window without a frame, `side` wide at the left, the right and the bottom: a
+/// window snapped to an edge reaches past it by that much and has to stay there. A Mac has none.
+fn seen(outer: Frame, side: f64) -> Frame {
+    (
+        outer.0 + side,
+        outer.1,
+        outer.2 - 2.0 * side,
+        outer.3 - side,
+    )
+}
+
 /// A window can be seen and reached only if it is on a screen. A saved place can be on none (a
 /// screen taken away or arranged again), or half below the bottom edge (a window saved on a
 /// screen of another scale): the window goes to the bottom right of the main screen when no
 /// part of it can be reached, and is moved, and made smaller if need be, to lie wholly on the
 /// screen it is on otherwise.
 fn keep_on_screen<R: Runtime>(window: &WebviewWindow<R>) {
-    let (Ok(scale), Ok(at), Ok(size), Ok(monitors)) = (
+    let (Ok(scale), Ok(at), Ok(size), Ok(inner), Ok(monitors)) = (
         window.scale_factor(),
         window.outer_position(),
         window.outer_size(),
+        window.inner_size(),
         window.available_monitors(),
     ) else {
         return;
@@ -177,12 +190,14 @@ fn keep_on_screen<R: Runtime>(window: &WebviewWindow<R>) {
         }
     };
     let own = unit(scale);
-    let frame: Frame = (
+    let side = f64::from(size.width.saturating_sub(inner.width)) / 2.0 / own;
+    let outer: Frame = (
         f64::from(at.x) / own,
         f64::from(at.y) / own,
         f64::from(size.width) / own,
         f64::from(size.height) / own,
     );
+    let frame = seen(outer, side);
     let areas: Vec<Frame> = monitors
         .iter()
         .map(|screen| {
@@ -204,14 +219,16 @@ fn keep_on_screen<R: Runtime>(window: &WebviewWindow<R>) {
     };
     let near = |a: f64, b: f64| (a - b).abs() < 0.5;
     if !near(fit.2, frame.2) || !near(fit.3, frame.3) {
+        // The size set is the inner one.
+        let under = f64::from(size.height.saturating_sub(inner.height)) / own - side;
         let _ = window.set_size(PhysicalSize::new(
             (fit.2 * own).round() as u32,
-            (fit.3 * own).round() as u32,
+            ((fit.3 - under) * own).round() as u32,
         ));
     }
     if !near(fit.0, frame.0) || !near(fit.1, frame.1) {
         let _ = window.set_position(PhysicalPosition::new(
-            (fit.0 * own).round() as i32,
+            ((fit.0 - side) * own).round() as i32,
             (fit.1 * own).round() as i32,
         ));
     }
@@ -988,6 +1005,23 @@ mod tests {
         assert!(!is_reachable((-300.0, 100.0, 340.0, 360.0), &one));
         // No screens known: nothing is claimed here (the caller does not ask).
         assert!(!is_reachable((0.0, 0.0, 340.0, 360.0), &[]));
+    }
+
+    #[test]
+    fn a_window_snapped_to_an_edge_stays_there_despite_its_unseen_border() {
+        let areas = [(0.0, 0.0, 2560.0, 1528.0)];
+        // Flush left, right and bottom: the outer box reaches 11 past the edge.
+        for outer in [
+            (-11.0, 300.0, 502.0, 553.0),
+            (2069.0, 300.0, 502.0, 553.0),
+            (600.0, 986.0, 502.0, 553.0),
+        ] {
+            let window = seen(outer, 11.0);
+            assert_eq!(fit_in(window, &areas), Some(window));
+        }
+        // No border, as on a Mac: the window is its outer box.
+        let outer = (100.0, 100.0, 340.0, 360.0);
+        assert_eq!(seen(outer, 0.0), outer);
     }
 
     #[test]
