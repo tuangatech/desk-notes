@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **More room for text on My desk.** The cards sit closer to the window's sides and have less space inside.
+
 - **A sharper, quicker MP4 at High on screens that are scaled.** An area of an odd size (1437 × 807 px on a screen at 150 %) was resized to make it even, which softened the text and slowed the recording. The one extra row and column are now cut off.
 
 - **The best MP4 is better.** **High** now keeps the screen's own pixels: on a Retina screen an MP4 was cut to half its pixels and soft, and is now as sharp as the screen, up to 2560 px wide (Low and Medium are as before). Pictures that are made smaller use a sharper filter, and every MP4 now says which colours it holds, so a player shows them as on the screen: before, a mid grey came out lighter and, in a small picture, red and green duller. The colours of a GIF are fixed too: on a Mac's built-in screen they came out duller than the screen at every quality, and are now the screen's. A GIF is also shrunk with a sharper filter and gets a more careful palette.
