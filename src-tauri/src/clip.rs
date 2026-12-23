@@ -328,6 +328,8 @@ pub struct Clip {
     /// the Clipboard button of My desk gives a pick to, as My desk has the focus by then.
     last_other: Mutex<Option<pasteboard::Target>>,
     shown_at: Mutex<Option<Instant>>,
+    /// When a click elsewhere last closed the window (`clip_open` looks at it).
+    lost_at: Mutex<Option<Instant>>,
     /// macOS has been asked, in this run, to let the app press keys.
     asked: AtomicBool,
     /// The hotkey that is registered now.
@@ -345,6 +347,7 @@ impl Default for Clip {
             before: Mutex::new(None),
             last_other: Mutex::new(None),
             shown_at: Mutex::new(None),
+            lost_at: Mutex::new(None),
             asked: AtomicBool::new(false),
             registered: Mutex::new(None),
         }
@@ -802,6 +805,7 @@ pub fn handle_event(window: &Window, event: &WindowEvent) {
     let app = window.app_handle();
     let settled = locked(&app.state::<Clip>().shown_at).is_some_and(|at| at.elapsed() > SETTLE);
     if settled && window.is_visible().unwrap_or(false) {
+        *locked(&app.state::<Clip>().lost_at) = Some(Instant::now());
         hide(app, Then::Nothing);
     }
 }
@@ -918,10 +922,21 @@ pub async fn clip_open(
         hide(&app, Then::Nothing);
         return Ok(());
     }
+    // On Windows the press on the button has already closed the open list, by taking the focus
+    // from it: the click that follows must not open it again.
+    if locked(&clip.lost_at)
+        .take()
+        .is_some_and(|at| at.elapsed() < SAME_CLICK)
+    {
+        return Ok(());
+    }
     *locked(&clip.before) = *locked(&clip.last_other);
     // Beside the pointer, which is on My desk: the other program's caret is not where they look.
     show(&app, false).await
 }
+
+/// From the focus leaving the list to the click of the same press being heard, at most.
+const SAME_CLICK: Duration = Duration::from_millis(400);
 
 /// What My desk says when its Clipboard button is pressed while the history is off.
 const NOT_ON: &str = "Clipboard history is off. Switch it on in Settings.";
