@@ -143,6 +143,8 @@ pub struct Clip {
     pub height: u32,
     /// Bits a second.
     pub bitrate: u64,
+    /// Only a Mac has a choice to make; on Windows the pictures are always sRGB.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub colours: Colours,
     pub fps: u32,
     /// When each picture starts, in milliseconds.
