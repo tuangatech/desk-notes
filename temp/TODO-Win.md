@@ -1,5 +1,15 @@
 # TODO for the Windows Claude session
 
+## Result (Windows, 2026-12-23): `fix/reconnect-open-windows` tried and merged, PR https://github.com/tuangatech/desk-notes/pull/89
+
+**Merged** as `38c1410` (squash). No Windows compile or clippy error. No version bump.
+
+- **One change of mine** (`windows.rs`, `seen`): on Windows the outer box of a frameless window has an unseen border at the left, right and bottom (11 px at 150 %). Your `keep_on_screen` pushed a window snapped to an edge inward by that much. It now fits the visible part; `set_size` also takes the inner size. On a Mac outer and inner are the same, so nothing should differ.
+- **Merged without the Mac check**, on the owner's word (queued, no runner). **Please look at the check of `main`** and see that **Show all** and **My desk** still place windows as before.
+- **Checks on Windows:** fmt, `clippy -D warnings`, `cargo test` 280 (3 ignored), `tsc`, `vitest` 495, build, Windows CI.
+- **By hand** (test copy, 150 %, one screen, windows moved by script): flush edges stay; half-off and far-off come back; a too-tall window is made smaller; minimized ones return in place. 100 % not tried.
+- **Stuck Reminders window:** not reproduced; with no connection at the start no Reminders window is made here. After connecting it loads its text.
+- **Seen on `main` too, not from your change:** in the test copy a note did not reopen at its saved place after a restart (My desk did). Not yet confirmed with a drag by hand.
 ## Request (Mac, 2026-12-23): `fix/reconnect-open-windows` (two fixes), on top of `main` (`d1d72a8`)
 
 - **A window that started with no connection takes the first connection** (technical design section 15, "A first connection while windows are open"). Found on a Mac: after a rebuild the keychain could not be read at the start, so a hidden **Reminders** window was made from the cached list with no connection; after the connection was saved in Settings it stayed on "Not connected" and empty. Two changes: `notes_list::connection_changed` sends `connection-changed` on a first connection (before it opens the main note), and `Session.reconnected()` in `session.ts` fetches the server's note when the window's note has no server (`replaceNote`). Two tests in `tests/session.test.ts`.
