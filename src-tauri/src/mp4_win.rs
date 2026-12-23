@@ -1,6 +1,7 @@
 //! Windows' encoder: Media Foundation's sink writer with the system's H.264 encoder. Pictures are
-//! given as RGB32 samples with the time each starts, so a recording that stood still or was
-//! paused keeps its timing. Part of `mp4enc.rs`.
+//! given as NV12 samples with the time each starts, so a recording that stood still or was
+//! paused keeps its timing. They are converted from RGB here: left to convert RGB32 itself,
+//! Windows uses the BT.601 matrix whatever the types say. Part of `mp4enc.rs`.
 
 use std::io;
 use std::path::Path;
@@ -15,8 +16,8 @@ use windows::Win32::Media::MediaFoundation::{
     MF_MT_TRANSFER_FUNCTION, MF_MT_VIDEO_NOMINAL_RANGE, MF_MT_VIDEO_PRIMARIES, MF_MT_YUV_MATRIX,
     MF_SINK_WRITER_DISABLE_THROTTLING, MF_VERSION, MFCreateAttributes, MFCreateMediaType,
     MFCreateMemoryBuffer, MFCreateSample, MFCreateSinkWriterFromURL, MFMediaType_Video,
-    MFNominalRange_0_255, MFNominalRange_16_235, MFSTARTUP_FULL, MFShutdown, MFStartup,
-    MFVideoFormat_H264, MFVideoFormat_RGB32, MFVideoInterlace_Progressive, MFVideoPrimaries_BT709,
+    MFNominalRange_16_235, MFSTARTUP_FULL, MFShutdown, MFStartup, MFVideoFormat_H264,
+    MFVideoFormat_NV12, MFVideoInterlace_Progressive, MFVideoPrimaries_BT709,
     MFVideoTransFunc_sRGB, MFVideoTransferMatrix_BT709,
     eAVEncCommonRateControlMode_PeakConstrainedVBR, eAVEncH264VProfile_High,
 };
@@ -119,7 +120,7 @@ fn pair(high: u32, low: u32) -> u64 {
     (u64::from(high) << 32) | u64::from(low)
 }
 
-/// The type of a picture, as it goes in (RGB32) or out (H.264): the size, the rate and the shape
+/// The type of a picture, as it goes in (NV12) or out (H.264): the size, the rate and the shape
 /// of the pixels are the same.
 fn media_type(clip: &Clip, subtype: GUID) -> Result<IMFMediaType, String> {
     let fail = |error| text("a media type could not be made", error);
@@ -205,21 +206,22 @@ fn open(path: &Path, clip: &Clip) -> Result<(IMFSinkWriter, u32), String> {
         .map_err(set)?;
         out.SetUINT32(&MF_MT_MPEG2_PROFILE, eAVEncH264VProfile_High.0 as u32)
             .map_err(set)?;
-        // The video is made from the RGB pictures with the BT.709 matrix, in the usual range of
-        // video; without it a player picks the matrix by the picture's size.
+        // The pictures are made with the BT.709 matrix, in the usual range of video; without it a player picks the matrix by the picture's size.
         out.SetUINT32(&MF_MT_YUV_MATRIX, MFVideoTransferMatrix_BT709.0 as u32)
             .map_err(set)?;
         out.SetUINT32(&MF_MT_VIDEO_NOMINAL_RANGE, MFNominalRange_16_235.0 as u32)
             .map_err(set)?;
         let stream = writer.AddStream(&out).map_err(set)?;
 
-        let input = media_type(clip, MFVideoFormat_RGB32)?;
+        let input = media_type(clip, MFVideoFormat_NV12)?;
         input
-            .SetUINT32(&MF_MT_VIDEO_NOMINAL_RANGE, MFNominalRange_0_255.0 as u32)
+            .SetUINT32(&MF_MT_YUV_MATRIX, MFVideoTransferMatrix_BT709.0 as u32)
             .map_err(set)?;
-        // A stride above zero says that the rows are given top first.
         input
-            .SetUINT32(&MF_MT_DEFAULT_STRIDE, clip.width * 4)
+            .SetUINT32(&MF_MT_VIDEO_NOMINAL_RANGE, MFNominalRange_16_235.0 as u32)
+            .map_err(set)?;
+        input
+            .SetUINT32(&MF_MT_DEFAULT_STRIDE, clip.width)
             .map_err(set)?;
         writer
             .SetInputMediaType(stream, &input, &encoder_settings(clip)?)
@@ -229,7 +231,7 @@ fn open(path: &Path, clip: &Clip) -> Result<(IMFSinkWriter, u32), String> {
     }
 }
 
-/// One picture as a sample: BGRA (RGB32 as Windows has it) with the top row first.
+/// One picture as a sample: NV12 with the top row first.
 fn sample(
     clip: &Clip,
     rgba: &[u8],
@@ -237,17 +239,18 @@ fn sample(
     next_ms: u64,
 ) -> Result<windows::Win32::Media::MediaFoundation::IMFSample, String> {
     let (w, h) = (clip.width as usize, clip.height as usize);
-    if rgba.len() != w * h * 4 {
+    // NV12 has one colour for each square of four pixels, so both sides are even.
+    if rgba.len() != w * h * 4 || w % 2 != 0 || h % 2 != 0 {
         return Err("a picture of the wrong size".to_string());
     }
     let fail = |error| text("a picture could not be made", error);
-    let len = w * h * 4;
+    let len = w * h * 3 / 2;
     unsafe {
         let buffer = MFCreateMemoryBuffer(len as u32).map_err(fail)?;
         let mut at = std::ptr::null_mut();
         buffer.Lock(&mut at, None, None).map_err(fail)?;
         let to = std::slice::from_raw_parts_mut(at, len);
-        copy_as_bgra(rgba, to);
+        to_nv12(rgba, w, to);
         buffer.Unlock().map_err(fail)?;
         buffer.SetCurrentLength(len as u32).map_err(fail)?;
         let sample = MFCreateSample().map_err(fail)?;
@@ -263,12 +266,32 @@ fn sample(
     }
 }
 
-/// RGBA becomes BGRA; the rows stay in their order.
-fn copy_as_bgra(rgba: &[u8], to: &mut [u8]) {
-    let (from, _) = rgba.as_chunks::<4>();
-    let (to, _) = to.as_chunks_mut::<4>();
-    for (to, from) in to.iter_mut().zip(from) {
-        *to = [from[2], from[1], from[0], from[3]];
+/// RGBA becomes NV12 with the BT.709 matrix in the range of video (black 16, white 235): a
+/// brightness for every pixel, then a pair of colour values for every square of four, taken from
+/// their average. The numbers are the matrix in 65536ths.
+fn to_nv12(rgba: &[u8], width: usize, to: &mut [u8]) {
+    let (luma, chroma) = to.split_at_mut(rgba.len() / 4);
+    let rows = rgba
+        .chunks_exact(width * 8)
+        .zip(luma.chunks_exact_mut(width * 2))
+        .zip(chroma.chunks_exact_mut(width));
+    for ((from, luma), chroma) in rows {
+        let (top, bottom) = from.split_at(width * 4);
+        let (top_luma, bottom_luma) = luma.split_at_mut(width);
+        for (x, pair) in chroma.chunks_exact_mut(2).enumerate() {
+            let mut sum = [0i32; 3];
+            for (row, out) in [(top, &mut *top_luma), (bottom, &mut *bottom_luma)] {
+                for i in [x * 2, x * 2 + 1] {
+                    let [r, g, b] = [0, 1, 2].map(|c| i32::from(row[i * 4 + c]));
+                    out[i] = ((11966 * r + 40254 * g + 4064 * b + (16 << 16) + 32768) >> 16) as u8;
+                    sum = [sum[0] + r, sum[1] + g, sum[2] + b];
+                }
+            }
+            let [r, g, b] = sum;
+            let middle = (128 << 18) + (1 << 17);
+            pair[0] = ((-6596 * r - 22188 * g + 28784 * b + middle) >> 18) as u8;
+            pair[1] = ((28784 * r - 26145 * g - 2639 * b + middle) >> 18) as u8;
+        }
     }
 }
 
@@ -361,13 +384,32 @@ mod tests {
         assert!(bytes.len() > 1000);
     }
 
+    /// A 2 x 2 picture of one colour, as its four brightnesses and its pair of colour values.
+    fn nv12_of(rgb: [u8; 3]) -> [u8; 6] {
+        let rgba = [rgb[0], rgb[1], rgb[2], 255].repeat(4);
+        let mut to = [0u8; 6];
+        to_nv12(&rgba, 2, &mut to);
+        to
+    }
+
     #[test]
-    fn rows_keep_their_order_and_red_and_blue_are_swapped() {
-        // Two rows of one pixel: RGBA top, RGBA bottom.
-        let rgba = [1, 2, 3, 255, 10, 20, 30, 255];
-        let mut to = [0u8; 8];
-        copy_as_bgra(&rgba, &mut to);
-        assert_eq!(to, [3, 2, 1, 255, 30, 20, 10, 255]);
+    fn colours_are_converted_with_the_bt709_matrix() {
+        assert_eq!(nv12_of([0, 0, 0]), [16, 16, 16, 16, 128, 128]);
+        assert_eq!(nv12_of([255, 255, 255]), [235, 235, 235, 235, 128, 128]);
+        assert_eq!(nv12_of([128, 128, 128]), [126, 126, 126, 126, 128, 128]);
+        assert_eq!(nv12_of([255, 0, 0]), [63, 63, 63, 63, 102, 240]);
+        assert_eq!(nv12_of([0, 255, 0]), [173, 173, 173, 173, 42, 26]);
+        assert_eq!(nv12_of([0, 0, 255]), [32, 32, 32, 32, 240, 118]);
+    }
+
+    #[test]
+    fn rows_keep_their_order_in_nv12() {
+        // 2 x 4: black over white.
+        let mut rgba = [0, 0, 0, 255].repeat(4);
+        rgba.extend([255, 255, 255, 255].repeat(4));
+        let mut to = [0u8; 12];
+        to_nv12(&rgba, 2, &mut to);
+        assert_eq!(&to[..8], &[16, 16, 16, 16, 235, 235, 235, 235]);
     }
 
     #[test]
