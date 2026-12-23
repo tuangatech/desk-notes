@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **MP4 recordings on Windows.** They were upside down, and a screen that scrolled came out smeared, old and new text on top of each other. Both are fixed. A file already recorded stays as it is.
 - **A short reminder time on My desk.** A card says when the reminder rings next (**10:00**, **Mon 10:00**, **Jan 5**, **Missed Dec 17**) in place of how it repeats (**every weekday 10:00**), which pushed the count tag out of a narrow window. The Reminders window still says how it repeats.
 - **My desk is never lost off screen.** When a screen was unplugged or arranged again and My desk's saved place is on no screen, **My desk** from the tray or a note now opens in the bottom right of the main screen.
 - **Softer footer buttons.** The three tool buttons of **My desk** have thinner icon lines and paler colours.

@@ -8,14 +8,15 @@ use std::sync::OnceLock;
 
 use windows::Win32::Media::MediaFoundation::{
     CODECAPI_AVEncCommonMaxBitRate, CODECAPI_AVEncCommonMeanBitRate,
-    CODECAPI_AVEncCommonRateControlMode, CODECAPI_AVEncMPVGOPSize, IMFAttributes, IMFMediaType,
-    IMFSinkWriter, MF_MT_AVG_BITRATE, MF_MT_DEFAULT_STRIDE, MF_MT_FRAME_RATE, MF_MT_FRAME_SIZE,
-    MF_MT_INTERLACE_MODE, MF_MT_MAJOR_TYPE, MF_MT_MPEG2_PROFILE, MF_MT_PIXEL_ASPECT_RATIO,
-    MF_MT_SUBTYPE, MF_SINK_WRITER_DISABLE_THROTTLING, MF_VERSION, MFCreateAttributes,
-    MFCreateMediaType, MFCreateMemoryBuffer, MFCreateSample, MFCreateSinkWriterFromURL,
-    MFMediaType_Video, MFSTARTUP_FULL, MFShutdown, MFStartup, MFVideoFormat_H264,
-    MFVideoFormat_RGB32, MFVideoInterlace_Progressive,
-    eAVEncCommonRateControlMode_PeakConstrainedVBR, eAVEncH264VProfile_High,
+    CODECAPI_AVEncCommonRateControlMode, CODECAPI_AVEncMPVDefaultBPictureCount,
+    CODECAPI_AVEncMPVGOPSize, IMFAttributes, IMFMediaType, IMFSinkWriter, MF_MT_AVG_BITRATE,
+    MF_MT_DEFAULT_STRIDE, MF_MT_FRAME_RATE, MF_MT_FRAME_SIZE, MF_MT_INTERLACE_MODE,
+    MF_MT_MAJOR_TYPE, MF_MT_MPEG2_PROFILE, MF_MT_PIXEL_ASPECT_RATIO, MF_MT_SUBTYPE,
+    MF_SINK_WRITER_DISABLE_THROTTLING, MF_VERSION, MFCreateAttributes, MFCreateMediaType,
+    MFCreateMemoryBuffer, MFCreateSample, MFCreateSinkWriterFromURL, MFMediaType_Video,
+    MFSTARTUP_FULL, MFShutdown, MFStartup, MFVideoFormat_H264, MFVideoFormat_RGB32,
+    MFVideoInterlace_Progressive, eAVEncCommonRateControlMode_PeakConstrainedVBR,
+    eAVEncH264VProfile_High,
 };
 use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx, CoUninitialize};
 use windows::core::{GUID, HSTRING};
@@ -132,13 +133,15 @@ fn media_type(clip: &Clip, subtype: GUID) -> Result<IMFMediaType, String> {
 }
 
 /// What the encoder is asked besides the type: a bitrate that is a ceiling (a still screen
-/// stays under it) and a key frame now and then.
+/// stays under it), a key frame now and then, and no B-frames. With the B-frames it makes by
+/// itself, the pictures of a screen that scrolls come out as old and new on top of each other,
+/// at any bitrate.
 fn encoder_settings(clip: &Clip) -> Result<IMFAttributes, String> {
     let fail = |error| text("the encoder could not be set", error);
     let bitrate = u32::try_from(clip.bitrate).unwrap_or(u32::MAX);
     unsafe {
         let mut attributes = None;
-        MFCreateAttributes(&mut attributes, 4).map_err(fail)?;
+        MFCreateAttributes(&mut attributes, 5).map_err(fail)?;
         let attributes = attributes.ok_or("the encoder could not be set")?;
         attributes
             .SetUINT32(
@@ -157,6 +160,9 @@ fn encoder_settings(clip: &Clip) -> Result<IMFAttributes, String> {
                 &CODECAPI_AVEncMPVGOPSize,
                 clip.fps.max(1) * KEY_FRAME_SECONDS,
             )
+            .map_err(fail)?;
+        attributes
+            .SetUINT32(&CODECAPI_AVEncMPVDefaultBPictureCount, 0)
             .map_err(fail)?;
         Ok(attributes)
     }
@@ -188,7 +194,7 @@ fn open(path: &Path, clip: &Clip) -> Result<(IMFSinkWriter, u32), String> {
         let stream = writer.AddStream(&out).map_err(set)?;
 
         let input = media_type(clip, MFVideoFormat_RGB32)?;
-        // Rows are given bottom first, which is how RGB32 goes with a stride above zero.
+        // A stride above zero says that the rows are given top first.
         input
             .SetUINT32(&MF_MT_DEFAULT_STRIDE, clip.width * 4)
             .map_err(set)?;
@@ -200,7 +206,7 @@ fn open(path: &Path, clip: &Clip) -> Result<(IMFSinkWriter, u32), String> {
     }
 }
 
-/// One picture as a sample: BGRA (RGB32 as Windows has it) with the bottom row first.
+/// One picture as a sample: BGRA (RGB32 as Windows has it) with the top row first.
 fn sample(
     clip: &Clip,
     rgba: &[u8],
@@ -218,7 +224,7 @@ fn sample(
         let mut at = std::ptr::null_mut();
         buffer.Lock(&mut at, None, None).map_err(fail)?;
         let to = std::slice::from_raw_parts_mut(at, len);
-        copy_flipped(rgba, to, w);
+        copy_as_bgra(rgba, to);
         buffer.Unlock().map_err(fail)?;
         buffer.SetCurrentLength(len as u32).map_err(fail)?;
         let sample = MFCreateSample().map_err(fail)?;
@@ -234,15 +240,12 @@ fn sample(
     }
 }
 
-/// RGBA rows, top first, become BGRA rows, bottom first.
-fn copy_flipped(rgba: &[u8], to: &mut [u8], width: usize) {
-    let row = width * 4;
-    for (from, to) in rgba.chunks_exact(row).zip(to.chunks_exact_mut(row).rev()) {
-        let (from, _) = from.as_chunks::<4>();
-        let (to, _) = to.as_chunks_mut::<4>();
-        for (to, from) in to.iter_mut().zip(from) {
-            *to = [from[2], from[1], from[0], from[3]];
-        }
+/// RGBA becomes BGRA; the rows stay in their order.
+fn copy_as_bgra(rgba: &[u8], to: &mut [u8]) {
+    let (from, _) = rgba.as_chunks::<4>();
+    let (to, _) = to.as_chunks_mut::<4>();
+    for (to, from) in to.iter_mut().zip(from) {
+        *to = [from[2], from[1], from[0], from[3]];
     }
 }
 
@@ -329,16 +332,18 @@ mod tests {
         assert_eq!(told, 12);
         assert_eq!(&bytes[4..8], b"ftyp");
         assert!(bytes.windows(4).any(|part| part == b"moov"));
+        // B-frames would be written with a table of their own order, and spoil the pictures.
+        assert!(!bytes.windows(4).any(|part| part == b"ctts"));
         assert!(bytes.len() > 1000);
     }
 
     #[test]
-    fn rows_are_turned_over_and_red_and_blue_swapped() {
+    fn rows_keep_their_order_and_red_and_blue_are_swapped() {
         // Two rows of one pixel: RGBA top, RGBA bottom.
         let rgba = [1, 2, 3, 255, 10, 20, 30, 255];
         let mut to = [0u8; 8];
-        copy_flipped(&rgba, &mut to, 1);
-        assert_eq!(to, [30, 20, 10, 255, 3, 2, 1, 255]);
+        copy_as_bgra(&rgba, &mut to);
+        assert_eq!(to, [3, 2, 1, 255, 30, 20, 10, 255]);
     }
 
     #[test]
