@@ -78,7 +78,7 @@ fn window_of(app: &AppHandle, uid: &str) -> Option<WebviewWindow> {
 
 /// How tall, in points, a note window and the All notes window are made.
 pub const NOTE_SIZE: (f64, f64) = (320.0, 360.0);
-pub const NOTES_WINDOW_SIZE: (f64, f64) = (340.0, 420.0);
+pub const NOTES_WINDOW_SIZE: (f64, f64) = (340.0, 360.0);
 /// The room All notes leaves, at first, to the taskbar or the Dock and to the screen's side.
 /// Windows counts an unseen border about this wide in a window's size, so none is added there.
 const CORNER_GAP: f64 = if cfg!(windows) { 0.0 } else { 8.0 };

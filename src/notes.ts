@@ -7,6 +7,7 @@ import {
   appVersion,
   autostart,
   clipFavoritesClear,
+  clipOpen,
   clipSetHotkey,
   clipSetPaste,
   clipState,
@@ -39,17 +40,15 @@ import { captureTitle, isCaptureKey } from "./capture-key";
 import { captureNote } from "./capture-reply";
 import { chooseHotkey } from "./clip-hotkey";
 import { element } from "./dom";
-import { type Card, focusCard, reminderCard } from "./focus-card";
+import { type Card, focusCard, openOf, reminderCard } from "./focus-card";
 import { isList, type ListKind } from "./kind";
-import { countWords, loadRung } from "./reminder";
+import { loadRung } from "./reminder";
 import { type ApiResult, deleteProblem, problem } from "./reply";
 import { installEdgeGrips } from "./edge-grips";
 import { restoreOnDoubleClick } from "./restore";
 import { when } from "./when";
 
 const DEFAULT_ADDRESS = "https://andy-service-production.up.railway.app";
-/** Past this many tasks a card counts them without a mark for each. */
-const MOST_MARKS = 8;
 
 const window_ = getCurrentWindow();
 restoreOnDoubleClick(element("header"), restoreSize);
@@ -57,6 +56,8 @@ installEdgeGrips();
 const lists = element("#lists");
 const rows = element("#rows");
 const trashIcon = element<HTMLTemplateElement>("#trash-icon");
+const checkIcon = element<HTMLTemplateElement>("#check-icon");
+const notesLabel = element("#notes-label");
 const empty = element("#empty");
 const status = element("#status");
 const listPage = element("#list-page");
@@ -125,30 +126,24 @@ const nameOf = (row: Row): string => {
 };
 
 /**
- * A Focus's count, with a mark for each task: how far it has got. A Reminder says how many
- * are still open.
+ * The tag of a Focus or of a Reminders: how many items are still open, in a pill; with none
+ * open a light grey check. Nothing when this computer cannot count (functional spec 18.11).
  */
-function progressOf({ done, of }: { done: number; of: number }, kind: ListKind): HTMLElement {
-  const steps = document.createElement("span");
-  steps.className = "steps";
-  const marks = document.createElement("span");
-  marks.setAttribute("aria-hidden", "true");
-  marks.append(
-    ...Array.from({ length: kind === "focus" && of <= MOST_MARKS ? of : 0 }, (_, at) => {
-      const mark = document.createElement("i");
-      mark.classList.toggle("on", at < done);
-      return mark;
-    }),
-  );
-  const count = document.createElement("span");
-  if (kind === "focus") {
-    count.textContent = `${done} of ${of}`;
-    count.title = "Tasks done";
-  } else {
-    count.textContent = countWords(of);
+function countOf(open: number | null): HTMLElement | null {
+  if (open === null) return null;
+  const tag = document.createElement("span");
+  if (open === 0) {
+    tag.className = "count none";
+    tag.title = "Nothing open";
+    tag.setAttribute("aria-label", "Nothing open");
+    tag.append(checkIcon.content.cloneNode(true));
+    return tag;
   }
-  steps.append(marks, count);
-  return steps;
+  tag.className = "count";
+  tag.textContent = String(open);
+  tag.title = `${open} open`;
+  tag.setAttribute("aria-label", `${open} open`);
+  return tag;
 }
 
 /**
@@ -191,8 +186,8 @@ function marksOf(row: Row): HTMLElement[] {
 const NAMES: Record<ListKind, string> = { focus: "Focus", reminder: "Reminders" };
 
 /**
- * The row of the Focus or of the Reminders: its name, and one line about what is in it. An
- * empty one is its name alone, with the marks beside it.
+ * The row of the Focus or of the Reminders, on one line (functional spec 18.11): its sign, its
+ * name, what it is at, and the tag with how many items are open. An empty one is its name alone.
  */
 function listRow(kind: ListKind, row: Row): HTMLElement {
   const item = document.createElement("li");
@@ -202,39 +197,34 @@ function listRow(kind: ListKind, row: Row): HTMLElement {
   const open = document.createElement("button");
   open.type = "button";
   open.className = "open";
-  const head = document.createElement("span");
-  head.className = "head";
   const name = document.createElement("span");
   name.className = "title-text";
   name.textContent = NAMES[kind];
-  head.append(element<HTMLTemplateElement>(`#${kind}-sign`).content.cloneNode(true), name);
-  open.append(head);
+  open.append(element<HTMLTemplateElement>(`#${kind}-sign`).content.cloneNode(true), name);
   open.addEventListener("click", () => {
     status.textContent = "";
     void openList(kind).catch(say);
   });
   item.append(open);
   const card = cardOf({ ...row, kind });
-  if (!card || card.title === null) {
-    head.append(...marksOf(row));
-    return item;
+  if (card && card.title !== null) {
+    const line = document.createElement("span");
+    line.className = "line";
+    line.classList.toggle("done", card.done);
+    line.textContent = card.title;
+    open.append(line);
+    if (card.at) {
+      const at = document.createElement("span");
+      at.className = "due";
+      at.textContent = card.at;
+      open.append(at);
+    }
   }
-  const meta = document.createElement("span");
-  meta.className = "meta";
-  const line = document.createElement("span");
-  line.className = "line";
-  line.classList.toggle("done", card.done);
-  line.textContent = card.title;
-  meta.append(line);
-  if (card.at) {
-    const at = document.createElement("span");
-    at.className = "due";
-    at.textContent = card.at;
-    meta.append(at);
-  }
-  if (card.progress) meta.append(progressOf(card.progress, kind));
-  meta.append(...marksOf(row));
-  open.append(meta);
+  open.append(...marksOf(row));
+  const count = card ? countOf(openOf(card, row.focus !== null)) : null;
+  if (count) open.append(count);
+  // An empty row has no line, so its tag is pushed to the right here.
+  if (!card || card.title === null) count?.classList.add("alone");
   return item;
 }
 
@@ -272,8 +262,10 @@ function rowOf(row: Row): HTMLElement {
     at.textContent = card.at;
     meta.append(at);
   }
-  if (card?.progress && isList(row.kind)) meta.append(progressOf(card.progress, row.kind));
   meta.append(...badge);
+  // An older Focus or Reminders that is a card of its own counts as the two rows do.
+  const count = card && isList(row.kind) ? countOf(openOf(card, row.focus !== null)) : null;
+  if (count) meta.append(count);
   // "Main" says why this card has no delete button.
   if (row.uid === "main") {
     const tag = document.createElement("span");
@@ -343,6 +335,7 @@ async function showList(): Promise<void> {
   lists.replaceChildren(listRow("focus", desk.focus), listRow("reminder", desk.reminders));
   rows.replaceChildren(...desk.notes.map(rowOf));
   empty.hidden = desk.notes.length > 0;
+  notesLabel.hidden = desk.notes.length === 0;
   add.disabled = desk.full;
   add.title = desk.full ? "20 notes already" : "New note";
 }
@@ -410,6 +403,14 @@ recordButton.addEventListener("click", () => {
     });
 });
 captureSettings.addEventListener("click", () => void openCaptureSettings().catch(say));
+
+// ---- Clipboard history ----
+
+/** Opens the list of copied texts beside the pointer (functional spec 18.11); it says so when the history is off. */
+element<HTMLButtonElement>("#clip-open").addEventListener("click", () => {
+  tellCapture("");
+  void clipOpen().catch((error: unknown) => tellCapture(error instanceof Error ? error.message : String(error)));
+});
 
 // ---- Settings ----
 
@@ -525,8 +526,6 @@ function openSettings(): void {
   deskBar.hidden = true;
   gear.hidden = true;
   // Capture belongs to the list of notes, not to the settings.
-  captureButton.hidden = true;
-  recordButton.hidden = true;
   title.textContent = "Settings";
   refresh();
   renderForm();
@@ -544,8 +543,6 @@ function closeSettings(): void {
   back.hidden = true;
   deskBar.hidden = false;
   gear.hidden = false;
-  captureButton.hidden = false;
-  recordButton.hidden = false;
   title.textContent = "My desk";
   void showList();
 }

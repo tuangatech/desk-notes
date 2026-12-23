@@ -402,9 +402,9 @@ header:hover .buttons > button,
   bottom: 5px;
   left: 8px;
   z-index: 1;
-  width: 26px;
-  height: 26px;
-  border-radius: 13px;
+  width: 28px;
+  height: 28px;
+  border-radius: 14px;
   background: var(--paper-bar);
   color: var(--ink);
   box-shadow: 0 1px 3px rgb(0 0 0 / 18%);
@@ -434,14 +434,21 @@ body #new-note:is(:hover, :focus-visible) {
   align-items: center;
   gap: 4px;
   width: auto;
-  height: 26px;
+  height: 28px;
   padding: 0 12px 0 8px;
-  border-radius: 13px;
+  border-radius: 14px;
   background: var(--paper-bar);
   color: var(--ink);
   box-shadow: 0 1px 3px rgb(0 0 0 / 18%);
   font: inherit;
   font-size: 12px;
+  font-weight: 600;
+}
+
+.add-item svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 1.8;
 }
 
 .add-item:is(:hover, :focus-visible) {
@@ -456,7 +463,7 @@ body #new-note:is(:hover, :focus-visible) {
   z-index: 1;
   display: flex;
   align-items: center;
-  height: 26px;
+  height: 28px;
   font-size: 12px;
   white-space: nowrap;
   color: var(--ink-soft);
@@ -464,9 +471,9 @@ body #new-note:is(:hover, :focus-visible) {
 
 #clear-bar button {
   width: auto;
-  height: 26px;
+  height: 28px;
   padding: 0 10px;
-  border-radius: 13px;
+  border-radius: 14px;
   font: inherit;
   color: inherit;
 }
@@ -657,7 +664,7 @@ body:has(#task-form:not([hidden])) #clear-bar {
 
 /* A list being edited has no button to add, and no strip. */
 body:has(#new-note:not([hidden]), .add-item:not([hidden]), #clear-bar:not([hidden])) main {
-  padding-bottom: 32px;
+  padding-bottom: 36px;
 }
 
 #palette [data-color="yellow"] {
@@ -1630,48 +1637,122 @@ textarea::placeholder {
   color: var(--bad);
 }
 
-/* The My desk window: each note is a card in its own color. */
+/* The My desk window, compact (functional spec 18.11): each note is a card in its own color,
+   one line high. */
 :root[data-window="notes"] header {
-  height: 52px;
-  padding: 0 8px 0 16px;
+  height: 40px;
+  padding: 0 6px 0 14px;
 }
 
 :root[data-window="notes"] .title {
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 650;
   letter-spacing: -0.01em;
   color: var(--ink);
 }
 
-/* The footer: a hairline, and at its left the one button that makes something. */
+:root[data-window="notes"] .buttons > button {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+
+:root[data-window="notes"] .buttons > button svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* The footer: a hairline, at the left the one button that makes something, at the right the
+   three tools. */
 #desk-bar {
   display: flex;
   flex: none;
   align-items: center;
-  height: 40px;
-  padding: 0 8px;
+  gap: 8px;
+  padding: 6px 10px;
   border-top: 1px solid var(--paper-edge);
 }
 
-/* Plain, with its name, as quiet as the icons of the header. */
+/* The one add button (spec 18.11): a pill, a plus, a soft fill and a faint shadow, as "+ Focus",
+   "+ Reminder" and the "+" of a Note. */
 #add {
   display: flex;
-  gap: 5px;
+  gap: 4px;
   width: auto;
   height: 28px;
-  padding: 0 10px 0 7px;
-  border-radius: 8px;
+  padding: 0 12px 0 8px;
+  border-radius: 14px;
+  background: var(--paper-bar);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 18%);
   color: var(--ink);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
 }
 
+#add svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 1.8;
+}
+
 #add:hover:enabled {
-  background: var(--paper-bar);
+  background: var(--paper-edge);
 }
 
 #add:disabled {
   color: var(--disabled-ink);
+}
+
+.tools {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+/* Capture, Record and Clipboard history: each on a colour of its own. */
+.tool {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+
+.tool svg {
+  width: 21px;
+  height: 21px;
+}
+
+.tool:disabled {
+  opacity: 0.5;
+}
+
+.tool.capture,
+.tool.capture:hover {
+  background: #e6f1fb;
+  color: #185fa5;
+}
+
+.tool.record,
+.tool.record:hover {
+  background: #faece7;
+  color: #c8502b;
+}
+
+.tool.clipboard,
+.tool.clipboard:hover {
+  background: #e1f5ee;
+  color: #0f6e56;
+}
+
+.tool.capture:hover:enabled {
+  background: #d3e6f8;
+}
+
+.tool.record:hover:enabled {
+  background: #f5ddd3;
+}
+
+.tool.clipboard:hover:enabled {
+  background: #cdeee1;
 }
 
 /* The Focus and the Reminders stay put; the notes scroll under them. */
@@ -1679,30 +1760,42 @@ textarea::placeholder {
   display: flex;
   flex: none;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   margin: 0;
-  padding: 2px 10px 16px;
+  padding: 2px 10px 4px;
   list-style: none;
 }
 
-.row.home .head {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-}
-
-.row.home .meta {
-  font-size: 12px;
-}
-
-/* An empty row has its marks beside its name. */
-.row.home .head .badge {
+#notes-label {
+  flex: none;
+  margin: 0;
+  padding: 4px 14px 3px;
   font-size: 11px;
+  color: var(--ink-soft);
+}
+
+/* The sign, the name, what it is at, and the tag, on one line. */
+.row.home .chip {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+
+.row.home .chip svg {
+  width: 15px;
+  height: 15px;
+}
+
+.row.home .title-text {
+  flex: none;
 }
 
 .row.home .line {
-  min-width: 0;
+  flex: 1 1 auto;
+  min-width: 2.5em;
   overflow: hidden;
+  font-size: 12px;
+  color: var(--ink-soft);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1711,9 +1804,49 @@ textarea::placeholder {
   text-decoration: line-through;
 }
 
-.row.home .meta > :not(.line) {
+/* The time is what a reminder is for: it stays whole, and the line before it gives way. */
+.row.home .due {
   flex: none;
+  font-size: 12px;
   white-space: nowrap;
+}
+
+.row.home .on-screen,
+.row.home .badge {
+  flex: none;
+  font-size: 11px;
+}
+
+/* The tag: how many are still open; with none, a light grey check. */
+.count {
+  display: grid;
+  flex: none;
+  place-items: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+  color: var(--ink);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.count.none {
+  min-width: 0;
+  padding: 0;
+  background: transparent;
+  color: color-mix(in srgb, var(--ink) 35%, transparent);
+}
+
+.count.none svg {
+  width: 18px;
+  height: 18px;
+}
+
+.count.alone {
+  margin-left: auto;
 }
 
 /* In a window made very low the two rows scroll with the notes, so that the notes can be
@@ -1733,9 +1866,9 @@ textarea::placeholder {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   margin: 0;
-  padding: 2px 10px 10px;
+  padding: 0 10px 8px;
   overflow-y: auto;
   list-style: none;
   user-select: none;
@@ -1757,14 +1890,12 @@ textarea::placeholder {
 .row .open {
   display: flex;
   flex: 1;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: flex-start;
-  gap: 5px;
+  align-items: center;
+  gap: 8px;
   width: auto;
   min-width: 0;
-  height: auto;
-  padding: 10px 14px 9px;
+  height: 40px;
+  padding: 0 10px 0 14px;
   border-radius: 12px;
   color: var(--ink);
   text-align: left;
@@ -1776,51 +1907,20 @@ textarea::placeholder {
 }
 
 .row .title-text {
-  display: -webkit-box;
+  flex: 1 1 auto;
+  min-width: 0;
   overflow: hidden;
-  overflow-wrap: anywhere;
-  font-size: 15.5px;
+  font-size: 14px;
   font-weight: 600;
-  line-height: 21px;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-}
-
-/* The delete button lies over this corner. */
-.row:has(.remove) .title-text {
-  padding-right: 24px;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* A ticked task, where only the first line of a Focus is known. */
 .row .title-text.done {
   color: var(--ink-soft);
   text-decoration: line-through;
-}
-
-.row .steps,
-.row .steps > span {
-  display: flex;
-  align-items: center;
-}
-
-.row .steps {
-  gap: 5px;
-}
-
-.row .steps > span {
-  gap: 2px;
-}
-
-.row .steps i {
-  width: 10px;
-  height: 4px;
-  border-radius: 2px;
-  background: color-mix(in srgb, currentColor 25%, transparent);
-}
-
-.row .steps i.on {
-  background: currentColor;
 }
 
 /* When the reminder that a card names rings. */
@@ -1837,18 +1937,17 @@ textarea::placeholder {
 
 .row .meta {
   display: flex;
-  align-self: stretch;
+  flex: none;
   align-items: center;
   gap: 7px;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 16px;
   color: var(--ink-soft);
   font-variant-numeric: tabular-nums;
 }
 
-/* In the bottom right corner, out of the title's way. */
+/* "Main", at the right of the line. */
 .row .tag {
-  margin-left: auto;
   padding: 0 6px;
   border-radius: 5px;
   background: color-mix(in srgb, var(--accent) 15%, transparent);
@@ -1872,8 +1971,8 @@ textarea::placeholder {
 
 .row .remove {
   position: absolute;
-  top: 8px;
-  right: 8px;
+  top: 7px;
+  right: 7px;
   height: 26px;
   width: 26px;
   background: #fff;
@@ -1895,6 +1994,12 @@ textarea::placeholder {
 .row:hover .remove,
 .row .remove:focus-visible {
   opacity: 1;
+}
+
+/* The bin takes the place of the time and the marks while it shows. */
+.row:hover:has(.remove) .meta,
+.row:has(.remove:focus-visible) .meta {
+  visibility: hidden;
 }
 
 /* The question before a delete, in the card's place. */

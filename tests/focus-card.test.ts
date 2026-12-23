@@ -4,7 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import focusRules from "../public/sticky-focus.js?raw";
 import listRules from "../public/sticky-list.js?raw";
 import type { Clock, Phase } from "../src/clock";
-import { focusCard, reminderCard } from "../src/focus-card";
+import { focusCard, openOf, reminderCard } from "../src/focus-card";
 import { judge } from "../src/reminder";
 
 const page = {} as Window;
@@ -125,5 +125,31 @@ describe("the card of a Reminder", () => {
       at: "15:00",
     });
     expect(reminderCard("", null, "r-1", now, {}).title).toBeNull();
+  });
+});
+
+describe("the tag of a row of My desk", () => {
+  const withCopy = (text: string) => ({ text, clocks: [] as Clock[] });
+
+  it("counts the tasks of a Focus that are not done", () => {
+    expect(openOf(focusCard("", withCopy(text)), true)).toBe(2);
+    expect(openOf(focusCard("", withCopy("[x] One\n[x] Two")), true)).toBe(0);
+    expect(openOf(focusCard("", withCopy("[x] One\n[ ] Two\n[ ] Three\n[ ] Four")), true)).toBe(3);
+  });
+
+  it("is none for an empty list with its text here, so a check shows", () => {
+    expect(openOf(focusCard("", withCopy("")), true)).toBe(0);
+    expect(openOf(reminderCard("", withCopy(""), "r-1", Date.now(), {}), true)).toBe(0);
+  });
+
+  it("counts the open items of the Reminders, a repeating one included", () => {
+    const rows = "[daily 11am] Stretch\n[x] Milk\nCall Sam";
+    expect(openOf(reminderCard("", withCopy(rows), "r-1", Date.now(), {}), true)).toBe(2);
+  });
+
+  it("cannot tell, so shows no tag and no check, with only the first line", () => {
+    expect(openOf(focusCard("[ ] One", null), false)).toBeNull();
+    expect(openOf(focusCard("", null), false)).toBeNull();
+    expect(openOf(reminderCard("[15:00] Call Sam", null, "r-1", Date.now(), {}), false)).toBeNull();
   });
 });

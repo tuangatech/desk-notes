@@ -45,6 +45,16 @@ export function focusCard(
   };
 }
 
+/**
+ * How many items of a Focus or of a Reminders are still open, for the tag of its row (functional
+ * spec 18.11). `haveCopy`: this computer has the whole text. Null when it cannot tell: with the
+ * first line only, the others are not known.
+ */
+export function openOf(card: Card, haveCopy: boolean): number | null {
+  if (card.progress) return Math.max(card.progress.of - card.progress.done, 0);
+  return haveCopy ? 0 : null;
+}
+
 /** A line of a Reminder, as its card names it. */
 function named(text: string, now: number): Pick<Card, "title" | "at"> {
   const reminder = reminderOf(text);

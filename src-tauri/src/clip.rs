@@ -324,6 +324,9 @@ pub struct Clip {
     own: AtomicI64,
     /// The program that had the focus when the window was asked for.
     before: Mutex<Option<pasteboard::Target>>,
+    /// The last program, not this app, seen with the focus (looked at with the clipboard): the one
+    /// the Clipboard button of My desk gives a pick to, as My desk has the focus by then.
+    last_other: Mutex<Option<pasteboard::Target>>,
     shown_at: Mutex<Option<Instant>>,
     /// macOS has been asked, in this run, to let the app press keys.
     asked: AtomicBool,
@@ -340,6 +343,7 @@ impl Default for Clip {
             seen: AtomicI64::new(-1),
             own: AtomicI64::new(-2),
             before: Mutex::new(None),
+            last_other: Mutex::new(None),
             shown_at: Mutex::new(None),
             asked: AtomicBool::new(false),
             registered: Mutex::new(None),
@@ -402,6 +406,9 @@ fn look(app: &AppHandle) {
     let clip = app.state::<Clip>();
     if !clip.is_on() {
         return;
+    }
+    if let Some(target) = pasteboard::frontmost() {
+        *locked(&clip.last_other) = Some(target);
     }
     let Some(count) = pasteboard::change_count() else {
         return;
@@ -509,7 +516,7 @@ fn pressed(app: &AppHandle) {
     *locked(&clip.before) = pasteboard::frontmost();
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        if let Err(error) = show(&app).await {
+        if let Err(error) = show(&app, true).await {
             eprintln!("clipboard history: the window did not open: {error}");
         }
     });
@@ -689,15 +696,19 @@ fn put_by_pointer(app: &AppHandle, window: &WebviewWindow, size: (f64, f64)) {
 }
 
 /// Opens the window next to where the user is typing, on that screen, sized for the rows there
-/// are. Where that is not known, beside the pointer.
-async fn show(app: &AppHandle) -> Result<(), String> {
+/// are. Where that is not known, or `by_program` is false, beside the pointer.
+async fn show(app: &AppHandle, by_program: bool) -> Result<(), String> {
     let clip = app.state::<Clip>();
     // The same height on both tabs: the longer list decides.
     // One lock at a time: the star holds the favorites while it takes the history.
     let texts = clip.history().len();
     let favorites = clip.favorites().len();
     let rows = texts.max(favorites).max(1);
-    let target = *locked(&clip.before);
+    let target = if by_program {
+        *locked(&clip.before)
+    } else {
+        None
+    };
     // The caret is asked of the other program before the window takes the focus; it may be slow.
     let spot = tauri::async_runtime::spawn_blocking(move || find_spot(target))
         .await
@@ -885,6 +896,35 @@ pub async fn clip_pick(
     hide(&app, if paste { Then::Paste } else { Then::Back });
     Ok(())
 }
+
+/// From the Clipboard button of My desk: opens the list beside the pointer, or closes it when it is
+/// open. My desk has the focus by then, so the program that had it before is the one a pick goes
+/// back to (and is pasted into, as with the hotkey); with none seen, a pick only puts the text on
+/// the clipboard. Refused, with the reason, while the history is off: it is switched on in
+/// Settings, not from here.
+#[tauri::command]
+pub async fn clip_open(
+    app: AppHandle,
+    window: WebviewWindow,
+    clip: State<'_, Clip>,
+) -> Result<(), String> {
+    if window.label() != crate::windows::NOTES {
+        return Err("not allowed".to_string());
+    }
+    if !clip.is_on() {
+        return Err(NOT_ON.to_string());
+    }
+    if window_of(&app).is_some_and(|open| open.is_visible().unwrap_or(false)) {
+        hide(&app, Then::Nothing);
+        return Ok(());
+    }
+    *locked(&clip.before) = *locked(&clip.last_other);
+    // Beside the pointer, which is on My desk: the other program's caret is not where they look.
+    show(&app, false).await
+}
+
+/// What My desk says when its Clipboard button is pressed while the history is off.
+const NOT_ON: &str = "Clipboard history is off. Switch it on in Settings.";
 
 /// The star of a row: makes its text a favorite (`on`) or not. Gives the rows of that tab as they
 /// are now. Refused, with the reason, when there are 12 favorites already.
