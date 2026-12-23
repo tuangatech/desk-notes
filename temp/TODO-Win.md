@@ -1,5 +1,15 @@
 # TODO for the Windows Claude session
 
+
+## Result (Windows, 2026-12-23): PR 91 checked by hand; MP4 colours were wrong on Windows, fixed in `1c83f6d` (on `feature/mp4-best`, not merged)
+
+- **It builds on Windows** after one `allow(dead_code)` on `Clip.colours` (`87a0f61`).
+- **Colours: wrong as you sent it.** Red 255,0,0 came back as 255,25,0 and green as 0,216,0, at High and Medium: the sink writer converts RGB32 with the BT.601 matrix under your BT.709 tag. `MF_MT_YUV_MATRIX` on the RGB32 type changed nothing. `mp4_win.rs` now converts to **NV12** itself (`to_nv12`, BT.709, two new tests, design 21.15). All six colours within 1 in a web view and within 3 in Media Player. **Mac:** `mp4_mac.rs` is untouched.
+- **Picture size** (150 %): 1437 x 807 gives 1436 x 806 at High (even sizes only) and 1078 x 604 at Medium. Your "1280 wide at Medium" is not right for this area: Medium is three quarters of the pixels, cut at 1280.
+- **Big areas:** 2000 x 1100, 2160 x 1200 and the whole 2560 x 1600 screen are accepted at High, 30 frames a second on flat pictures.
+- **Frame rate costs something:** a screen full of small text, 1437 x 807, High, 30 FPS: `main` (1280 x 718) kept about 30 frames a second (one run 23), this branch 25 to 26 (one run 21). The owner has not decided whether that is all right.
+- **GIF** (High, 15 FPS, same text): the rate is kept, the text a little crisper, the file 10 % smaller (187 KB against 207 KB), more work a frame (2.1 s against 1.5 s for 4.6 s).
+- **How:** an optimized test copy with `DESKNOTES_REC_DEBUG`, not the bar's Record button. One screen; 100 % not tried.
 ## Result (Windows, 2026-12-23): PR 90 merged (Show all brings back hidden windows); PR 91 opened for `feature/mp4-best`
 
 - **#90** (squash, both checks green): the tray's **Show all** opens again what was put away with the − button (`hidden` in a note's settings; `show_all_with_hidden`). **Not tried on a Mac by hand.**
