@@ -1,5 +1,9 @@
 # TODO for the Windows Claude session
 
+
+## Result (Windows, 2026-12-23): PR 92 merged (crop the odd pixel)
+
+- Squash, both checks green. The branch is deleted. No version bump. Numbers in the section below.
 ## Request (Mac, 2026-12-23): `fix/crop-odd-pixel` (crop the odd pixel at High, not resize), on top of `main` (`dcc0c5c`)
 
 Technical design 21.15 ("An odd last row or column is cropped, not resized"). **`recorder.rs` only:** `is_odd_edge` and one branch in `add_frame`: when the working size is the capture's less at most one row and one column (1437 x 807 kept at 1436 x 806 for an MP4), the picture is cropped (0.6 ms) in place of resized with CatmullRom (10.5 ms on a Mac, more on a slower computer; it also softened the text). Cause of part of the 25 to 26 frames a second you measured at High; the rest is 25 % more pixels to compare and pack.
