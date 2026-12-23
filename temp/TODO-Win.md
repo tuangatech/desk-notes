@@ -9,6 +9,12 @@ Technical design 21.15 ("An odd last row or column is cropped, not resized"). **
 - **By hand on Windows:** the same measure as before (1437 x 807, High, 30 FPS, a screen full of small text): the frames a second kept now (before 25 to 26; Medium or main before: about 30), and that small text is as sharp as in the screen (no softness from resampling). Say the numbers.
 
 
+## Result (Windows, 2026-12-23): `fix/crop-odd-pixel` measured, PR https://github.com/tuangatech/desk-notes/pull/92 (not merged)
+
+- **Speed:** a screen full of small text, 1437 x 807, High, 30 FPS, four runs each, alternating: `main` 25.2 to 25.5 frames a second (4.97 s of work for 4.6 s), the branch **29.8 to 30.1** (0.86 to 0.88 s of work). The resize was nearly all of the cost; the extra pixels are not a problem.
+- **Sharpness:** against a copy of the screen, the mean grey error of a decoded frame went from about 7 to 10 on `main` to under 3 on the branch.
+- fmt, `clippy -D warnings`, `cargo test` 286 (3 ignored) here. An optimized test copy with `DESKNOTES_REC_DEBUG`, not the Record button.
+
 ## Result (Windows, 2026-12-23): PR 91 merged as `75fcbeb`
 
 - **Merged without the Mac check of the last commit** (`e07b3e3`, one line in `mp4_win.rs`; it was queued). macOS passed on the commit before. Please look at the check of `main`.
