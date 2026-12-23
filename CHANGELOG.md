@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Show all brings back hidden windows.** A note, a Focus or the Reminders put away with the **−** button now opens again with **Show all** from the tray (it showed only the windows still open). One hidden before this version has to be opened once from **My desk** first.
 - **A window that started with no connection now takes the first connection.** A **Reminders** window made at the start while the keychain could not be read stayed on **Not connected** and empty after the connection was saved, until the app was started again.
 - **Saved pictures are named like recordings.** The Save dialog starts with **Screen-Capture-2026-12-21-14-42.png** (it was **Desktop Toolkit 2026-12-21 14.42.png**).
 - **MP4 recordings on Windows.** They were upside down, and a screen that scrolled came out smeared, old and new text on top of each other. Both are fixed. A file already recorded stays as it is.
