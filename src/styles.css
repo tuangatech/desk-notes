@@ -1717,8 +1717,9 @@ textarea::placeholder {
 }
 
 .tool svg {
-  width: 21px;
-  height: 21px;
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.2;
 }
 
 .tool:disabled {
@@ -1727,32 +1728,32 @@ textarea::placeholder {
 
 .tool.capture,
 .tool.capture:hover {
-  background: #e6f1fb;
-  color: #185fa5;
+  background: #eff6fc;
+  color: #4a86bd;
 }
 
 .tool.record,
 .tool.record:hover {
-  background: #faece7;
-  color: #c8502b;
+  background: #fcf1ed;
+  color: #d07a5c;
 }
 
 .tool.clipboard,
 .tool.clipboard:hover {
-  background: #e1f5ee;
-  color: #0f6e56;
+  background: #e9f6f1;
+  color: #3f9378;
 }
 
 .tool.capture:hover:enabled {
-  background: #d3e6f8;
+  background: #deecf9;
 }
 
 .tool.record:hover:enabled {
-  background: #f5ddd3;
+  background: #f8e3dc;
 }
 
 .tool.clipboard:hover:enabled {
-  background: #cdeee1;
+  background: #d9efe6;
 }
 
 /* The Focus and the Reminders stay put; the notes scroll under them. */
