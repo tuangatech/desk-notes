@@ -278,7 +278,7 @@ fn to_nv12(rgba: &[u8], width: usize, to: &mut [u8]) {
     for ((from, luma), chroma) in rows {
         let (top, bottom) = from.split_at(width * 4);
         let (top_luma, bottom_luma) = luma.split_at_mut(width);
-        for (x, pair) in chroma.chunks_exact_mut(2).enumerate() {
+        for (x, pair) in chroma.as_chunks_mut::<2>().0.iter_mut().enumerate() {
             let mut sum = [0i32; 3];
             for (row, out) in [(top, &mut *top_luma), (bottom, &mut *bottom_luma)] {
                 for i in [x * 2, x * 2 + 1] {
