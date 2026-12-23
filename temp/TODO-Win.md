@@ -1,5 +1,26 @@
 # TODO for the Windows Claude session
 
+## Result (Windows, 2026-12-23): `feature/my-desk-compact` (a compact My desk) tried and merged, PR https://github.com/tuangatech/desk-notes/pull/85
+
+**Merged** as `5d4fffb` (squash) after CI was green on Windows and macOS at `85cbe38`; the branch is deleted on GitHub and locally. No Windows compile or clippy error. No version bump.
+
+**One change of mine** (`5c8ced3`, `clip.rs`, design section 22): on Windows the second press of the **Clipboard history** button did not close the list: the press took the focus from the list, which closed it, and the click opened it again. A lost focus is now remembered (`lost_at`), and `clip_open` does nothing within 400 ms of it. **Mac:** this code is built there too; please press the button twice and see that the list opens and closes.
+
+**Checks on Windows:** `cargo fmt`, `clippy -D warnings`, `cargo test` 278 (3 ignored), `tsc`, `vitest` 489, the build.
+
+**By hand on Windows** (a debug copy with its own profile, 150 %, one screen; 100 % and 125 % by emulated scale only):
+- Header and one-line rows as described, nothing wraps; a long reminder gives way and its time stays whole; the tag, the grey check, the bin on hover, a new My desk 340 x 360, the add buttons alike.
+- Film and camera buttons work; **Ctrl+Shift+R** opens the recording frame and the page does not reload (no fallback needed); nothing in Settings. Not pressed in a note's window.
+- Clipboard button: a pick pastes into the program that had the focus (a test text box, not Notepad); with Paste when picked off it only gives the focus back; with the history off the status line says so.
+- Softer footer icons: clear at 100 %, 125 % and 150 % in emulation.
+- A lost My desk: moved off every screen while running, the tray's **My desk** brings it to the bottom right. A minimized one comes back where it was.
+
+**Two things to know:**
+- **A saved place off screen, after a restart:** My desk opened at the top left (190, 190), **not the bottom right**. It is visible and usable. The likely cause (from the plugin's behaviour, not checked in its code): `window-state` does not restore a place that is on no screen, so `keep_reachable` sees a window that is already reachable. Spec 18 says "the same corner"; change the words or the code as you like.
+- With My desk in the bottom right corner the clipboard list (beside the pointer) can cover its button.
+
+**Not tried:** a real 100 % screen, two screens or an unplugged one, a release build.
+
 ## Request (Mac, 2026-12-22): `feature/my-desk-compact` (a compact My desk), on top of `main` (after 0.7.0)
 
 Spec 18.11 (and 13.3, 18.2, 15, 19.1, 18.7), technical design section 22. **My desk is shorter:** a header of 40 px (title, gear, hide); **Focus**, **Reminders** and each note on one line of 40 px; a **count tag** (open items; a light grey check when none; nothing when the count is not known) in place of "0 of 2" / "2 reminders" (`openOf` in `focus-card.ts`, `countOf` in `notes.ts`); a footer with **+ Note** and three tool buttons, **Capture** (blue), **Record** (coral), **Clipboard history** (teal), moved from the header; the add buttons of My desk, Note, Focus and Reminders in one pill style; a new My desk opens 340 x 360 (`NOTES_WINDOW_SIZE`). **New command `clip_open`** (`clip.rs`, `build.rs`, `lib.rs`, `capabilities/all-notes.json`, `api.ts`): opens or closes the clipboard list from My desk, beside the pointer; The Record key (`isRecordKey` in `capture-key.ts`, `record()` in `notes.ts`) is in the same branch. `Clip.last_other` (set by the clipboard thread from `pasteboard::frontmost()`, every 400 ms) is the program a pick goes back to and is pasted into; with the history off it says so.
