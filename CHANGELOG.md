@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **A window that started with no connection now takes the first connection.** A **Reminders** window made at the start while the keychain could not be read stayed on **Not connected** and empty after the connection was saved, until the app was started again.
+- **Saved pictures are named like recordings.** The Save dialog starts with **Screen-Capture-2026-12-21-14-42.png** (it was **Desktop Toolkit 2026-12-21 14.42.png**).
 - **MP4 recordings on Windows.** They were upside down, and a screen that scrolled came out smeared, old and new text on top of each other. Both are fixed. A file already recorded stays as it is.
 - **A short reminder time on My desk.** A card says when the reminder rings next (**10:00**, **Mon 10:00**, **Jan 5**, **Missed Dec 17**) in place of how it repeats (**every weekday 10:00**), which pushed the count tag out of a narrow window. The Reminders window still says how it repeats.
 - **A window is never lost off screen.** When a screen was unplugged or arranged again and the saved place of My desk or a note is on no screen, it now opens in the bottom right of the main screen. A window that was half below the bottom of a screen, as happened on a Mac with screens of different sizes, is moved up (and made smaller if it is too big) so that all of it shows. This applies when a window opens and on **Show all** and **My desk** from the tray.
