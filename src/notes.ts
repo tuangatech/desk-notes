@@ -42,7 +42,7 @@ import { chooseHotkey } from "./clip-hotkey";
 import { element } from "./dom";
 import { type Card, focusCard, openOf, reminderCard } from "./focus-card";
 import { isList, type ListKind } from "./kind";
-import { loadRung } from "./reminder";
+import { loadRung, untilNextMinute } from "./reminder";
 import { type ApiResult, deleteProblem, problem } from "./reply";
 import { installEdgeGrips } from "./edge-grips";
 import { restoreOnDoubleClick } from "./restore";
@@ -771,6 +771,14 @@ async function start(): Promise<void> {
     void showList();
   });
   await onListChangedLocally(() => void showList());
+  // A reminder's time on a card is said from now: it is said again as the minutes pass.
+  const eachMinute = () => {
+    window.setTimeout(() => {
+      void showList();
+      eachMinute();
+    }, untilNextMinute(Date.now()));
+  };
+  eachMinute();
   // The cards first: the next line waits while macOS asks about the keychain.
   await showList();
   saveAddress = await connection().catch(() => null);

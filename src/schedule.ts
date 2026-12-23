@@ -302,6 +302,22 @@ export const next = (now: number, schedule: Schedule): number | null =>
 export const clockText = ({ hour, minute }: Time): string =>
   `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
 
+/**
+ * A time as My desk shows it, short whatever the schedule is: the time on the day itself, the
+ * day of the week and the time in the six days that follow, else the date.
+ */
+export function shortWhen(at: number, now: number): string {
+  const [then, today] = [new Date(at), new Date(now)];
+  const midnight = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  // Rounded: a day the clocks change on is not 24 hours long.
+  const days = Math.round((midnight(then).getTime() - midnight(today).getTime()) / 86_400_000);
+  const time = clockText({ hour: then.getHours(), minute: then.getMinutes() });
+  if (days === 0) return time;
+  if (days > 0 && days < 7) return `${SHORT_DAYS[then.getDay()]} ${time}`;
+  const year = then.getFullYear() === today.getFullYear() ? "" : ` ${then.getFullYear()}`;
+  return `${SHORT_MONTHS[then.getMonth()]} ${then.getDate()}${year}`;
+}
+
 /** What the chip says: how the schedule was read. */
 export function describe(schedule: Schedule, now: number): string {
   const time = clockText(schedule.time);

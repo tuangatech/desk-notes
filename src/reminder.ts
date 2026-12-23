@@ -2,7 +2,17 @@
 // this computer's clock. The text is the same on every computer, so each one works out for
 // itself when it is due. No DOM; only the small store at the end touches `localStorage`.
 
-import { describe, JUST_NOW_MS, last, read, repeats, type Schedule, write } from "./schedule";
+import {
+  describe,
+  JUST_NOW_MS,
+  last,
+  next,
+  read,
+  repeats,
+  type Schedule,
+  shortWhen,
+  write,
+} from "./schedule";
 import type { Task } from "./tasks";
 
 export type Reminder = {
@@ -93,11 +103,27 @@ export function anyOnce(
   });
 }
 
+/** A date whose day is long enough gone that it was missed; null for any other schedule. */
+function missed(schedule: Schedule, now: number): boolean {
+  const at = schedule.type === "date" ? last(now, schedule) : null;
+  return at !== null && now - at >= MISSED_MS;
+}
+
+/**
+ * When an open reminder rings, as a row of My desk says it: the next time, or, for one that
+ * has rung and is still open (`rang`), the time it rang for.
+ */
+export function rowTime({ schedule }: Reminder, now: number, rang: boolean): string {
+  const at = (rang ? null : next(now, schedule)) ?? last(now, schedule);
+  if (at === null) return "";
+  const text = shortWhen(at, now);
+  return missed(schedule, now) ? `Missed ${text}` : text;
+}
+
 /** What the chip of a reminder says. One that is ticked was not missed. */
 export function chipText({ schedule }: Reminder, now: number, done = false): string {
-  const at = schedule.type === "date" && !done ? last(now, schedule) : null;
   const text = describe(schedule, now);
-  return at !== null && now - at >= MISSED_MS ? `Missed ${text}` : text;
+  return !done && missed(schedule, now) ? `Missed ${text}` : text;
 }
 
 /** How long until the next whole minute, a moment after it so that the clock has turned. */
