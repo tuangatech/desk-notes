@@ -128,6 +128,38 @@ describe("the card of a Reminder", () => {
   });
 });
 
+describe("the time a row of My desk says", () => {
+  // Saturday 2026-12-19, noon.
+  const now = new Date(2026, 11, 19, 12, 0).getTime();
+  const at = (line: string, rung = {}) => reminderCard("", { text: line }, "r-1", now, rung).at;
+
+  it("is the next ring, not how it repeats", () => {
+    expect(at("[daily 3pm] Stretch")).toBe("15:00");
+    expect(at("[weekdays 10:00] Stand-up")).toBe("Mon 10:00");
+    expect(at("[daily 9am] Pills")).toBe("Sun 09:00");
+    expect(at("[Mon, Wed, Fri 10:00] Gym")).toBe("Mon 10:00");
+  });
+
+  it("is a date from a week away, with the year when it is not this one", () => {
+    expect(at("[Dec 25 2026 9:00] Cards")).toBe("Fri 09:00");
+    expect(at("[Dec 26 2026 9:00] Cards")).toBe("Dec 26");
+    expect(at("[Jan 5 2027 9:00] Tax")).toBe("Jan 5 2027");
+  });
+
+  it("says a date a day or more gone was missed, and when", () => {
+    expect(at("[Dec 17 2026 9:00] Renew")).toBe("Missed Dec 17");
+    expect(at("[Dec 19 2026 9:00] Renew")).toBe("09:00");
+  });
+
+  it("is when it rang, for one that repeats, has rung and is still open", () => {
+    const line = "[daily 9am] Pills";
+    const before = new Date(2026, 11, 19, 8, 0).getTime();
+    const seen = judge([{ text: line, done: false }], "r-1", before, {}).rung;
+    const rung = judge([{ text: line, done: false }], "r-1", before + 60 * 60 * 1000, seen).rung;
+    expect(at(line, rung)).toBe("09:00");
+  });
+});
+
 describe("the tag of a row of My desk", () => {
   const withCopy = (text: string) => ({ text, clocks: [] as Clock[] });
 

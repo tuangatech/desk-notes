@@ -2,7 +2,7 @@
 // (functional spec 13.3, 17.8). No DOM or Tauri imports.
 
 import { type Clock, matched } from "./clock";
-import { chipText, openCount, reminderOf, type Rung, standings } from "./reminder";
+import { openCount, reminderOf, rowTime, type Rung, standings } from "./reminder";
 import { next } from "./schedule";
 import { tasksOf } from "./tasks";
 
@@ -56,10 +56,10 @@ export function openOf(card: Card, haveCopy: boolean): number | null {
 }
 
 /** A line of a Reminder, as its card names it. */
-function named(text: string, now: number): Pick<Card, "title" | "at"> {
+function named(text: string, now: number, rang = false): Pick<Card, "title" | "at"> {
   const reminder = reminderOf(text);
   return reminder
-    ? { title: reminder.label, at: chipText(reminder, now) }
+    ? { title: reminder.label, at: rowTime(reminder, now, rang) }
     : { title: text, at: null };
 }
 
@@ -90,14 +90,15 @@ export function reminderCard(
       return time === null ? [] : [{ task, time }];
     })
     .sort((a, b) => a.time - b.time);
+  const rang = tasks.find((_, at) => standing[at] === "rang");
   const current =
-    tasks.find((_, at) => standing[at] === "rang") ??
+    rang ??
     soonest?.task ??
     open.find((task) => !reminderOf(task.text)) ??
     open[0];
   return {
     ...NOTHING,
-    ...named(current.text, now),
+    ...named(current.text, now, rang !== undefined),
     progress: { done: 0, of: openCount(tasks) },
   };
 }
