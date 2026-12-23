@@ -2,22 +2,16 @@
 
 const two = (n: number): string => String(n).padStart(2, "0");
 
-/** The name a Save dialog starts with, without its ending: `Desktop Toolkit 2026-12-17 14.30`, in the
- * computer's time (a `:` is not allowed in a file name on Windows, so the time has a dot). */
-export function fileStem(now: Date): string {
-  const day = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
-  return `Desktop Toolkit ${day} ${two(now.getHours())}.${two(now.getMinutes())}`;
-}
+/** The computer's date and time as a file name holds it: `2026-12-21-14-42`. */
+const stamp = (now: Date): string =>
+  `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}-${two(now.getHours())}-${two(now.getMinutes())}`;
 
 /** The name of a recording, without its ending: `Screen-Record-2026-12-21-12-07`. No spaces and no
  * dots, so that no program has to quote or encode it. */
-export function recordingStem(now: Date): string {
-  const day = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
-  return `Screen-Record-${day}-${two(now.getHours())}-${two(now.getMinutes())}`;
-}
+export const recordingStem = (now: Date): string => `Screen-Record-${stamp(now)}`;
 
-/** A saved picture: `Desktop Toolkit 2026-12-17 14.30.png`. */
-export const saveName = (now: Date): string => `${fileStem(now)}.png`;
+/** A saved picture, named as a recording is: `Screen-Capture-2026-12-21-14-42.png`. */
+export const saveName = (now: Date): string => `Screen-Capture-${stamp(now)}.png`;
 
 /** Pixels as Rust takes them (`parse_frame`): width and height as 32-bit little-endian numbers,
  * then four bytes for each pixel (red, green, blue, alpha), row by row. */
