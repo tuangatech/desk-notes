@@ -82,6 +82,14 @@ impl Format {
 /// Triangle that a GIF had until 2026-12-23 (and an MP4 until the same day).
 const SHRINK: imageops::FilterType = imageops::FilterType::CatmullRom;
 
+/// Whether a picture of size `from` differs from the working size `to` only by the last row
+/// and the last column (an MP4's width and height must be even, so a capture of 1437 by 807 is
+/// kept at 1436 by 806). Such a picture is cropped: a resize would cost 10 ms a frame at that
+/// size, and would soften the text by resampling the whole picture a fraction of a pixel off.
+fn is_odd_edge(from: (u32, u32), to: (u32, u32)) -> bool {
+    to.0 <= from.0 && to.1 <= from.1 && from.0 - to.0 <= 1 && from.1 - to.1 <= 1
+}
+
 /// The longest recording (spec 19.2).
 pub const LONGEST: Duration = Duration::from_secs(60);
 
@@ -450,6 +458,8 @@ fn add_frame(
         .working_size(image.width(), image.height(), job.quality);
     let ready = if (ww, wh) == (image.width(), image.height()) {
         image
+    } else if is_odd_edge((image.width(), image.height()), (ww, wh)) {
+        imageops::crop_imm(&image, 0, 0, ww, wh).to_image()
     } else {
         imageops::resize(&image, ww, wh, SHRINK)
     };
@@ -1036,6 +1046,17 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn only_a_last_row_or_column_is_cropped_not_resized() {
+        assert!(is_odd_edge((1437, 807), (1436, 806)));
+        assert!(is_odd_edge((1437, 806), (1436, 806)));
+        assert!(is_odd_edge((1436, 807), (1436, 806)));
+        // A real shrink, a bigger picture and two pixels off are resized.
+        assert!(!is_odd_edge((2800, 1600), (2560, 1462)));
+        assert!(!is_odd_edge((1000, 600), (1001, 600)));
+        assert!(!is_odd_edge((1438, 808), (1436, 806)));
     }
 
     #[test]
