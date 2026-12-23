@@ -34,6 +34,7 @@
     "allow-start-capture",
     "allow-open-capture-settings",
     "allow-rec-open",
+    "allow-clip-open",
     "allow-clip-state",
     "allow-clip-switch",
     "allow-clip-set-hotkey",

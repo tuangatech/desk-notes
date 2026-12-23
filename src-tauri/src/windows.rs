@@ -78,7 +78,7 @@ fn window_of(app: &AppHandle, uid: &str) -> Option<WebviewWindow> {
 
 /// How tall, in points, a note window and the All notes window are made.
 pub const NOTE_SIZE: (f64, f64) = (320.0, 360.0);
-pub const NOTES_WINDOW_SIZE: (f64, f64) = (340.0, 420.0);
+pub const NOTES_WINDOW_SIZE: (f64, f64) = (340.0, 360.0);
 /// The room All notes leaves, at first, to the taskbar or the Dock and to the screen's side.
 /// Windows counts an unseen border about this wide in a window's size, so none is added there.
 const CORNER_GAP: f64 = if cfg!(windows) { 0.0 } else { 8.0 };
@@ -109,6 +109,53 @@ fn put_in_corner<R: Runtime>(window: &WebviewWindow<R>) {
     let area = screen.work_area();
     let gap = (CORNER_GAP * screen.scale_factor()).round() as i32;
     let _ = window.set_position(bottom_right(area.position, area.size, size, gap));
+}
+
+/// A pixel box: left, top, width, height.
+type Boxed = (i32, i32, u32, u32);
+
+/// How much of a window must be on a screen for the user to reach it: the width of its header
+/// buttons and its title, and the height of the header.
+const REACHABLE: (i64, i64) = (120, 40);
+
+/// Whether the window can be reached: at least `REACHABLE` of its top left is on some screen.
+fn is_reachable(window: Boxed, screens: &[Boxed]) -> bool {
+    let (left, top) = (i64::from(window.0), i64::from(window.1));
+    let (right, bottom) = (left + i64::from(window.2), top + i64::from(window.3));
+    screens.iter().any(|screen| {
+        let (s_left, s_top) = (i64::from(screen.0), i64::from(screen.1));
+        let s_right = s_left + i64::from(screen.2);
+        let s_bottom = s_top + i64::from(screen.3);
+        let wide = right.min(s_right) - left.max(s_left);
+        let high = bottom.min(s_bottom) - top.max(s_top);
+        wide >= REACHABLE.0.min(i64::from(window.2)) && high >= REACHABLE.1.min(i64::from(window.3))
+    })
+}
+
+/// A window whose saved place is on no screen now (a screen that was unplugged or arranged
+/// again) cannot be reached: it goes to the bottom right of the main screen.
+fn keep_reachable<R: Runtime>(window: &WebviewWindow<R>) {
+    let (Ok(at), Ok(size), Ok(monitors)) = (
+        window.outer_position(),
+        window.outer_size(),
+        window.available_monitors(),
+    ) else {
+        return;
+    };
+    let screens: Vec<Boxed> = monitors
+        .iter()
+        .map(|screen| {
+            (
+                screen.position().x,
+                screen.position().y,
+                screen.size().width,
+                screen.size().height,
+            )
+        })
+        .collect();
+    if !screens.is_empty() && !is_reachable((at.x, at.y, size.width, size.height), &screens) {
+        put_in_corner(window);
+    }
 }
 
 /// Where the top edge of a window belongs once it has been resized from `made` to `now` points
@@ -382,6 +429,7 @@ pub async fn open_note_command(
 /// as at a start with no connection.
 pub fn open_notes_window(app: &AppHandle) {
     if let Some(window) = app.get_webview_window(NOTES) {
+        keep_reachable(&window);
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
@@ -398,6 +446,8 @@ pub fn open_notes_window(app: &AppHandle) {
             if settings::store(app).first_placement(app) {
                 put_in_corner(&window);
                 save_place(app);
+            } else {
+                keep_reachable(&window);
             }
             let _ = window.show();
             let _ = window.set_focus();
@@ -855,6 +905,25 @@ mod tests {
         assert_eq!(at((62, 0), (1858, 1080), (340, 420)), (1572, 652));
         // Too small a screen keeps the window's top left on it.
         assert_eq!(at((0, 25), (300, 300), (340, 420)), (0, 25));
+    }
+
+    #[test]
+    fn a_window_on_no_screen_is_not_reachable() {
+        let screens = [
+            (0, 0, 3024, 1964),
+            (1512, 0, 1920, 1080),
+            (-1920, 0, 1920, 1080),
+        ];
+        // Wholly on a screen, or only its top left corner on one.
+        assert!(is_reachable((100, 100, 340, 360), &screens));
+        assert!(is_reachable((1800, 1000, 340, 360), &screens));
+        // Below every screen, as a screen taken away leaves it.
+        assert!(!is_reachable((4952, 2568, 552, 498), &screens));
+        // Only a sliver of the header on a screen: not reachable.
+        assert!(!is_reachable((100, 1060, 340, 360), &[(0, 0, 1920, 1080)]));
+        assert!(!is_reachable((-300, 100, 340, 360), &[(0, 0, 1920, 1080)]));
+        // No screens known: nothing is claimed here (the caller does not ask).
+        assert!(!is_reachable((0, 0, 340, 360), &[]));
     }
 
     #[test]

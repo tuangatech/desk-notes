@@ -18,18 +18,6 @@
       </button>
       <span id="title" class="title">My desk</span>
       <div class="buttons">
-        <button id="capture" type="button" title="Capture the screen" aria-label="Capture the screen">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M3.5 8.5h3.7L8.7 6h6.6l1.5 2.5h3.7V19h-17z" />
-            <circle cx="12" cy="13.2" r="3.4" />
-          </svg>
-        </button>
-        <button id="record-screen" type="button" title="Record the screen to a GIF" aria-label="Record the screen to a GIF">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <rect x="3" y="5.5" width="18" height="13" rx="2" />
-            <path d="M7.5 5.5v13M16.5 5.5v13M3 10h4.5M3 14h4.5M16.5 10H21M16.5 14H21" />
-          </svg>
-        </button>
         <button id="open-settings" type="button" title="Settings" aria-label="Settings">
           <!-- This gear is from Tabler Icons, MIT licence, (c) Paweł Kuna. -->
           <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -49,13 +37,14 @@
     <main id="list-page">
       <!-- The Focus and the Reminders: always here, above the notes. -->
       <ul id="lists"></ul>
+      <p id="notes-label" hidden>Notes</p>
       <ul id="rows"></ul>
       <p id="empty" hidden>No notes yet.</p>
       <p id="status" role="status"></p>
       <!-- Shown with the permission message of the capture (a Mac). -->
       <button id="capture-settings" type="button" class="status-action" hidden>Open System Settings</button>
     </main>
-    <!-- Under the list, at the left: the one thing that is made here (a header is for tools). -->
+    <!-- The footer: at the left the one thing that is made here, at the right the three tools. -->
     <footer id="desk-bar">
       <button id="add" type="button" title="New note" aria-label="New note">
         <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -63,6 +52,27 @@
         </svg>
         Note
       </button>
+      <div class="tools">
+        <button id="capture" type="button" class="tool capture" title="Capture the screen" aria-label="Capture the screen">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3.5 8.5h3.7L8.7 6h6.6l1.5 2.5h3.7V19h-17z" />
+            <circle cx="12" cy="13.2" r="3.4" />
+          </svg>
+        </button>
+        <button id="record-screen" type="button" class="tool record" title="Record the screen" aria-label="Record the screen">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="5.5" width="18" height="13" rx="2" />
+            <path d="M7.5 5.5v13M16.5 5.5v13M3 10h4.5M3 14h4.5M16.5 10H21M16.5 14H21" />
+          </svg>
+        </button>
+        <button id="clip-open" type="button" class="tool clipboard" title="Clipboard history" aria-label="Clipboard history">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 5H7.5A1.5 1.5 0 0 0 6 6.5v13A1.5 1.5 0 0 0 7.5 21h9a1.5 1.5 0 0 0 1.5-1.5v-13A1.5 1.5 0 0 0 16.5 5H15" />
+            <rect x="9" y="3" width="6" height="4" rx="1" />
+            <path d="M9 12h6M9 16h4" />
+          </svg>
+        </button>
+      </div>
     </footer>
     <!-- The signs of the two rows. -->
     <template id="focus-sign">
@@ -78,6 +88,12 @@
           <path d="M6 16V10.5a6 6 0 0 1 12 0V16l1.5 2h-15zM10 20.5h4M12 4.5V3" />
         </svg>
       </span>
+    </template>
+    <!-- The check of a row with nothing open. -->
+    <template id="check-icon">
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M3 8.5l3.5 3.5L13 4.5" />
+      </svg>
     </template>
     <!-- The delete button of a card. -->
     <template id="trash-icon">

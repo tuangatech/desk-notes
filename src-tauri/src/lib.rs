@@ -123,6 +123,7 @@ pub fn run() {
             clip::clip_set_paste,
             clip::clip_list,
             clip::clip_pick,
+            clip::clip_open,
             clip::clip_close,
             clip::clip_clear,
             clip::clip_star,

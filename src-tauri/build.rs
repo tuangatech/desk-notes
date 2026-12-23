@@ -50,6 +50,7 @@ const COMMANDS: &[&str] = &[
     "clip_set_paste",
     "clip_list",
     "clip_pick",
+    "clip_open",
     "clip_close",
     "clip_clear",
     "clip_star",
