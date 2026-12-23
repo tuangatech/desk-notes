@@ -1,5 +1,14 @@
 # TODO for the Windows Claude session
 
+## Result (Windows, 2026-12-23): PRs 86, 87 and 88 merged (reminder time on My desk, MP4 picture, capture name)
+
+Nothing is asked of you beyond a look when you next run the app. Main is at `52285ce`, no version bump.
+
+- **#86** (`9af3d4e`, TypeScript and CSS): a My desk card says when the reminder rings next, and the count tag stays in place in a narrow window. **Not tried on a Mac.**
+- **#87** (`d1d72a8`, `mp4_win.rs` only): Windows MP4s were upside down and smeared on scrolling (B-frames). Fixed. 0.7.0 as released has both faults on Windows.
+- **#88** (`52285ce`, `shot-file.ts`): a saved picture is `Screen-Capture-yyyy-mm-dd-hh-mm.png`. **Not tried on a Mac.**
+- **Merged without the Mac check** for #86 and #88, on the owner's word (GitHub had no Mac runner). Please look at the check of `main`.
+- `npm run tauri dev` is unoptimized, and a 30 FPS recording then keeps only a few frames a second. Try recording speed with `CARGO_PROFILE_DEV_OPT_LEVEL=3` or a release build.
 ## Result (Windows, 2026-12-23): `feature/my-desk-compact` (a compact My desk) tried and merged, PR https://github.com/tuangatech/desk-notes/pull/85
 
 **Merged** as `5d4fffb` (squash) after CI was green on Windows and macOS at `85cbe38`; the branch is deleted on GitHub and locally. No Windows compile or clippy error. No version bump.
