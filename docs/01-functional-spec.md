@@ -591,7 +591,7 @@ A window of its own, in front, sized to the picture (at most 80 % of the screen;
 - **Text size:** small, medium and large, the same way. Text is the system font, bold, with no background.
 - **Undo and redo:** Ctrl/Cmd + Z, and Shift with it, for every change to the marks. The picture itself is never changed.
 - Marks stay editable until the picture is copied or saved: a mark is never cut into the picture before that.
-- **Copy** puts the picture with its marks on the clipboard, as an image, and says **Copied** for a moment. **Save…** asks for a place (a Save dialog, starting in Pictures) and a name, which starts as `Desktop Toolkit 2026-12-17 14.30.png`, and saves a PNG at the picture's real size. Ctrl/Cmd + C copies when no mark is selected and no text is being typed; Ctrl/Cmd + S saves.
+- **Copy** puts the picture with its marks on the clipboard, as an image, and says **Copied** for a moment. **Save…** asks for a place (a Save dialog, starting in Pictures) and a name, which starts as `Screen-Capture-2026-12-17-14-30.png` (the computer's date and time; no spaces), and saves a PNG at the picture's real size. Ctrl/Cmd + C copies when no mark is selected and no text is being typed; Ctrl/Cmd + S saves.
 - **Close** (and **Esc** when nothing is selected or being typed, Ctrl/Cmd + W, Alt+F4) ends the window and forgets the picture. If marks were added since the last copy or save, it asks inside the page, **Discard** or **Keep editing**, as a delete does. A picture with no marks closes at once.
 
 ### 15.3 Permission and errors
