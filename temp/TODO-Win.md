@@ -1,5 +1,11 @@
 # TODO for the Windows Claude session
 
+## Result (Windows, 2026-12-23): `fix/window-place-drift` checked, PR https://github.com/tuangatech/desk-notes/pull/95 (not merged)
+
+- `cargo fmt`, `clippy -D warnings`, `cargo test` 290 (3 ignored) pass here; `places.rs` does not warn (release clippy without tests too).
+- **By hand, 150 %:** My desk saved at 150 x 100, 150 x 540 and 510 x 100 px opens with each short side brought up to 360 x 300 px; `main` opens them as saved. 450 x 480 is unchanged. Not tried at 100 %, nor a note's window.
+- **Not from this branch:** `cargo clippy --release --all-targets` fails on `main` too: a test in `recorder.rs` (line 1013) calls `gifenc::encode_plain`, which is debug only. CI does not run the release profile.
+
 ## Request (Mac, 2026-12-23): `fix/window-place-drift` (My desk and the notes came back at half the size or in another place on a Mac), on top of `main` (`0eca7cc`)
 
 Technical design section 22, last bullet ("A saved place in points, on a Mac"). Found on a Mac with a Retina screen and a 1x one: the window-state plugin gives pixels back with the scale of the screen the window starts on, so My desk saved at 288 x 254 px came back 144 x 127 points. **A Mac only** gets the fix: `places.rs` (new) keeps `places.json` in points beside the plugin's file and puts a window back after it is built (`places::restore`, size then position), `save_place` also saves it, and so does a quit (`ExitRequested` in `lib.rs`). `state.rs` allows the new name.
