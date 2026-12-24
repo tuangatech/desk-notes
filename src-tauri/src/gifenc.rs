@@ -529,8 +529,9 @@ pub fn encode_with<W: Write>(
 }
 
 /// The plain way, to measure the compression against: a palette made for each whole picture
-/// (NeuQuant, as `gif` does it), every frame whole. Not used by the app.
-#[cfg(debug_assertions)]
+/// (NeuQuant, as `gif` does it), every frame whole. Not used by the app; built for a debug start
+/// and for the tests, one of which is run by hand in a release build.
+#[cfg(any(debug_assertions, test))]
 pub fn encode_plain<W: Write>(
     out: W,
     width: u32,

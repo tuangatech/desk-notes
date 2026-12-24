@@ -1,5 +1,6 @@
-// The picker page: a still picture of the screen, dimmed. A drag chooses an area; Esc, a click,
-// or leaving the window cancels. Rust does the rest (technical design 17.4).
+// The picker page: a still picture of one screen, dimmed; there is one such window on each screen.
+// A drag chooses an area; Esc or a click cancels, and Rust cancels when no picker has the focus
+// any more. Rust does the rest (technical design 17.4).
 
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
@@ -22,7 +23,8 @@ let picture = { width: 0, height: 0 };
 let start: Point | null = null;
 /** The answer has been given: nothing more is to be sent. */
 let done = false;
-let focused = false;
+/** Only the picker on the screen the capture started from takes the focus when it shows. */
+const takesFocus = new URLSearchParams(window.location.search).has("focus");
 
 const page = () => ({ width: window.innerWidth, height: window.innerHeight });
 
@@ -111,19 +113,14 @@ document.addEventListener("contextmenu", (event) => {
   event.preventDefault();
   cancel();
 });
-// Leaving the window cancels, once it has had the focus (it is shown without one for a moment).
-window.addEventListener("focus", () => {
-  focused = true;
-});
-window.addEventListener("blur", () => {
-  if (focused) cancel();
-});
+// Losing the focus is Rust's to judge: it passes from one picker to another with a click on
+// another screen, and that is no cancel.
 
 async function open(): Promise<void> {
   draw(await captureFrame());
   // Hidden until now, so that no empty window shows.
   await window_.show();
-  await window_.setFocus();
+  if (takesFocus) await window_.setFocus();
   hint.hidden = false;
 }
 

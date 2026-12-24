@@ -3,7 +3,7 @@
   "identifier": "capture",
   "description": "The picker window (a still picture of the screen to drag an area on) may ask Tauri and Rust to do:",
   "windows": [
-    "capture"
+    "capture-*"
   ],
   "permissions": [
     "core:window:allow-show",

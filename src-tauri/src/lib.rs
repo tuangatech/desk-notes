@@ -48,7 +48,7 @@ pub fn run() {
                 .with_state_flags(windows::REMEMBERED)
                 // The picker and the editors are made afresh each time, over a screen.
                 .with_filter(|label| {
-                    label != "capture"
+                    !label.starts_with(capture::PICKER_PREFIX)
                         && label != clip::LABEL
                         && !label.starts_with(shot::PREFIX)
                         && !label.starts_with(rec::PREFIX)

@@ -1,6 +1,6 @@
 //! Screen capture, the Rust side (technical design 17, functional spec 15). `start_capture`
-//! checks the macOS permission, takes a still picture of the screen All notes is on, and opens
-//! the picker window on it; the picker sends back the area the user chose, which is cropped and
+//! checks the macOS permission, takes a still picture of every screen, and opens a picker window
+//! on each; a picker sends back the area the user chose on its screen, which is cropped and
 //! handed to the editor window (`shot.rs`).
 //!
 //! The picture is kept in memory in `Shots` and nowhere else: never on disk, never in a log,
@@ -25,8 +25,14 @@ use crate::windows::open_notes_window;
 /// The smallest area worth keeping, in pixels on each side: a smaller drag is a cancel.
 pub const SMALLEST: u32 = 8;
 
-/// The label of the picker window, and the page it shows.
-const PICKER: &str = "capture";
+/// A picker window's label starts with this: `capture-0`, `capture-1`, one for each screen.
+pub const PICKER_PREFIX: &str = "capture-";
+/// How long a picker may be without the focus before the capture is given up: the focus goes from
+/// one picker to another when a click is made on another screen.
+const FOCUS_GRACE: Duration = Duration::from_millis(250);
+/// How often the picker under the pointer is looked for (a Mac).
+#[cfg(target_os = "macos")]
+const FOLLOW_EVERY: Duration = Duration::from_millis(40);
 /// How long All notes is given to leave the screen before it is photographed.
 const HIDE_WAIT: Duration = Duration::from_millis(250);
 /// How long the picker page has to show itself before it is given up on.
@@ -91,6 +97,48 @@ mod pointer {
     }
 }
 
+/// Where the pointer is, and whether the left button is down, in the points of `xcap`.
+#[cfg(target_os = "macos")]
+mod cursor {
+    use std::ffi::c_void;
+
+    #[repr(C)]
+    struct Point {
+        x: f64,
+        y: f64,
+    }
+
+    #[link(name = "CoreGraphics", kind = "framework")]
+    unsafe extern "C" {
+        fn CGEventCreate(source: *const c_void) -> *mut c_void;
+        fn CGEventGetLocation(event: *const c_void) -> Point;
+        fn CGEventSourceButtonState(state: i32, button: u32) -> bool;
+    }
+
+    #[link(name = "CoreFoundation", kind = "framework")]
+    unsafe extern "C" {
+        fn CFRelease(object: *mut c_void);
+    }
+
+    pub fn location() -> Option<(i32, i32)> {
+        // SAFETY: a null source is allowed; the event is ours and released once.
+        unsafe {
+            let event = CGEventCreate(std::ptr::null());
+            if event.is_null() {
+                return None;
+            }
+            let at = CGEventGetLocation(event);
+            CFRelease(event);
+            Some((at.x.floor() as i32, at.y.floor() as i32))
+        }
+    }
+
+    pub fn button_down() -> bool {
+        // 0: the combined state of the session; 0: the left button.
+        unsafe { CGEventSourceButtonState(0, 0) }
+    }
+}
+
 /// Windows leaves the pointer out of a picture of the screen already.
 #[cfg(not(target_os = "macos"))]
 mod pointer {
@@ -127,8 +175,8 @@ pub struct Shots {
     map: Mutex<HashMap<u64, Shot>>,
     /// A capture is starting or its picker is open: another is not started meanwhile.
     busy: AtomicBool,
-    /// The picture the picker window is showing.
-    picker: Mutex<Option<u64>>,
+    /// The picker windows, by label, and the picture each is showing.
+    pickers: Mutex<Vec<(String, u64)>>,
 }
 
 impl Shots {
@@ -182,22 +230,40 @@ impl Shots {
         !self.busy.swap(true, Ordering::AcqRel)
     }
 
-    fn picker(&self) -> Option<u64> {
-        *self.picker.lock().unwrap_or_else(PoisonError::into_inner)
+    fn pickers(&self) -> MutexGuard<'_, Vec<(String, u64)>> {
+        self.pickers.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn set_picker(&self, id: Option<u64>) {
-        *self.picker.lock().unwrap_or_else(PoisonError::into_inner) = id;
+    /// The picture the picker window of this label shows. A window never names its picture.
+    fn picker_of(&self, label: &str) -> Option<u64> {
+        let pickers = self.pickers();
+        pickers.iter().find(|(l, _)| l == label).map(|(_, id)| *id)
     }
 
-    /// The capture is over, whichever way: its picture goes and another can start.
+    fn add_picker(&self, label: String, id: u64) {
+        self.pickers().push((label, id));
+    }
+
+    /// The picker over the screen that has `point`, if its picture is still there.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    fn picker_at(&self, point: (i32, i32)) -> Option<String> {
+        let pickers = self.pickers();
+        let map = self.map();
+        pickers.iter().find_map(|(label, id)| match map.get(id) {
+            Some(Shot::Frozen(frozen)) if inside(frozen.screen, point) => Some(label.clone()),
+            _ => None,
+        })
+    }
+
+    /// A picker is open (or a picture is waiting for one).
+    fn has_pickers(&self) -> bool {
+        !self.pickers().is_empty()
+    }
+
+    /// The capture is over, whichever way: every picture goes and another can start.
     pub(crate) fn end(&self) {
-        if let Some(id) = self
-            .picker
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .take()
-        {
+        let pickers = std::mem::take(&mut *self.pickers());
+        for (_, id) in pickers {
             self.forget(id);
         }
         self.busy.store(false, Ordering::Release);
@@ -276,9 +342,8 @@ pub fn middle(at: (i32, i32), size: (u32, u32), scale: f64, in_points: bool) -> 
     }
 }
 
-/// Takes the picture of the screen that has `point`.
-fn grab(point: (i32, i32)) -> Result<Frozen, String> {
-    let monitor = Monitor::from_point(point.0, point.1).map_err(|error| error.to_string())?;
+/// The picture of one screen.
+fn grab(monitor: &Monitor) -> Result<Frozen, String> {
     let screen = (
         monitor.x().map_err(|error| error.to_string())?,
         monitor.y().map_err(|error| error.to_string())?,
@@ -292,6 +357,103 @@ fn grab(point: (i32, i32)) -> Result<Frozen, String> {
         screen,
         scale: f64::from(scale).max(1.0),
     })
+}
+
+/// The pictures of every screen, taken at once (one thread each: a Retina screen takes two
+/// seconds, and three in a row would be six). A screen that cannot be taken is left out; none at
+/// all is an error.
+fn grab_all() -> Result<Vec<Frozen>, String> {
+    let monitors = Monitor::all().map_err(|error| error.to_string())?;
+    let taken: Vec<Result<Frozen, String>> = std::thread::scope(|scope| {
+        let handles: Vec<_> = monitors
+            .iter()
+            .map(|monitor| scope.spawn(move || grab(monitor)))
+            .collect();
+        handles
+            .into_iter()
+            .map(|handle| {
+                handle
+                    .join()
+                    .unwrap_or_else(|_| Err("a screen's picture panicked".to_string()))
+            })
+            .collect()
+    });
+    let mut frozen = Vec::new();
+    let mut last_error = "there is no screen".to_string();
+    for one in taken {
+        match one {
+            Ok(one) => frozen.push(one),
+            Err(error) => last_error = error,
+        }
+    }
+    if frozen.is_empty() {
+        Err(last_error)
+    } else {
+        Ok(frozen)
+    }
+}
+
+/// The screen that has `point`, or the first: the one whose picker takes the focus. `xcap` and
+/// the point both count points on macOS and pixels on Windows.
+fn primary_index(screens: &[(i32, i32, u32, u32)], point: (i32, i32)) -> usize {
+    screens
+        .iter()
+        .position(|&screen| inside(screen, point))
+        .unwrap_or(0)
+}
+
+/// Whether `point` is on the screen.
+fn inside((x, y, w, h): (i32, i32, u32, u32), point: (i32, i32)) -> bool {
+    let (px, py) = (i64::from(point.0), i64::from(point.1));
+    px >= i64::from(x)
+        && px < i64::from(x) + i64::from(w)
+        && py >= i64::from(y)
+        && py < i64::from(y) + i64::from(h)
+}
+
+/// A window that is not the key one gets no mouse moves from a Mac, so the red lines of the
+/// picker on another screen would stand still. While the pickers are open, the one under the
+/// pointer is given the focus (not during a drag: that one goes on where it started).
+/// Windows delivers the moves to any window, so nothing is done there.
+fn follow_pointer(app: &AppHandle) {
+    #[cfg(target_os = "macos")]
+    {
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            loop {
+                tokio::time::sleep(FOLLOW_EVERY).await;
+                let shots = app.state::<Shots>();
+                if !shots.has_pickers() {
+                    break;
+                }
+                if cursor::button_down() {
+                    continue;
+                }
+                let Some(label) = cursor::location().and_then(|at| shots.picker_at(at)) else {
+                    continue;
+                };
+                if let Some(window) = app.get_webview_window(&label)
+                    && window.is_visible().unwrap_or(false)
+                    && !window.is_focused().unwrap_or(true)
+                {
+                    let _ = window.set_focus();
+                }
+            }
+        });
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = app;
+}
+
+/// The label of the picker of the `n`th screen.
+fn picker_label(n: usize) -> String {
+    format!("{PICKER_PREFIX}{n}")
+}
+
+fn is_picker(label: &str) -> bool {
+    label
+        .strip_prefix(PICKER_PREFIX)
+        .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
 }
 
 /// What `start_capture` tells the page.
@@ -352,9 +514,20 @@ pub(crate) fn above_menu_bar(window: &WebviewWindow) {
 #[cfg(not(target_os = "macos"))]
 pub(crate) fn above_menu_bar(_window: &WebviewWindow) {}
 
-/// Opens the picker over `screen`. It stays hidden until its page has the picture and says so.
-fn open_picker(app: &AppHandle, screen: (i32, i32, u32, u32)) -> Result<(), String> {
-    let window = WebviewWindowBuilder::new(app, PICKER, WebviewUrl::App("capture.html".into()))
+/// Opens the picker `label` over `screen`. It stays hidden until its page has the picture and
+/// says so; the page takes the focus only when `focus` is true (`?focus=1`).
+fn open_picker(
+    app: &AppHandle,
+    label: &str,
+    screen: (i32, i32, u32, u32),
+    focus: bool,
+) -> Result<(), String> {
+    let page = if focus {
+        "capture.html?focus=1"
+    } else {
+        "capture.html"
+    };
+    let window = WebviewWindowBuilder::new(app, label, WebviewUrl::App(page.into()))
         .title("Capture")
         .decorations(false)
         .resizable(false)
@@ -377,10 +550,10 @@ fn open_picker(app: &AppHandle, screen: (i32, i32, u32, u32)) -> Result<(), Stri
     let window = window.build().map_err(|error| error.to_string())?;
     cover(&window, screen);
     // A page that never shows itself must not leave the screen stuck.
-    let app = app.clone();
+    let (app, label) = (app.clone(), label.to_owned());
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(SHOW_WITHIN).await;
-        if let Some(window) = app.get_webview_window(PICKER)
+        if let Some(window) = app.get_webview_window(&label)
             && !window.is_visible().unwrap_or(true)
         {
             let _ = window.destroy();
@@ -389,19 +562,20 @@ fn open_picker(app: &AppHandle, screen: (i32, i32, u32, u32)) -> Result<(), Stri
     Ok(())
 }
 
-/// The capture is over: the picker goes, the picture goes, All notes comes back.
+/// The capture is over: the pickers go, the pictures go, All notes comes back.
 fn finish(app: &AppHandle) {
     app.state::<Shots>().end();
-    if let Some(window) = app.get_webview_window(PICKER) {
-        let _ = window.destroy();
+    for (label, window) in app.webview_windows() {
+        if is_picker(&label) {
+            let _ = window.destroy();
+        }
     }
     open_notes_window(app);
 }
 
 /// From **Capture** in All notes, or the capture keys in any window: checks the permission, steps
 /// aside (`hide`: the window is not in the picture; the keys in Settings or in a note's window
-/// ask to keep it), takes the picture of the screen the window was on, and opens the picker on
-/// it. Asynchronous: a capture takes a second
+/// ask to keep it), takes the picture of every screen, and opens a picker on each. Asynchronous: a capture takes a second
 /// or two on a Retina screen, and it must not stop the windows from drawing.
 #[tauri::command]
 pub async fn start_capture(
@@ -441,10 +615,10 @@ pub async fn start_capture(
             let _ = window.hide();
             tokio::time::sleep(HIDE_WAIT).await;
         }
-        tauri::async_runtime::spawn_blocking(move || grab(point)).await
+        tauri::async_runtime::spawn_blocking(grab_all).await
     };
-    let frozen = match taken {
-        Ok(Ok(frozen)) => frozen,
+    let screens = match taken {
+        Ok(Ok(screens)) => screens,
         other => {
             eprintln!(
                 "capture: the picture could not be taken: {:?}",
@@ -455,21 +629,38 @@ pub async fn start_capture(
             return Ok(Started::Failed);
         }
     };
-    let screen = frozen.screen;
-    let id = shots.insert(Shot::Frozen(frozen));
-    shots.set_picker(Some(id));
-    if let Err(error) = open_picker(&app, screen) {
-        eprintln!("capture: the picker did not open: {error}");
-        finish(&app);
-        return Ok(Started::Failed);
+    // The picker over the screen the window was on takes the focus.
+    let places: Vec<_> = screens.iter().map(|frozen| frozen.screen).collect();
+    let primary = primary_index(&places, point);
+    let mut first = None;
+    for (n, frozen) in screens.into_iter().enumerate() {
+        let label = picker_label(n);
+        let id = shots.insert(Shot::Frozen(frozen));
+        shots.add_picker(label, id);
+        first = first.or(Some(id));
     }
-    Ok(Started::Ready { id })
+    for (n, screen) in places.into_iter().enumerate() {
+        if let Err(error) = open_picker(&app, &picker_label(n), screen, n == primary) {
+            eprintln!("capture: a picker did not open: {error}");
+            finish(&app);
+            return Ok(Started::Failed);
+        }
+    }
+    follow_pointer(&app);
+    Ok(Started::Ready {
+        id: first.unwrap_or_default(),
+    })
 }
 
 /// The picker page asks for the picture it is to show (`frame_bytes`).
 #[tauri::command]
-pub async fn capture_frame(shots: State<'_, Shots>) -> Result<Response, String> {
-    let id = shots.picker().ok_or("no capture is going on")?;
+pub async fn capture_frame(
+    window: WebviewWindow,
+    shots: State<'_, Shots>,
+) -> Result<Response, String> {
+    let id = shots
+        .picker_of(window.label())
+        .ok_or("no capture is going on")?;
     match shots.map().get(&id) {
         Some(Shot::Frozen(frozen)) => Ok(Response::new(frame_bytes(&frozen.image))),
         _ => Err("no capture is going on".into()),
@@ -482,13 +673,16 @@ pub async fn capture_frame(shots: State<'_, Shots>) -> Result<Response, String> 
 #[tauri::command]
 pub async fn capture_choose(
     app: AppHandle,
+    window: WebviewWindow,
     shots: State<'_, Shots>,
     x: f64,
     y: f64,
     w: f64,
     h: f64,
 ) -> Result<(), String> {
-    let taken = shots.picker().and_then(|id| shots.take(id));
+    let taken = shots
+        .picker_of(window.label())
+        .and_then(|id| shots.take(id));
     let Some(Shot::Frozen(frozen)) = taken else {
         finish(&app);
         return Ok(());
@@ -540,12 +734,31 @@ pub async fn open_capture_settings(app: AppHandle) -> Result<(), String> {
 /// Called for every window event: a picker that is closed in any other way than by its own
 /// commands (the window server, a crash of its page) still ends the capture.
 pub fn handle_event(window: &Window, event: &WindowEvent) {
-    if window.label() == PICKER && matches!(event, WindowEvent::Destroyed) {
-        let app = window.app_handle();
-        let shots = app.state::<Shots>();
-        if shots.picker().is_some() {
-            finish(app);
+    if !is_picker(window.label()) {
+        return;
+    }
+    let app = window.app_handle();
+    match event {
+        WindowEvent::Destroyed => {
+            if app.state::<Shots>().has_pickers() {
+                finish(app);
+            }
         }
+        // The focus goes from one picker to another when a click is made on another screen, so
+        // the capture is given up only when no picker has it a moment later.
+        WindowEvent::Focused(false) => {
+            let app = app.clone();
+            tauri::async_runtime::spawn(async move {
+                tokio::time::sleep(FOCUS_GRACE).await;
+                let kept = app.webview_windows().into_iter().any(|(label, window)| {
+                    is_picker(&label) && window.is_focused().unwrap_or(false)
+                });
+                if !kept && app.state::<Shots>().has_pickers() {
+                    finish(&app);
+                }
+            });
+        }
+        _ => {}
     }
 }
 
@@ -692,10 +905,104 @@ mod tests {
         assert!(shots.begin());
         assert!(!shots.begin(), "a second click while one is going on");
         let id = shots.insert(Shot::Chosen(RgbaImage::new(1, 1)));
-        shots.set_picker(Some(id));
+        shots.add_picker(picker_label(0), id);
         shots.end();
         assert_eq!(shots.len(), 0, "the picture goes with the capture");
-        assert_eq!(shots.picker(), None);
+        assert!(!shots.has_pickers());
         assert!(shots.begin());
+    }
+
+    #[test]
+    fn each_screen_has_its_own_picker_and_picture_and_the_end_drops_them_all() {
+        let shots = Shots::default();
+        assert!(shots.begin());
+        let ids: Vec<u64> = (0..3)
+            .map(|n| {
+                let id = shots.insert(Shot::Chosen(RgbaImage::new(1 + n, 1)));
+                shots.add_picker(picker_label(n as usize), id);
+                id
+            })
+            .collect();
+        assert_eq!(shots.picker_of("capture-1"), Some(ids[1]));
+        assert_eq!(shots.picker_of("capture-2"), Some(ids[2]));
+        assert_eq!(shots.picker_of("capture-3"), None);
+        assert_eq!(
+            shots.picker_of("notes"),
+            None,
+            "a window of the app is no picker"
+        );
+        // The area is chosen on one screen: its picture is taken, the others go with the end.
+        assert!(shots.take(ids[1]).is_some());
+        shots.end();
+        assert_eq!(shots.len(), 0);
+        assert!(!shots.has_pickers());
+        assert_eq!(shots.picker_of("capture-0"), None);
+    }
+
+    #[test]
+    fn a_picker_label_is_capture_and_a_number_and_nothing_else_is() {
+        assert_eq!(picker_label(0), "capture-0");
+        assert_eq!(picker_label(12), "capture-12");
+        assert!(is_picker("capture-0") && is_picker("capture-12"));
+        for label in [
+            "capture",
+            "capture-",
+            "capture-x",
+            "capture-1a",
+            "shot-1",
+            "notes",
+            "note-capture-1",
+            "",
+        ] {
+            assert!(!is_picker(label), "{label:?}");
+        }
+    }
+
+    #[test]
+    fn the_picker_under_the_pointer_is_the_one_of_the_screen_that_has_it() {
+        let shots = Shots::default();
+        let screens = [
+            (0, 0, 1512, 982),
+            (1512, 0, 1920, 1080),
+            (-1920, 0, 1920, 1080),
+        ];
+        for (n, screen) in screens.into_iter().enumerate() {
+            let id = shots.insert(Shot::Frozen(Frozen {
+                image: RgbaImage::new(1, 1),
+                screen,
+                scale: 1.0,
+            }));
+            shots.add_picker(picker_label(n), id);
+        }
+        assert_eq!(shots.picker_at((10, 10)).as_deref(), Some("capture-0"));
+        assert_eq!(shots.picker_at((2000, 500)).as_deref(), Some("capture-1"));
+        assert_eq!(shots.picker_at((-5, 300)).as_deref(), Some("capture-2"));
+        assert_eq!(shots.picker_at((9000, 0)), None);
+        // Once a picture is taken (the area chosen) its picker is not offered.
+        let id = shots.picker_of("capture-1").unwrap();
+        shots.take(id);
+        assert_eq!(shots.picker_at((2000, 500)), None);
+    }
+
+    #[test]
+    fn the_picker_that_takes_the_focus_is_on_the_screen_of_the_window() {
+        // A Mac's three screens in points: the main one, one to the right, one to the left.
+        let screens = [
+            (0, 0, 1512, 982),
+            (1512, 0, 1920, 1080),
+            (-1920, 0, 1920, 1080),
+        ];
+        assert_eq!(primary_index(&screens, (700, 400)), 0);
+        assert_eq!(
+            primary_index(&screens, (1512, 0)),
+            1,
+            "a left edge belongs to its screen"
+        );
+        assert_eq!(primary_index(&screens, (1511, 981)), 0);
+        assert_eq!(primary_index(&screens, (-1, 5)), 2);
+        assert_eq!(primary_index(&screens, (-1730, 130)), 2);
+        // On no screen, the first.
+        assert_eq!(primary_index(&screens, (9000, 9000)), 0);
+        assert_eq!(primary_index(&[], (5, 5)), 0);
     }
 }

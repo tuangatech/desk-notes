@@ -1,5 +1,15 @@
 # TODO for the Windows Claude session
 
+## Request (Mac, 2026-12-24): `fix/release-test-clippy` (Capture on every screen, and the release test build), on top of `main` (`4a1591e`)
+
+Spec 15.1 (step 3 and the paragraph after the steps), 15.5, 15.6; technical design 17.4, last section ("Every screen"). **Two changes in one branch:**
+
+1. `gifenc::encode_plain` is built for tests too (`cfg(any(debug_assertions, test))`), so `cargo clippy --release --all-targets -D warnings` and `cargo test --release` compile (it failed on `main`, you found it).
+2. **Capture on every screen.** It froze only the screen of the window that started it. `start_capture` now takes **every** screen (`grab_all`, one thread each) and opens a picker `capture-<n>` over each; the picker asks `capture_frame` for its own label's picture and `capture_choose` is the area on that one. The picker over the screen of the calling window takes the focus (`capture.html?focus=1`); a click on another screen's picker takes it there, on a Mac `follow_pointer` gives the focus to the picker under the pointer every 40 ms (a window that is not key gets no mouse moves, so the red lines stood still; nothing is done on Windows), and the capture is given up when no picker has the focus 250 ms after a `Focused(false)` (`handle_event`; the page's own blur-cancel is gone). `capture.json` is for `capture-*`, the window-state filter skips `capture-` windows, `tests/capabilities.test.ts` follows.
+- **Mac checks:** `cargo fmt`, `clippy -D warnings` (debug, release, release `--all-targets`), `cargo test` (291, 3 ignored; 5 new), `tsc`, `vitest` (495).
+- **Please do:** open the PR ("Capture on every screen"), no AI text, no version bump; CI on both systems.
+- **By hand on Windows (not tried by me, a Mac only):** with one screen it must work as before (drag, Esc, right click, a tiny drag, a lost focus cancel; the editor opens). With two screens, if you have them: both are dimmed and have the hint; a drag on the second one opens the editor on that area with its real pixels (also at another scale); Esc cancels both; a click on the other screen's picker does not cancel the capture; a screen at negative coordinates (left of the main one) lands under its window. Say what breaks.
+
 ## Result (Windows, 2026-12-24): PR 95 merged as `25c4755` (place of a window in points on a Mac)
 
 - **Merged without the Mac check on CI** (no runner took it), on the owner's word. Windows was green. The branch is deleted. No version bump.
