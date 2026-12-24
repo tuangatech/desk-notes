@@ -12,11 +12,12 @@ use crate::notes;
 use crate::{notes_list, windows};
 
 /// The files that are not a note's.
-const FIXED: [&str; 4] = [
+const FIXED: [&str; 5] = [
     "settings.json",
     "notes.json",
     "focus.json",
     "favorites.json",
+    "places.json",
 ];
 
 /// A name that is a note's file (`buffer.json` for the main note) or one of the fixed ones.

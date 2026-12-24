@@ -167,12 +167,33 @@ fn seen(outer: Frame, side: f64) -> Frame {
     )
 }
 
+/// A saved size can be far under the smallest a window may be (the window-state plugin gives
+/// pixels back at the scale of another screen, and sets a size without looking at the least one),
+/// so a window came back 144 points wide with its buttons cut off. It is made as big as the
+/// least.
+fn make_big_enough<R: Runtime>(window: &WebviewWindow<R>) {
+    let (Ok(scale), Ok(inner)) = (window.scale_factor(), window.inner_size()) else {
+        return;
+    };
+    let least = (
+        (SMALLEST.0 * scale).ceil() as u32,
+        (SMALLEST.1 * scale).ceil() as u32,
+    );
+    if inner.width < least.0 || inner.height < least.1 {
+        let _ = window.set_size(PhysicalSize::new(
+            inner.width.max(least.0),
+            inner.height.max(least.1),
+        ));
+    }
+}
+
 /// A window can be seen and reached only if it is on a screen. A saved place can be on none (a
 /// screen taken away or arranged again), or half below the bottom edge (a window saved on a
 /// screen of another scale): the window goes to the bottom right of the main screen when no
 /// part of it can be reached, and is moved, and made smaller if need be, to lie wholly on the
 /// screen it is on otherwise.
 fn keep_on_screen<R: Runtime>(window: &WebviewWindow<R>) {
+    make_big_enough(window);
     let (Ok(scale), Ok(at), Ok(size), Ok(inner), Ok(monitors)) = (
         window.scale_factor(),
         window.outer_position(),
@@ -272,11 +293,13 @@ fn keep_top_edge<R: Runtime>(window: &WebviewWindow<R>, made: f64) {
     let _ = (window, made);
 }
 
-fn save_place<R: Runtime>(app: &AppHandle<R>) {
+pub fn save_place(app: &AppHandle) {
     // The plugin writes only on a clean exit, so a crash or a shutdown would lose the places.
     if let Err(error) = app.save_window_state(REMEMBERED) {
         eprintln!("could not save the window places: {error}");
     }
+    // On a Mac the plugin's pixels do not survive screens of two scales: see `places`.
+    crate::places::save(app);
 }
 
 /// Shows a window's settings: colour, pin, and the text size, at once.
@@ -359,6 +382,7 @@ fn create_note(
     }
     let window = window.build().map_err(|error| error.to_string())?;
     keep_top_edge(&window, NOTE_SIZE.1);
+    crate::places::restore(app, &window);
     keep_on_screen(&window);
     snapping::attach(&window);
     if !hidden {
@@ -521,6 +545,7 @@ pub fn open_notes_window(app: &AppHandle) {
     match created {
         Ok(window) => {
             keep_top_edge(&window, NOTES_WINDOW_SIZE.1);
+            crate::places::restore(app, &window);
             if settings::store(app).first_placement(app) {
                 put_in_corner(&window);
                 save_place(app);
