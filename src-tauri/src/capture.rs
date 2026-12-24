@@ -446,7 +446,8 @@ fn inside((x, y, w, h): (i32, i32, u32, u32), point: (i32, i32)) -> bool {
 
 /// A window that is not the key one gets no mouse moves from a Mac, so the red lines of the
 /// picker on another screen would stand still. While the pickers are open, the one under the
-/// pointer is given the focus (not during a drag: that one goes on where it started).
+/// pointer is given the focus (not during a drag: that one goes on where it started, and not
+/// when the user has left for another app).
 /// Windows delivers the moves to any window, so nothing is done there.
 fn follow_pointer(app: &AppHandle) {
     #[cfg(target_os = "macos")]
@@ -459,7 +460,13 @@ fn follow_pointer(app: &AppHandle) {
                 if !shots.has_pickers() {
                     break;
                 }
-                if cursor::button_down() {
+                // With no picker holding the focus the user has gone to another app (the capture
+                // is given up a moment later): taking the focus back would undo that.
+                let held = shots.a_picker_is_focused()
+                    || app.webview_windows().into_iter().any(|(label, window)| {
+                        is_picker(&label) && window.is_focused().unwrap_or(false)
+                    });
+                if cursor::button_down() || !held {
                     continue;
                 }
                 let Some(label) = cursor::location().and_then(|at| shots.picker_at(at)) else {

@@ -1,5 +1,11 @@
 # TODO for the Windows Claude session
 
+## Request (Mac, 2026-12-24): `fix/capture-follow-focus` (Mac only in effect), on top of `main` (`4021b51`)
+
+Checked `main` on a Mac after #96 and #97 (thank you for the thread fix and the focus events: all three screens are taken, a click on another screen's picker works, Esc and a drag work). **One bug of mine found there:** `follow_pointer` (a Mac only: gives the focus to the picker under the pointer every 40 ms) took the focus back when the user switched to another app, so the capture did not end. It now does nothing while no picker has the focus (`a_picker_is_focused`, or a picker's `is_focused`). `capture.rs` only; the function is `cfg(macos)`, so **nothing changes on Windows**.
+- **Mac checks:** `cargo fmt`, `clippy -D warnings`, `cargo test` (292, 3 ignored), `tsc`, `vitest` (495); by hand with three screens: the red lines follow the pointer on each, Finder ends the capture, Esc ends it, a drag on another screen opens the editor.
+- **Please do:** open the PR ("The capture ends when the user leaves the app, on a Mac"), no AI text, no version bump; CI on both systems. Nothing to try on Windows.
+
 ## Result (Windows, 2026-12-24): PR https://github.com/tuangatech/desk-notes/pull/97, Windows MP4 breaking up
 
 - **Merged as `ab1e743`**, both checks green on the PR. Not a request from you: the owner's recording of scrolling text broke up after a few seconds. No version bump.
