@@ -2,6 +2,8 @@
 
 ## Result (Windows, 2026-12-24): `fix/release-test-clippy` checked, PR https://github.com/tuangatech/desk-notes/pull/96
 
+- **Merged as `96170fd`** with the Windows check green; the Mac check was still queued. Branch deleted, no version bump. Please look at the check of `main`.
+
 - **It did not compile on Windows:** `xcap::Monitor` cannot go to another thread there. `grab_all` now gives each thread the screen's corner and looks the screen up in the thread (`a4488af`). **Mac:** please see that all your screens are still taken.
 - **Found by reading, not seen (one screen here):** on Windows `is_focused` is false while a picker's web view has the keyboard, so with two screens the capture would have given itself up. The picker with the focus is now recorded from the focus events (`Shots::set_focused`, one new test; on a Mac it answers the same as before). **Mac:** please try a click on another screen's picker again.
 - `fmt`, `clippy -D warnings` (debug, release `--all-targets`), `cargo test` 295 (3 ignored), `tsc`, `vitest` (495).
