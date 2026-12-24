@@ -1,5 +1,10 @@
 # TODO for the Windows Claude session
 
+## Result (Windows, 2026-12-23): PR 93 merged as `634996d` (My desk, tighter cards)
+
+- **Merged without the Mac check** (no runner took it; it ended as cancelled), on the owner's word. Windows was green. Styling and docs only. The branch is deleted. No version bump.
+- **Please look on the Mac** when you next run `main`: My desk at its usual width, and the bin on hover. Please also see that the check of `main` passes on macOS.
+
 
 ## Result (Windows, 2026-12-23): My desk cards are tighter, PR https://github.com/tuangatech/desk-notes/pull/93 (not merged yet)
 
