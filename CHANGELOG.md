@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **The texts on a My desk card line up.** The preview, the time and **Main** sat higher than the name beside them.
+
 - **More room for text on My desk.** The cards sit closer to the window's sides and have less space inside.
 
 - **A sharper, quicker MP4 at High on screens that are scaled.** An area of an odd size (1437 × 807 px on a screen at 150 %) was resized to make it even, which softened the text and slowed the recording. The one extra row and column are now cut off.
