@@ -1,6 +1,12 @@
 # TODO for the Windows Claude session
 
 
+## Result (Windows, 2026-12-23): My desk cards are tighter, PR https://github.com/tuangatech/desk-notes/pull/93 (not merged yet)
+
+- **What:** `styles.css` only: cards 6 px from the sides (was 10), 8 px inside at each side (was 14 and 10), 6 px between their parts (was 8); the footer and the delete question match. Spec 18.11, design and changelog updated.
+- **State:** Windows CI green; the Mac check is queued with no runner. The owner asked to merge when green.
+- **Please look on the Mac** when you next run it: My desk at its usual width, and the bin on hover.
+
 ## Result (Windows, 2026-12-23): PR 92 merged (crop the odd pixel)
 
 - Squash, both checks green. The branch is deleted. No version bump. Numbers in the section below.
