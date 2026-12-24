@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **The play and bell signs take the color of their card.** They were always purple and orange, which clashed with several of the seven colors.
+
 - **MP4 recordings on Windows stay readable while the screen scrolls.** After a few seconds, old and new text came out on top of each other. **Quality** now sets how good each picture is, not how many bits a second the file may take, so a busy recording can be larger than the size shown in the bar.
 
 - **Capture works on every screen.** It dimmed only the screen My desk was on. Now every screen is dimmed, as when you record, and a drag on any of them opens the editor on that area. Esc cancels on all of them.
