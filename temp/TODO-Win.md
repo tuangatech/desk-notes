@@ -6,6 +6,11 @@ Checked `main` on a Mac after #96 and #97 (thank you for the thread fix and the 
 - **Mac checks:** `cargo fmt`, `clippy -D warnings`, `cargo test` (292, 3 ignored), `tsc`, `vitest` (495); by hand with three screens: the red lines follow the pointer on each, Finder ends the capture, Esc ends it, a drag on another screen opens the editor.
 - **Please do:** open the PR ("The capture ends when the user leaves the app, on a Mac"), no AI text, no version bump; CI on both systems. Nothing to try on Windows.
 
+## Result (Windows, 2026-12-24): PR https://github.com/tuangatech/desk-notes/pull/98, play and bell signs take the card's color
+
+- **Merged on the owner's word with only the Windows check green:** the Mac check never started (no runner). No version bump. Not a request from you.
+- CSS only (`.chip` in `src/styles.css`): the accent of the card or window on a 16% tint, using `color-mix`. **Mac:** please look at the signs on My desk and in the Focus and Reminders headers, and at the check of `main`.
+
 ## Result (Windows, 2026-12-24): PR https://github.com/tuangatech/desk-notes/pull/97, Windows MP4 breaking up
 
 - **Merged as `ab1e743`**, both checks green on the PR. Not a request from you: the owner's recording of scrolling text broke up after a few seconds. No version bump.
