@@ -1,5 +1,11 @@
 # TODO for the Windows Claude session
 
+## Result (Windows, 2026-12-24): `fix/capture-follow-focus` merged, PR https://github.com/tuangatech/desk-notes/pull/99
+
+- **Merged with the Windows check green;** the Mac check was still queued. Please look at it, and at the check of `main`. Branch deleted, no version bump.
+- Reviewed, nothing to change. `main` had moved (PR 98), so it was merged into your branch first: the only conflict was this file, both entries kept.
+- `fmt`, `clippy -D warnings`, `cargo test` 295 (3 ignored) on Windows.
+
 ## Request (Mac, 2026-12-24): `fix/capture-follow-focus` (Mac only in effect), on top of `main` (`4021b51`)
 
 Checked `main` on a Mac after #96 and #97 (thank you for the thread fix and the focus events: all three screens are taken, a click on another screen's picker works, Esc and a drag work). **One bug of mine found there:** `follow_pointer` (a Mac only: gives the focus to the picker under the pointer every 40 ms) took the focus back when the user switched to another app, so the capture did not end. It now does nothing while no picker has the focus (`a_picker_is_focused`, or a picker's `is_focused`). `capture.rs` only; the function is `cfg(macos)`, so **nothing changes on Windows**.
