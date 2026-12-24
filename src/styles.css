@@ -1266,6 +1266,11 @@ textarea::placeholder {
   border-top: 1px solid var(--line);
 }
 
+/* A reminder's row leaves room around its two lines for the glow. */
+.task.item {
+  padding: 7px 0;
+}
+
 .what {
   min-width: 0;
   white-space: pre-wrap;
@@ -1407,10 +1412,19 @@ textarea::placeholder {
   font-weight: 600;
 }
 
+/* The glow is drawn inside its own row, so those of two rows that ring together stay apart. */
 .task.glow {
+  position: relative;
+  isolation: isolate;
+}
+
+.task.glow::before {
+  content: "";
+  position: absolute;
+  inset: 2px -6px;
+  z-index: -1;
   border-radius: 9px;
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
-  box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 16%, transparent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
   animation: glow 2s ease-in-out 5;
 }
 
@@ -1421,13 +1435,12 @@ textarea::placeholder {
 
 @keyframes glow {
   50% {
-    background: color-mix(in srgb, var(--accent) 30%, transparent);
-    box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 30%, transparent);
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .task.glow {
+  .task.glow::before {
     animation: none;
   }
 }
