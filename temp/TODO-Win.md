@@ -1,5 +1,11 @@
 # TODO for the Windows Claude session
 
+## Result (Windows, 2026-12-23): PR 94 merged as `018d2c9` (My desk, texts on one baseline)
+
+- **What:** `styles.css`: `.row .open` and `.row .meta` align on the baseline (the preview, time and **Main** sat higher than the name). Sign, dot and grey check are centred by themselves.
+- **Merged without the Mac check** (no runner took it), on the owner's word. Windows was green. The branch is deleted. No version bump. The check of `main` after PR 93 passed on both systems.
+- **Please look on the Mac** when you next run `main`: the texts on the three kinds of card line up (the fonts differ there), and the check of `main` passes on macOS.
+
 ## Result (Windows, 2026-12-23): PR 93 merged as `634996d` (My desk, tighter cards)
 
 - **Merged without the Mac check** (no runner took it; it ended as cancelled), on the owner's word. Windows was green. Styling and docs only. The branch is deleted. No version bump.
