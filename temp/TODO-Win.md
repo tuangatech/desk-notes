@@ -3,7 +3,7 @@
 ## Result (Windows, 2026-12-24): PR 95 merged as `25c4755` (place of a window in points on a Mac)
 
 - **Merged without the Mac check on CI** (no runner took it), on the owner's word. Windows was green. The branch is deleted. No version bump.
-- **Please see** that the check of `main` passes on macOS; `places.rs` has not been built by CI on a Mac.
+- The check of `main` after the merge then passed on macOS and Windows, `places.rs` included. Nothing to do.
 
 ## Result (Windows, 2026-12-23): `fix/window-place-drift` checked, PR https://github.com/tuangatech/desk-notes/pull/95 (not merged)
 
