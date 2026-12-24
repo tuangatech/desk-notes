@@ -1778,6 +1778,7 @@ textarea::placeholder {
 /* The sign, the name, what it is at, and the tag, on one line. */
 .row.home .chip {
   flex: none;
+  align-self: center;
   width: 24px;
   height: 24px;
 }
@@ -1840,6 +1841,7 @@ textarea::placeholder {
 }
 
 .count.none {
+  align-self: center;
   min-width: 0;
   padding: 0;
   background: transparent;
@@ -1893,15 +1895,18 @@ textarea::placeholder {
   box-shadow: 0 3px 10px rgb(30 20 50 / 16%);
 }
 
+/* The texts stand on one baseline, not each centred: the small ones would sit higher than the
+   name. The padding leaves the name's 20px line in the middle of the card; what has no text is
+   centred by itself. */
 .row .open {
   display: flex;
   flex: 1;
-  align-items: center;
+  align-items: baseline;
   gap: 6px;
   width: auto;
   min-width: 0;
   height: 40px;
-  padding: 0 8px;
+  padding: 10px 8px;
   border-radius: 12px;
   color: var(--ink);
   text-align: left;
@@ -1944,7 +1949,7 @@ textarea::placeholder {
 .row .meta {
   display: flex;
   flex: none;
-  align-items: center;
+  align-items: baseline;
   gap: 7px;
   font-size: 12px;
   line-height: 16px;
@@ -1964,6 +1969,7 @@ textarea::placeholder {
 
 /* The note is open on screen. */
 .row .on-screen {
+  align-self: center;
   width: 6px;
   height: 6px;
   border-radius: 50%;
