@@ -4,7 +4,7 @@
 
 Plain-text notes that stay on top of your windows and stay the same on your Windows laptop, Mac and iPhone. The notes are stored in [Andy](docs/03-andy-spec.md); this repo is the Windows and Mac app.
 
-> **Status: version 0.7.0 is released** (up to 0.6.0 the app was called DeskNotes, and 0.1.0 was published as Sticky Note). The [changelog](CHANGELOG.md) lists what each version added. The installed app works on Windows and on a Mac.
+> **Status: version 0.7.1 is released** (up to 0.6.0 the app was called DeskNotes, and 0.1.0 was published as Sticky Note). The [changelog](CHANGELOG.md) lists what each version added. The installed app works on Windows and on a Mac.
 
 ## What it does
 
@@ -51,15 +51,15 @@ Plain-text notes that stay on top of your windows and stay the same on your Wind
 
 ## Capture the screen
 
-The **camera** button in the footer of **My desk** (not shown in Settings) takes a still picture of the screen that My desk is on. With **My desk** in front, **Cmd+Ctrl+S** (Mac) or **Ctrl+Shift+S** (Windows) does the same.
+The **camera** button in the footer of **My desk** (not shown in Settings) takes a still picture of part of a screen. With **My desk** in front, **Cmd+Ctrl+S** (Mac) or **Ctrl+Shift+S** (Windows) does the same.
 
-1. **My desk** hides and the screen goes dim. The mouse keeps its cross cursor, with two thin red lines running from it to the screen's edges. Drag over the area you want; **Esc**, a right click, a very small drag or leaving the window cancels.
+1. **My desk** hides and every screen goes dim. The mouse keeps its cross cursor, with two thin red lines running from it to the screen's edges. Drag over the area you want; **Esc**, a right click, a very small drag or leaving the window cancels.
 2. The area opens in an editor window, in front of the other windows. Tools (with their keys): **Select** (V), **Arrow** (A), **Rectangle** (R) and **Text** (T), six colours, three text sizes, and the **line width** and **dashes** of arrows and rectangles (what you pick is remembered for next time). Point at an arrow's line, a rectangle's edge or a text and it lights up; click to select it, drag to move it, drag a corner or an end to resize it. Hold **Alt** (Option on a Mac) to draw over a mark instead. **Delete** removes the selected mark. Hover over any button to see its name and shortcut.
-3. **Copy** (Ctrl/Cmd+C) puts the picture with its marks on the clipboard; **Save…** (Ctrl/Cmd+S) writes a PNG, by default `Desktop Toolkit 2026-12-17 14.30.png` in Pictures. Undo is Ctrl/Cmd+Z. **Esc**, the **×** and Ctrl/Cmd+W close the editor; if there are marks you have not copied or saved, it asks first.
+3. **Copy** (Ctrl/Cmd+C) puts the picture with its marks on the clipboard; **Save…** (Ctrl/Cmd+S) writes a PNG, by default `Screen-Capture-2026-12-21-14-42.png` in Pictures. Undo is Ctrl/Cmd+Z. **Esc**, the **×** and Ctrl/Cmd+W close the editor; if there are marks you have not copied or saved, it asks first.
 
 **Privacy.** The picture stays on this computer: it is kept in memory only, never sent to Andy or anywhere else, and never written to a file unless you press **Save…**. Only the area you choose is kept; the rest of the screen is dropped as soon as you let go. Nothing about the picture is logged.
 
-**Limits.** One screen at a time (the one My desk is on); no capture of a single window, no timer, and a saved PNG cannot be opened in the editor again. Copy-protected video may come out black, which is the system's rule.
+**Limits.** An area lies on one screen; no capture of a single window, no timer, and a saved PNG cannot be opened in the editor again. Copy-protected video may come out black, which is the system's rule.
 
 **Mac: the Screen Recording permission.** macOS lets an app see other windows only with this permission. Without it the system gives no error, only an empty picture, so Desktop Toolkit asks first:
 
@@ -77,7 +77,7 @@ The **film strip** button in the footer of **My desk**, next to the camera (keys
 
 1. **My desk** hides and a **frame** opens: a thin border with a header and a bottom bar. What lies between them, the clear area, is what is recorded, and the apps behind it keep working. Drag the header to move the frame (also to another screen) and drag an edge or corner to resize it; the header shows the size in pixels.
 2. In the bar choose **FPS** (5, 8, 10 or 15 for a GIF; 8, 10, 15 or 30 for an MP4), **quality** (Low, Medium, High) and the **format** (GIF or MP4); a second row holds the **shape** of the frame (Free, 1:1, 4:3, 3:2 or 16:9: the frame takes that ratio and keeps it while you resize). They are kept for next time. FPS is a ceiling: the screen sends a picture only when something changes. Press **Record**.
-3. After 1 second the frame turns red and the bar shows the time (of 01:00) and about how big the file will be, a guide that is high for a flat or still picture. The pointer is in the recording. There is no sound, and no clicks or keys are shown.
+3. After 1 second the frame turns red and the bar shows the time (of 01:00) and about how big the file will be. It is only a guide: high for a flat or still picture, and on Windows an MP4 of a busy or scrolling screen can be much larger. The pointer is in the recording. There is no sound, and no clicks or keys are shown.
 4. **Pause** (the frame turns amber) holds the recording, and **Resume** goes on from what the screen shows then, with no gap in the file. A paused frame can be moved to another screen. The paused time is not counted in the 60 seconds, and there is no limit on a pause.
 5. **Stop**, or the 60 seconds, ends it. The bar says **Saving…** while the file is made, then the **Save** dialog opens with a name like `Screen-Record-2026-12-21-12-07.gif` (`.mp4` for an MP4). **Cancel** throws the recording away. Then **My desk** comes back.
 
@@ -85,7 +85,7 @@ The **film strip** button in the footer of **My desk**, next to the camera (keys
 
 **A full disk.** With less than 500 MB free, **Record** says there is not enough room. If the disk fills up during a recording (300 MB left), it stops as if you pressed **Stop**, and you can still save what was recorded.
 
-**Limits.** One screen at a time (the one the frame is on), 60 seconds at most, no trimming or editing. A GIF wider than 1000 px (an MP4, 1280 px) is made smaller. Only one recording or capture at a time.
+**Limits.** One screen at a time (the one the frame is on), 60 seconds at most, no trimming or editing. A GIF wider than 1000 px is made smaller, and so is an MP4 wider than 1280 px (2560 at High). Only one recording or capture at a time.
 
 **Mac:** the recording needs the same **Screen Recording** permission as the capture (see above). **Windows:** nothing is asked.
 
