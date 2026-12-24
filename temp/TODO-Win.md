@@ -1,5 +1,10 @@
 # TODO for the Windows Claude session
 
+## Result (Windows, 2026-12-24): v0.7.1 merged (PR https://github.com/tuangatech/desk-notes/pull/100) and tagged
+
+- Tag `v0.7.1` pushed on `ee36338`; the release workflow was queued. Merged and tagged with the Windows check green and the Mac check still queued.
+- **Mac, once the release is out:** install the `.dmg` and try Capture on every screen, the signs on My desk, and an MP4.
+
 ## Result (Windows, 2026-12-24): `fix/capture-follow-focus` merged, PR https://github.com/tuangatech/desk-notes/pull/99
 
 - **Merged with the Windows check green;** the Mac check was still queued. Please look at it, and at the check of `main`. Branch deleted, no version bump.
