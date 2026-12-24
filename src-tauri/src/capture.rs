@@ -177,6 +177,9 @@ pub struct Shots {
     busy: AtomicBool,
     /// The picker windows, by label, and the picture each is showing.
     pickers: Mutex<Vec<(String, u64)>>,
+    /// The picker that has the focus, by the focus events. On Windows a window with a web view
+    /// says it has no focus while the view has the keyboard, so the window cannot be asked.
+    focused: Mutex<Option<String>>,
 }
 
 impl Shots {
@@ -260,9 +263,28 @@ impl Shots {
         !self.pickers().is_empty()
     }
 
+    /// A picker gained or lost the focus. The loss of one picker does not undo the gain of
+    /// another, whichever of the two is told first.
+    fn set_focused(&self, label: &str, focused: bool) {
+        let mut now = self.focused.lock().unwrap_or_else(PoisonError::into_inner);
+        if focused {
+            *now = Some(label.to_owned());
+        } else if now.as_deref() == Some(label) {
+            *now = None;
+        }
+    }
+
+    fn a_picker_is_focused(&self) -> bool {
+        self.focused
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .is_some()
+    }
+
     /// The capture is over, whichever way: every picture goes and another can start.
     pub(crate) fn end(&self) {
         let pickers = std::mem::take(&mut *self.pickers());
+        *self.focused.lock().unwrap_or_else(PoisonError::into_inner) = None;
         for (_, id) in pickers {
             self.forget(id);
         }
@@ -757,14 +779,16 @@ pub fn handle_event(window: &Window, event: &WindowEvent) {
         }
         // The focus goes from one picker to another when a click is made on another screen, so
         // the capture is given up only when no picker has it a moment later.
+        WindowEvent::Focused(true) => {
+            app.state::<Shots>().set_focused(window.label(), true);
+        }
         WindowEvent::Focused(false) => {
+            app.state::<Shots>().set_focused(window.label(), false);
             let app = app.clone();
             tauri::async_runtime::spawn(async move {
                 tokio::time::sleep(FOCUS_GRACE).await;
-                let kept = app.webview_windows().into_iter().any(|(label, window)| {
-                    is_picker(&label) && window.is_focused().unwrap_or(false)
-                });
-                if !kept && app.state::<Shots>().has_pickers() {
+                let shots = app.state::<Shots>();
+                if !shots.a_picker_is_focused() && shots.has_pickers() {
                     finish(&app);
                 }
             });
@@ -948,6 +972,23 @@ mod tests {
         assert_eq!(shots.len(), 0);
         assert!(!shots.has_pickers());
         assert_eq!(shots.picker_of("capture-0"), None);
+    }
+
+    #[test]
+    fn the_focus_moving_between_pickers_is_not_lost_in_either_order() {
+        let shots = Shots::default();
+        shots.set_focused("capture-0", true);
+        // The new one first, then the old one's loss.
+        shots.set_focused("capture-1", true);
+        shots.set_focused("capture-0", false);
+        assert!(shots.a_picker_is_focused());
+        // The loss first.
+        shots.set_focused("capture-1", false);
+        assert!(!shots.a_picker_is_focused());
+        shots.set_focused("capture-0", true);
+        assert!(shots.a_picker_is_focused());
+        shots.end();
+        assert!(!shots.a_picker_is_focused());
     }
 
     #[test]
