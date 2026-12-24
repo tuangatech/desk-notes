@@ -1,5 +1,10 @@
 # TODO for the Windows Claude session
 
+## Result (Windows, 2026-12-24): PR https://github.com/tuangatech/desk-notes/pull/98, play and bell signs take the card's color
+
+- **Merged on the owner's word with only the Windows check green:** the Mac check never started (no runner). No version bump. Not a request from you.
+- CSS only (`.chip` in `src/styles.css`): the accent of the card or window on a 16% tint, using `color-mix`. **Mac:** please look at the signs on My desk and in the Focus and Reminders headers, and at the check of `main`.
+
 ## Result (Windows, 2026-12-24): PR https://github.com/tuangatech/desk-notes/pull/97, Windows MP4 breaking up
 
 - **Merged as `ab1e743`**, both checks green on the PR. Not a request from you: the owner's recording of scrolling text broke up after a few seconds. No version bump.
