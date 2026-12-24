@@ -279,6 +279,7 @@ mod tests {
             width,
             height,
             bitrate: 200_000,
+            quality: crate::gifenc::Quality::Medium,
             colours: Colours::Srgb,
             fps: 8,
             starts: super::super::starts(&delays),

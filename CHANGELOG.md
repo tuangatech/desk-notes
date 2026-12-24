@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **MP4 recordings on Windows stay readable while the screen scrolls.** After a few seconds, old and new text came out on top of each other. **Quality** now sets how good each picture is, not how many bits a second the file may take, so a busy recording can be larger than the size shown in the bar.
+
 - **Capture works on every screen.** It dimmed only the screen My desk was on. Now every screen is dimmed, as when you record, and a drag on any of them opens the editor on that area. Esc cancels on all of them.
 
 - **My desk and the notes keep their size and place on a Mac with screens of different scales.** With a Retina screen and a 1x one a window could come back at half its size, or somewhere else, at each start. The place is now saved in points as well, and a window never opens smaller than the smallest allowed.
