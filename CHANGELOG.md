@@ -1,10 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.7.1 (2026-12-24)
 
 - **The play and bell signs take the color of their card.** They were always purple and orange, which clashed with several of the seven colors.
 
-- **MP4 recordings on Windows stay readable while the screen scrolls.** After a few seconds, old and new text came out on top of each other. **Quality** now sets how good each picture is, not how many bits a second the file may take, so a busy recording can be larger than the size shown in the bar.
+- **MP4 recordings on Windows stay readable while the screen scrolls.** Old and new text came out on top of each other, often after a few seconds. **Quality** now sets how good each picture is, not how many bits a second the file may take, so a busy recording can be larger than the size shown in the bar.
 
 - **Capture works on every screen.** It dimmed only the screen My desk was on. Now every screen is dimmed, as when you record, and a drag on any of them opens the editor on that area. Esc cancels on all of them.
 
@@ -20,7 +20,7 @@
 - **Show all brings back hidden windows.** A note, a Focus or the Reminders put away with the **−** button now opens again with **Show all** from the tray (it showed only the windows still open). One hidden before this version has to be opened once from **My desk** first.
 - **A window that started with no connection now takes the first connection.** A **Reminders** window made at the start while the keychain could not be read stayed on **Not connected** and empty after the connection was saved, until the app was started again.
 - **Saved pictures are named like recordings.** The Save dialog starts with **Screen-Capture-2026-12-21-14-42.png** (it was **Desktop Toolkit 2026-12-21 14.42.png**).
-- **MP4 recordings on Windows.** They were upside down, and a screen that scrolled came out smeared, old and new text on top of each other. Both are fixed. A file already recorded stays as it is.
+- **MP4 recordings on Windows are upright.** They were upside down. A file already recorded stays as it is.
 - **A short reminder time on My desk.** A card says when the reminder rings next (**10:00**, **Mon 10:00**, **Jan 5**, **Missed Dec 17**) in place of how it repeats (**every weekday 10:00**), which pushed the count tag out of a narrow window. The Reminders window still says how it repeats.
 - **A window is never lost off screen.** When a screen was unplugged or arranged again and the saved place of My desk or a note is on no screen, it now opens in the bottom right of the main screen. A window that was half below the bottom of a screen, as happened on a Mac with screens of different sizes, is moved up (and made smaller if it is too big) so that all of it shows. This applies when a window opens and on **Show all** and **My desk** from the tray.
 - **Softer footer buttons.** The three tool buttons of **My desk** have thinner icon lines and paler colours.
