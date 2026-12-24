@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **My desk and the notes keep their size and place on a Mac with screens of different scales.** With a Retina screen and a 1x one a window could come back at half its size, or somewhere else, at each start. The place is now saved in points as well, and a window never opens smaller than the smallest allowed.
+
 - **The texts on a My desk card line up.** The preview, the time and **Main** sat higher than the name beside them.
 
 - **More room for text on My desk.** The cards sit closer to the window's sides and have less space inside.

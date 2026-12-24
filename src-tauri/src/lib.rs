@@ -17,6 +17,7 @@ mod notes_list;
 mod old_name;
 mod pace;
 mod pasteboard;
+mod places;
 #[allow(dead_code)]
 mod rec;
 mod rec_pointer;
@@ -171,6 +172,8 @@ pub fn run() {
     app.run(|app, event| match event {
         // The tray keeps the app alive when every window is closed.
         tauri::RunEvent::ExitRequested { api, code, .. } if code.is_none() => api.prevent_exit(),
+        // Quit: the windows are still there, so their places are kept as they are now.
+        tauri::RunEvent::ExitRequested { .. } => places::save(app),
         tauri::RunEvent::Exit => {
             // A shutdown does not go through Quit.
             // A recording is thrown away, as spec 19.2 says.

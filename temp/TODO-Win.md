@@ -1,5 +1,14 @@
 # TODO for the Windows Claude session
 
+## Request (Mac, 2026-12-23): `fix/window-place-drift` (My desk and the notes came back at half the size or in another place on a Mac), on top of `main` (`0eca7cc`)
+
+Technical design section 22, last bullet ("A saved place in points, on a Mac"). Found on a Mac with a Retina screen and a 1x one: the window-state plugin gives pixels back with the scale of the screen the window starts on, so My desk saved at 288 x 254 px came back 144 x 127 points. **A Mac only** gets the fix: `places.rs` (new) keeps `places.json` in points beside the plugin's file and puts a window back after it is built (`places::restore`, size then position), `save_place` also saves it, and so does a quit (`ExitRequested` in `lib.rs`). `state.rs` allows the new name.
+
+- **Both systems:** `make_big_enough` (`windows.rs`, first line of `keep_on_screen`) grows a window that is under `SMALLEST` (240 x 200 points) to it, with `set_size` in pixels (`SMALLEST` times the scale).
+- **Mac checks:** `cargo fmt`, `clippy -D warnings` (debug and release), `cargo test` (287, 3 ignored; 4 new in `places.rs`), `tsc`, `vitest` (495). By hand on a Mac with three screens: with a `places.json` saying My desk at -1500, 150 (340 x 360) and the plugin's file saying other pixels, it opened at -1500, 150 and stayed there over three starts; a quit wrote the file.
+- **Please do:** open the PR ("Keep the place of a window in points on a Mac"), no AI text, no version bump; CI on both systems (`places.rs` is built on Windows with `dead_code` allowed: it must not warn).
+- **By hand on Windows:** nothing changes except `make_big_enough`: a window saved smaller than 240 x 200 (edit `.window-state.json` of a test copy, `notes` width 150, height 100 in pixels) opens at least 240 x 200 points (360 x 300 px at 150 %); a normal window is unchanged. At 100 % too if you can.
+
 ## Result (Windows, 2026-12-23): PR 94 merged as `018d2c9` (My desk, texts on one baseline)
 
 - **What:** `styles.css`: `.row .open` and `.row .meta` align on the baseline (the preview, time and **Main** sat higher than the name). Sign, dot and grey check are centred by themselves.
