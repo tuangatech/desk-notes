@@ -66,8 +66,8 @@ pub fn working_size(width: u32, height: u32, quality: Quality) -> (u32, u32) {
     (size(width), size(height))
 }
 
-/// Bits a second asked of the encoder: bits for each pixel of each frame, by quality. It is a
-/// ceiling; a still screen takes less (0.12 is about what a video stream of 1080p at 30 frames a
+/// Bits a second for a quality: bits for each pixel of each frame. A Mac's encoder is asked for
+/// it as a ceiling, Windows' is only told it, and the bar's estimate is made from it. A still screen takes less (0.12 is about what a video stream of 1080p at 30 frames a
 /// second is given; a page of text moving on a Retina screen used a sixth of it, see the
 /// technical design 21.15).
 pub fn bitrate(width: u32, height: u32, fps: u32, quality: Quality) -> u64 {
@@ -128,6 +128,7 @@ pub fn encode(
         width,
         height,
         bitrate: bitrate(width, height, fps, quality),
+        quality,
         colours,
         fps,
         starts: starts(delays_ms),
@@ -141,8 +142,11 @@ pub fn encode(
 pub struct Clip {
     pub width: u32,
     pub height: u32,
-    /// Bits a second.
+    /// Bits a second: what a Mac's encoder is held under. Windows' is given `quality` instead.
     pub bitrate: u64,
+    /// Only Windows looks at it.
+    #[cfg_attr(not(windows), allow(dead_code))]
+    pub quality: Quality,
     /// Only a Mac has a choice to make; on Windows the pictures are always sRGB.
     #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub colours: Colours,

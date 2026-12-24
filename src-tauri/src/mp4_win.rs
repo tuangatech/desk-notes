@@ -8,23 +8,23 @@ use std::path::Path;
 use std::sync::OnceLock;
 
 use windows::Win32::Media::MediaFoundation::{
-    CODECAPI_AVEncCommonMaxBitRate, CODECAPI_AVEncCommonMeanBitRate,
-    CODECAPI_AVEncCommonRateControlMode, CODECAPI_AVEncMPVDefaultBPictureCount,
-    CODECAPI_AVEncMPVGOPSize, IMFAttributes, IMFMediaType, IMFSinkWriter, MF_MT_AVG_BITRATE,
-    MF_MT_DEFAULT_STRIDE, MF_MT_FRAME_RATE, MF_MT_FRAME_SIZE, MF_MT_INTERLACE_MODE,
-    MF_MT_MAJOR_TYPE, MF_MT_MPEG2_PROFILE, MF_MT_PIXEL_ASPECT_RATIO, MF_MT_SUBTYPE,
-    MF_MT_TRANSFER_FUNCTION, MF_MT_VIDEO_NOMINAL_RANGE, MF_MT_VIDEO_PRIMARIES, MF_MT_YUV_MATRIX,
-    MF_SINK_WRITER_DISABLE_THROTTLING, MF_VERSION, MFCreateAttributes, MFCreateMediaType,
-    MFCreateMemoryBuffer, MFCreateSample, MFCreateSinkWriterFromURL, MFMediaType_Video,
-    MFNominalRange_16_235, MFSTARTUP_FULL, MFShutdown, MFStartup, MFVideoFormat_H264,
-    MFVideoFormat_NV12, MFVideoInterlace_Progressive, MFVideoPrimaries_BT709,
-    MFVideoTransFunc_sRGB, MFVideoTransferMatrix_BT709,
-    eAVEncCommonRateControlMode_PeakConstrainedVBR, eAVEncH264VProfile_High,
+    CODECAPI_AVEncCommonQuality, CODECAPI_AVEncCommonRateControlMode,
+    CODECAPI_AVEncMPVDefaultBPictureCount, CODECAPI_AVEncMPVGOPSize, IMFAttributes, IMFMediaType,
+    IMFSinkWriter, MF_MT_AVG_BITRATE, MF_MT_DEFAULT_STRIDE, MF_MT_FRAME_RATE, MF_MT_FRAME_SIZE,
+    MF_MT_INTERLACE_MODE, MF_MT_MAJOR_TYPE, MF_MT_MPEG2_PROFILE, MF_MT_PIXEL_ASPECT_RATIO,
+    MF_MT_SUBTYPE, MF_MT_TRANSFER_FUNCTION, MF_MT_VIDEO_NOMINAL_RANGE, MF_MT_VIDEO_PRIMARIES,
+    MF_MT_YUV_MATRIX, MF_SINK_WRITER_DISABLE_THROTTLING, MF_VERSION, MFCreateAttributes,
+    MFCreateMediaType, MFCreateMemoryBuffer, MFCreateSample, MFCreateSinkWriterFromURL,
+    MFMediaType_Video, MFNominalRange_16_235, MFSTARTUP_FULL, MFShutdown, MFStartup,
+    MFVideoFormat_H264, MFVideoFormat_NV12, MFVideoInterlace_Progressive, MFVideoPrimaries_BT709,
+    MFVideoTransFunc_sRGB, MFVideoTransferMatrix_BT709, eAVEncCommonRateControlMode_Quality,
+    eAVEncH264VProfile_High,
 };
 use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx, CoUninitialize};
 use windows::core::{GUID, HSTRING};
 
 use super::Clip;
+use crate::gifenc::Quality;
 
 /// A key frame this often, in seconds, so that a player can jump about.
 const KEY_FRAME_SECONDS: u32 = 10;
@@ -51,6 +51,7 @@ fn try_once() -> bool {
         width: 128,
         height: 96,
         bitrate: 200_000,
+        quality: Quality::Medium,
         colours: super::Colours::Srgb,
         fps: 8,
         starts: vec![0, 125],
@@ -147,28 +148,34 @@ fn media_type(clip: &Clip, subtype: GUID) -> Result<IMFMediaType, String> {
     }
 }
 
-/// What the encoder is asked besides the type: a bitrate that is a ceiling (a still screen
-/// stays under it), a key frame now and then, and no B-frames. With the B-frames it makes by
-/// itself, the pictures of a screen that scrolls come out as old and new on top of each other,
-/// at any bitrate.
+/// How good each picture is to be, out of 100, in the encoder's quality mode.
+fn level(quality: Quality) -> u32 {
+    match quality {
+        Quality::Low => 50,
+        Quality::Medium => 65,
+        Quality::High => 80,
+    }
+}
+
+/// What the encoder is asked besides the type: a quality for every picture, a key frame now and
+/// then, and no B-frames. Not a bitrate: held to one (peak-constrained or constant), the
+/// pictures of a scrolling screen broke up after a few seconds, old and new text on top of each
+/// other, even in a file many times over that bitrate. With the B-frames it makes by itself they
+/// did so at any setting.
 fn encoder_settings(clip: &Clip) -> Result<IMFAttributes, String> {
     let fail = |error| text("the encoder could not be set", error);
-    let bitrate = u32::try_from(clip.bitrate).unwrap_or(u32::MAX);
     unsafe {
         let mut attributes = None;
-        MFCreateAttributes(&mut attributes, 5).map_err(fail)?;
+        MFCreateAttributes(&mut attributes, 4).map_err(fail)?;
         let attributes = attributes.ok_or("the encoder could not be set")?;
         attributes
             .SetUINT32(
                 &CODECAPI_AVEncCommonRateControlMode,
-                eAVEncCommonRateControlMode_PeakConstrainedVBR.0 as u32,
+                eAVEncCommonRateControlMode_Quality.0 as u32,
             )
             .map_err(fail)?;
         attributes
-            .SetUINT32(&CODECAPI_AVEncCommonMeanBitRate, bitrate)
-            .map_err(fail)?;
-        attributes
-            .SetUINT32(&CODECAPI_AVEncCommonMaxBitRate, bitrate)
+            .SetUINT32(&CODECAPI_AVEncCommonQuality, level(clip.quality))
             .map_err(fail)?;
         attributes
             .SetUINT32(
@@ -345,6 +352,7 @@ mod tests {
             width,
             height,
             bitrate: 200_000,
+            quality: Quality::Medium,
             colours: super::super::Colours::Srgb,
             fps: 8,
             starts: super::super::starts(&delays),
@@ -418,6 +426,7 @@ mod tests {
             width: 4,
             height: 4,
             bitrate: 100_000,
+            quality: Quality::Medium,
             colours: super::super::Colours::Srgb,
             fps: 8,
             starts: vec![0],
@@ -434,6 +443,7 @@ mod tests {
             width: 4,
             height: 4,
             bitrate: 100_000,
+            quality: Quality::Medium,
             colours: super::super::Colours::Srgb,
             fps: 8,
             starts: vec![0],
