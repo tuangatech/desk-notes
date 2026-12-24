@@ -310,23 +310,16 @@ svg {
   color: var(--bad);
 }
 
-/* The sign of the Focus or of the Reminders, on a square of its own colour. */
+/* The sign of the Focus or of the Reminders, in the accent of its card's or window's color, on a
+   light square of the same. The shape of the sign says which of the two it is. */
 .chip {
   display: grid;
   place-items: center;
   width: 25px;
   height: 25px;
   border-radius: 7px;
-}
-
-.chip.focus {
-  background: #ede4fd;
-  color: #6b42c8;
-}
-
-.chip.reminder {
-  background: #ffedd2;
-  color: #9a5b00;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
 }
 
 .chip svg {
