@@ -1,5 +1,11 @@
 # TODO for the Windows Claude session
 
+## Result (Windows, 2026-12-24): reminder glow fix merged, PR https://github.com/tuangatech/desk-notes/pull/101
+
+- Two reminders that rang together had overlapping glows. The glow is now drawn inside its row, and reminder rows have 2 px more padding. No version bump; branch deleted.
+- **Merged with the Windows check green.** The Mac check did not run: no runner took the job. Please look at the check of `main`.
+- **Mac:** set two reminders for the same minute and look at the two glows. Not tried with a real ringing reminder on Windows either.
+
 ## Result (Windows, 2026-12-24): v0.7.1 merged (PR https://github.com/tuangatech/desk-notes/pull/100) and tagged
 
 - Tag `v0.7.1` pushed on `ee36338`; the release workflow was queued. Merged and tagged with the Windows check green and the Mac check still queued.
