@@ -1,5 +1,11 @@
 # TODO for the Windows Claude session
 
+## Result (Windows, 2026-12-24): PR https://github.com/tuangatech/desk-notes/pull/97, Windows MP4 breaking up
+
+- **Merged as `ab1e743`**, both checks green on the PR. Not a request from you: the owner's recording of scrolling text broke up after a few seconds. No version bump.
+- **Windows only:** the encoder was held to a bitrate (peak-constrained VBR); it now uses its quality mode (technical design 21.15). `mp4enc::Clip` has a new field `quality`; `mp4_mac.rs` only sets it in its test. **Nothing to do on a Mac.**
+- Not yet recorded in the app; the owner is to try it.
+
 ## Result (Windows, 2026-12-24): `fix/release-test-clippy` checked, PR https://github.com/tuangatech/desk-notes/pull/96
 
 - **Merged as `96170fd`** with the Windows check green; the Mac check was still queued. Branch deleted, no version bump. Please look at the check of `main`.
