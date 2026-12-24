@@ -363,11 +363,22 @@ fn grab(monitor: &Monitor) -> Result<Frozen, String> {
 /// seconds, and three in a row would be six). A screen that cannot be taken is left out; none at
 /// all is an error.
 fn grab_all() -> Result<Vec<Frozen>, String> {
-    let monitors = Monitor::all().map_err(|error| error.to_string())?;
+    // A `Monitor` holds a handle that cannot go to another thread on Windows: each thread is
+    // given the screen's corner and looks the screen up for itself.
+    let corners: Vec<(i32, i32)> = Monitor::all()
+        .map_err(|error| error.to_string())?
+        .iter()
+        .filter_map(|monitor| Some((monitor.x().ok()?, monitor.y().ok()?)))
+        .collect();
     let taken: Vec<Result<Frozen, String>> = std::thread::scope(|scope| {
-        let handles: Vec<_> = monitors
-            .iter()
-            .map(|monitor| scope.spawn(move || grab(monitor)))
+        let handles: Vec<_> = corners
+            .into_iter()
+            .map(|(x, y)| {
+                scope.spawn(move || {
+                    let monitor = Monitor::from_point(x, y).map_err(|error| error.to_string())?;
+                    grab(&monitor)
+                })
+            })
             .collect();
         handles
             .into_iter()
