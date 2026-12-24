@@ -46,7 +46,7 @@ describe("which window may call which command", () => {
   it("puts each window label in one capability file", () => {
     const labels = capabilities.flatMap((c) => c.windows);
     expect(new Set(labels).size).toBe(labels.length);
-    expect(labels.sort()).toEqual(["capture", "clip", "main", "note-*", "notes", "rec-*", "shot-*"]);
+    expect(labels.sort()).toEqual(["capture-*", "clip", "main", "note-*", "notes", "rec-*", "shot-*"]);
   });
 
   it("keeps the All notes commands out of the note windows", () => {
@@ -71,15 +71,15 @@ describe("which window may call which command", () => {
   });
 
   it("gives the capture picker its three commands and no others of the app", () => {
-    expect(forWindow("capture").sort()).toEqual(["capture_cancel", "capture_choose", "capture_frame"]);
+    expect(forWindow("capture-*").sort()).toEqual(["capture_cancel", "capture_choose", "capture_frame"]);
     // All notes and the note windows (for the keys) start a capture; only All notes opens the permission page.
     expect(forWindow("notes")).toContain("start_capture");
     expect(forWindow("note-*")).toContain("start_capture");
     expect(forWindow("main")).toContain("start_capture");
-    expect(forWindow("capture")).not.toContain("start_capture");
+    expect(forWindow("capture-*")).not.toContain("start_capture");
     expect(forWindow("notes")).toContain("open_capture_settings");
     expect(forWindow("note-*")).not.toContain("open_capture_settings");
-    expect(forWindow("capture")).not.toContain("open_capture_settings");
+    expect(forWindow("capture-*")).not.toContain("open_capture_settings");
     for (const command of ["capture_frame", "capture_choose", "capture_cancel"]) {
       expect(forWindow("notes"), command).not.toContain(command);
       expect(forWindow("note-*"), command).not.toContain(command);
@@ -91,14 +91,14 @@ describe("which window may call which command", () => {
     expect(forWindow("shot-*").sort()).toEqual(["shot_copy", "shot_image", "shot_save"]);
     expect(forWindow("notes")).not.toContain("shot_image");
     expect(forWindow("note-*")).not.toContain("shot_image");
-    expect(forWindow("capture")).not.toContain("shot_image");
+    expect(forWindow("capture-*")).not.toContain("shot_image");
   });
 
   it("gives the clipboard history window its five commands and no others of the app", () => {
     expect(forWindow("clip").sort()).toEqual(["clip_clear", "clip_close", "clip_list", "clip_pick", "clip_star"]);
     // Settings, in All notes, switches it on and off; nothing else may.
     expect(forWindow("notes")).toEqual(expect.arrayContaining(["clip_state", "clip_switch", "clip_set_hotkey", "clip_set_paste", "clip_favorites_clear"]));
-    for (const window of ["clip", "note-*", "capture", "shot-*"]) {
+    for (const window of ["clip", "note-*", "capture-*", "shot-*"]) {
       for (const command of ["clip_switch", "clip_set_hotkey", "clip_set_paste", "clip_favorites_clear"]) {
         expect(forWindow(window), `${window} ${command}`).not.toContain(command);
       }
@@ -106,7 +106,7 @@ describe("which window may call which command", () => {
     for (const command of ["clip_list", "clip_pick", "clip_close", "clip_clear", "clip_star"]) {
       expect(forWindow("notes"), command).not.toContain(command);
       expect(forWindow("note-*"), command).not.toContain(command);
-      expect(forWindow("capture"), command).not.toContain(command);
+      expect(forWindow("capture-*"), command).not.toContain(command);
       expect(forWindow("shot-*"), command).not.toContain(command);
     }
   });
@@ -124,11 +124,11 @@ describe("which window may call which command", () => {
       "rec_stop",
     ]);
     expect(forWindow("notes")).toContain("rec_open");
-    for (const window of ["rec-*", "note-*", "main", "capture", "shot-*", "clip"]) {
+    for (const window of ["rec-*", "note-*", "main", "capture-*", "shot-*", "clip"]) {
       expect(forWindow(window), window).not.toContain("rec_open");
     }
     for (const command of ["rec_status", "rec_set", "rec_move", "rec_pause", "rec_resume", "rec_resize", "rec_start", "rec_stop", "rec_close"]) {
-      for (const window of ["notes", "note-*", "main", "capture", "shot-*", "clip"]) {
+      for (const window of ["notes", "note-*", "main", "capture-*", "shot-*", "clip"]) {
         expect(forWindow(window), `${window} ${command}`).not.toContain(command);
       }
     }

@@ -565,11 +565,11 @@ In **Settings**, under **Focus**. Kept on each computer and taken by open window
 
 1. **Capture** (a camera icon, blue) in the footer of **My desk**, at the right (18.11; until 2026-12-22 it was in the header, between the title and the gear). It is not on a note's window. The keys **Cmd+Ctrl+S** (Mac) or **Ctrl+Shift+S** (Windows) do the same while any window of the app is in front: My desk, its Settings, or a Note, a Focus or a Reminders; they do nothing while a capture is going on or while the question about deleting a note is open. (Ctrl+Alt is avoided: on some keyboards it is AltGr, which types letters.) The button's hint names the keys. They are not global: the app must be in front. Where there is no room for a message (a note's window), a refusal such as the missing Mac permission shows in that window's status line.
 2. **My desk** hides, so that it is not in the picture; the notes stay where they are, so a note can be captured. A capture started with the keys from **Settings** or from a note's window hides nothing, so that the page being looked at is what is photographed.
-3. The screen My desk was on goes still and dim: a frozen picture of it, the size of the screen, with a thin hint at the top, **Drag to choose an area. Esc cancels.** Nothing on the screen moves meanwhile. The mouse keeps the system's cross cursor, and two thin red lines run from it to the edges of the screen, so that the corner of the area can be seen before the drag starts. The lines go when the drag starts.
+3. **Every screen** goes still and dim (changed on 2026-12-24; it was only the screen My desk was on): a frozen picture of each, the size of the screen, with a thin hint at the top of each, **Drag to choose an area. Esc cancels.** Nothing on the screen moves meanwhile. The mouse keeps the system's cross cursor, and two thin red lines run from it to the edges of the screen, so that the corner of the area can be seen before the drag starts. The lines go when the drag starts.
 4. The user drags a rectangle. While dragging, the chosen area is clear and the rest stays dim, with its size in pixels beside it. Letting go opens the editor on that area. A drag smaller than 8 × 8 px, or **Esc**, a click outside a drag, or the picture's window losing focus, cancels, and **My desk** comes back.
 5. The picture is the screen as it was at the click on **Capture**, not as it is at the end of the drag. The mouse pointer is not in it.
 
-Only one screen is offered, the one **My desk** was on, and the area must be inside it. On a Retina or scaled screen the picture has the screen's real pixels (a 400 × 300 point area on a Retina screen is 800 × 600 px).
+The area is chosen on any one of the screens and must be inside it (no area across two screens); the window that has the focus is on the screen **My desk** (or the note whose keys started the capture) was on, and a click on another screen's picture takes the focus there. **Esc** cancels on all of them, and so does the focus leaving them all. On a Retina or scaled screen the picture has the screen's real pixels (a 400 × 300 point area on a Retina screen is 800 × 600 px).
 
 ### 15.2 The editor
 
@@ -610,7 +610,7 @@ A window of its own, in front, sized to the picture (at most 80 % of the screen;
 
 ### 15.5 Limits
 
-- One screen at a time; no area across two screens.
+- One area, on one screen; no area across two screens.
 - On a Mac, a picture may not show over an app in full screen (the same limit as for the note windows, section 10). Not yet tried.
 - No delay timer, no capture of one window, no scrolling capture, no cursor in the picture, no blur or hide-it tool.
 - The editor's marks are not saved apart from the picture: a copied or saved PNG cannot be edited again, and the editor cannot open an existing file.
@@ -620,6 +620,7 @@ A window of its own, in front, sized to the picture (at most 80 % of the screen;
 - [ ] The capture keys (Cmd+Ctrl+S, Ctrl+Shift+S) start a capture from My desk, from Settings (which stays in the picture) and from a Note, a Focus and a Reminders window (which stay in the picture).
 - [ ] **Capture** in My desk hides it, shows the dimmed screen, and a drag opens the editor on that area, on Windows and on a Mac.
 - [ ] The picture has the area's real pixels, on a scaled or Retina screen as well as at 100 %, and on a second screen.
+- [ ] Every screen is dimmed at once; a drag on any of them opens the editor on that area, with the picture's real pixels; Esc and a click cancel on all; the red lines follow the pointer on each screen.
 - [ ] Esc, a click, a tiny drag and a lost focus cancel and bring My desk back.
 - [ ] The three widths and three dash styles draw as shown in their lists, change a selected mark, and are still chosen after the app is closed and opened again.
 - [ ] Arrow, rectangle and text can be added, moved, resized, recoloured, deleted, and undone and redone.
@@ -642,7 +643,7 @@ A window of its own, in front, sized to the picture (at most 80 % of the screen;
 
 - The rectangle is an outline with a light fill, not an outline only.
 - The notes stay visible while capturing; only My desk hides.
-- Only the screen My desk is on can be captured.
+- Every screen is offered at once (2026-12-24, the owner's request: the recorder's frame can be moved to any screen, and Capture could not); the owner had tried only the screen My desk is on with three screens and kept that on 2026-12-17.
 - Six colours and three text sizes, not a free choice.
 - The editor starts with the **Arrow** tool and red. After a mark is drawn the tool stays and nothing is selected; **Select** is for changing marks.
 - The editor window stays in front of other windows, as **My desk** does.
