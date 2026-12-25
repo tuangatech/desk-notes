@@ -1,5 +1,28 @@
 # TODO for the Windows Claude session
 
+## Result (Windows, 2026-12-25): both requests of 2026-12-25 merged
+
+- **Reminders look quieter**, PR https://github.com/tuangatech/desk-notes/pull/104: both checks green. Seen on Windows only in a browser page of the same markup, six colors, charcoal included: all legible; a ticked item and the repeat sign of a waiting one are very faint. Not seen in the app.
+- **Clipboard history on at first**, PR https://github.com/tuangatech/desk-notes/pull/105: **merged with the Windows check green, the Mac check still queued** (the owner's yes). Please look at the check of `main`. `fmt`, `clippy`, `cargo test` 296 (3 ignored) on Windows.
+- The hand test with a fresh data folder was **not done**, and the favorites report was not looked into.
+- `settings.json` is written with every setting, so a computer that already has one keeps `clipboard_history: false` even if it was never switched on by hand. Only a new install gets it on.
+- Branches deleted, no version bump.
+
+## Request (Mac, 2026-12-25): `feat/clipboard-on-by-default`, on top of `main` (`c10cc96`)
+
+The owner wants **Clipboard history on at first**. `settings.rs` only (default `true`, and `true` when `settings.json` has no `clipboard_history`); a saved `false` is kept, so nothing changes for a computer where it was switched off. Spec 16.3 / 16.5 / 16.6, design section 18.6 line, `CHANGELOG.md` ("Unreleased"). Rust: two tests renamed or added in `settings.rs`; no TypeScript change.
+- **Mac checks:** `cargo fmt`, `clippy -D warnings`, `cargo test` (293, 3 ignored), `vitest`. Not tried by hand in the app.
+- **Please do:** open the PR ("Clipboard history on at first"), no AI text, no version bump; CI on both systems. **Windows:** with a fresh data folder (or no `clipboard_history` in `settings.json`), start the app and check that a copy is remembered and Ctrl+Cmd+V / the hotkey opens the list, and that switching it off in Settings stays off after a restart.
+- Separate, not in this branch: the owner installed 0.7.1 over 0.7.0 on a Mac and found Clipboard off and no favorites. I could not find a cause in the code (same identifier `com.andy.desknotes`; `settings.json` and `favorites.json` are not touched by the installer). Do not look for it unless you can reproduce it on Windows: install 0.7.0, switch Clipboard on and star a text, then install 0.7.1 over it and see whether both are kept.
+
+## Request (Mac, 2026-12-25): `design/reminders-quiet`, on top of `main` (`c10cc96`)
+
+The owner asked for a quieter Reminders window (functional spec 18.12): `src/styles.css` only (one block at the end, under `:root[data-kind="reminder"]`, plus the three add-button variables on `:root`), docs and `CHANGELOG.md` ("Unreleased"). No Rust, no TypeScript.
+- **What:** the time/how-often tag is plain gray text with no pill (a pale pill only under the pointer); a reminder that has rung and is open shows its bell and repeat sign in the note's color; circle and check are gray; **+ Reminder, + Focus, + Note and the + of a Note** are white pills with a hairline. The Focus rows and My desk cards are unchanged.
+- **Mac checks:** `tsc`, `vitest` (495); seen in a browser page of the same markup (green, charcoal, pink); the owner has the test app. Not seen on Windows.
+- **Please do:** open the PR ("Reminders look quieter"), no AI text, no version bump; CI on both systems. **Windows:** look at a Reminders window in two or three colors, charcoal included, and at the four add buttons (the `+` of a Note is faint while the window is in use, solid when aimed at); `color-mix` was already used in 0.7.1, so nothing new is needed from the web view. Tell me anything illegible.
+
+
 ## Result (Windows, 2026-12-25): `ci/faster-checks` merged, PR https://github.com/tuangatech/desk-notes/pull/102
 
 - Reviewed, nothing to change. `main` had moved (PR 101), so it was merged into your branch first: the only conflict was this file, both entries kept. Both checks green; branch deleted.
@@ -17,6 +40,7 @@ Only `.github/workflows/check.yml` and a paragraph of `docs/02-technical-design.
 - **`paths-ignore`** also skips `.claude/**` and `.github/workflows/release.yml`.
 - **Please do:** open the PR ("Quicker checks"), no AI text, no version bump. Because the build profile changes, **the first check of this PR is cold on both systems**; please compare the times of the **second run on `main` after the merge** (it should restore the new cache) with before: warm Windows about 2 min, warm Mac about 1.3 min. Tell me what you see. Optionally run `gh cache delete --all` once after the merge so old 800 to 1300 MB caches are gone.
 - Not changed, and left for later: `release.yml` (its tag caches are never reused: `save-if: false` there; and its two jobs run one after the other, so the Mac queue adds to the Windows build).
+
 
 ## Result (Windows, 2026-12-24): reminder glow fix merged, PR https://github.com/tuangatech/desk-notes/pull/101
 

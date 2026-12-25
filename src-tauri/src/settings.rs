@@ -99,7 +99,7 @@ pub struct Settings {
     pub list_placed: bool,
     /// What Andy knows this computer by (`X-Client`): a random id, made once.
     pub client: Option<String>,
-    /// Clipboard history (functional spec 16) is switched on. Off until the owner does it.
+    /// Clipboard history (functional spec 16) is switched on. On at first (from 0.7.2); a saved choice is kept.
     pub clipboard_history: bool,
     /// Its hotkey as the global-shortcut plugin writes it (`Control+Super+KeyV`); the system's
     /// default when none.
@@ -127,7 +127,7 @@ impl Default for Settings {
             focus: FocusSettings::default(),
             list_placed: false,
             client: None,
-            clipboard_history: false,
+            clipboard_history: true,
             clipboard_hotkey: None,
             clipboard_paste: true,
             reminders_front: true,
@@ -188,7 +188,7 @@ pub fn parse(json: &str) -> Option<Settings> {
             .and_then(Value::as_str)
             .filter(|id| notes::is_uid(id))
             .map(str::to_owned),
-        clipboard_history: flag(value.get("clipboard_history"), false),
+        clipboard_history: flag(value.get("clipboard_history"), true),
         clipboard_hotkey: value
             .get("clipboard_hotkey")
             .and_then(Value::as_str)
@@ -531,11 +531,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn clipboard_history_is_off_and_pastes_until_the_owner_says_otherwise() {
+    fn clipboard_history_is_on_and_pastes_until_the_owner_says_otherwise() {
         let settings = parse(r#"{"schema":2,"notes":{}}"#).unwrap();
-        assert!(!settings.clipboard_history);
+        assert!(settings.clipboard_history);
         assert_eq!(settings.clipboard_hotkey, None);
         assert!(settings.clipboard_paste);
+        assert!(Settings::default().clipboard_history);
+    }
+
+    #[test]
+    fn a_saved_choice_to_switch_the_clipboard_history_off_is_kept() {
+        let settings = parse(r#"{"schema":2,"notes":{},"clipboard_history":false}"#).unwrap();
+        assert!(!settings.clipboard_history);
     }
 
     #[test]
@@ -585,7 +592,7 @@ mod tests {
     #[test]
     fn the_clipboard_choices_are_written_and_read_back() {
         let settings = Settings {
-            clipboard_history: true,
+            clipboard_history: false,
             clipboard_hotkey: Some("Control+Alt+KeyH".into()),
             clipboard_paste: false,
             ..Settings::default()
