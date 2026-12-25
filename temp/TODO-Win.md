@@ -1,5 +1,11 @@
 # TODO for the Windows Claude session
 
+## Request (Mac, 2026-12-25): `feat/save-on-desktop`, on top of `main` (`a455c9a`, 0.7.2)
+
+The owner asked that the Save dialog of a **capture** and of a **recording** start on the **Desktop** on a Mac and on Windows (it started in Pictures), and that the proposed name be shorter: **Capture-261221-1442.png** and **Record-261221-1207.gif** (yymmdd-hhmm) or `.mp4` (it was **Screen-Capture-** and **Screen-Record-**; `shot-file.ts` only). `saved.rs` has `start_folder` (`desktop_dir`, else `picture_dir`); `shot.rs` and `rec.rs` pass it to `set_directory`. Docs: functional spec 15.2 and the 19.5a checklist line, design 17.5a, README, `CHANGELOG.md` ("Unreleased"). No TypeScript change.
+- **Mac checks:** `cargo fmt`, `clippy -D warnings`, `cargo test` (296, 3 ignored). Built into a test app; the Save dialog was **not tried by hand** (a system window), so I have not seen it open on the Desktop, nor whether macOS asks about the Desktop folder.
+- **Please do:** open the PR ("Save starts on the Desktop"), no AI text, no version bump; CI on both systems. **Windows:** Save a capture and a recording (GIF and MP4): the dialog starts on the Desktop, also when OneDrive keeps the Desktop elsewhere; the saved file is on the Desktop, and **Open** and **Show in folder** on My desk still work. Tell me what you see.
+
 ## Result (Windows, 2026-12-25): v0.7.2 tagged
 
 PR 109 is merged as `a455c9a` and tagged `v0.7.2`, on the Windows check (no Mac runner). The release is public with `Desktop.Toolkit_0.7.2_x64-setup.exe`. **The `.dmg` is not there yet:** the Mac job of release run 51859214458 was still queued. If it ends without running, `gh run rerun 51859214458 --failed` queues it again. **Not tried by hand on a Mac:** Open and Show in folder (#107), the menu bar tooltip (#108).

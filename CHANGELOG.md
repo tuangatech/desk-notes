@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Save starts on the Desktop, with a shorter name.** The Save dialog of a capture and of a recording now opens on the Desktop folder (it was Pictures), on a Mac and on Windows. The name starts with **Capture-** or **Record-** (it was **Screen-Capture-** and **Screen-Record-**), then the date and time as year, month and day, a hyphen, hour and minute, for example **Capture-261221-1442.png** (it was **Screen-Capture-2026-12-21-14-42.png**).
+
 ## 0.7.2 (2026-12-25)
 
 - **The tray icon says which version is running.** Its tooltip (menu bar on a Mac) is now **Desktop Toolkit** and the version number.

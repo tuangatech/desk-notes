@@ -257,8 +257,8 @@ pub async fn shot_save(
             .set_file_name(proposed)
             .add_filter("PNG picture", &["png"])
             .set_parent(&window);
-        if let Ok(pictures) = app.path().picture_dir() {
-            dialog = dialog.set_directory(pictures);
+        if let Some(folder) = crate::saved::start_folder(&app) {
+            dialog = dialog.set_directory(folder);
         }
         let Some(chosen) = dialog.blocking_save_file() else {
             return Ok(Saved::Cancelled);
