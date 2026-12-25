@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Clipboard history is on from the start** on a new install. A computer where it was switched off keeps it off, and the favorites are kept as before.
 - **Reminders look quieter.** The circle and the check are gray in place of the strong color of the note; the time tag is plain text with no pill, and a reminder that has rung is told by its bell and repeat sign in the color of the note. Rows have a little more room. **+ Reminder**, **+ Focus**, **+ Note** and the **+** of a Note are now white pills with a hairline.
 - **Reminders that ring together no longer run into each other.** The glows of two rows next to each other overlapped in a darker band. Each now stays inside its own row, and is a little lighter.
 

@@ -918,7 +918,7 @@ Each step is its own pull request.
 
 ### 18.4 Security
 
-- The history is in memory only and is neither written, logged nor sent. The page never gets a full text, and the commands are allowed to the `clip` window only. The hotkey and the watcher are off until the owner switches the list on, and a switch off clears it. **Favorites (18.6) are the exception: saved in plain text, still never logged or sent.**
+- The history is in memory only and is neither written, logged nor sent. The page never gets a full text, and the commands are allowed to the `clip` window only. The hotkey and the watcher start with the app when `clipboard_history` in `settings.json` is true; it is true when the file has no such entry (0.7.2; it was false before) and a saved false is kept, so installing a newer version never changes a choice. A switch off clears the list. **Favorites (18.6) are the exception: saved in plain text, still never logged or sent.**
 
 ### 18.5 Build order
 
