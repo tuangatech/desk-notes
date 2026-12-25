@@ -4,18 +4,24 @@ name: Check
 on:
   push:
     branches: [main]
-    # Changes to text alone are skipped.
-    paths-ignore: ["**.md", "docs/**", "design/**"]
+    # Changes to text alone, to the release workflow and to tool settings are skipped.
+    paths-ignore: ["**.md", "docs/**", "design/**", ".claude/**", ".github/workflows/release.yml"]
   pull_request:
-    paths-ignore: ["**.md", "docs/**", "design/**"]
+    paths-ignore: ["**.md", "docs/**", "design/**", ".claude/**", ".github/workflows/release.yml"]
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# A newer push to a pull request replaces the older run. A run on main is let finish, as only
+# main saves the Rust cache and a cancelled run saves nothing.
 concurrency:
   group: check-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # The tests need no debug symbols: a smaller build, a smaller cache and a quicker link.
+  CARGO_PROFILE_DEV_DEBUG: 0
 
 jobs:
   check:
@@ -36,6 +42,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
+          # Pull requests read the cache of main and do not save their own: one cache per system
+          # instead of one per pull request, which had filled the 10 GB the repository is given.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: npm ci
       - run: npm audit
       # Type-checks the UI and builds dist/, which the Rust build needs.
