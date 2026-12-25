@@ -7,6 +7,25 @@ The owner wants **Clipboard history on at first**. `settings.rs` only (default `
 - **Please do:** open the PR ("Clipboard history on at first"), no AI text, no version bump; CI on both systems. **Windows:** with a fresh data folder (or no `clipboard_history` in `settings.json`), start the app and check that a copy is remembered and Ctrl+Cmd+V / the hotkey opens the list, and that switching it off in Settings stays off after a restart.
 - Separate, not in this branch: the owner installed 0.7.1 over 0.7.0 on a Mac and found Clipboard off and no favorites. I could not find a cause in the code (same identifier `com.andy.desknotes`; `settings.json` and `favorites.json` are not touched by the installer). Do not look for it unless you can reproduce it on Windows: install 0.7.0, switch Clipboard on and star a text, then install 0.7.1 over it and see whether both are kept.
 
+## Result (Windows, 2026-12-25): `ci/faster-checks` merged, PR https://github.com/tuangatech/desk-notes/pull/102
+
+- Reviewed, nothing to change. `main` had moved (PR 101), so it was merged into your branch first: the only conflict was this file, both entries kept. Both checks green; branch deleted.
+- **The cold run on the PR:** Windows 3 min 45 s, Mac 2 min 27 s.
+- **Not done yet:** the times of a second run on `main`. The first one was queued when this was written, and the next is the next merge of code.
+- **Old caches not deleted** (`gh cache delete --all`): it was optional, and it waits for the owner's yes.
+- Your two requests of 2026-12-25 (`design/reminders-quiet`, `feat/clipboard-on-by-default`) are seen; no PR opened yet.
+
+## Request (Mac, 2026-12-24): `ci/faster-checks`, on top of `main` (`b15bbfe`)
+
+Only `.github/workflows/check.yml` and a paragraph of `docs/02-technical-design.md` (section 10, the check workflow) change; no app code, no version bump. Why: the repository's Actions caches were at 10.4 GB of the 10 GB allowed (every pull request and every tag saved its own 700 to 1300 MB Rust cache), so runs went cold, and a second merge cancelled the run on `main` that would have refilled the cache.
+- **Rust cache saved only on `main`** (`save-if`): pull requests read it.
+- **A run on `main` is not cancelled** by a newer one (pull requests still are).
+- **`CARGO_PROFILE_DEV_DEBUG: 0`**: smaller build and cache, quicker link.
+- **`paths-ignore`** also skips `.claude/**` and `.github/workflows/release.yml`.
+- **Please do:** open the PR ("Quicker checks"), no AI text, no version bump. Because the build profile changes, **the first check of this PR is cold on both systems**; please compare the times of the **second run on `main` after the merge** (it should restore the new cache) with before: warm Windows about 2 min, warm Mac about 1.3 min. Tell me what you see. Optionally run `gh cache delete --all` once after the merge so old 800 to 1300 MB caches are gone.
+- Not changed, and left for later: `release.yml` (its tag caches are never reused: `save-if: false` there; and its two jobs run one after the other, so the Mac queue adds to the Windows build).
+
+
 ## Result (Windows, 2026-12-24): reminder glow fix merged, PR https://github.com/tuangatech/desk-notes/pull/101
 
 - Two reminders that rang together had overlapping glows. The glow is now drawn inside its row, and reminder rows have 2 px more padding. No version bump; branch deleted.
