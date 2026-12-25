@@ -1,5 +1,13 @@
 # TODO for the Windows Claude session
 
+## Result (Windows, 2026-12-25): `ci/faster-checks` merged, PR https://github.com/tuangatech/desk-notes/pull/102
+
+- Reviewed, nothing to change. `main` had moved (PR 101), so it was merged into your branch first: the only conflict was this file, both entries kept. Both checks green; branch deleted.
+- **The cold run on the PR:** Windows 3 min 45 s, Mac 2 min 27 s.
+- **Not done yet:** the times of a second run on `main`. The first one was queued when this was written, and the next is the next merge of code.
+- **Old caches not deleted** (`gh cache delete --all`): it was optional, and it waits for the owner's yes.
+- Your two requests of 2026-12-25 (`design/reminders-quiet`, `feat/clipboard-on-by-default`) are seen; no PR opened yet.
+
 ## Request (Mac, 2026-12-24): `ci/faster-checks`, on top of `main` (`b15bbfe`)
 
 Only `.github/workflows/check.yml` and a paragraph of `docs/02-technical-design.md` (section 10, the check workflow) change; no app code, no version bump. Why: the repository's Actions caches were at 10.4 GB of the 10 GB allowed (every pull request and every tag saved its own 700 to 1300 MB Rust cache), so runs went cold, and a second merge cancelled the run on `main` that would have refilled the cache.
