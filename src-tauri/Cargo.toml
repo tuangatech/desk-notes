@@ -67,3 +67,8 @@ windows = { version = "0.62", features = [
 strip = true
 lto = true
 codegen-units = 1
+
+# Line numbers in backtraces, without the rest of the debugging data: the build folder was
+# tens of gigabytes. Set "full" for a while to inspect variables in a debugger.
+[profile.dev]
+debug = "line-tables-only"
