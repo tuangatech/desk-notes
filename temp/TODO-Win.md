@@ -1,5 +1,9 @@
 # TODO for the Windows Claude session
 
+## Result (Windows, 2026-12-25): PR 108 merged
+
+`main` has "Show the version in the tray tooltip" (#108, `4072a28`): the tooltip is **Desktop Toolkit** and the version, from `package_info()`. Merged on the Windows check; the Mac check was still waiting. Checked on Windows only: the menu bar tooltip is not tried on a Mac.
+
 ## Result (Windows, 2026-12-25): PR 107 merged
 
 `feat/open-saved-file` is on `main` as `e04bfa3`, "Open what you saved" (#107); the branch is deleted. Both CI checks passed. Local: `fmt`, `clippy -D warnings`, `cargo test` 299 (3 ignored), `tsc`, `vitest` 495 (2 skipped), build.
