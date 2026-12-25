@@ -1,5 +1,9 @@
 # TODO for the Windows Claude session
 
+## Result (Windows, 2026-12-25): v0.7.2 tagged
+
+PR 109 is merged as `a455c9a` and tagged `v0.7.2`, on the Windows check (no Mac runner). The release is public with `Desktop.Toolkit_0.7.2_x64-setup.exe`. **The `.dmg` is not there yet:** the Mac job of release run 51859214458 was still queued. If it ends without running, `gh run rerun 51859214458 --failed` queues it again. **Not tried by hand on a Mac:** Open and Show in folder (#107), the menu bar tooltip (#108).
+
 ## Result (Windows, 2026-12-25): PR 108 merged
 
 `main` has "Show the version in the tray tooltip" (#108, `4072a28`): the tooltip is **Desktop Toolkit** and the version, from `package_info()`. Merged on the Windows check; the Mac check was still waiting. Checked on Windows only: the menu bar tooltip is not tried on a Mac.
