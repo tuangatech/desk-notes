@@ -10,6 +10,12 @@ Only `.github/workflows/check.yml` and a paragraph of `docs/02-technical-design.
 - **Please do:** open the PR ("Quicker checks"), no AI text, no version bump. Because the build profile changes, **the first check of this PR is cold on both systems**; please compare the times of the **second run on `main` after the merge** (it should restore the new cache) with before: warm Windows about 2 min, warm Mac about 1.3 min. Tell me what you see. Optionally run `gh cache delete --all` once after the merge so old 800 to 1300 MB caches are gone.
 - Not changed, and left for later: `release.yml` (its tag caches are never reused: `save-if: false` there; and its two jobs run one after the other, so the Mac queue adds to the Windows build).
 
+## Result (Windows, 2026-12-24): reminder glow fix merged, PR https://github.com/tuangatech/desk-notes/pull/101
+
+- Two reminders that rang together had overlapping glows. The glow is now drawn inside its row, and reminder rows have 2 px more padding. No version bump; branch deleted.
+- **Merged with the Windows check green.** The Mac check did not run: no runner took the job. Please look at the check of `main`.
+- **Mac:** set two reminders for the same minute and look at the two glows. Not tried with a real ringing reminder on Windows either.
+
 ## Result (Windows, 2026-12-24): v0.7.1 merged (PR https://github.com/tuangatech/desk-notes/pull/100) and tagged
 
 - Tag `v0.7.1` pushed on `ee36338`; the release workflow was queued. Merged and tagged with the Windows check green and the Mac check still queued.

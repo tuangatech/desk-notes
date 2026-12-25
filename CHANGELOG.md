@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Reminders that ring together no longer run into each other.** The glows of two rows next to each other overlapped in a darker band. Each now stays inside its own row, and is a little lighter.
+
 ## 0.7.1 (2026-12-24)
 
 - **The play and bell signs take the color of their card.** They were always purple and orange, which clashed with several of the seven colors.
