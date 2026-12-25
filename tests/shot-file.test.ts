@@ -3,12 +3,12 @@ import { describe, expect, it } from "vitest";
 import { needsAsking, recordingStem, packFrame, saveName } from "../src/shot-file";
 
 describe("the name a Save dialog starts with", () => {
-  it("is Screen-Capture and the computer's date and time, with no spaces or dots", () => {
-    expect(saveName(new Date(2026, 11, 17, 14, 30, 59))).toBe("Screen-Capture-2026-12-17-14-30.png");
+  it("is Capture and the computer's date and time, with no spaces or dots", () => {
+    expect(saveName(new Date(2026, 11, 17, 14, 30, 59))).toBe("Capture-2026-12-17-14-30.png");
   });
 
   it("pads single digits", () => {
-    expect(saveName(new Date(2026, 0, 5, 7, 4))).toBe("Screen-Capture-2026-01-05-07-04.png");
+    expect(saveName(new Date(2026, 0, 5, 7, 4))).toBe("Capture-2026-01-05-07-04.png");
   });
 });
 
@@ -52,9 +52,9 @@ describe("when closing asks", () => {
 });
 
 describe("the name of a recording", () => {
-  it("is Screen-Record and the computer's date and time, with no spaces or dots", () => {
-    expect(recordingStem(new Date(2026, 11, 21, 12, 7))).toBe("Screen-Record-2026-12-21-12-07");
-    expect(recordingStem(new Date(2026, 0, 5, 7, 4))).toBe("Screen-Record-2026-01-05-07-04");
+  it("is Record and the computer's date and time, with no spaces or dots", () => {
+    expect(recordingStem(new Date(2026, 11, 21, 12, 7))).toBe("Record-2026-12-21-12-07");
+    expect(recordingStem(new Date(2026, 0, 5, 7, 4))).toBe("Record-2026-01-05-07-04");
   });
 
   it("is a safe file name once .gif is added", () => {

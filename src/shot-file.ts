@@ -6,12 +6,12 @@ const two = (n: number): string => String(n).padStart(2, "0");
 const stamp = (now: Date): string =>
   `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}-${two(now.getHours())}-${two(now.getMinutes())}`;
 
-/** The name of a recording, without its ending: `Screen-Record-2026-12-21-12-07`. No spaces and no
+/** The name of a recording, without its ending: `Record-2026-12-21-12-07`. No spaces and no
  * dots, so that no program has to quote or encode it. */
-export const recordingStem = (now: Date): string => `Screen-Record-${stamp(now)}`;
+export const recordingStem = (now: Date): string => `Record-${stamp(now)}`;
 
-/** A saved picture, named as a recording is: `Screen-Capture-2026-12-21-14-42.png`. */
-export const saveName = (now: Date): string => `Screen-Capture-${stamp(now)}.png`;
+/** A saved picture, named as a recording is: `Capture-2026-12-21-14-42.png`. */
+export const saveName = (now: Date): string => `Capture-${stamp(now)}.png`;
 
 /** Pixels as Rust takes them (`parse_frame`): width and height as 32-bit little-endian numbers,
  * then four bytes for each pixel (red, green, blue, alpha), row by row. */

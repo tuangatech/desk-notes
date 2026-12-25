@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Save starts on the Desktop.** The Save dialog of a capture and of a recording now opens on the Desktop folder (it was Pictures), on a Mac and on Windows.
+- **Save starts on the Desktop, with a shorter name.** The Save dialog of a capture and of a recording now opens on the Desktop folder (it was Pictures), on a Mac and on Windows. The name starts with **Capture-** or **Record-** (it was **Screen-Capture-** and **Screen-Record-**), for example **Capture-2026-12-21-14-42.png**.
 
 ## 0.7.2 (2026-12-25)
 

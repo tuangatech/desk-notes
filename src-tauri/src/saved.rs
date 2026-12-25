@@ -134,9 +134,9 @@ mod tests {
 
     #[test]
     fn only_what_the_app_writes_is_opened() {
-        assert!(may_open(Path::new("/a/Screen-Capture.png")));
-        assert!(may_open(Path::new("/a/Screen-Record.GIF")));
-        assert!(may_open(Path::new("/a/Screen-Record.mp4")));
+        assert!(may_open(Path::new("/a/Capture.png")));
+        assert!(may_open(Path::new("/a/Record.GIF")));
+        assert!(may_open(Path::new("/a/Record.mp4")));
         assert!(!may_open(Path::new("/a/run.command")));
         assert!(!may_open(Path::new("/a/Thing.app")));
         assert!(!may_open(Path::new("/a/setup.exe")));
