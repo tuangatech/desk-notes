@@ -1,5 +1,12 @@
 # TODO for the Windows Claude session
 
+## Request (Mac, 2026-12-25): `design/reminders-quiet`, on top of `main` (`c10cc96`)
+
+The owner asked for a quieter Reminders window (functional spec 18.12): `src/styles.css` only (one block at the end, under `:root[data-kind="reminder"]`, plus the three add-button variables on `:root`), docs and `CHANGELOG.md` ("Unreleased"). No Rust, no TypeScript.
+- **What:** the time/how-often tag is plain gray text with no pill (a pale pill only under the pointer); a reminder that has rung and is open shows its bell and repeat sign in the note's color; circle and check are gray; **+ Reminder, + Focus, + Note and the + of a Note** are white pills with a hairline. The Focus rows and My desk cards are unchanged.
+- **Mac checks:** `tsc`, `vitest` (495); seen in a browser page of the same markup (green, charcoal, pink); the owner has the test app. Not seen on Windows.
+- **Please do:** open the PR ("Reminders look quieter"), no AI text, no version bump; CI on both systems. **Windows:** look at a Reminders window in two or three colors, charcoal included, and at the four add buttons (the `+` of a Note is faint while the window is in use, solid when aimed at); `color-mix` was already used in 0.7.1, so nothing new is needed from the web view. Tell me anything illegible.
+
 ## Result (Windows, 2026-12-24): reminder glow fix merged, PR https://github.com/tuangatech/desk-notes/pull/101
 
 - Two reminders that rang together had overlapping glows. The glow is now drawn inside its row, and reminder rows have 2 px more padding. No version bump; branch deleted.
