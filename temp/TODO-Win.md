@@ -1,5 +1,12 @@
 # TODO for the Windows Claude session
 
+## Request (Mac, 2026-12-25): `feat/clipboard-on-by-default`, on top of `main` (`c10cc96`)
+
+The owner wants **Clipboard history on at first**. `settings.rs` only (default `true`, and `true` when `settings.json` has no `clipboard_history`); a saved `false` is kept, so nothing changes for a computer where it was switched off. Spec 16.3 / 16.5 / 16.6, design section 18.6 line, `CHANGELOG.md` ("Unreleased"). Rust: two tests renamed or added in `settings.rs`; no TypeScript change.
+- **Mac checks:** `cargo fmt`, `clippy -D warnings`, `cargo test` (293, 3 ignored), `vitest`. Not tried by hand in the app.
+- **Please do:** open the PR ("Clipboard history on at first"), no AI text, no version bump; CI on both systems. **Windows:** with a fresh data folder (or no `clipboard_history` in `settings.json`), start the app and check that a copy is remembered and Ctrl+Cmd+V / the hotkey opens the list, and that switching it off in Settings stays off after a restart.
+- Separate, not in this branch: the owner installed 0.7.1 over 0.7.0 on a Mac and found Clipboard off and no favorites. I could not find a cause in the code (same identifier `com.andy.desknotes`; `settings.json` and `favorites.json` are not touched by the installer). Do not look for it unless you can reproduce it on Windows: install 0.7.0, switch Clipboard on and star a text, then install 0.7.1 over it and see whether both are kept.
+
 ## Result (Windows, 2026-12-24): reminder glow fix merged, PR https://github.com/tuangatech/desk-notes/pull/101
 
 - Two reminders that rang together had overlapping glows. The glow is now drawn inside its row, and reminder rows have 2 px more padding. No version bump; branch deleted.

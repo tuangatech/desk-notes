@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Clipboard history is on from the start** on a new install. A computer where it was switched off keeps it off, and the favorites are kept as before.
 - **Reminders that ring together no longer run into each other.** The glows of two rows next to each other overlapped in a darker band. Each now stays inside its own row, and is a little lighter.
 
 ## 0.7.1 (2026-12-24)
