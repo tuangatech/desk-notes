@@ -879,7 +879,7 @@ Not built: every other week, the first Monday of a month, "in 20 minutes", "tomo
 
 ### 18.1 The name
 
-- The app is **Desktop Toolkit**: window titles, the tray icon's tooltip, the installer, the Start menu, the name a saved screen picture starts with, and the README.
+- The app is **Desktop Toolkit**: window titles, the tray icon's tooltip (followed by the version number, such as **Desktop Toolkit 0.7.1**), the installer, the Start menu, the name a saved screen picture starts with, and the README.
 - What it keeps: the settings, the saved token, the local copies and the web page. Nothing has to be connected or typed again.
 - After installing the new version there is one app, not the old one beside it. On Windows the installer removes DeskNotes and keeps start at login; on a Mac the owner removes the old app by hand, and start at login moves over when the new one first starts. Tried on Windows with throwaway names, not on a Mac.
 - A Windows tool called **Desktop Toolkit** is listed in the Microsoft Store. It does not stop the app being installed from this repository; it would matter for a Store listing or a public launch.

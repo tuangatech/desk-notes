@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **The tray icon says which version is running.** Its tooltip (menu bar on a Mac) is now **Desktop Toolkit** and the version number.
 - **Open what you saved.** After a picture or a recording is saved, My desk shows **Open** and **Show in folder** for a while. **Save…** in the capture editor now closes the editor; **Copy** does not. Nothing opens by itself.
 - **Clipboard history is on from the start** on a new install. A computer where it was switched off keeps it off, and the favorites are kept as before.
 - **Reminders look quieter.** The circle and the check are gray in place of the strong color of the note; the time tag is plain text with no pill, and a reminder that has rung is told by its bell and repeat sign in the color of the note. Rows have a little more room. **+ Reminder**, **+ Focus**, **+ Note** and the **+** of a Note are now white pills with a hairline.

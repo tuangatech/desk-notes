@@ -29,7 +29,7 @@ pub fn create(app: &App) -> tauri::Result<()> {
     )?;
 
     let mut tray = TrayIconBuilder::new()
-        .tooltip("Desktop Toolkit")
+        .tooltip(format!("Desktop Toolkit {}", app.package_info().version))
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id().as_ref() {
