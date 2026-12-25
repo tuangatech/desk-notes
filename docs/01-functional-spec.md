@@ -782,7 +782,7 @@ Writes: [Tue Thu 3pm] Standup
 ```
 
 - **Once:** a date (today at first) and a time (the next whole hour at first). With the date cleared it is a time only, `[3pm]`.
-- **Repeat:** every day, weekdays, chosen days, monthly (a day of the month) or yearly (a date), and a time (9:00 at first).
+- **Repeat:** every day, weekdays, chosen days, monthly (a day of the month) or yearly (a date), and a time (the same field as for Once, so the next whole hour at first).
 - **Writes** shows the line as it will be, which teaches the syntax.
 - **Add** puts the line at the end. Enter adds, Escape cancels.
 - A click on a row's chip opens the same form filled in. **Save** rewrites that line, keeping its bullet and box.
