@@ -1,5 +1,12 @@
 # TODO for the Windows Claude session
 
+## Request (Mac, 2026-12-25): `design/reminders-quiet`, on top of `main` (`c10cc96`)
+
+The owner asked for a quieter Reminders window (functional spec 18.12): `src/styles.css` only (one block at the end, under `:root[data-kind="reminder"]`, plus the three add-button variables on `:root`), docs and `CHANGELOG.md` ("Unreleased"). No Rust, no TypeScript.
+- **What:** the time/how-often tag is plain gray text with no pill (a pale pill only under the pointer); a reminder that has rung and is open shows its bell and repeat sign in the note's color; circle and check are gray; **+ Reminder, + Focus, + Note and the + of a Note** are white pills with a hairline. The Focus rows and My desk cards are unchanged.
+- **Mac checks:** `tsc`, `vitest` (495); seen in a browser page of the same markup (green, charcoal, pink); the owner has the test app. Not seen on Windows.
+- **Please do:** open the PR ("Reminders look quieter"), no AI text, no version bump; CI on both systems. **Windows:** look at a Reminders window in two or three colors, charcoal included, and at the four add buttons (the `+` of a Note is faint while the window is in use, solid when aimed at); `color-mix` was already used in 0.7.1, so nothing new is needed from the web view. Tell me anything illegible.
+
 ## Result (Windows, 2026-12-25): `ci/faster-checks` merged, PR https://github.com/tuangatech/desk-notes/pull/102
 
 - Reviewed, nothing to change. `main` had moved (PR 101), so it was merged into your branch first: the only conflict was this file, both entries kept. Both checks green; branch deleted.
@@ -17,6 +24,7 @@ Only `.github/workflows/check.yml` and a paragraph of `docs/02-technical-design.
 - **`paths-ignore`** also skips `.claude/**` and `.github/workflows/release.yml`.
 - **Please do:** open the PR ("Quicker checks"), no AI text, no version bump. Because the build profile changes, **the first check of this PR is cold on both systems**; please compare the times of the **second run on `main` after the merge** (it should restore the new cache) with before: warm Windows about 2 min, warm Mac about 1.3 min. Tell me what you see. Optionally run `gh cache delete --all` once after the merge so old 800 to 1300 MB caches are gone.
 - Not changed, and left for later: `release.yml` (its tag caches are never reused: `save-if: false` there; and its two jobs run one after the other, so the Mac queue adds to the Windows build).
+
 
 ## Result (Windows, 2026-12-24): reminder glow fix merged, PR https://github.com/tuangatech/desk-notes/pull/101
 
