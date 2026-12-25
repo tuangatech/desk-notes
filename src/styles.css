@@ -398,9 +398,9 @@ header:hover .buttons > button,
   width: 28px;
   height: 28px;
   border-radius: 14px;
-  background: var(--paper-bar);
+  background: var(--add-bg);
   color: var(--ink);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 18%);
+  box-shadow: var(--add-ring);
   opacity: 0;
   transition: opacity 0.12s;
 }
@@ -413,7 +413,8 @@ body.focused #new-note {
 
 /* Written with `body`, so that it outweighs the faint rule above. */
 body #new-note:is(:hover, :focus-visible) {
-  background: var(--paper-edge);
+  background: var(--field);
+  box-shadow: var(--add-ring-hover);
   opacity: 1;
 }
 
@@ -430,9 +431,9 @@ body #new-note:is(:hover, :focus-visible) {
   height: 28px;
   padding: 0 12px 0 8px;
   border-radius: 14px;
-  background: var(--paper-bar);
+  background: var(--add-bg);
   color: var(--ink);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 18%);
+  box-shadow: var(--add-ring);
   font: inherit;
   font-size: 12px;
   font-weight: 600;
@@ -445,7 +446,8 @@ body #new-note:is(:hover, :focus-visible) {
 }
 
 .add-item:is(:hover, :focus-visible) {
-  background: var(--paper-edge);
+  background: var(--field);
+  box-shadow: var(--add-ring-hover);
 }
 
 /* "Clear done" and its Undo, at the bottom right: quieter than the button that adds. */
@@ -1679,7 +1681,7 @@ textarea::placeholder {
   border-top: 1px solid var(--paper-edge);
 }
 
-/* The one add button (spec 18.11): a pill, a plus, a soft fill and a faint shadow, as "+ Focus",
+/* The one add button (spec 18.11, 18.12): a pill, a plus, a white fill and a hairline, as "+ Focus",
    "+ Reminder" and the "+" of a Note. */
 #add {
   display: flex;
@@ -1688,8 +1690,8 @@ textarea::placeholder {
   height: 28px;
   padding: 0 12px 0 8px;
   border-radius: 14px;
-  background: var(--paper-bar);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 18%);
+  background: var(--add-bg);
+  box-shadow: var(--add-ring);
   color: var(--ink);
   font-size: 12px;
   font-weight: 600;
@@ -1702,7 +1704,8 @@ textarea::placeholder {
 }
 
 #add:hover:enabled {
-  background: var(--paper-edge);
+  background: var(--field);
+  box-shadow: var(--add-ring-hover);
 }
 
 #add:disabled {
@@ -2168,4 +2171,90 @@ textarea::placeholder {
   right: 0;
   bottom: 0;
   cursor: nwse-resize;
+}
+
+/* Reminders, quieter, and the add buttons (functional spec 18.12). The color of the note stays on
+   the paper and the header; what stands on the white sheet is gray, and the color comes back only
+   where something needs the eye: a reminder that has rung, a hover, the glow. The grays are the
+   text color at a strength, so a dark paper has them too. */
+:root {
+  --quiet-bg: color-mix(in srgb, var(--ink) 6%, transparent);
+  --quiet-ink: color-mix(in srgb, var(--ink) 70%, transparent);
+  --quiet-faint: color-mix(in srgb, var(--ink) 38%, transparent);
+  --quiet-line: color-mix(in srgb, var(--ink) 9%, transparent);
+  /* The add buttons: a white pill with a hairline; solid, with a light shadow, when aimed at. */
+  --add-bg: color-mix(in srgb, var(--field) 72%, transparent);
+  --add-ring: inset 0 0 0 1px var(--quiet-line);
+  --add-ring-hover:
+    inset 0 0 0 1px color-mix(in srgb, var(--ink) 14%, transparent), 0 1px 3px rgb(0 0 0 / 10%);
+}
+
+:root[data-kind="reminder"] #cards {
+  --line: var(--quiet-line);
+  --faint: var(--quiet-faint);
+  --track: var(--quiet-bg);
+}
+
+:root[data-kind="reminder"] .task.item {
+  padding: 9px 0;
+}
+
+:root[data-kind="reminder"] .task .words {
+  gap: 4px;
+}
+
+/* The time, or how often: a line of quiet text under the words, with its bell, and no pill. The
+   pill shows only under the pointer, where a click on it opens the form. Its box starts 8 px to
+   the left of the words so that the bell lines up with them. */
+:root[data-kind="reminder"] .task .at:not(.unread) {
+  margin-left: -8px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: none;
+  color: var(--quiet-ink);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+:root[data-kind="reminder"] .task .at .bell {
+  opacity: 0.7;
+}
+
+:root[data-kind="reminder"] .task button.at:hover {
+  background: var(--quiet-bg);
+  color: var(--ink);
+}
+
+/* One that has rung and is still open: its bell and its repeat sign take the color of the note,
+   and nothing else does. The words and the time stay as they are. */
+:root[data-kind="reminder"] .task.rang .at:not(.unread) {
+  background: none;
+  color: var(--quiet-ink);
+  font-weight: 400;
+}
+
+:root[data-kind="reminder"] .task.rang .at .bell {
+  fill: var(--accent);
+  opacity: 1;
+}
+
+:root[data-kind="reminder"] .task.rang button.at:hover {
+  background: var(--quiet-bg);
+  color: var(--ink);
+}
+
+:root[data-kind="reminder"] .task.done .at:not(.unread) {
+  background: none;
+  color: var(--faint);
+}
+
+/* The circle and the sign of a repeat are gray; the tick is a calm gray disc. */
+:root[data-kind="reminder"] .task .mark:hover:enabled {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+:root[data-kind="reminder"] .task.done .mark {
+  background: color-mix(in srgb, var(--ink) 24%, var(--field));
+  color: var(--field);
 }

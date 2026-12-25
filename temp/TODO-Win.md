@@ -7,6 +7,14 @@ The owner wants **Clipboard history on at first**. `settings.rs` only (default `
 - **Please do:** open the PR ("Clipboard history on at first"), no AI text, no version bump; CI on both systems. **Windows:** with a fresh data folder (or no `clipboard_history` in `settings.json`), start the app and check that a copy is remembered and Ctrl+Cmd+V / the hotkey opens the list, and that switching it off in Settings stays off after a restart.
 - Separate, not in this branch: the owner installed 0.7.1 over 0.7.0 on a Mac and found Clipboard off and no favorites. I could not find a cause in the code (same identifier `com.andy.desknotes`; `settings.json` and `favorites.json` are not touched by the installer). Do not look for it unless you can reproduce it on Windows: install 0.7.0, switch Clipboard on and star a text, then install 0.7.1 over it and see whether both are kept.
 
+## Request (Mac, 2026-12-25): `design/reminders-quiet`, on top of `main` (`c10cc96`)
+
+The owner asked for a quieter Reminders window (functional spec 18.12): `src/styles.css` only (one block at the end, under `:root[data-kind="reminder"]`, plus the three add-button variables on `:root`), docs and `CHANGELOG.md` ("Unreleased"). No Rust, no TypeScript.
+- **What:** the time/how-often tag is plain gray text with no pill (a pale pill only under the pointer); a reminder that has rung and is open shows its bell and repeat sign in the note's color; circle and check are gray; **+ Reminder, + Focus, + Note and the + of a Note** are white pills with a hairline. The Focus rows and My desk cards are unchanged.
+- **Mac checks:** `tsc`, `vitest` (495); seen in a browser page of the same markup (green, charcoal, pink); the owner has the test app. Not seen on Windows.
+- **Please do:** open the PR ("Reminders look quieter"), no AI text, no version bump; CI on both systems. **Windows:** look at a Reminders window in two or three colors, charcoal included, and at the four add buttons (the `+` of a Note is faint while the window is in use, solid when aimed at); `color-mix` was already used in 0.7.1, so nothing new is needed from the web view. Tell me anything illegible.
+
+
 ## Result (Windows, 2026-12-25): `ci/faster-checks` merged, PR https://github.com/tuangatech/desk-notes/pull/102
 
 - Reviewed, nothing to change. `main` had moved (PR 101), so it was merged into your branch first: the only conflict was this file, both entries kept. Both checks green; branch deleted.

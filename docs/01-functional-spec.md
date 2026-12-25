@@ -782,7 +782,7 @@ Writes: [Tue Thu 3pm] Standup
 ```
 
 - **Once:** a date (today at first) and a time (the next whole hour at first). With the date cleared it is a time only, `[3pm]`.
-- **Repeat:** every day, weekdays, chosen days, monthly (a day of the month) or yearly (a date), and a time (9:00 at first).
+- **Repeat:** every day, weekdays, chosen days, monthly (a day of the month) or yearly (a date), and a time (the same field as for Once, so the next whole hour at first).
 - **Writes** shows the line as it will be, which teaches the syntax.
 - **Add** puts the line at the end. Enter adds, Escape cancels.
 - A click on a row's chip opens the same form filled in. **Save** rewrites that line, keeping its bullet and box.
@@ -993,6 +993,18 @@ Asked for by the owner on 2026-12-22: the window stays on top, so it should take
 - **One add button.** **+ Note** in **My desk**, **+ Focus** in a Focus window, **+ Reminder** in a Reminders window and the **+** of a Note window are one style: a pill 28 px high, a plus 15 px and the same soft fill (the window's own colour a little darker) and shadow. The first three carry their word; the Note window's has the plus alone (a 28 px circle, faint until the window is in use, hint **New note**), so that it stays out of the text.
 - **Default size.** A new My desk is 340 × 360 (it was 340 × 420); the size already kept is not changed: drag the window lower.
 - **Not in:** a Clipboard button in a note's window, other colours for the tools, a setting for the density.
+
+### 18.12 Reminders, quieter (2026-12-25)
+
+Asked for by the owner: the time tag, the check and **+ Reminder** took the strong colour of the note, and need not. The colour of the note stays on the **paper and the header**; what stands on the white sheet is gray, and the colour comes back only where something needs the eye. A designer's pass, not a change of what the window does.
+
+- **The tag** (the bell and the time or how often) is **a line of quiet text with no pill** (the text colour at 70 %, 12 px, normal weight), its bell lined up with the words above. A pill of the note's colour was first made gray, and then taken away (the owner, 2026-12-25: the tags were still the loudest thing in the window). The pill shows only **under the pointer**, pale gray: a click on it still opens the form (17.5).
+- **A reminder that has rung and is still open** is told by two small signs in the colour of the note: **its bell** and, for a repeating item, **its repeat sign** (until it is clicked, 17.6). Its words and its time stay as they are. It was a solid fill with white text. Its row still glows for ten seconds after it rings (17.6).
+- **The circle and the repeat sign** are gray (the circle's edge turns to the note's colour under the pointer). **A ticked item** has a calm gray disc with a white check, not a disc of the note's colour; its words and its tag are light gray and its tag has no pill, so it recedes. The tag of a ticked item lines up under its words.
+- **Rows** have 9 px above and below (7 px until now), 4 px between the words and the tag, and thinner gray dividers.
+- **The add buttons** are a **white pill with a hairline**, in place of a fill of the note's colour with a shadow; under the pointer or with the keyboard focus the pill turns solid white and has a light shadow. Asked for by the owner on 2026-12-25 for all four, so that they are one style as 18.11 says: **+ Reminder**, **+ Focus**, **+ Note** in My desk and the **+** of a Note window (a white circle, faint while the window is in use, as before). Size, place and text are as in 18.11 (28 px high, 12 px text).
+- **Not changed:** the header, the paper, the rows of a Focus and of My desk, the form (17.5), the glow, the sounds.
+- **Checklist.** [ ] In a Reminders window of each of the seven colours, the tags of waiting reminders are plain gray text with a gray bell, and the circle and repeat sign are gray. [ ] A reminder that has rung and is open has a bell and a repeat sign in the note's colour and no pill; ticking or clicking its sign puts them back to gray. [ ] The pill shows under the pointer and a click on the tag opens the form. [ ] A ticked item is a gray disc with a check and light gray words, with no coloured disc. [ ] **+ Reminder**, **+ Focus**, **+ Note** and the **+** of a Note are white and hairline-edged, and legible on every colour, charcoal and My desk's white too; hovering makes them solid white.  [ ] Two reminders ringing together glow apart as before (17.6). [ ] The rows of a Focus window and the cards of My desk look as before.
 
 ## 19. Screen recording
 
