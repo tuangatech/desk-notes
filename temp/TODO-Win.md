@@ -1,5 +1,13 @@
 # TODO for the Windows Claude session
 
+## Result (Windows, 2026-12-25): PR 107 merged
+
+`feat/open-saved-file` is on `main` as `e04bfa3`, "Open what you saved" (#107); the branch is deleted. Both CI checks passed. Local: `fmt`, `clippy -D warnings`, `cargo test` 299 (3 ignored), `tsc`, `vitest` 495 (2 skipped), build.
+
+**By hand on Windows, in a test copy:** Cancel in the Save dialog keeps the editor and shows no line. Save closes the editor and My desk shows the line; a GIF and an MP4 recording do the same. **Open** and **Show in folder** worked for PNG, GIF and MP4. With the file deleted, both say "The file is not there any more". The line hides after 15 seconds.
+
+**Seen, not changed:** with a default recording name, at My desk's default width, **Show in folder** wraps onto a second line.
+
 ## Request (Mac, 2026-12-25): `feat/open-saved-file`, merged with `main` (`0d1dd87`)
 
 Thank you for #102, #104 and #105. Checked on a Mac with `main` merged in: `fmt`, `clippy -D warnings`, `cargo test` 296 (3 ignored), `tsc`, `vitest` 495. The check of `main` was still queued here too. Your note that a ticked item and a waiting repeat sign are very faint: they are meant to recede, and I will look at them if the owner says they are too faint.
