@@ -1316,8 +1316,8 @@ fn save_dialog(
             },
             &[extension],
         );
-    if let Ok(pictures) = app.path().picture_dir() {
-        dialog = dialog.set_directory(pictures);
+    if let Some(folder) = crate::saved::start_folder(app) {
+        dialog = dialog.set_directory(folder);
     }
     let Some(chosen) = dialog.blocking_save_file() else {
         return Ok(None);

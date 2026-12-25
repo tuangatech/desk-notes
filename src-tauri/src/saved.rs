@@ -20,6 +20,14 @@ const EVENT: &str = "file-saved";
 /// otherwise in the Save dialog (a script, an app) is shown in its folder and never run.
 const OPENED: [&str; 3] = ["png", "gif", "mp4"];
 
+/// Where the Save dialog of a capture and of a recording starts: the Desktop (owner, 2026-12-25),
+/// else Pictures when this computer has no Desktop folder. The system's own known folder is used,
+/// so a Desktop that OneDrive keeps elsewhere is still the one the owner sees.
+pub fn start_folder(app: &AppHandle) -> Option<PathBuf> {
+    let paths = app.path();
+    paths.desktop_dir().or_else(|_| paths.picture_dir()).ok()
+}
+
 /// The file saved last.
 #[derive(Default)]
 pub struct Files {

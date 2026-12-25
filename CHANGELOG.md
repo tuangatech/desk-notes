@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Save starts on the Desktop.** The Save dialog of a capture and of a recording now opens on the Desktop folder (it was Pictures), on a Mac and on Windows.
+
 ## 0.7.2 (2026-12-25)
 
 - **The tray icon says which version is running.** Its tooltip (menu bar on a Mac) is now **Desktop Toolkit** and the version number.
