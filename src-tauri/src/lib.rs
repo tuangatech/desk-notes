@@ -23,6 +23,7 @@ mod rec;
 mod rec_pointer;
 mod recorder;
 mod restore;
+mod saved;
 mod secrets;
 mod settings;
 mod shot;
@@ -75,6 +76,7 @@ pub fn run() {
         .manage(capture::Shots::default())
         .manage(clip::Clip::default())
         .manage(rec::Rec::default())
+        .manage(saved::Files::default())
         .on_window_event(windows::handle_event)
         .invoke_handler(tauri::generate_handler![
             state::read_note,
@@ -119,6 +121,8 @@ pub fn run() {
             shot::shot_image,
             shot::shot_copy,
             shot::shot_save,
+            saved::saved_open,
+            saved::saved_show,
             clip::clip_state,
             clip::clip_switch,
             clip::clip_set_hotkey,

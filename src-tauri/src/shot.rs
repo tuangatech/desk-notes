@@ -265,9 +265,9 @@ pub async fn shot_save(
         };
         let path = chosen.into_path().map_err(|error| error.to_string())?;
         std::fs::write(&path, &png).map_err(|error| error.to_string())?;
-        Ok(Saved::Saved {
-            name: file_name(&path),
-        })
+        let name = file_name(&path);
+        crate::saved::tell(&app, path);
+        Ok(Saved::Saved { name })
     })
     .await
     .map_err(|error| error.to_string())?

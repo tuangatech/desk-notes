@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Open what you saved.** After a picture or a recording is saved, My desk shows **Open** and **Show in folder** for a while. **Save…** in the capture editor now closes the editor; **Copy** does not. Nothing opens by itself.
 - **Reminders that ring together no longer run into each other.** The glows of two rows next to each other overlapped in a darker band. Each now stays inside its own row, and is a little lighter.
 
 ## 0.7.1 (2026-12-24)

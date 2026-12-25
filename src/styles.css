@@ -1173,6 +1173,43 @@ textarea::placeholder {
   color: var(--ink-soft);
 }
 
+/* After a recording is saved: its name and two links, for a while (spec 19.5a). */
+#saved-line {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 4px;
+  margin: 0;
+  padding: 3px 12px 6px;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--ink-soft);
+}
+
+#saved-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#saved-line .link {
+  width: auto;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 6px;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+#saved-line .link:hover {
+  background: var(--quiet-bg);
+}
+
 /* The line is there only when something is wrong or has just happened. */
 #status:empty,
 #status.quiet {
