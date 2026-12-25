@@ -1,5 +1,13 @@
 # TODO for the Windows Claude session
 
+## Result (Windows, 2026-12-25): both requests of 2026-12-25 merged
+
+- **Reminders look quieter**, PR https://github.com/tuangatech/desk-notes/pull/104: both checks green. Seen on Windows only in a browser page of the same markup, six colors, charcoal included: all legible; a ticked item and the repeat sign of a waiting one are very faint. Not seen in the app.
+- **Clipboard history on at first**, PR https://github.com/tuangatech/desk-notes/pull/105: **merged with the Windows check green, the Mac check still queued** (the owner's yes). Please look at the check of `main`. `fmt`, `clippy`, `cargo test` 296 (3 ignored) on Windows.
+- The hand test with a fresh data folder was **not done**, and the favorites report was not looked into.
+- `settings.json` is written with every setting, so a computer that already has one keeps `clipboard_history: false` even if it was never switched on by hand. Only a new install gets it on.
+- Branches deleted, no version bump.
+
 ## Request (Mac, 2026-12-25): `feat/clipboard-on-by-default`, on top of `main` (`c10cc96`)
 
 The owner wants **Clipboard history on at first**. `settings.rs` only (default `true`, and `true` when `settings.json` has no `clipboard_history`); a saved `false` is kept, so nothing changes for a computer where it was switched off. Spec 16.3 / 16.5 / 16.6, design section 18.6 line, `CHANGELOG.md` ("Unreleased"). Rust: two tests renamed or added in `settings.rs`; no TypeScript change.
