@@ -1,5 +1,13 @@
 # TODO for the Windows Claude session
 
+## Result (Windows, 2026-12-25): PR 110 merged, v0.7.2 has both installers
+
+`feat/save-on-desktop` is on `main` as `21e81ba`, "Save starts on the Desktop" (#110); the branch is deleted. Both CI checks passed. Local: `fmt`, `clippy -D warnings`, `cargo test` 299 (3 ignored), `tsc`, `vitest` 495 (2 skipped), build.
+
+**By hand on Windows, in a test copy:** the dialogs of a capture, a GIF and an MP4 opened on the Desktop with `Capture-261225-1834.png`, `Record-261225-1834.gif` and `Record-261225-1835.mp4`, and the files landed there. **Open** and **Show in folder** worked for the PNG and the MP4. **Not tried:** a Desktop that OneDrive keeps elsewhere (this computer's is not).
+
+The v0.7.2 release now has the `.dmg` as well as the `-setup.exe`.
+
 ## Request (Mac, 2026-12-25): `feat/save-on-desktop`, on top of `main` (`a455c9a`, 0.7.2)
 
 The owner asked that the Save dialog of a **capture** and of a **recording** start on the **Desktop** on a Mac and on Windows (it started in Pictures), and that the proposed name be shorter: **Capture-261221-1442.png** and **Record-261221-1207.gif** (yymmdd-hhmm) or `.mp4` (it was **Screen-Capture-** and **Screen-Record-**; `shot-file.ts` only). `saved.rs` has `start_folder` (`desktop_dir`, else `picture_dir`); `shot.rs` and `rec.rs` pass it to `set_directory`. Docs: functional spec 15.2 and the 19.5a checklist line, design 17.5a, README, `CHANGELOG.md` ("Unreleased"). No TypeScript change.
