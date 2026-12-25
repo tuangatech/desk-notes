@@ -1,6 +1,6 @@
 # Desktop Toolkit: Technical Design
 
-**Status:** build steps 1 to 7 done, v0.7.1 released on 2026-12-24; v0.3.0 installed and tried on a Mac (a few Mac checks are open, section 13); several notes and snapping built (section 15); Focus: built (section 16); screen capture (section 17) built, released in 0.6.0; a third kind of note, Reminder (section 19), built, released in 0.7.0; screen recording (section 21) built, released in 0.7.0 · **Last updated:** 2026-12-24
+**Status:** build steps 1 to 7 done, v0.7.2 released on 2026-12-25; v0.3.0 installed and tried on a Mac (a few Mac checks are open, section 13); several notes and snapping built (section 15); Focus: built (section 16); screen capture (section 17) built, released in 0.6.0; a third kind of note, Reminder (section 19), built, released in 0.7.0; screen recording (section 21) built, released in 0.7.0 · **Last updated:** 2026-12-25
 
 Related: [functional spec](01-functional-spec.md) · [Andy sticky spec](03-andy-spec.md)
 

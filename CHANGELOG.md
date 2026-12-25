@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.2 (2026-12-25)
 
 - **The tray icon says which version is running.** Its tooltip (menu bar on a Mac) is now **Desktop Toolkit** and the version number.
 - **Open what you saved.** After a picture or a recording is saved, My desk shows **Open** and **Show in folder** for a while. **Save…** in the capture editor now closes the editor; **Copy** does not. Nothing opens by itself.
