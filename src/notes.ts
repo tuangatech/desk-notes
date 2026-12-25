@@ -27,6 +27,8 @@ import {
   openWeb,
   refreshList,
   restoreSize,
+  savedOpen,
+  savedShow,
   type Desk,
   type Row,
   setFocusSettings,
@@ -409,6 +411,41 @@ function record(): void {
 
 recordButton.addEventListener("click", record);
 captureSettings.addEventListener("click", () => void openCaptureSettings().catch(say));
+
+// ---- A picture or a recording was saved: its file, opened or shown (functional spec 15.2, 19.5a) ----
+
+const savedLine = element("#saved-line");
+const savedName = element("#saved-name");
+/** How long the line stays. */
+const SAVED_MS = 15000;
+let savedTimer: number | undefined;
+
+function sayFile(text: string): void {
+  savedName.textContent = text;
+}
+
+void getCurrentWindow().listen<string>("file-saved", (event) => {
+  sayFile(`Saved ${event.payload}`);
+  savedLine.hidden = false;
+  element("#saved-open").hidden = false;
+  element("#saved-show").hidden = false;
+  window.clearTimeout(savedTimer);
+  savedTimer = window.setTimeout(() => (savedLine.hidden = true), SAVED_MS);
+});
+
+/** Rust's own sentence when it has one (the file is not there any more), in place of the links. */
+const fileTrouble = (fallback: string) => (error: unknown) => {
+  sayFile(typeof error === "string" && error ? error : fallback);
+  element("#saved-open").hidden = true;
+  element("#saved-show").hidden = true;
+};
+
+element("#saved-open").addEventListener("click", () => {
+  void savedOpen().catch(fileTrouble("Couldn't open it"));
+});
+element("#saved-show").addEventListener("click", () => {
+  void savedShow().catch(fileTrouble("Couldn't show it"));
+});
 
 // ---- Clipboard history ----
 

@@ -324,8 +324,9 @@ async function save(): Promise<void> {
     if (!blob) throw new Error("no PNG");
     const result = await shotSave(await blob.arrayBuffer(), saveName(new Date()));
     if (result.status === "saved") {
+      // Saved: the picture is done with. My desk says where it went, and nothing is asked here.
       cleanVersion = version;
-      say(`Saved ${result.name}`);
+      void getCurrentWindow().close();
     }
   } catch {
     say("Couldn't save");

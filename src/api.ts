@@ -145,6 +145,11 @@ export const shotCopy = (frame: ArrayBuffer): Promise<void> => invoke("shot_copy
 /** The picture with its marks as a PNG, to a file the user chooses in a Save dialog. */
 export const shotSave = (png: ArrayBuffer, name: string): Promise<Saved> =>
   invoke<Saved>("shot_save", png, { headers: { "x-file-name": name } });
+/** Opens the file that this window saved last in the system's program for its type. Rust knows
+ * the path; the page never does. Rejects with a sentence to show. */
+export const savedOpen = (): Promise<void> => invoke<void>("saved_open");
+/** Shows that file in its folder (Finder, Explorer). */
+export const savedShow = (): Promise<void> => invoke<void>("saved_show");
 /** One remembered text of clipboard history, as the window shows it: a short preview, never the text. */
 export type ClipRow = { id: number; preview: string; star: boolean };
 /** The two lists of the clipboard window. */

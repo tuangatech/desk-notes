@@ -1198,7 +1198,13 @@ async fn run(app: AppHandle, job: Job, name: String) {
     }
     .await;
     match saved {
-        Ok(Ok(_)) => close_all(&app),
+        Ok(Ok(path)) => {
+            close_all(&app);
+            // My desk says it, with links that need no path (spec 19.5a).
+            if let Some(path) = path {
+                crate::saved::tell(&app, path);
+            }
+        }
         Ok(Err(error)) => {
             let _ = fail(&app, &message(&error));
         }
@@ -1285,7 +1291,12 @@ fn make_file(app: &AppHandle, job: &Job, recording: recorder::Recording) -> Resu
 }
 
 /// The Save dialog; the file goes where it says. Cancel keeps nothing.
-fn save_dialog(app: &AppHandle, file: &Temp, name: &str, format: Format) -> Result<bool, String> {
+fn save_dialog(
+    app: &AppHandle,
+    file: &Temp,
+    name: &str,
+    format: Format,
+) -> Result<Option<PathBuf>, String> {
     let extension = format.name();
     let proposed = format!("{}.{extension}", name.trim_end_matches(".png"));
     // A recording that ended early says so here too: the bar may be gone by now.
@@ -1309,14 +1320,14 @@ fn save_dialog(app: &AppHandle, file: &Temp, name: &str, format: Format) -> Resu
         dialog = dialog.set_directory(pictures);
     }
     let Some(chosen) = dialog.blocking_save_file() else {
-        return Ok(false);
+        return Ok(None);
     };
     let mut path = chosen.into_path().map_err(|error| error.to_string())?;
     if path.extension().is_none() {
         path.set_extension(extension);
     }
     move_file(&file.0, &path).map_err(|error| disk::io_text(&error))?;
-    Ok(true)
+    Ok(Some(path))
 }
 
 /// A rename, or a copy where the two places are on different disks.

@@ -41,6 +41,12 @@
       <ul id="rows"></ul>
       <p id="empty" hidden>No notes yet.</p>
       <p id="status" role="status"></p>
+      <!-- After a recording is saved, for a while: the file it made, opened or shown (spec 19.5a). -->
+      <p id="saved-line" role="status" hidden>
+        <span id="saved-name"></span>
+        <button id="saved-open" type="button" class="link">Open</button>
+        <button id="saved-show" type="button" class="link">Show in folder</button>
+      </p>
       <!-- Shown with the permission message of the capture (a Mac). -->
       <button id="capture-settings" type="button" class="status-action" hidden>Open System Settings</button>
     </main>

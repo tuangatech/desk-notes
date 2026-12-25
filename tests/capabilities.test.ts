@@ -90,6 +90,12 @@ describe("which window may call which command", () => {
   it("gives an editor window its picture and no other command of the app", () => {
     expect(forWindow("shot-*").sort()).toEqual(["shot_copy", "shot_image", "shot_save"]);
     expect(forWindow("notes")).not.toContain("shot_image");
+    // The two that open a saved file are for My desk, nothing else.
+    expect(forWindow("notes")).toEqual(expect.arrayContaining(["saved_open", "saved_show"]));
+    for (const label of ["shot-*", "note-*", "capture-*", "clip", "rec-*"]) {
+      expect(forWindow(label)).not.toContain("saved_open");
+      expect(forWindow(label)).not.toContain("saved_show");
+    }
     expect(forWindow("note-*")).not.toContain("shot_image");
     expect(forWindow("capture-*")).not.toContain("shot_image");
   });

@@ -590,8 +590,9 @@ A window of its own, in front, sized to the picture (at most 80 % of the screen;
 - **Colour:** red (the start), yellow, green, blue, black and white, in a small row. It changes the selected mark, or the next one if nothing is selected.
 - **Text size:** small, medium and large, the same way. Text is the system font, bold, with no background.
 - **Undo and redo:** Ctrl/Cmd + Z, and Shift with it, for every change to the marks. The picture itself is never changed.
-- Marks stay editable until the picture is copied or saved: a mark is never cut into the picture before that.
+- Marks stay editable as long as the editor is open: a mark is never cut into the picture before a copy or a save, and a save closes the editor.
 - **Copy** puts the picture with its marks on the clipboard, as an image, and says **Copied** for a moment. **Save…** asks for a place (a Save dialog, starting in Pictures) and a name, which starts as `Screen-Capture-2026-12-17-14-30.png` (the computer's date and time; no spaces), and saves a PNG at the picture's real size. Ctrl/Cmd + C copies when no mark is selected and no text is being typed; Ctrl/Cmd + S saves.
+- **After Save…** the editor **closes** (owner, 2026-12-25: a saved picture is done with), and **My desk** comes back with the line of 19.5a: **Saved**, the file's name, **Open** and **Show in folder**, for 15 seconds, the same as after a recording. **Copy** leaves the editor open. Nothing opens by itself. **Cancel** in the dialog keeps the editor open and shows no line. A save that fails says **Couldn't save** in the header and keeps the editor open.
 - **Close** (and **Esc** when nothing is selected or being typed, Ctrl/Cmd + W, Alt+F4) ends the window and forgets the picture. If marks were added since the last copy or save, it asks inside the page, **Discard** or **Keep editing**, as a delete does. A picture with no marks closes at once.
 
 ### 15.3 Permission and errors
@@ -619,6 +620,7 @@ A window of its own, in front, sized to the picture (at most 80 % of the screen;
 
 - [ ] The capture keys (Cmd+Ctrl+S, Ctrl+Shift+S) start a capture from My desk, from Settings (which stays in the picture) and from a Note, a Focus and a Reminders window (which stay in the picture).
 - [ ] **Capture** in My desk hides it, shows the dimmed screen, and a drag opens the editor on that area, on Windows and on a Mac.
+- [ ] **Save…** writes the PNG and closes the editor with no question; My desk comes back (also when it was hidden) with **Saved**, the name, **Open** and **Show in folder** for 15 seconds; **Open** shows the PNG in the system's own viewer, **Show in folder** shows the file in Finder or Explorer; nothing opens by itself. Cancel in the dialog keeps the editor and shows no line. **Copy** leaves the editor open.
 - [ ] The picture has the area's real pixels, on a scaled or Retina screen as well as at 100 %, and on a second screen.
 - [ ] Every screen is dimmed at once; a drag on any of them opens the editor on that area, with the picture's real pixels; Esc and a click cancel on all; the red lines follow the pointer on each screen.
 - [ ] Esc, a click, a tiny drag and a lost focus cancel and bring My desk back.
@@ -1062,6 +1064,12 @@ Asked for by the owner: the time tag, the check and **+ Reminder** took the stro
 - [ ] **MP4** (Mac): the bar offers GIF and MP4 and remembers the choice; an MP4 of the same area plays in QuickTime and in a browser, shows only the clear area and the pointer, has the right length (pauses are not in it) and is smaller than the GIF of the same recording; the bar says **Making the MP4…** while it is made; Cancel keeps nothing; the bar still fits at the smallest frame width (480 px).
 - [ ] **MP4** (Windows): the bar offers GIF and MP4 and remembers the choice; an MP4 plays in a browser (Edge, Movies & TV), shows only the clear area, has the right length (a pause is not in it) and is smaller than the GIF of the same recording; Cancel keeps nothing; the bar still fits at the smallest frame. A Windows N edition without the Media Feature Pack shows only a **GIF** label (not tried: no such computer).
 - [ ] Windows and Mac both; a second screen.
+
+### 19.5a After saving (2026-12-25)
+
+The same line follows a saved capture (15.2) and a saved recording. For a recording the frame closes after the Save dialog, as before, and **My desk** comes back with a line at the bottom: **Saved Screen-Record-….mp4**, then **Open** and **Show in folder**, for 15 seconds. **Open** opens the file in the program the system has for that type (a GIF, an MP4); **Show in folder** shows it in Finder or Explorer. Nothing opens by itself. A move or deletion in the meantime gives **The file is not there any more**. **Cancel** in the dialog shows nothing. The line is under the list, so with Settings open it is seen on returning to the list, if the time has not ended. The recording bar is not kept open for this: the frame would stay over the screen, and the file is the point.
+
+- [ ] After a GIF and after an MP4 is saved, My desk shows **Saved**, the name, **Open** and **Show in folder** for 15 seconds (on the list; with Settings open they are there when it is left within the time); **Open** plays the file in the system's program (a Mac: Preview or QuickTime Player; Windows: its own), **Show in folder** selects it in Finder or Explorer; a file deleted first gives the message.
 
 ### 19.6 Chosen while writing (to be confirmed by the owner)
 

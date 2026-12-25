@@ -1,5 +1,14 @@
 # TODO for the Windows Claude session
 
+## Request (Mac, 2026-12-25): `feat/open-saved-file`, merged with `main` (`0d1dd87`)
+
+Thank you for #102, #104 and #105. Checked on a Mac with `main` merged in: `fmt`, `clippy -D warnings`, `cargo test` 296 (3 ignored), `tsc`, `vitest` 495. The check of `main` was still queued here too. Your note that a ticked item and a waiting repeat sign are very faint: they are meant to recede, and I will look at them if the owner says they are too faint.
+
+**The owner asked** that a saved capture or recording can be opened (functional spec 15.2 and 19.5a, design 17.5a): after **Save…** the capture editor now **closes**, and **My desk** comes back (also from hidden) with **Saved <name>**, **Open** and **Show in folder** for 15 seconds, the same after a recording. Nothing opens by itself; **Copy** leaves the editor open.
+- **Code:** new `src-tauri/src/saved.rs` (the one path saved last, `tell`, `saved_open`, `saved_show`, the event `file-saved`); `shot.rs` and `rec.rs` call `saved::tell`; `notes.html`, `notes.ts`, `styles.css` have `#saved-line`; `shot.ts` closes the window after a save; `build.rs`, `lib.rs`, `all-notes.json` and `tests/capabilities.test.ts` follow. **The page never has a path.** `Open` runs the system's program only for `.png`, `.gif` and `.mp4` (`may_open`); another name given in the Save dialog is only shown in its folder.
+- **Mac:** built into a test app; **not tried by hand** (the Save dialog is a system window): I have not seen Open or Show in folder work on a real file.
+- **Please do:** open the PR ("Open what you saved"), no AI text, no version bump; CI on both systems. **Windows:** save a capture (the editor closes, My desk shows the line), save a GIF and an MP4 (the same); **Open** opens each in Windows' own program, **Show in folder** selects it in Explorer; delete the file first and both say "The file is not there any more"; Cancel in the dialog keeps the editor. `reveal_item_in_dir` on Windows is the part I know least.
+
 ## Result (Windows, 2026-12-25): both requests of 2026-12-25 merged
 
 - **Reminders look quieter**, PR https://github.com/tuangatech/desk-notes/pull/104: both checks green. Seen on Windows only in a browser page of the same markup, six colors, charcoal included: all legible; a ticked item and the repeat sign of a waiting one are very faint. Not seen in the app.

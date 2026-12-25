@@ -44,6 +44,8 @@ const COMMANDS: &[&str] = &[
     "shot_image",
     "shot_copy",
     "shot_save",
+    "saved_open",
+    "saved_show",
     "clip_state",
     "clip_switch",
     "clip_set_hotkey",
