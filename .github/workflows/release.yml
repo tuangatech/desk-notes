@@ -60,3 +60,21 @@ jobs:
           releaseBody: Download the -setup.exe file for Windows or the .dmg file for Mac.
           uploadUpdaterJson: false
           args: ${{ matrix.args }}
+      # The Mac app is signed ad hoc, so its rule is "these exact code hashes" and macOS drops the
+      # Screen Recording permission at every update. Sign it again with a rule that names the app,
+      # and put the new .dmg in the release in place of the one uploaded above (same name).
+      - name: Sign the Mac app with a rule that lasts across versions
+        if: matrix.os == 'macos-latest'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          identifier="$(node -p 'require("./src-tauri/tauri.conf.json").identifier')"
+          shopt -s nullglob
+          dmgs=(src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg)
+          [ "${#dmgs[@]}" -eq 1 ] || { echo "expected one .dmg, found ${#dmgs[@]}" >&2; exit 1; }
+          # GitHub names an asset with dots for spaces, as tauri-action's upload did.
+          name="$(basename "${dmgs[0]}" | tr ' ' '.')"
+          bash .github/scripts/mac-stable-signature.sh "${dmgs[0]}" "$identifier" "$RUNNER_TEMP/$name"
+          gh release upload "$GITHUB_REF_NAME" "$RUNNER_TEMP/$name" --clobber

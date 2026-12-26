@@ -1,5 +1,12 @@
 # TODO for the Windows Claude session
 
+## Request (Mac, 2026-12-25): `ci/stable-mac-signature`, on top of `main` (`d6dad26`)
+
+Found by the owner after installing 0.7.2 on a Mac: Capture failed although **Desktop Toolkit** was switched on in System Settings. The release is ad-hoc signed, whose rule is the exact code hashes, and macOS ties the Screen Recording permission to that rule, so every update loses it (the fix was `tccutil reset ScreenCapture com.andy.desknotes` and allowing again). The branch signs the Mac app again in `release.yml` with `designated => identifier "com.andy.desknotes"`, a rule that is the same for every version.
+- **Changed:** new `.github/scripts/mac-stable-signature.sh` (copies the `.dmg` to a writable image, `codesign --force --deep --sign - -r=...`, checks the rule, packs it again); a step at the end of the macOS job in `.github/workflows/release.yml` that runs it on the `.dmg` and puts the result in the release in place of the first (`gh release upload --clobber`, same name); the script is added to `paths-ignore` in `check.yml`; design section 10, README (the permission paragraph, which had a wrong remedy), `CHANGELOG.md` ("Unreleased"). No app code.
+- **Mac checks:** the script run by hand on the released 0.7.2 `.dmg`: the rule changed, `codesign --verify --deep --strict` passed, both processors, version 0.7.2, the image verifies; the workflow YAML parses. **Not tried:** the workflow step itself (it runs only on a tag; nothing here can start it without a release) and the permission across two releases.
+- **Please do:** review the script and the step (quoting, the `.dmg` path `src-tauri/target/universal-apple-darwin/release/bundle/dmg/`, the asset name with dots, `GH_TOKEN`), open the PR ("A Mac update keeps the Screen Recording permission"), no AI text, no version bump. `check.yml` skips the changes. **When the next release is tagged**, look at the Mac job's new step in its log and at the `.dmg` in the release: it must be one file, `Desktop.Toolkit_<version>_universal.dmg`. Tell me; the owner will check the rule on a Mac with `codesign -d -r- "Desktop Toolkit.app"` (it should read `designated => identifier "com.andy.desknotes"`).
+
 ## Result (Windows, 2026-12-25): PR 110 merged, v0.7.2 has both installers
 
 `feat/save-on-desktop` is on `main` as `21e81ba`, "Save starts on the Desktop" (#110); the branch is deleted. Both CI checks passed. Local: `fmt`, `clippy -D warnings`, `cargo test` 299 (3 ignored), `tsc`, `vitest` 495 (2 skipped), build.

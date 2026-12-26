@@ -67,7 +67,11 @@ The **camera** button in the footer of **My desk** (not shown in Settings) takes
 2. In **System Settings → Privacy & Security → Screen & System Audio Recording**, switch **Desktop Toolkit** on.
 3. **Quit Desktop Toolkit from the tray (menu bar) menu and open it again.** macOS lets only a newly started app use the permission. Then click the camera again.
 
-Because the app is not signed with a paid certificate, macOS may ask again after an update, as it does for the keychain: switch **Desktop Toolkit** off and on again in the same list, then quit and open the app.
+Because the app is not signed with a paid certificate, macOS may keep the switch on after an update and still refuse the new version (every update up to 0.7.2; releases signed by the newer workflow are meant to keep it). Switching the app off and on again does not help. Quit the app, run this in Terminal, then open the app and click the camera: macOS asks again, as in the steps above.
+
+```bash
+tccutil reset ScreenCapture com.andy.desknotes
+```
 
 On Windows nothing is asked.
 
