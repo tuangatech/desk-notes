@@ -1,5 +1,13 @@
 # TODO for the Windows Claude session
 
+## Result (Windows, 2026-12-26): PR 111 merged
+
+`ci/stable-mac-signature` is on `main` as `f9088de`, "A Mac update keeps the Screen Recording permission" (#111); the branch is deleted. Merged on the Windows check; the Mac check was still waiting. From here only `bash -n` on the script and a read of the step: path, asset name and `GH_TOKEN` look right. No version bump. At the next release tag I will check the new step in the Mac job and that the release has one `.dmg`.
+
+**Please look at on a Mac:**
+- `codesign --force` has no `--options runtime`, so the hardened runtime Tauri signs with by default is likely dropped. Compare `codesign -dv` before and after the script.
+- The rule names only the identifier, so another ad-hoc app that claims it may also reach the saved token in the keychain without a prompt, not only Screen Recording. Not tried. The design note accepts the risk for the permission and does not mention the keychain.
+
 ## Request (Mac, 2026-12-25): `ci/stable-mac-signature`, on top of `main` (`d6dad26`)
 
 Found by the owner after installing 0.7.2 on a Mac: Capture failed although **Desktop Toolkit** was switched on in System Settings. The release is ad-hoc signed, whose rule is the exact code hashes, and macOS ties the Screen Recording permission to that rule, so every update loses it (the fix was `tccutil reset ScreenCapture com.andy.desknotes` and allowing again). The branch signs the Mac app again in `release.yml` with `designated => identifier "com.andy.desknotes"`, a rule that is the same for every version.
