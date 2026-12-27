@@ -4,7 +4,7 @@
 
 Plain-text notes that stay on top of your windows and stay the same on your Windows laptop, Mac and iPhone. The notes are stored in [Andy](docs/03-andy-spec.md); this repo is the Windows and Mac app.
 
-> **Status: version 0.7.2 is released** (up to 0.6.0 the app was called DeskNotes, and 0.1.0 was published as Sticky Note). The [changelog](CHANGELOG.md) lists what each version added. The installed app works on Windows and on a Mac.
+> **Status: version 0.7.3 is released** (up to 0.6.0 the app was called DeskNotes, and 0.1.0 was published as Sticky Note). The [changelog](CHANGELOG.md) lists what each version added. The installed app works on Windows and on a Mac.
 
 ## What it does
 
@@ -67,7 +67,7 @@ The **camera** button in the footer of **My desk** (not shown in Settings) takes
 2. In **System Settings → Privacy & Security → Screen & System Audio Recording**, switch **Desktop Toolkit** on.
 3. **Quit Desktop Toolkit from the tray (menu bar) menu and open it again.** macOS lets only a newly started app use the permission. Then click the camera again.
 
-Because the app is not signed with a paid certificate, macOS may keep the switch on after an update and still refuse the new version (every update up to 0.7.2; releases signed by the newer workflow are meant to keep it). Switching the app off and on again does not help. Quit the app, run this in Terminal, then open the app and click the camera: macOS asks again, as in the steps above.
+Because the app is not signed with a paid certificate, macOS may keep the switch on after an update and still refuse the new version (every update up to 0.7.2; releases from 0.7.3 are signed to keep it, after one more reset). Switching the app off and on again does not help. Quit the app, run this in Terminal, then open the app and click the camera: macOS asks again, as in the steps above.
 
 ```bash
 tccutil reset ScreenCapture com.andy.desknotes
