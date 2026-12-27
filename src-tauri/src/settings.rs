@@ -108,6 +108,8 @@ pub struct Settings {
     pub clipboard_paste: bool,
     /// A reminder that rings brings its window to the front. On until the owner says otherwise.
     pub reminders_front: bool,
+    /// The newest version whose line on My desk was closed (spec 20).
+    pub update_dismissed: Option<String>,
     /// Screen recording's choices (spec 19.1): frames a second, the quality's name, and the size
     /// of the frame in logical pixels.
     pub rec_fps: u32,
@@ -131,6 +133,7 @@ impl Default for Settings {
             clipboard_hotkey: None,
             clipboard_paste: true,
             reminders_front: true,
+            update_dismissed: None,
             rec_fps: crate::recorder::FPS_DEFAULT,
             rec_quality: Quality::default().name().to_string(),
             rec_format: crate::recorder::Format::default().name().to_string(),
@@ -196,6 +199,11 @@ pub fn parse(json: &str) -> Option<Settings> {
             .map(str::to_owned),
         clipboard_paste: flag(value.get("clipboard_paste"), true),
         reminders_front: flag(value.get("reminders_front"), true),
+        update_dismissed: value
+            .get("update_dismissed")
+            .and_then(Value::as_str)
+            .filter(|text| text.len() <= 32)
+            .map(str::to_owned),
         rec_fps: value
             .get("rec_fps")
             .and_then(Value::as_u64)
@@ -295,6 +303,7 @@ pub fn to_json(settings: &Settings) -> String {
         "clipboard_hotkey": settings.clipboard_hotkey,
         "clipboard_paste": settings.clipboard_paste,
         "reminders_front": settings.reminders_front,
+        "update_dismissed": settings.update_dismissed,
         "rec_fps": settings.rec_fps,
         "rec_quality": settings.rec_quality,
         "rec_format": settings.rec_format,
@@ -412,6 +421,12 @@ impl Store {
         };
         self.write(app);
         size
+    }
+
+    /// The line saying this version is out was closed.
+    pub fn dismiss_update(&self, app: &AppHandle, version: String) {
+        self.lock().update_dismissed = Some(version);
+        self.write(app);
     }
 
     /// True the first time it is asked on this computer, and never again.

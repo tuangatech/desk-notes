@@ -154,6 +154,12 @@ export const savedShow = (): Promise<void> => invoke<void>("saved_show");
 export type ClipRow = { id: number; preview: string; star: boolean };
 /** The two lists of the clipboard window. */
 export type ClipTab = "history" | "favorites";
+/** The newer version My desk offers, or null (functional spec 20). */
+export const updateOffer = (): Promise<string | null> => invoke<string | null>("update_offer");
+/** Opens that release's page in the browser. */
+export const updateOpen = (): Promise<void> => invoke<void>("update_open");
+/** The line was closed: this version is not offered again. */
+export const updateDismiss = (): Promise<void> => invoke<void>("update_dismiss");
 /** For Settings: whether this system has clipboard history, whether it is on, its hotkey as the owner reads it, whether a pick is pasted at once, and how many favorites are saved. */
 export type ClipState = { available: boolean; on: boolean; hotkey: string; paste: boolean; favorites: number };
 /** From My desk: opens the clipboard history beside the pointer, or closes it. Refused, with the reason, while it is off. */

@@ -31,6 +31,7 @@ mod snap;
 mod snapping;
 mod state;
 mod tray;
+mod update;
 mod web;
 mod windows;
 
@@ -77,6 +78,7 @@ pub fn run() {
         .manage(clip::Clip::default())
         .manage(rec::Rec::default())
         .manage(saved::Files::default())
+        .manage(update::Update::default())
         .on_window_event(windows::handle_event)
         .invoke_handler(tauri::generate_handler![
             state::read_note,
@@ -123,6 +125,9 @@ pub fn run() {
             shot::shot_save,
             saved::saved_open,
             saved::saved_show,
+            update::update_offer,
+            update::update_open,
+            update::update_dismiss,
             clip::clip_state,
             clip::clip_switch,
             clip::clip_set_hotkey,
@@ -162,6 +167,7 @@ pub fn run() {
             #[cfg(debug_assertions)]
             recorder::debug_from_env(handle);
             clip::start(handle);
+            update::start(handle);
             if clip::available()
                 && settings::store(handle).get().clipboard_history
                 && let Err(error) = clip::set_enabled(handle, true)
