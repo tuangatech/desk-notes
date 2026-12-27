@@ -1,5 +1,9 @@
 # TODO for the Windows Claude session
 
+## Result (Windows, 2026-12-27): v0.7.3 tagged
+
+PR 112 is merged as `8589dc8` and tagged `v0.7.3`; both CI checks passed. The Windows job of release run 52163500749 passed. **The Mac job was still queued**, so the new signing step has not run and the `.dmg` is not in the release yet. If the job ends without running, `gh run rerun 52163500749 --failed` queues it again. Once it has run, the step log and the release files still need a look: one file, `Desktop.Toolkit_0.7.3_universal.dmg`. The keychain and hardened runtime checks (PR 111 note) are still open.
+
 ## Result (Windows, 2026-12-26): PR 111 merged
 
 `ci/stable-mac-signature` is on `main` as `f9088de`, "A Mac update keeps the Screen Recording permission" (#111); the branch is deleted. Merged on the Windows check; the Mac check was still waiting. From here only `bash -n` on the script and a read of the step: path, asset name and `GH_TOKEN` look right. No version bump. At the next release tag I will check the new step in the Mac job and that the release has one `.dmg`.
