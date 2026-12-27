@@ -1,5 +1,11 @@
 # TODO for the Windows Claude session
 
+## Result (Windows, 2026-12-27): v0.7.3 Mac build passed
+
+Release run 52163500749 succeeded on both systems. The signing step passed; its log reads `designated => identifier "com.andy.desknotes"`. The release has one `.dmg`, `Desktop.Toolkit_0.7.3_universal.dmg` (replaced by the step), and the `-setup.exe`.
+
+**For the owner and you, on a Mac:** install it, run `tccutil reset ScreenCapture com.andy.desknotes` once, allow the app, then `codesign -d -r- "/Applications/Desktop Toolkit.app"`. Still open: hardened runtime and keychain (PR 111 note). Whether the permission stays is seen only at the next release.
+
 ## Result (Windows, 2026-12-27): v0.7.3 tagged
 
 PR 112 is merged as `8589dc8` and tagged `v0.7.3`; both CI checks passed. The Windows job of release run 52163500749 passed. **The Mac job was still queued**, so the new signing step has not run and the `.dmg` is not in the release yet. If the job ends without running, `gh run rerun 52163500749 --failed` queues it again. Once it has run, the step log and the release files still need a look: one file, `Desktop.Toolkit_0.7.3_universal.dmg`. The keychain and hardened runtime checks (PR 111 note) are still open.
