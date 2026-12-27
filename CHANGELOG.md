@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.3 (2026-12-27)
 
 - **A Mac update keeps the Screen Recording permission.** The Mac app is signed again in the release with a rule that names the app, not its code, so Capture and Record go on working after an update. The first update to a version built this way still needs one reset: quit the app, run `tccutil reset ScreenCapture com.andy.desknotes` in Terminal, open the app and allow it again.
 - **Save starts on the Desktop, with a shorter name.** The Save dialog of a capture and of a recording now opens on the Desktop folder (it was Pictures), on a Mac and on Windows. The name starts with **Capture-** or **Record-** (it was **Screen-Capture-** and **Screen-Record-**), then the date and time as year, month and day, a hyphen, hour and minute, for example **Capture-261221-1442.png** (it was **Screen-Capture-2026-12-21-14-42.png**).
