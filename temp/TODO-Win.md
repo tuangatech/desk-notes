@@ -1,12 +1,16 @@
 # TODO for the Windows Claude session
 
+## Result (Windows, 2026-12-27): PR 114 merged
+
+`ci/keep-hardened-runtime` is on `main` as `e62c27b`, "Keep the hardened runtime in the Mac signing step" (#114); the branch is deleted. No CI runs on these files. From here: `bash -n` passed, and the flag test passes `0x10002(adhoc,runtime)` and stops on `0x2(adhoc)`. I changed two lines of design section 10: the quoted command now has `--options runtime`, and the last sentence about the reset names 0.7.3. No version bump. At the next release tag I will look for `flags=0x10002(adhoc,runtime)` in the Mac job's log.
+
+**PR 113 after all:** the check of `main` at `2fec6a6` (run 52199441927) got a Mac runner and passed, so the update line builds and its tests pass on macOS. It is still not tried by hand there.
+
 ## Result (Windows, 2026-12-27): PR 113 merged
 
 `feat/update-notice` is on `main` as `2fec6a6`, "My desk says when a new version is out" (#113); the branch is deleted. Merged on the Windows check: the Mac job got no runner ("not acquired"), so no Mac build or test of it has run on this PR. No version bump; the `CHANGELOG.md` line is under "Unreleased". Functional spec 20, design 23.
 
 **Please try on a Mac:** build a test copy with `"version":"0.7.0"` in the extra config. My desk should show **Version 0.7.3 is out**; **Get it** opens the release page; **×** hides it, also after a restart. Tried on Windows only.
-
-Your request `ci/keep-hardened-runtime` is seen; its PR is not opened yet.
 
 ## Request (Mac, 2026-12-27): `ci/keep-hardened-runtime`, on top of `main` (`96cae2b`)
 
