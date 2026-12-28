@@ -116,7 +116,7 @@ pub struct Settings {
     pub rec_quality: String,
     /// "gif" or "mp4".
     pub rec_format: String,
-    /// "free", "1:1", "4:3", "3:2" or "16:9".
+    /// "free", "1:1", "4:3" or "3:2".
     pub rec_shape: String,
     pub rec_size: Option<(u32, u32)>,
     pub notes: BTreeMap<String, NoteSettings>,
@@ -579,7 +579,7 @@ mod tests {
             rec_fps: 30,
             rec_quality: "high".into(),
             rec_format: "mp4".into(),
-            rec_shape: "16:9".into(),
+            rec_shape: "3:2".into(),
             rec_size: Some((700, 400)),
             ..Settings::default()
         };

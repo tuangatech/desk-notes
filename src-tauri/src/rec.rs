@@ -46,11 +46,19 @@ const EVENT: &str = "rec-state";
 
 /// Sizes in logical pixels (one on a Mac point; on Windows scaled by the screen).
 pub const HEADER: f64 = 34.0;
+/// The bar with its choices in two rows, and in three under a clear area too narrow for two.
 pub const BAR: f64 = 80.0;
+pub const TALL_BAR: f64 = 114.0;
 pub const SIDE: f64 = 6.0;
-const SMALLEST_WIDTH: f64 = 480.0;
+/// A clear area narrower than this has the tall bar. `rec.css` breaks at the same width: the bar
+/// is the area and the two strips, 512 wide.
+const TWO_ROWS_FROM: f64 = 500.0;
+const SMALLEST_WIDTH: f64 = 240.0;
 const SMALLEST_HEIGHT: f64 = 100.0;
 const FIRST_SIZE: (u32, u32) = (640, 360);
+/// What is left off each side of the area: on Windows a window's rounded edge could otherwise
+/// leave a line of the frame in the picture.
+const INSET: i32 = if cfg!(windows) { 1 } else { 0 };
 
 /// Record waits this long, so that the mouse can leave the button (spec 19.2).
 const START_AFTER: Duration = Duration::from_secs(1);
@@ -93,16 +101,25 @@ fn units(logical: f64, ui: f64) -> i32 {
     (logical * ui).round() as i32
 }
 
+/// How high the bar is, in logical pixels, under a clear area `width` units wide.
+pub fn bar_height(width: u32, ui: f64) -> f64 {
+    if f64::from(width) < TWO_ROWS_FROM * ui - 0.5 {
+        TALL_BAR
+    } else {
+        BAR
+    }
+}
+
 impl Limits {
     /// The clear area stays far enough from each edge for the header, the bar and the strips,
-    /// which are all on the same screen.
-    fn of(screen: Screen, ui: f64) -> Limits {
+    /// which are all on the same screen. The bar's height depends on the area's `width`.
+    fn of(screen: Screen, ui: f64, width: u32) -> Limits {
         let (sx, sy, sw, sh) = (screen.0, screen.1, screen.2 as i32, screen.3 as i32);
         Limits {
             left: sx + units(SIDE, ui),
             top: sy + units(HEADER, ui),
             right: sx + sw - units(SIDE, ui),
-            bottom: sy + sh - units(BAR, ui),
+            bottom: sy + sh - units(bar_height(width, ui), ui),
             smallest: (units(SMALLEST_WIDTH, ui), units(SMALLEST_HEIGHT, ui)),
         }
     }
@@ -111,10 +128,15 @@ impl Limits {
 /// The frame made to fit the screen and the smallest size. A screen too small for the smallest
 /// size wins over it, so nothing here can panic.
 pub fn fitted(frame: Frame, screen: Screen, ui: f64) -> Frame {
-    let lim = Limits::of(screen, ui);
-    let room = ((lim.right - lim.left).max(1), (lim.bottom - lim.top).max(1));
-    let w = (frame.w as i32).max(lim.smallest.0).min(room.0);
-    let h = (frame.h as i32).max(lim.smallest.1).min(room.1);
+    // The width first: the bar under a narrow area is higher, which leaves less room.
+    let lim = Limits::of(screen, ui, frame.w);
+    let w = (frame.w as i32)
+        .max(lim.smallest.0)
+        .min((lim.right - lim.left).max(1));
+    let lim = Limits::of(screen, ui, w as u32);
+    let h = (frame.h as i32)
+        .max(lim.smallest.1)
+        .min((lim.bottom - lim.top).max(1));
     let x = frame.x.min(lim.right - w).max(lim.left);
     let y = frame.y.min(lim.bottom - h).max(lim.top);
     Frame {
@@ -158,7 +180,7 @@ pub fn moved(frame: Frame, dx: i32, dy: i32, screen: Screen, ui: f64) -> Frame {
 /// The frame after a drag of an edge or a corner: `edge` has `n`, `s`, `e` and `w` in it for the
 /// sides that move. An edge stops at the screen and at the smallest size.
 pub fn resized(frame: Frame, edge: &str, dx: i32, dy: i32, screen: Screen, ui: f64) -> Frame {
-    let lim = Limits::of(screen, ui);
+    let lim = Limits::of(screen, ui, frame.w);
     let (mut left, mut top) = (frame.x, frame.y);
     let (mut right, mut bottom) = (frame.x + frame.w as i32, frame.y + frame.h as i32);
     if edge.contains('w') {
@@ -173,6 +195,8 @@ pub fn resized(frame: Frame, edge: &str, dx: i32, dy: i32, screen: Screen, ui: f
             .min(lim.right)
             .max(left + lim.smallest.0);
     }
+    // How far down the area may go, for the width it has now.
+    let lim = Limits::of(screen, ui, (right - left).max(1) as u32);
     if edge.contains('n') {
         top = top
             .saturating_add(dy)
@@ -198,8 +222,7 @@ pub fn resized(frame: Frame, edge: &str, dx: i32, dy: i32, screen: Screen, ui: f
 }
 
 /// The shape the frame keeps while it is resized (spec 19.1): free, or one ratio of width to
-/// height. Portrait ratios are not offered: the smallest frame is 480 wide for its bar, which
-/// would make a 9:16 one 853 high, more than a laptop screen has room for.
+/// height. Portrait ratios are not offered.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Shape {
     #[default]
@@ -207,7 +230,6 @@ pub enum Shape {
     Square,
     FourThree,
     ThreeTwo,
-    SixteenNine,
 }
 
 impl Shape {
@@ -218,7 +240,6 @@ impl Shape {
             Shape::Square => "1:1",
             Shape::FourThree => "4:3",
             Shape::ThreeTwo => "3:2",
-            Shape::SixteenNine => "16:9",
         }
     }
 
@@ -228,7 +249,6 @@ impl Shape {
             Shape::Square,
             Shape::FourThree,
             Shape::ThreeTwo,
-            Shape::SixteenNine,
         ]
         .into_iter()
         .find(|shape| shape.name() == name)
@@ -241,7 +261,6 @@ impl Shape {
             Shape::Square => Some((1, 1)),
             Shape::FourThree => Some((4, 3)),
             Shape::ThreeTwo => Some((3, 2)),
-            Shape::SixteenNine => Some((16, 9)),
         }
     }
 }
@@ -261,7 +280,7 @@ pub fn shaped(
     let Some((a, b)) = shape.ratio() else {
         return frame;
     };
-    let lim = Limits::of(screen, ui);
+    let lim = Limits::of(screen, ui, frame.w);
     let room = (
         i64::from((lim.right - lim.left).max(1)),
         i64::from((lim.bottom - lim.top).max(1)),
@@ -377,7 +396,7 @@ pub fn settled(frame: Frame, displays: &[Display], ui: f64) -> Option<(Frame, us
 pub fn placed(frame: Frame, ui: f64) -> [Rect; 4] {
     let (header, bar, side) = (
         units(HEADER, ui) as u32,
-        units(BAR, ui) as u32,
+        units(bar_height(frame.w, ui), ui) as u32,
         units(SIDE, ui),
     );
     let across = frame.w + 2 * side as u32;
@@ -419,6 +438,22 @@ pub fn region_of(frame: Frame, screen: Screen, inset: i32) -> Option<(u32, u32, 
     (x >= 0 && y >= 0 && w > 0 && h > 0).then_some((x as u32, y as u32, w as u32, h as u32))
 }
 
+/// The size of the pictures the file will have: the area in the screen's real pixels (`scale`
+/// of them to a unit), less `inset` on each side, made smaller by the format and the quality.
+pub fn file_size(
+    frame: Frame,
+    scale: f64,
+    inset: i32,
+    format: Format,
+    quality: Quality,
+) -> (u32, u32) {
+    let pixels = |units: u32| {
+        let kept = units.saturating_sub(2 * inset as u32).max(1);
+        (f64::from(kept) * scale).round() as u32
+    };
+    format.working_size(pixels(frame.w), pixels(frame.h), quality)
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 enum Phase {
     #[default]
@@ -440,13 +475,18 @@ pub struct View {
     pub fps: u32,
     pub quality: &'static str,
     pub format: &'static str,
-    /// The shape the frame keeps: "free", "1:1", "4:3", "3:2" or "16:9".
+    /// The shape the frame keeps: "free", "1:1", "4:3" or "3:2".
     pub shape: &'static str,
     /// This computer can make an MP4, so the bar offers it.
     pub mp4: bool,
     /// The size of the clear area, in the unit of the screen.
     pub width: u32,
     pub height: u32,
+    /// The size of the pictures in the file, in pixels.
+    #[serde(rename = "fileWidth")]
+    pub file_width: u32,
+    #[serde(rename = "fileHeight")]
+    pub file_height: u32,
     pub ms: u64,
     /// About how many bytes the GIF will be.
     pub bytes: u64,
@@ -467,6 +507,9 @@ struct Inner {
     ui: f64,
     /// Every screen, so that the frame can be dragged from one to another.
     displays: Vec<Display>,
+    /// The pixels of a picture to a unit of each screen: 2 on a Retina Mac; Windows counts in
+    /// pixels, so 1 there.
+    pixels: Vec<(Screen, f64)>,
     /// Where the frame was when it was paused: Resume restarts the capture if it moved.
     held_at: Option<(Frame, Screen)>,
     /// The size to open with next time, in logical pixels.
@@ -496,6 +539,13 @@ impl Inner {
     }
 
     fn view(&self) -> View {
+        let scale = self
+            .pixels
+            .iter()
+            .find(|(screen, _)| *screen == self.screen)
+            .map_or(1.0, |(_, scale)| *scale);
+        let (file_width, file_height) =
+            file_size(self.frame, scale, INSET, self.format, self.quality);
         View {
             phase: match self.phase {
                 Phase::Closed | Phase::Open => "ready",
@@ -511,6 +561,8 @@ impl Inner {
             mp4: mp4enc::available(),
             width: self.frame.w,
             height: self.frame.h,
+            file_width,
+            file_height,
             ms: self.ms,
             bytes: self.bytes,
             notice: self.notice.clone(),
@@ -603,10 +655,11 @@ fn open_part(app: &AppHandle, label: &str) -> Result<WebviewWindow, String> {
         .always_on_top(true)
         .skip_taskbar(true)
         .shadow(false)
-        // The app being recorded keeps the focus: not at the start, and not
-        // when the frame is clicked (Windows: no activation, Mac: not key).
+        // Only the header can take the focus, and only when the frame opens, so that Esc
+        // closes it; see `handle_event`. A click on the other parts takes none (Windows: no
+        // activation, Mac: not key).
         .focused(false)
-        .focusable(false)
+        .focusable(label == TOP)
         .accept_first_mouse(true)
         .visible_on_all_workspaces(true)
         .visible(false)
@@ -699,6 +752,26 @@ pub async fn rec_open(
         shots.end();
         return Ok(Opened::Denied);
     }
+    let pixels: Vec<(Screen, f64)> = Monitor::all()
+        .map(|all| {
+            all.iter()
+                .filter_map(|monitor| {
+                    let screen = (
+                        monitor.x().ok()?,
+                        monitor.y().ok()?,
+                        monitor.width().ok()?,
+                        monitor.height().ok()?,
+                    );
+                    let scale = if cfg!(target_os = "macos") {
+                        f64::from(monitor.scale_factor().ok()?).max(1.0)
+                    } else {
+                        1.0
+                    };
+                    Some((screen, scale))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
     let found = (|| {
         let (at, size, scale) = (
             window.outer_position().ok()?,
@@ -769,6 +842,7 @@ pub async fn rec_open(
             } else {
                 vec![Display { screen, ui }]
             },
+            pixels,
             size: kept.rec_size,
             fps: format.fit_fps(kept.rec_fps),
             quality: Quality::named(&kept.rec_quality).unwrap_or_default(),
@@ -793,6 +867,10 @@ pub async fn rec_open(
     });
     // My desk is not in the picture; the second before Record gives it time to leave.
     let _ = window.hide();
+    // Opened by mistake, it goes with Esc: the header has the keyboard until another app is used.
+    if let Some(top) = app.get_webview_window(TOP) {
+        let _ = top.set_focus();
+    }
     Ok(Opened::Ready)
 }
 
@@ -957,8 +1035,7 @@ pub async fn rec_start(app: AppHandle, rec: State<'_, Rec>, name: String) -> Res
             ),
         );
     }
-    let inset = i32::from(cfg!(windows));
-    let Some(region) = region_of(frame, screen, inset) else {
+    let Some(region) = region_of(frame, screen, INSET) else {
         return fail(&app, "The frame is too small to record.");
     };
     let job = Job {
@@ -1339,8 +1416,12 @@ fn move_file(from: &Path, to: &Path) -> std::io::Result<()> {
 }
 
 /// Called for every window event: a part of the frame that goes in another way than by
-/// `rec_close` closes the frame, as long as nothing is being recorded.
+/// `rec_close` closes the frame, as long as nothing is being recorded. A header that loses the
+/// focus takes none again, so that the app being recorded keeps it from then on.
 pub fn handle_event(window: &Window, event: &WindowEvent) {
+    if window.label() == TOP && matches!(event, WindowEvent::Focused(false)) {
+        let _ = window.set_focusable(false);
+    }
     if window.label().starts_with(PREFIX) && matches!(event, WindowEvent::Destroyed) {
         let app = window.app_handle();
         if app.state::<Rec>().lock().phase == Phase::Open {
@@ -1408,10 +1489,12 @@ mod tests {
 
     #[test]
     fn the_shapes_are_known_by_their_names() {
-        for shape in ["free", "1:1", "4:3", "3:2", "16:9"] {
+        for shape in ["free", "1:1", "4:3", "3:2"] {
             assert_eq!(Shape::named(shape).unwrap().name(), shape);
         }
         assert_eq!(Shape::named("9:16"), None);
+        // A shape that is no longer offered, kept in the settings, is free.
+        assert_eq!(Shape::named("16:9"), None);
         assert_eq!(Shape::default(), Shape::Free);
     }
 
@@ -1425,8 +1508,8 @@ mod tests {
     #[test]
     fn choosing_a_shape_keeps_the_width_and_the_corner() {
         let f = frame(400, 270, 640, 300);
-        let g = shaped(f, "", (0, 0), Shape::SixteenNine, SCREEN, 1.0);
-        assert_eq!((g.x, g.y, g.w, g.h), (400, 270, 640, 360));
+        let g = shaped(f, "", (0, 0), Shape::ThreeTwo, SCREEN, 1.0);
+        assert_eq!((g.x, g.y, g.w, g.h), (400, 270, 640, 427));
         let g = shaped(f, "", (0, 0), Shape::FourThree, SCREEN, 1.0);
         assert_eq!((g.w, g.h), (640, 480));
         let g = shaped(f, "", (0, 0), Shape::Square, SCREEN, 1.0);
@@ -1444,27 +1527,27 @@ mod tests {
 
     #[test]
     fn a_shape_never_goes_under_the_smallest_width() {
-        let f = frame(400, 270, 480, 120);
-        let g = shaped(f, "", (0, 0), Shape::SixteenNine, SCREEN, 1.0);
-        assert_eq!((g.w, g.h), (480, 270));
+        let f = frame(400, 270, 240, 120);
+        let g = shaped(f, "", (0, 0), Shape::ThreeTwo, SCREEN, 1.0);
+        assert_eq!((g.w, g.h), (240, 160));
     }
 
     #[test]
     fn dragging_a_side_sets_the_other_one_and_keeps_the_far_side() {
         let f = frame(400, 270, 640, 360);
         let free = resized(f, "e", 80, 0, SCREEN, 1.0);
-        let g = shaped(free, "e", (80, 0), Shape::SixteenNine, SCREEN, 1.0);
-        assert_eq!((g.x, g.y, g.w, g.h), (400, 270, 720, 405));
+        let g = shaped(free, "e", (80, 0), Shape::ThreeTwo, SCREEN, 1.0);
+        assert_eq!((g.x, g.y, g.w, g.h), (400, 270, 720, 480));
         let free = resized(f, "s", 0, 90, SCREEN, 1.0);
-        let g = shaped(free, "s", (0, 90), Shape::SixteenNine, SCREEN, 1.0);
+        let g = shaped(free, "s", (0, 90), Shape::ThreeTwo, SCREEN, 1.0);
         assert_eq!((g.x, g.y, g.h), (400, 270, 450));
-        assert!((ratio_of(g) - 16.0 / 9.0).abs() < 0.01);
+        assert!((ratio_of(g) - 3.0 / 2.0).abs() < 0.01);
         // From the left or the top the opposite side stays.
         let free = resized(f, "w", -80, 0, SCREEN, 1.0);
-        let g = shaped(free, "w", (-80, 0), Shape::SixteenNine, SCREEN, 1.0);
+        let g = shaped(free, "w", (-80, 0), Shape::ThreeTwo, SCREEN, 1.0);
         assert_eq!(g.x + g.w as i32, 400 + 640);
         let free = resized(f, "n", 0, -90, SCREEN, 1.0);
-        let g = shaped(free, "n", (0, -90), Shape::SixteenNine, SCREEN, 1.0);
+        let g = shaped(free, "n", (0, -90), Shape::ThreeTwo, SCREEN, 1.0);
         assert_eq!(g.y + g.h as i32, 270 + 360);
     }
 
@@ -1472,13 +1555,13 @@ mod tests {
     fn a_corner_follows_the_longer_move_and_can_shrink() {
         let f = frame(400, 270, 640, 360);
         let free = resized(f, "se", -80, 0, SCREEN, 1.0);
-        let g = shaped(free, "se", (-80, 0), Shape::SixteenNine, SCREEN, 1.0);
+        let g = shaped(free, "se", (-80, 0), Shape::ThreeTwo, SCREEN, 1.0);
         assert_eq!(g.w, 560);
         let free = resized(f, "se", 0, 90, SCREEN, 1.0);
-        let g = shaped(free, "se", (0, 90), Shape::SixteenNine, SCREEN, 1.0);
+        let g = shaped(free, "se", (0, 90), Shape::ThreeTwo, SCREEN, 1.0);
         assert_eq!(g.h, 450);
         let free = resized(f, "nw", -80, -10, SCREEN, 1.0);
-        let g = shaped(free, "nw", (-80, -10), Shape::SixteenNine, SCREEN, 1.0);
+        let g = shaped(free, "nw", (-80, -10), Shape::ThreeTwo, SCREEN, 1.0);
         assert_eq!((g.x + g.w as i32, g.y + g.h as i32), (1040, 630));
     }
 
@@ -1569,9 +1652,9 @@ mod tests {
     fn the_frame_stops_at_its_smallest_size_and_the_far_side_stays() {
         let f = frame(400, 270, 640, 360);
         let g = resized(f, "w", 5000, 0, SCREEN, 1.0);
-        assert_eq!((g.w, g.x + g.w as i32), (480, 1040));
+        assert_eq!((g.w, g.x + g.w as i32), (240, 1040));
         let g = resized(f, "e", -5000, 0, SCREEN, 1.0);
-        assert_eq!((g.w, g.x), (480, 400));
+        assert_eq!((g.w, g.x), (240, 400));
         let g = resized(f, "n", 0, 5000, SCREEN, 1.0);
         assert_eq!((g.h, g.y + g.h as i32), (100, 630));
         let g = resized(f, "s", 0, -5000, SCREEN, 1.0);
@@ -1622,6 +1705,39 @@ mod tests {
     fn the_windows_are_sized_by_the_screens_scale() {
         let [top, bottom, left, _] = placed(frame(600, 600, 960, 540), 1.5);
         assert_eq!((top.h, bottom.h, left.w), (51, 120, 9));
+    }
+
+    #[test]
+    fn a_narrow_frame_has_a_higher_bar_and_room_for_it() {
+        assert_eq!(bar_height(500, 1.0), BAR);
+        assert_eq!(bar_height(499, 1.0), TALL_BAR);
+        assert_eq!(bar_height(750, 1.5), BAR);
+        assert_eq!(bar_height(360, 1.5), TALL_BAR);
+        let narrow = moved(frame(400, 270, 240, 360), 0, 5000, SCREEN, 1.0);
+        assert_eq!(narrow.y + narrow.h as i32, 900 - 114);
+        assert_eq!(placed(narrow, 1.0)[1].h, 114);
+        // Made narrow at the bottom of the screen, the frame goes up to make room.
+        let low = frame(400, 900 - 80 - 360, 640, 360);
+        let g = resized(low, "e", -500, 0, SCREEN, 1.0);
+        assert_eq!((g.w, g.y + g.h as i32), (240, 900 - 114));
+    }
+
+    #[test]
+    fn the_size_in_the_file_is_the_areas_pixels_made_smaller() {
+        let area = frame(0, 0, 1200, 800);
+        // A Retina screen: points to pixels first, then the format's cap and the quality.
+        assert_eq!(
+            file_size(area, 2.0, 0, Format::Mp4, Quality::High),
+            (2400, 1600)
+        );
+        assert_eq!(
+            file_size(area, 1.0, 0, Format::Gif, Quality::Medium),
+            (900, 600)
+        );
+        assert_eq!(
+            file_size(area, 1.0, 1, Format::Gif, Quality::High),
+            (1000, 666)
+        );
     }
 
     #[test]

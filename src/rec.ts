@@ -242,6 +242,10 @@ for (const grip of document.querySelectorAll<HTMLElement>("[data-edge]")) {
 }
 
 closeButton.addEventListener("click", () => void recClose().catch(() => {}));
+// A recorder opened by mistake goes with Esc; never one that is recording or saving.
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && view && allowed(view).close) void recClose().catch(() => {});
+});
 recordButton.addEventListener("click", () => void recStart(recordingStem(new Date())).catch(() => {}));
 buttons.pause.addEventListener("click", () => void recPause().catch(() => {}));
 buttons.resume.addEventListener("click", () => void recResume().catch(() => {}));
