@@ -7,6 +7,8 @@ mod disk;
 mod favorites;
 mod gamut;
 mod gifenc;
+#[cfg(target_os = "macos")]
+mod mac_menu;
 mod mp4enc;
 // Used on macOS only; built everywhere so its tests run everywhere.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -164,6 +166,8 @@ pub fn run() {
             app.manage(notes_list::load(handle));
             app.manage(clocks::load(handle));
             tray::create(app)?;
+            #[cfg(target_os = "macos")]
+            mac_menu::show_menu_icons();
             old_name::keep_start_at_login(handle);
             windows::start(handle);
             clip::load_favorites(handle);
