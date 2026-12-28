@@ -990,6 +990,11 @@ fn open_kept_notes(app: &AppHandle) {
 }
 
 pub fn handle_event(window: &Window, event: &WindowEvent) {
+    // The tray menu is not a window of the app's work: opening it is not coming back to it.
+    if window.label() == crate::tray_menu::LABEL {
+        crate::tray_menu::handle_event(window, event);
+        return;
+    }
     let app = window.app_handle();
     crate::restore::handle_event(window, event);
     crate::capture::handle_event(window, event);

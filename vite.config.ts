@@ -18,6 +18,8 @@ export default defineConfig({
         clip: resolve(import.meta.dirname, "clip.html"),
         // The four windows of the screen recording frame.
         rec: resolve(import.meta.dirname, "rec.html"),
+        // The tray menu, drawn by the app on Windows.
+        trayMenu: resolve(import.meta.dirname, "tray-menu.html"),
       },
     },
   },

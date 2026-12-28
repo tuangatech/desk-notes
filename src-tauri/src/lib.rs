@@ -31,6 +31,7 @@ mod snap;
 mod snapping;
 mod state;
 mod tray;
+mod tray_menu;
 mod update;
 mod web;
 mod windows;
@@ -54,6 +55,7 @@ pub fn run() {
                         && label != clip::LABEL
                         && !label.starts_with(shot::PREFIX)
                         && !label.starts_with(rec::PREFIX)
+                        && label != tray_menu::LABEL
                 })
                 .build(),
         )
@@ -128,6 +130,8 @@ pub fn run() {
             update::update_offer,
             update::update_open,
             update::update_dismiss,
+            tray_menu::tray_menu_pick,
+            tray_menu::tray_menu_close,
             clip::clip_state,
             clip::clip_switch,
             clip::clip_set_hotkey,

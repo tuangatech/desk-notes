@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **A new look for the tray menu.** On Windows it is a rounded card with an icon beside each item and the app's version at the top, in light and dark. On a Mac the system's menu has the same items and icons. **Quit** is now **Quit Desktop Toolkit**.
 - **My desk says when a new version is out.** A line with **Get it**, which opens the release page, and **×**, which hides it until the next version. The app asks GitHub when it starts and then once a day; it downloads and installs nothing.
 
 ## 0.7.3 (2026-12-27)
