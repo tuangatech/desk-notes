@@ -439,7 +439,7 @@ pub fn region_of(frame: Frame, screen: Screen, inset: i32) -> Option<(u32, u32, 
 }
 
 /// The size of the pictures the file will have: the area in the screen's real pixels (`scale`
-/// of them to a unit), less `inset` on each side, made smaller by the format and the quality.
+/// of them to a unit), less `inset` on each side, within the format's limit for the quality.
 pub fn file_size(
     frame: Frame,
     scale: f64,
@@ -607,7 +607,45 @@ impl Rec {
 /// Tells every page how things are.
 fn announce(app: &AppHandle) {
     let view = app.state::<Rec>().lock().view();
+    // Windows: while the frame is ready, a click on any part of it takes the keyboard, so that
+    // Esc closes it; from Record on a click takes none from the app that is being recorded.
+    #[cfg(windows)]
+    for label in LABELS {
+        if let Some(window) = app.get_webview_window(label) {
+            let _ = window.set_focusable(view.phase == "ready");
+        }
+    }
     let _ = app.emit(EVENT, view);
+}
+
+/// **Record** was clicked, so the keyboard is the frame's: it goes to the window under the
+/// middle of the clear area, `(x, y)` in pixels, which is what is about to be recorded.
+#[cfg(windows)]
+fn give_keyboard_back((x, y): (i32, i32)) {
+    use ::windows::Win32::Foundation::{HWND, POINT};
+    use ::windows::Win32::System::Threading::GetCurrentProcessId;
+    use ::windows::Win32::UI::WindowsAndMessaging::{
+        GA_ROOT, GetAncestor, GetForegroundWindow, GetWindowThreadProcessId, SetForegroundWindow,
+        WindowFromPoint,
+    };
+    let ours = |window: HWND| {
+        let mut process = 0;
+        // SAFETY: `process` lives through the call; a window that is gone gives 0.
+        unsafe { GetWindowThreadProcessId(window, Some(&mut process)) };
+        // SAFETY: it has no arguments.
+        process == unsafe { GetCurrentProcessId() }
+    };
+    // SAFETY: these take and give window handles by value and no pointers; a handle that is
+    // gone or null is refused by the call that gets it.
+    unsafe {
+        if !ours(GetForegroundWindow()) {
+            return;
+        }
+        let under = GetAncestor(WindowFromPoint(POINT { x, y }), GA_ROOT);
+        if !under.is_invalid() && !ours(under) {
+            let _ = SetForegroundWindow(under);
+        }
+    }
 }
 
 /// A window with its place and size, in the way each system counts: a Mac in points (logical),
@@ -646,7 +684,7 @@ fn place_all(app: &AppHandle, rec: &Rec) {
 }
 
 fn open_part(app: &AppHandle, label: &str) -> Result<WebviewWindow, String> {
-    WebviewWindowBuilder::new(app, label, WebviewUrl::App(PAGE.into()))
+    let builder = WebviewWindowBuilder::new(app, label, WebviewUrl::App(PAGE.into()))
         .title("Screen recorder")
         .decorations(false)
         .resizable(false)
@@ -655,16 +693,21 @@ fn open_part(app: &AppHandle, label: &str) -> Result<WebviewWindow, String> {
         .always_on_top(true)
         .skip_taskbar(true)
         .shadow(false)
-        // Only the header can take the focus, and only when the frame opens, so that Esc
-        // closes it; see `handle_event`. A click on the other parts takes none (Windows: no
-        // activation, Mac: not key).
+        // The header is given the focus when the frame opens, so that Esc closes it. Windows:
+        // each part takes it on a click too, while the frame is ready (see `announce`). Mac:
+        // only the header can, until another app is used; see `handle_event`.
         .focused(false)
-        .focusable(label == TOP)
+        .focusable(cfg!(windows) || label == TOP)
         .accept_first_mouse(true)
         .visible_on_all_workspaces(true)
-        .visible(false)
-        .build()
-        .map_err(|error| error.to_string())
+        .visible(false);
+    // Owned by the header, the other parts are not windows of their own in Alt+Tab.
+    #[cfg(windows)]
+    let builder = match app.get_webview_window(TOP) {
+        Some(top) if label != TOP => builder.owner(&top).map_err(|error| error.to_string())?,
+        _ => builder,
+    };
+    builder.build().map_err(|error| error.to_string())
 }
 
 /// What the pointer watcher needs to know of the frame (`rec_pointer`).
@@ -867,7 +910,7 @@ pub async fn rec_open(
     });
     // My desk is not in the picture; the second before Record gives it time to leave.
     let _ = window.hide();
-    // Opened by mistake, it goes with Esc: the header has the keyboard until another app is used.
+    // Opened by mistake, it goes with Esc: the header has the keyboard.
     if let Some(top) = app.get_webview_window(TOP) {
         let _ = top.set_focus();
     }
@@ -1025,6 +1068,8 @@ pub async fn rec_start(app: AppHandle, rec: State<'_, Rec>, name: String) -> Res
     };
     rec.reset_control();
     place_all(&app, &rec);
+    #[cfg(windows)]
+    give_keyboard_back((frame.x + frame.w as i32 / 2, frame.y + frame.h as i32 / 2));
     announce(&app);
     if !disk::enough_to_start(disk::free_bytes(&std::env::temp_dir())) {
         return fail(
@@ -1419,6 +1464,8 @@ fn move_file(from: &Path, to: &Path) -> std::io::Result<()> {
 /// `rec_close` closes the frame, as long as nothing is being recorded. A header that loses the
 /// focus takes none again, so that the app being recorded keeps it from then on.
 pub fn handle_event(window: &Window, event: &WindowEvent) {
+    // Mac: a click on the header takes the focus only until the first time it is lost.
+    #[cfg(not(windows))]
     if window.label() == TOP && matches!(event, WindowEvent::Focused(false)) {
         let _ = window.set_focusable(false);
     }
@@ -1725,14 +1772,19 @@ mod tests {
     #[test]
     fn the_size_in_the_file_is_the_areas_pixels_made_smaller() {
         let area = frame(0, 0, 1200, 800);
-        // A Retina screen: points to pixels first, then the format's cap and the quality.
+        // A Retina screen: points to pixels first, then the format's limit for the quality.
         assert_eq!(
             file_size(area, 2.0, 0, Format::Mp4, Quality::High),
             (2400, 1600)
         );
         assert_eq!(
             file_size(area, 1.0, 0, Format::Gif, Quality::Medium),
-            (900, 600)
+            (1000, 667)
+        );
+        // Under the limit the file has the area's own pixels, less the inset.
+        assert_eq!(
+            file_size(frame(0, 0, 642, 529), 1.0, 1, Format::Gif, Quality::Medium),
+            (640, 527)
         );
         assert_eq!(
             file_size(area, 1.0, 1, Format::Gif, Quality::High),

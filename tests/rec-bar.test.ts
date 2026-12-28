@@ -280,7 +280,8 @@ describe("the size in the header", () => {
     expect(sizeText(view({ fileWidth: 1280, fileHeight: 720 }))).toBe("640 × 360 → 1280 × 720");
   });
 
-  it("says one size when only the pixel a side left off on Windows differs", () => {
+  it("says one size when only the edge differs: a pixel a side on Windows, and one to make it even", () => {
     expect(sizeText(view({ fileWidth: 638, fileHeight: 358 }))).toBe("640 × 360");
+    expect(sizeText(view({ width: 711, height: 383, fileWidth: 708, fileHeight: 380 }))).toBe("711 × 383");
   });
 });

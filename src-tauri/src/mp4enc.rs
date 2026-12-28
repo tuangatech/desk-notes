@@ -10,9 +10,11 @@ use std::path::Path;
 
 use crate::gifenc::Quality;
 
-/// A picture wider than this is made smaller, at Low and Medium. Wider than the GIF's 1000: an MP4
+/// A picture wider than this is made smaller, at Medium. Wider than the GIF's 1000: an MP4
 /// is small, but the recording is kept raw until Stop, so it is not left unlimited.
 pub const MAX_WIDTH: u32 = 1280;
+/// The same at Low.
+pub const MAX_WIDTH_LOW: u32 = 960;
 /// The same for High, which keeps the screen's own pixels (a Retina area is twice its points):
 /// 2560 keeps a Retina area up to 1280 points wide at its own pixels; a picture of 4K is not
 /// tried (a higher H.264 level, and four times the pixels of 1280 again in the temporary file).
@@ -31,7 +33,8 @@ const FILE_SHARE: f64 = 1.0;
 pub fn max_width(quality: Quality) -> u32 {
     match quality {
         Quality::High => MAX_WIDTH_HIGH,
-        Quality::Low | Quality::Medium => MAX_WIDTH,
+        Quality::Medium => MAX_WIDTH,
+        Quality::Low => MAX_WIDTH_LOW,
     }
 }
 
@@ -54,14 +57,10 @@ pub fn colours_of(monitor: &xcap::Monitor) -> Colours {
     }
 }
 
-/// The size of the pictures in the file: the quality's share of the area (as for a GIF), never
-/// wider than [`max_width`], and **even** each way, which H.264 needs.
+/// The size of the pictures in the file: the area's own, unless it is wider than [`max_width`]
+/// (as for a GIF), and **even** each way, which H.264 needs.
 pub fn working_size(width: u32, height: u32, quality: Quality) -> (u32, u32) {
-    let mut scale = quality.scale();
-    let widest = f64::from(max_width(quality));
-    if f64::from(width) * scale > widest {
-        scale = widest / f64::from(width);
-    }
+    let scale = (f64::from(max_width(quality)) / f64::from(width)).min(1.0);
     let size = |n: u32| (((f64::from(n) * scale).round() as u32) / 2 * 2).max(2);
     (size(width), size(height))
 }
@@ -197,11 +196,11 @@ mod tests {
     #[test]
     fn the_size_is_even_and_follows_the_quality() {
         assert_eq!(working_size(1000, 600, Quality::High), (1000, 600));
-        assert_eq!(working_size(1000, 600, Quality::Medium), (750, 450));
-        assert_eq!(working_size(1000, 600, Quality::Low), (500, 300));
+        assert_eq!(working_size(1000, 600, Quality::Medium), (1000, 600));
+        assert_eq!(working_size(1000, 600, Quality::Low), (960, 576));
         // An odd result is made even, down.
         assert_eq!(working_size(1001, 601, Quality::High), (1000, 600));
-        assert_eq!(working_size(999, 333, Quality::Medium), (748, 250));
+        assert_eq!(working_size(999, 333, Quality::Medium), (998, 332));
     }
 
     #[test]
@@ -211,8 +210,9 @@ mod tests {
         assert!((1280.0 / f64::from(h) - 3.0).abs() < 0.05);
         let (w, h) = working_size(5120, 2880, Quality::High);
         assert_eq!((w, h), (2560, 1440));
-        // Low and Medium stop at 1280 and keep their share below it.
-        assert_eq!(working_size(5120, 2880, Quality::Low), (1280, 720));
+        // Each quality has its own limit.
+        assert_eq!(working_size(5120, 2880, Quality::Medium), (1280, 720));
+        assert_eq!(working_size(5120, 2880, Quality::Low), (960, 540));
     }
 
     #[test]
@@ -220,7 +220,7 @@ mod tests {
         // 1200 by 800 points on a Retina screen: 2400 by 1600 pixels.
         assert_eq!(working_size(2400, 1600, Quality::High), (2400, 1600));
         assert_eq!(working_size(2400, 1600, Quality::Medium), (1280, 852));
-        assert_eq!(working_size(2400, 1600, Quality::Low), (1200, 800));
+        assert_eq!(working_size(2400, 1600, Quality::Low), (960, 640));
         // An area of 1437 by 807 pixels (958 by 538 at 150 %) was 1280 wide; now it is whole.
         assert_eq!(working_size(1437, 807, Quality::High), (1436, 806));
     }

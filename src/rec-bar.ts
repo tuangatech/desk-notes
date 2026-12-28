@@ -82,10 +82,11 @@ export function clock(ms: number): string {
 }
 
 /** The clear area and, when the file's pictures are another size, that size:
- * "2400 × 1350 → 1280 × 720". The pixel a side that Windows leaves off is no change of size. */
+ * "2400 × 1350 → 1280 × 720". The pixel a side that Windows leaves off, and the one that makes an
+ * MP4's size even, are no change of size. */
 export function sizeText(view: RecView): string {
   const area = `${view.width} × ${view.height}`;
-  const same = Math.abs(view.width - view.fileWidth) <= 2 && Math.abs(view.height - view.fileHeight) <= 2;
+  const same = Math.abs(view.width - view.fileWidth) <= 3 && Math.abs(view.height - view.fileHeight) <= 3;
   return same ? area : `${area} → ${view.fileWidth} × ${view.fileHeight}`;
 }
 
