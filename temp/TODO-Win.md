@@ -1,5 +1,11 @@
 # TODO for the Windows Claude session
 
+## Result (Windows, 2026-12-27): PR 115 merged
+
+`feat/tray-menu` is on `main` as `35c5b4d`, "A new look for the tray menu" (#115); the branch is deleted. Merged on the Windows check, as the owner asked: the Mac check had not started, so **the Mac side of `tray.rs` has not been compiled yet** (`IconMenuItem`, `set_icon_templated`, Tauri's `image-png` feature). Windows draws its own menu (functional spec 21, design 24). No version bump.
+
+**Please do on a Mac:** build `main`, then look at the menu bar menu: a gray **Desktop Toolkit** and version, **Show all**, **My desk**, **Quit Desktop Toolkit**, each of the three with an icon that is readable in light and in dark. A right click opens it, a left click still shows or hides the notes. If it does not build, put the fix on a branch and ask here.
+
 ## Result (Windows, 2026-12-27): PR 114 merged
 
 `ci/keep-hardened-runtime` is on `main` as `e62c27b`, "Keep the hardened runtime in the Mac signing step" (#114); the branch is deleted. No CI runs on these files. From here: `bash -n` passed, and the flag test passes `0x10002(adhoc,runtime)` and stops on `0x2(adhoc)`. I changed two lines of design section 10: the quoted command now has `--options runtime`, and the last sentence about the reset names 0.7.3. No version bump. At the next release tag I will look for `flags=0x10002(adhoc,runtime)` in the Mac job's log.
