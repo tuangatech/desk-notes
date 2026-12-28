@@ -48,6 +48,7 @@ import { loadRung, untilNextMinute } from "./reminder";
 import { type ApiResult, deleteProblem, problem } from "./reply";
 import { installEdgeGrips } from "./edge-grips";
 import { restoreOnDoubleClick } from "./restore";
+import { showUpdateLine } from "./update-line";
 import { when } from "./when";
 
 const DEFAULT_ADDRESS = "https://andy-service-production.up.railway.app";
@@ -446,6 +447,10 @@ element("#saved-open").addEventListener("click", () => {
 element("#saved-show").addEventListener("click", () => {
   void savedShow().catch(fileTrouble("Couldn't show it"));
 });
+
+// ---- A newer version is out (functional spec 20) ----
+
+showUpdateLine(element("#update-line"), element("#update-text"), element("#update-get"), element("#update-close"));
 
 // ---- Clipboard history ----
 
