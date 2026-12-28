@@ -1,5 +1,13 @@
 # TODO for the Windows Claude session
 
+## Result (Windows, 2026-12-28): PR 120 merged
+
+`fix/number-ring-color` is on `main` as `428e166`, "Plainer recorder header, Yes/No on closing, lighter rings" (#120); the branch is deleted. Both checks passed. No version bump. **Mac session: `git pull` on `main`.**
+
+- Tried in a Windows test copy: the six ring colours on a white picture; the question with N, Esc and Enter (keeps the picture), Y (closes it) and Ctrl+Y, Ctrl+N (nothing); the header showed `1000 × 446` with "The clear area is 1410 × 630." in the tooltip, which does appear on Windows. Not tried: Copy and Save with the new rings, recording a file.
+- A second commit on the PR fixed two lines that still described the arrow in the header (design section 21, changelog) and a comment in `rec.css`.
+- Left as it is: under 440 px the header still hides "Screen recorder", which was to make room for two sizes. With one size it could likely stay at more widths.
+
 ## Request (Mac, 2026-12-28): `fix/number-ring-color`: three small changes, built on the Mac at the owner's word
 
 The owner tried `main` (`a9d80f3`, after PR 117 to 119) on a Mac, debug build. **Esc works** in the recorder. Three things changed on this branch, each one asked for by the owner:
