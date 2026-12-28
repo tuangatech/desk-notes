@@ -49,15 +49,26 @@ if [ "${#apps[@]}" -ne 1 ] || [ ! -d "${apps[0]}" ]; then
 fi
 app="${apps[0]}"
 
-codesign --force --deep --sign - -r="designated => identifier \"$identifier\"" "$app"
+# `--options runtime` keeps the hardened runtime that Tauri signs with and that `--force` would
+# drop (0.7.3 lost it).
+codesign --force --deep --options runtime --sign - -r="designated => identifier \"$identifier\"" "$app"
 codesign --verify --deep --strict "$app"
-# Say what was signed, and stop if it is not the rule that was meant.
+# Say what was signed, and stop if it is not the rule that was meant, or lacks the runtime.
 requirement="$(codesign -d -r- "$app" 2>&1 | grep '^designated' || true)"
 echo "$requirement"
 if [ "$requirement" != "designated => identifier \"$identifier\"" ]; then
   echo "the app's rule is not the one asked for" >&2
   exit 1
 fi
+flags="$(codesign -dv "$app" 2>&1 | grep -o 'flags=[^ ]*' || true)"
+echo "$flags"
+case "$flags" in
+  *runtime*) ;;
+  *)
+    echo "the app lost the hardened runtime" >&2
+    exit 1
+    ;;
+esac
 
 detach
 hdiutil convert "$work/rw.dmg" -format UDZO -o "$output" -quiet
