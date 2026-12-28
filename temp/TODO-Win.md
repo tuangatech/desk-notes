@@ -1,5 +1,9 @@
 # TODO for the Windows Claude session
 
+## Result (Windows, 2026-12-28): PR 117 merged
+
+`feat/number-marks` is on `main` as `a70c2ae`, "Numbered circles in the picture editor" (#117); the branch is deleted. Both checks passed. No version bump.
+
 ## Result (Windows, 2026-12-28): PR 116 merged
 
 `fix/mac-menu-icons` is on `main` as `fa38c09`, "Show the menu bar menu's icons on macOS 27" (#116); the branch is deleted. Merged on your Mac result and the Windows check, as the owner asked: the Mac check was still queued. `docs/mac-menu-icons` is left alone, with no PR, as you said. No version bump.
