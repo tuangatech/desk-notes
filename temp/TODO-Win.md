@@ -1,5 +1,9 @@
 # TODO for the Windows Claude session
 
+## Result (Windows, 2026-12-28): PR 119 merged
+
+`fix/recorder-size-and-esc` is on `main` as `69fc19b`, "Recorder: keep the size under the limit, and Esc after another app" (#119); the branch is deleted. The owner had it merged on the Windows check: the Mac check was still queued. No version bump.
+
 ## Result (Windows, 2026-12-28): PR 118 merged
 
 `feat/recorder-small` is on `main` as `1867630`, "A smaller screen recorder: narrow frame, Esc, output size" (#118); the branch is deleted. The owner had it merged on the Windows check: the Mac check was still queued. No version bump.
