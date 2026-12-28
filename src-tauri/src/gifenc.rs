@@ -22,6 +22,8 @@ use gif::{DisposalMethod, Encoder, Frame, Repeat};
 
 /// A picture wider than this is made smaller, at any quality.
 pub const MAX_WIDTH: u32 = 1000;
+/// The same at Low.
+pub const MAX_WIDTH_LOW: u32 = 640;
 /// Two pixels are the same when no channel differs by more than this (noise, not change).
 pub const TOLERANCE: u8 = 4;
 /// Frames looked at to make the palette.
@@ -68,24 +70,16 @@ impl Quality {
             Quality::High => 256,
         }
     }
-
-    /// The share of the area's size that is kept.
-    pub fn scale(self) -> f64 {
-        match self {
-            Quality::Low => 0.5,
-            Quality::Medium => 0.75,
-            Quality::High => 1.0,
-        }
-    }
 }
 
-/// The size of the pictures in the file: the quality's share of the area, and never wider than
-/// [`MAX_WIDTH`]. At least one pixel each way.
+/// The size of the pictures in the file: the area's own, unless it is wider than the quality's
+/// limit ([`MAX_WIDTH_LOW`] at Low, else [`MAX_WIDTH`]). At least one pixel each way.
 pub fn working_size(width: u32, height: u32, quality: Quality) -> (u32, u32) {
-    let mut scale = quality.scale();
-    if f64::from(width) * scale > f64::from(MAX_WIDTH) {
-        scale = f64::from(MAX_WIDTH) / f64::from(width);
-    }
+    let widest = match quality {
+        Quality::Low => MAX_WIDTH_LOW,
+        Quality::Medium | Quality::High => MAX_WIDTH,
+    };
+    let scale = (f64::from(widest) / f64::from(width)).min(1.0);
     let size = |n: u32| ((f64::from(n) * scale).round() as u32).max(1);
     (size(width), size(height))
 }
@@ -665,10 +659,12 @@ mod tests {
     #[test]
     fn the_size_follows_the_quality_and_never_passes_1000_wide() {
         assert_eq!(working_size(400, 200, Quality::High), (400, 200));
-        assert_eq!(working_size(400, 200, Quality::Medium), (300, 150));
-        assert_eq!(working_size(400, 200, Quality::Low), (200, 100));
+        assert_eq!(working_size(400, 200, Quality::Medium), (400, 200));
+        assert_eq!(working_size(400, 200, Quality::Low), (400, 200));
+        // Only what is wider than the limit is made smaller.
+        assert_eq!(working_size(800, 400, Quality::Medium), (800, 400));
+        assert_eq!(working_size(800, 400, Quality::Low), (640, 320));
         assert_eq!(working_size(2000, 1000, Quality::High), (1000, 500));
-        assert_eq!(working_size(1200, 600, Quality::Medium), (900, 450));
         assert_eq!(working_size(1600, 800, Quality::Medium), (1000, 500));
         assert_eq!(working_size(1, 1, Quality::Low), (1, 1));
     }
