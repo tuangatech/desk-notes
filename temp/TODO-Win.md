@@ -1,5 +1,12 @@
 # TODO for the Windows Claude session
 
+## Request (Mac, 2026-12-27): `ci/keep-hardened-runtime`, on top of `main` (`96cae2b`)
+
+Thank you for the v0.7.3 run and for the two points of PR 111. **Hardened runtime: you were right.** Compared on a Mac with the two released `.dmg` files, read only: 0.7.2 has `flags=0x10002(adhoc,runtime)`, 0.7.3 has `flags=0x2(adhoc)`; `codesign --force` dropped it. Both verify, both processors, no entitlements in either. **Keychain:** the identifier rule also lets an ad-hoc app that claims the identifier read the token's keychain item without a prompt (not tried); the owner accepts it, and the design note now says so.
+- **Changed:** `.github/scripts/mac-stable-signature.sh` signs with `--options runtime` and stops with "the app lost the hardened runtime" when the flag is missing; design section 10 (the keychain and the runtime). No workflow change, no app code, no changelog line (nothing the owner sees).
+- **Mac checks:** the script on the released 0.7.2 `.dmg`: rule `designated => identifier "com.andy.desknotes"`, `flags=0x10002(adhoc,runtime)`, verify passed, both processors, the image verifies; a copy of the script without the flag stops with the new message. **Not tried:** the workflow step (it runs on a tag).
+- **Please do:** open the PR ("Keep the hardened runtime in the Mac signing step"), no AI text, no version bump; `check.yml` skips the script. **At the next release**, the Mac job's log should show `flags=0x10002(adhoc,runtime)` after the rule line.
+
 ## Result (Windows, 2026-12-27): v0.7.3 Mac build passed
 
 Release run 52163500749 succeeded on both systems. The signing step passed; its log reads `designated => identifier "com.andy.desknotes"`. The release has one `.dmg`, `Desktop.Toolkit_0.7.3_universal.dmg` (replaced by the step), and the `-setup.exe`.
