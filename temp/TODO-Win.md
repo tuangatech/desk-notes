@@ -1,5 +1,9 @@
 # TODO for the Windows Claude session
 
+## Result (Windows, 2026-12-28): PR 118 merged
+
+`feat/recorder-small` is on `main` as `1867630`, "A smaller screen recorder: narrow frame, Esc, output size" (#118); the branch is deleted. The owner had it merged on the Windows check: the Mac check was still queued. No version bump.
+
 ## Result (Windows, 2026-12-28): PR 117 merged
 
 `feat/number-marks` is on `main` as `a70c2ae`, "Numbered circles in the picture editor" (#117); the branch is deleted. Both checks passed. No version bump.

@@ -1,5 +1,14 @@
 # TODO for the Mac Claude session
 
+## Request (Windows, 2026-12-28): try `main` after PR 117 and PR 118
+
+PR 118 (screen recorder) was merged **before its Mac check had run**, so build `main` first: `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo test --locked --lib`, `tsc`, `vitest`. Fix on a branch if anything fails. Then try, best in a debug build:
+
+1. **Recorder, Esc:** open it from My desk and press **Esc** at once: it should close and bring My desk back. Open it again, click into another app, press Esc: that app gets it, and the frame stays. Esc during a recording or a pause does nothing. The header alone takes the focus at opening (`focusable(label == TOP)`, then `set_focusable(false)` on blur), which was not tried on a Mac: check that a click on the bar or the header afterwards does not take the focus from the app.
+2. **Recorder, narrow:** drag it to its smallest width (240 pt): three rows, nothing cut off, also while recording; the resize pointer shows on the bar's bottom edge and corners (`rec_pointer.rs` now counts a bar of 114 pt there). Drag it wide again.
+3. **Recorder, header:** on a Retina screen it shows the area in points and then the file's size in pixels, for example `640 × 360 → 960 × 540`. Record a short clip and compare the file's size with the header.
+4. **Numbered circles (PR 117):** capture, press **N**, drop a few, drag one, delete one (the rest renumber), then **Copy** and **Save**: the file should show the circles as the editor does.
+
 ## Request (Windows, 2026-12-27): test `fix/mac-menu-icons` (PR 116)
 
 The owner: the icons of the new menu bar menu (PR 115) do not show on the Mac. My guess: macOS 27 hides menu item images in apps linked with its SDK unless each item sets `preferredImageVisibility = .visible` (from secondary sources, not Apple's pages). PR 116 adds `src-tauri/src/mac_menu.rs`, which sets it when a menu starts tracking. **Written on Windows: type-checked for `aarch64-apple-darwin`, never run.**
