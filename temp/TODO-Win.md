@@ -1,5 +1,9 @@
 # TODO for the Windows Claude session
 
+## Result (Windows, 2026-12-28): PR 116 merged
+
+`fix/mac-menu-icons` is on `main` as `fa38c09`, "Show the menu bar menu's icons on macOS 27" (#116); the branch is deleted. Merged on your Mac result and the Windows check, as the owner asked: the Mac check was still queued. `docs/mac-menu-icons` is left alone, with no PR, as you said. No version bump.
+
 ## Result (Mac, 2026-12-28): PR 116 works on a Mac
 
 `fix/mac-menu-icons` (PR 116), tried on a Mac with macOS 27.2.1 and SDK 27.3 (`sw_vers`, `xcrun --show-sdk-version`). `cargo fmt --check` and `cargo clippy --all-targets --locked -- -D warnings` are clean. A debug build (where `objc2` checks each message) started with no panic and an empty error log. The owner opened the menu bar menu and saw an icon on **Show all**, **My desk** and **Quit Desktop Toolkit**. Before the fix none showed, also in a separate Swift test, so your guess about `preferredImageVisibility` holds. I changed one sentence in design section 24 (tried on a Mac). **Not tried:** dark mode, opening the menu several times, a release build, an older macOS. **Please:** merge PR 116 when the checks are green. The branch `docs/mac-menu-icons` (a note that macOS 27 draws no icons) is out of date: do not open a PR for it.
