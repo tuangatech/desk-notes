@@ -117,3 +117,20 @@ describe("the line of marks", () => {
     expect(thick.calls.find((call) => call.name === "stroke")?.width).toBe(5);
   });
 });
+
+describe("numbered circles", () => {
+  const badge = (id: number, color: "red" | "yellow" = "red"): Mark => ({ id, kind: "number", color, x: 40 * id, y: 40, size: "medium" });
+
+  it("writes 1, 2, 3 in the order of the list", () => {
+    const { ctx, calls } = recorder();
+    drawMarks(ctx, [badge(1), arrow, badge(5), badge(3)], 1);
+    expect(calls.filter((call) => call.name === "fillText").map((call) => call.args[0])).toEqual(["1", "2", "3"]);
+  });
+
+  it("has a shadow under its ring only", () => {
+    const { ctx, calls } = recorder();
+    drawMarks(ctx, [badge(1)], 2);
+    const painted = calls.filter((call) => call.name === "fill" || call.name === "fillText");
+    expect(painted.map((call) => call.blur)).toEqual([8, 0, 0]);
+  });
+});

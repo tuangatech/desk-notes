@@ -7,9 +7,11 @@ import {
   LINE_SPACING,
   type Mark,
   type Metrics,
+  type Badge,
   DASH_PATTERNS,
   handlesOf,
   haloOf,
+  numberRadius,
   strokeOf,
   textBounds,
   textHeight,
@@ -98,6 +100,34 @@ function drawArrow(ctx: CanvasRenderingContext2D, mark: Extract<Mark, { kind: "a
   shadowOff(ctx);
 }
 
+/** A disc of the contrasting colour with the shadow, the mark's colour on it, so that a ring of
+ * the first is left around, and the number in the middle. */
+function drawNumber(ctx: CanvasRenderingContext2D, mark: Badge, number: number, unit: number): void {
+  const radius = numberRadius(mark.size, unit);
+  const disc = (r: number, fill: string): void => {
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.arc(mark.x, mark.y, r, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  const ink = haloOf(mark.color);
+  ctx.save();
+  shadowOn(ctx, unit);
+  disc(radius, ink);
+  shadowOff(ctx);
+  disc(radius * 0.8, COLOR_VALUES[mark.color]);
+  // Two digits are set smaller, to stay inside the ring.
+  const height = radius * (number < 10 ? 1.15 : 0.95);
+  ctx.fillStyle = ink;
+  ctx.font = fontOf(height);
+  ctx.textAlign = "center";
+  // Digits stand on the baseline and are about 0.7 of the font high: half of that below the middle
+  // puts them in it, the same on both systems.
+  ctx.textBaseline = "alphabetic";
+  ctx.fillText(String(number), mark.x, mark.y + height * 0.35);
+  ctx.restore();
+}
+
 /** Draws the marks in order. A mark whose id is `skip` is left out (its text is being typed). */
 export function drawMarks(
   ctx: CanvasRenderingContext2D,
@@ -106,6 +136,8 @@ export function drawMarks(
   skip: number | null = null,
 ): void {
   ctx.save();
+  // The number of the circle drawn last (`numberOf`, counted on the way).
+  let number = 0;
   for (const mark of marks) {
     if (mark.id === skip) continue;
     const color = COLOR_VALUES[mark.color];
@@ -125,6 +157,8 @@ export function drawMarks(
       ctx.strokeRect(mark.x, mark.y, mark.w, mark.h);
       ctx.setLineDash([]);
       shadowOff(ctx);
+    } else if (mark.kind === "number") {
+      drawNumber(ctx, mark, ++number, unit);
     } else {
       // No shadow: it muddies the letters. A thin outline of a contrasting colour is drawn first
       // and the letters over it; half of the outline's width is hidden under the letters.
@@ -157,6 +191,10 @@ export function drawSelection(ctx: CanvasRenderingContext2D, mark: Mark, metrics
   } else if (mark.kind === "text") {
     const box = textBounds(mark, metrics);
     ctx.strokeRect(box.x - 3 * unit, box.y - 3 * unit, box.w + 6 * unit, box.h + 6 * unit);
+  } else if (mark.kind === "number") {
+    ctx.beginPath();
+    ctx.arc(mark.x, mark.y, numberRadius(mark.size, unit) + 3 * unit, 0, Math.PI * 2);
+    ctx.stroke();
   }
   ctx.setLineDash([]);
   ctx.fillStyle = "#fff";
@@ -180,6 +218,11 @@ export function drawHover(ctx: CanvasRenderingContext2D, mark: Mark, metrics: Me
     ctx.beginPath();
     ctx.moveTo(mark.from.x, mark.from.y);
     ctx.lineTo(mark.to.x, mark.to.y);
+    ctx.stroke();
+  } else if (mark.kind === "number") {
+    ctx.lineWidth = 2 * unit;
+    ctx.beginPath();
+    ctx.arc(mark.x, mark.y, numberRadius(mark.size, unit) + 3 * unit, 0, Math.PI * 2);
     ctx.stroke();
   } else {
     const box = mark.kind === "rect" ? mark : textBounds(mark, metrics);

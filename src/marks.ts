@@ -1,4 +1,5 @@
-// The marks of the picture editor: arrows, rectangles and text, and what can be done to them.
+// The marks of the picture editor: arrows, rectangles, text and numbered circles, and what can be
+// done to them.
 // No DOM and no Tauri (technical design 17.5). Everything is in pixels of the picture; how big a
 // mark looks is `unit` (picture pixels for each point of the screen, 2 on a Retina screen), so a
 // mark has the same look on every screen and in the saved picture.
@@ -28,6 +29,8 @@ export const TEXT_SIZES: readonly TextSize[] = ["small", "medium", "large"];
 export const TEXT_POINTS: Record<TextSize, number> = { small: 16, medium: 24, large: 36 };
 /** The distance between the lines of a text, as a part of its height. */
 export const LINE_SPACING = 1.25;
+/** How wide a numbered circle is, in points. */
+export const NUMBER_POINTS: Record<TextSize, number> = { small: 22, medium: 28, large: 40 };
 
 /** How thick an arrow's line and a rectangle's edge are: a name, so that it is the same on every
  * screen and can be kept. */
@@ -66,7 +69,9 @@ export type Arrow = Line & { id: number; kind: "arrow"; color: Color; from: Poin
 /** `x` and `y` are the top left corner; `w` and `h` are never negative. */
 export type Box = Line & { id: number; kind: "rect"; color: Color; x: number; y: number; w: number; h: number };
 export type Text = { id: number; kind: "text"; color: Color; x: number; y: number; text: string; size: TextSize };
-export type Mark = Arrow | Box | Text;
+/** A numbered circle; `x` and `y` are its middle. Its number is not kept: see `numberOf`. */
+export type Badge = { id: number; kind: "number"; color: Color; x: number; y: number; size: TextSize };
+export type Mark = Arrow | Box | Text | Badge;
 
 /** What a mark's size depends on: how big a point is, and how wide a line of text is. */
 export type Metrics = {
@@ -127,7 +132,35 @@ export function textOf(id: number, color: Color, at: Point, text: string, size: 
   return text.trim() === "" ? null : { id, kind: "text", color, x: at.x, y: at.y, text, size };
 }
 
+export function badgeOf(id: number, color: Color, at: Point, size: TextSize): Badge {
+  return { id, kind: "number", color, x: at.x, y: at.y, size };
+}
+
+/** The point nearest to `p` that is `margin` within the picture: a numbered circle left outside
+ * would be a number that the saved picture does not have. In a picture narrower than two margins
+ * it is the middle. */
+export function inside(p: Point, width: number, height: number, margin: number): Point {
+  const clamp = (value: number, size: number): number =>
+    size < 2 * margin ? size / 2 : Math.max(margin, Math.min(size - margin, value));
+  return { x: clamp(p.x, width), y: clamp(p.y, height) };
+}
+
 // --- Where a mark is ---
+
+/** How far a numbered circle reaches from its middle, in pixels of the picture. */
+export const numberRadius = (size: TextSize, unit: number): number => (NUMBER_POINTS[size] * unit) / 2;
+
+/** The number a circle shows: its place among the circles, in the order they were dropped. So the
+ * numbers always run from 1, and a deleted circle renumbers those after it. */
+export function numberOf(marks: readonly Mark[], id: number): number {
+  let number = 0;
+  for (const mark of marks) {
+    if (mark.kind !== "number") continue;
+    number++;
+    if (mark.id === id) return number;
+  }
+  return 0;
+}
 
 /** The height of a line of this text, in pixels of the picture. */
 export const textHeight = (size: TextSize, unit: number): number => TEXT_POINTS[size] * unit;
@@ -156,6 +189,8 @@ export function hits(mark: Mark, p: Point, metrics: Metrics): boolean {
       const box = textBounds(mark, metrics);
       return p.x >= box.x && p.x <= box.x + box.w && p.y >= box.y && p.y <= box.y + box.h;
     }
+    case "number":
+      return distance(p, mark) <= numberRadius(mark.size, unit);
   }
 }
 
@@ -181,8 +216,8 @@ export function onEdge(box: Box, p: Point, unit: number): boolean {
 }
 
 /** What is to be grabbed at `p` while a drawing tool is chosen: an arrow's line and ends, a
- * rectangle's edge and corners, and a text's box. The middle of a rectangle is not a grip, so a
- * rectangle can be drawn around or inside another. The mark drawn last is on top. */
+ * rectangle's edge and corners, a text's box and a number's circle. The middle of a rectangle is
+ * not a grip, so a rectangle can be drawn around or inside another. The mark drawn last is on top. */
 export function grabAt(marks: readonly Mark[], p: Point, metrics: Metrics): Grab | null {
   for (let i = marks.length - 1; i >= 0; i--) {
     const mark = marks[i];
@@ -195,7 +230,7 @@ export function grabAt(marks: readonly Mark[], p: Point, metrics: Metrics): Grab
   return null;
 }
 
-/** The grips of a mark: an arrow's two ends, a rectangle's four corners. A text has none. */
+/** The grips of a mark: an arrow's two ends, a rectangle's four corners. A text and a number have none. */
 export function handlesOf(mark: Mark): { handle: Handle; at: Point }[] {
   switch (mark.kind) {
     case "arrow":
@@ -211,6 +246,7 @@ export function handlesOf(mark: Mark): { handle: Handle; at: Point }[] {
         { handle: "se", at: { x: mark.x + mark.w, y: mark.y + mark.h } },
       ];
     case "text":
+    case "number":
       return [];
   }
 }
@@ -235,6 +271,7 @@ export function moved(mark: Mark, dx: number, dy: number): Mark {
       };
     case "rect":
     case "text":
+    case "number":
       return { ...mark, x: mark.x + dx, y: mark.y + dy };
   }
 }
