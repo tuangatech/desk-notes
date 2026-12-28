@@ -1336,3 +1336,13 @@ Functional spec 20. `update.rs` asks `GET https://api.github.com/repos/tuangatec
 - `settings.json` has `update_dismissed`, the version whose line was closed.
 - Commands, for the `notes` window only: `update_offer`, `update_open`, `update_dismiss`; the event `update-available`. `update-line.ts` shows the line.
 - To try it: run a test copy with a lower version (`tauri dev --config` with `"version": "0.7.0"`).
+
+## 24. The tray menu
+
+Functional spec 21.
+
+- **Windows.** `muda`, which Tauri uses for menus, shows the Win32 menu: it takes icons, but not the spacing or the card. So the tray has no menu there, and `tray_menu.rs` has one window, `tray-menu` (250 by 188 points, no frame, on top, not in the taskbar, corners rounded by DWM), drawn by `tray-menu.html`. It is made hidden at the start, so that it opens at once; this keeps one more small web page in memory.
+- A right button release on the tray icon places it: left edge at the pointer and bottom at the pointer, turned to the other side where that would leave the screen's work area. The position is set, then the size, then the position again, as a move to a screen of another scale resizes the window.
+- Losing the focus hides it, and so does a close (Alt+F4), which keeps the window for next time. `windows::handle_event` hands its events to `tray_menu.rs` only, so opening the menu neither saves places nor counts as coming back to the app. The window-state plugin leaves it out.
+- A choice calls `tray_menu_pick`, which does the work of `tray::choose` first and hides the menu after, while the app still has the foreground. `tray_menu_close` is for **Esc**. Only the `tray-menu` window may call them.
+- **Mac.** `tray.rs` builds the system menu with `IconMenuItem` and `set_icon_templated`, so macOS colours the icons (`src-tauri/icons/menu/`, 36 px black on clear; needs Tauri's `image-png` feature).

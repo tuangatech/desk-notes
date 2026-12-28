@@ -46,7 +46,7 @@ describe("which window may call which command", () => {
   it("puts each window label in one capability file", () => {
     const labels = capabilities.flatMap((c) => c.windows);
     expect(new Set(labels).size).toBe(labels.length);
-    expect(labels.sort()).toEqual(["capture-*", "clip", "main", "note-*", "notes", "rec-*", "shot-*"]);
+    expect(labels.sort()).toEqual(["capture-*", "clip", "main", "note-*", "notes", "rec-*", "shot-*", "tray-menu"]);
   });
 
   it("keeps the All notes commands out of the note windows", () => {
@@ -98,6 +98,13 @@ describe("which window may call which command", () => {
     }
     expect(forWindow("note-*")).not.toContain("shot_image");
     expect(forWindow("capture-*")).not.toContain("shot_image");
+  });
+
+  it("gives the tray menu its two commands, and no other window has them", () => {
+    expect(forWindow("tray-menu").sort()).toEqual(["tray_menu_close", "tray_menu_pick"]);
+    for (const window of ["notes", "note-*", "main", "capture-*", "shot-*", "clip", "rec-*"]) {
+      expect(forWindow(window), window).not.toContain("tray_menu_pick");
+    }
   });
 
   it("gives the clipboard history window its five commands and no others of the app", () => {

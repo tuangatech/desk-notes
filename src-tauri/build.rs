@@ -49,6 +49,8 @@ const COMMANDS: &[&str] = &[
     "update_offer",
     "update_open",
     "update_dismiss",
+    "tray_menu_pick",
+    "tray_menu_close",
     "clip_state",
     "clip_switch",
     "clip_set_hotkey",

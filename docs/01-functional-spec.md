@@ -508,7 +508,7 @@ In **Settings**, under **Focus**. Kept on each computer and taken by open window
 
 ### 14.7 Tray menu
 
-**Show all, My desk, Quit**, with a divider above Quit (13.4; since 2026-12-21).
+**Show all, My desk, Quit**, with a divider above Quit (13.4; since 2026-12-21). Its look and the words since 2026-12-27 are in section 21.
 
 - **Settings** is reached with the gear in **My desk**.
 - **Open backups** becomes a button at the bottom of Settings.
@@ -1097,3 +1097,16 @@ The owner asked that My desk show when there is an update.
 - [ ] With a newer release out, the line shows within a few seconds of starting; **Get it** opens its page.
 - [ ] After **×** it stays away, also after a restart.
 - [ ] On the newest version, and offline, there is no line.
+
+## 21. The tray menu's look (2026-12-27)
+
+The owner asked for the look of the tray menu of their 2ndDesktop app: a rounded card with room around the items, an icon beside each, thin dividers and a gray first line, in light and dark.
+
+- **Items:** **Desktop Toolkit** and the version (gray, not a choice), a divider, **Show all**, **My desk**, a divider, **Quit Desktop Toolkit** (it was **Quit**). What they do is as before (13.4, 14.7).
+- **Windows:** the system's menu cannot look like this, so the app draws its own on a right click of the tray icon. It opens at the pointer, above it where the taskbar is at the bottom, always whole on the screen. It goes away with a choice, **Esc**, or a click anywhere else. **Up**, **Down**, **Home** and **End** move, **Enter** chooses. It follows the system's light or dark setting for apps.
+- **Mac:** the system's menu, which is already rounded and follows light and dark, with the same items and icons.
+
+- [ ] A right click on the tray icon opens the menu beside the pointer, in the theme of the system; a left click still shows or hides the notes.
+- [ ] Each item does its work and the menu goes away; **Esc** and a click elsewhere close it with nothing done.
+- [ ] With the taskbar on any edge, and on a second screen of another scale, the menu is whole on the screen and sharp.
+- [ ] On a Mac the icons are readable in light and in dark.

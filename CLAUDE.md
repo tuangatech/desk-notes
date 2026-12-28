@@ -23,6 +23,7 @@ For the desktop app, 02 wins over section 12 of 03.
 
 ## Key design decisions
 
+- The tray menu is drawn by the app on Windows (`tray_menu.rs`, `tray-menu.html`) and is the system's menu on a Mac (`tray.rs`): change the items in both.
 - All network calls are in Rust. The UI never reads the saved token.
 - Token and server address are stored together in the OS keychain. `https` only (plus `http://127.0.0.1` for testing), no redirects.
 - Every change goes to `buffer.json` first, atomically, one write at a time. Typed text is never lost.

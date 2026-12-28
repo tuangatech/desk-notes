@@ -546,7 +546,7 @@ fn build(app: &AppHandle) -> Result<WebviewWindow, String> {
 /// without a square background), and the content is cut to the page's rounded edge; the shadow
 /// follows what is drawn. All public AppKit calls, on the main thread.
 #[cfg(target_os = "macos")]
-fn round_corners(window: &WebviewWindow) {
+pub fn round_corners(window: &WebviewWindow) {
     use objc2::msg_send;
     use objc2::runtime::{AnyClass, AnyObject};
     let own = window.clone();
@@ -587,7 +587,7 @@ fn round_corners(window: &WebviewWindow) {
 /// Windows 11 rounds the corners of a window when asked (a smaller radius than the Mac's, which
 /// `clip.css` follows); Windows 10 ignores the request and the window stays square.
 #[cfg(windows)]
-fn round_corners(window: &WebviewWindow) {
+pub fn round_corners(window: &WebviewWindow) {
     use ::windows::Win32::Graphics::Dwm::{
         DWM_WINDOW_CORNER_PREFERENCE, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND,
         DwmSetWindowAttribute,
@@ -608,7 +608,7 @@ fn round_corners(window: &WebviewWindow) {
 }
 
 #[cfg(not(any(target_os = "macos", windows)))]
-fn round_corners(_window: &WebviewWindow) {}
+pub fn round_corners(_window: &WebviewWindow) {}
 
 /// The screen with `point` on it, as (left, top, width, height) in the unit of the system, and
 /// how many of that unit make a point of the window (1 on a Mac, the screen's scale on Windows).
