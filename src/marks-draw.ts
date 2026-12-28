@@ -12,6 +12,7 @@ import {
   handlesOf,
   haloOf,
   numberRadius,
+  ringOf,
   strokeOf,
   textBounds,
   textHeight,
@@ -100,8 +101,8 @@ function drawArrow(ctx: CanvasRenderingContext2D, mark: Extract<Mark, { kind: "a
   shadowOff(ctx);
 }
 
-/** A disc of the contrasting colour with the shadow, the mark's colour on it, so that a ring of
- * the first is left around, and the number in the middle. */
+/** A disc of the ring's colour with the shadow, the mark's colour on it, so that a ring of the first
+ * is left around, and the number in the middle in the contrasting colour. */
 function drawNumber(ctx: CanvasRenderingContext2D, mark: Badge, number: number, unit: number): void {
   const radius = numberRadius(mark.size, unit);
   const disc = (r: number, fill: string): void => {
@@ -113,7 +114,7 @@ function drawNumber(ctx: CanvasRenderingContext2D, mark: Badge, number: number, 
   const ink = haloOf(mark.color);
   ctx.save();
   shadowOn(ctx, unit);
-  disc(radius, ink);
+  disc(radius, ringOf(mark.color));
   shadowOff(ctx);
   disc(radius * 0.8, COLOR_VALUES[mark.color]);
   // Two digits are set smaller, to stay inside the ring.

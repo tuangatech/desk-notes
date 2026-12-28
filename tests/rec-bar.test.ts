@@ -14,6 +14,7 @@ import {
   isRed,
   shapeIcon,
   sizeText,
+  sizeTip,
   startingNote,
 } from "../src/rec-bar";
 
@@ -274,10 +275,17 @@ describe("the shapes of the frame", () => {
 });
 
 describe("the size in the header", () => {
-  it("adds the file's size when it is another", () => {
-    expect(sizeText(view({ width: 2400, height: 1350, fileWidth: 1280, fileHeight: 720 }))).toBe("2400 × 1350 → 1280 × 720");
+  it("says the file's size when it is another", () => {
+    expect(sizeText(view({ width: 2400, height: 1350, fileWidth: 1280, fileHeight: 720 }))).toBe("1280 × 720");
     // A Retina Mac: the file has more pixels than the area has points.
-    expect(sizeText(view({ fileWidth: 1280, fileHeight: 720 }))).toBe("640 × 360 → 1280 × 720");
+    expect(sizeText(view({ fileWidth: 1280, fileHeight: 720 }))).toBe("1280 × 720");
+  });
+
+  it("tells the clear area in the tip when the file is another size", () => {
+    expect(sizeTip(view({ width: 554, height: 246, fileWidth: 1000, fileHeight: 444 }))).toBe(
+      "The size of the pictures in the file. The clear area is 554 × 246.",
+    );
+    expect(sizeTip(view())).toBe("The size of the pictures in the file.");
   });
 
   it("says one size when only the edge differs: a pixel a side on Windows, and one to make it even", () => {

@@ -580,7 +580,7 @@ footer .grip[data-edge="se"] {
   }
 }
 
-/* The header has no room for its title beside the two sizes. */
+/* A narrow header gives the title's room to the size. */
 @media (max-width: 439px) {
   #handle:has(#size:not([hidden])) #title {
     display: none;

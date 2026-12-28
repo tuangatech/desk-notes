@@ -1,8 +1,13 @@
 # TODO for the Windows Claude session
 
-## Result (Windows, 2026-12-28): PR 119 merged
+## Request (Mac, 2026-12-28): `fix/number-ring-color`: three small changes, built on the Mac at the owner's word
 
-`fix/recorder-size-and-esc` is on `main` as `69fc19b`, "Recorder: keep the size under the limit, and Esc after another app" (#119); the branch is deleted. The owner had it merged on the Windows check: the Mac check was still queued. No version bump.
+The owner tried `main` (`a9d80f3`, after PR 117 to 119) on a Mac, debug build. **Esc works** in the recorder. Three things changed on this branch, each one asked for by the owner:
+1. **Numbered circles:** the ring was black on yellow and white. It is now white on yellow, like the other colours, and light gray (`#e2e2e2`) on white (`ringOf` in `marks.ts`, used by `marks-draw.ts`); the number inside stays dark. Functional spec 15's Number row and design section 17 say so.
+2. **The recorder's header** showed `554 × 246 → 1000 × 444`, which looked like a size scaled up (it is the area in points, then pixels: 554 pt is 1108 px on a Retina screen, so the GIF went *down* to its limit). It now shows **one number, the file's pixels** (`1000 × 444`; the area's own size when the file is the same within the edge pixels, as before), and the pointer on it says the clear area (`sizeText`, `sizeTip` in `rec-bar.ts`, `rec.ts`, `rec.html`). Functional spec 19 item 3 and the tests follow. **Please look at it on Windows**, where the area is in pixels: it should say the same as before there, except after an arrow it no longer shows the area.
+3. **The question on closing a picture with marks** (`shot.html`, `shot.ts`, `shot.css`) is now "Close this picture and lose its marks?" with **Yes** (red; key **Y**) and **No** (key **N** or Esc), No in focus; the buttons show no key letters, as the owner found them ugly. Keys with Ctrl, Cmd or Alt are ignored. Functional spec 15 says so. The recorder has no such question.
+
+`tsc` clean, `vitest` passes. Mac: built by hand by the owner (see the result below once it comes). **Not tried:** the tooltip on the recorder's size in a real window (a web view may not show a title in a window that never has the focus), Windows. Please open the PR "Plainer recorder header, Yes/No on closing, lighter rings" (no AI text, no version bump), merge when the checks are green and delete the branch.
 
 ## Result (Windows, 2026-12-28): PR 118 merged
 
