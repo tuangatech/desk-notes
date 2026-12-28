@@ -39,8 +39,12 @@ trap 'detach; rm -rf "$work"' EXIT
 
 # A compressed image is read only: copy it to one that can be written.
 hdiutil convert "$input" -format UDRW -o "$work/rw.dmg" -quiet
+# The image is made to fit its files, and `codesign` writes a new copy of the program beside the
+# old one: with no room it stops with "internal error in Code Signing subsystem" (0.8.0).
+hdiutil resize -size "$(($(stat -f%z "$work/rw.dmg") / 1048576 + 200))m" "$work/rw.dmg"
 hdiutil attach "$work/rw.dmg" -mountpoint "$mount" -nobrowse -noverify -quiet
 mounted=true
+df -h "$mount"
 
 apps=("$mount"/*.app)
 if [ "${#apps[@]}" -ne 1 ] || [ ! -d "${apps[0]}" ]; then
