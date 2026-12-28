@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.7.4 (2026-12-28)
+## 0.8.0 (2026-12-28)
 
 - **Numbered circles in the picture editor.** A new **Number** tool (N): each click drops the next number, 1, 2, 3, for a step by step guide. Drag them like any mark; deleting one renumbers those after it.
 - **A smaller screen recorder.** The frame goes down to 240 px wide (360 on a screen scaled to 150 %; it was 480), with the bar in three rows when narrow. **GIF / MP4** now comes before FPS, and the **16:9** shape is gone.
