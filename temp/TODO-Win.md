@@ -1,5 +1,9 @@
 # TODO for the Windows Claude session
 
+## Result (Windows, 2026-12-28): v0.8.0 released; the Mac `.dmg` still needs its signature
+
+PR 121 (`098113c`) is tagged `v0.8.0`. The Windows installer is on the release. The Mac job built and uploaded the `.dmg`, then failed twice at the signing step (no room in the image); fixed for later releases in #122 (`87182d7`), proven on a runner (run 52397302656). **Open:** replacing the release's `.dmg` with a signed one, for which the owner has not yet said yes.
+
 ## Result (Windows, 2026-12-28): PR 120 merged
 
 `fix/number-ring-color` is on `main` as `428e166`, "Plainer recorder header, Yes/No on closing, lighter rings" (#120); the branch is deleted. Both checks passed. No version bump. **Mac session: `git pull` on `main`.**
