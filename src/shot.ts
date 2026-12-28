@@ -24,11 +24,14 @@ import {
   TEXT_SIZES,
   type TextSize,
   arrowOf,
+  badgeOf,
   boxOf,
   grabAt,
   handleAt,
+  inside,
   markAt,
   moved,
+  numberRadius,
   resized,
   textHeight,
   textOf,
@@ -40,7 +43,7 @@ import { HINTS, hintText, toolOfKey } from "./shot-hints";
 import { type Dropdown, dropdown } from "./shot-menu";
 import { loadLine, saveLine } from "./shot-prefs";
 
-type Tool = "select" | "arrow" | "rect" | "text";
+type Tool = "select" | "arrow" | "rect" | "text" | "number";
 
 /** What a pointer that is down is doing. */
 type Drag =
@@ -172,8 +175,8 @@ document.addEventListener(
 function showChoices(): void {
   const mark = marks.find(selected);
   const shown = typing?.color ?? mark?.color ?? color;
-  const shownSize = typing?.size ?? (mark?.kind === "text" ? mark.size : size);
-  const shownLine = mark && mark.kind !== "text" ? mark : line;
+  const shownSize = typing?.size ?? (mark && "size" in mark ? mark.size : size);
+  const shownLine = mark && "width" in mark ? mark : line;
   widthMenu.show(shownLine.width);
   dashMenu.show(shownLine.dash);
   for (const button of toolButtons) button.setAttribute("aria-pressed", String(button.dataset.tool === tool));
@@ -212,7 +215,7 @@ function chooseSize(next: TextSize): void {
     typing.size = next;
     styleField();
     placeField();
-  } else if (mark?.kind === "text" && mark.size !== next) {
+  } else if (mark && "size" in mark && mark.size !== next) {
     marks.update({ ...mark, size: next });
   }
   showChoices();
@@ -224,7 +227,7 @@ function chooseLine(next: Line): void {
   line = next;
   saveLine(localStorage, line);
   const mark = marks.find(selected);
-  if (!typing && mark && mark.kind !== "text" && (mark.width !== next.width || mark.dash !== next.dash)) {
+  if (!typing && mark && "width" in mark && (mark.width !== next.width || mark.dash !== next.dash)) {
     marks.update({ ...mark, ...next });
   }
   showChoices();
@@ -523,14 +526,20 @@ canvas.addEventListener("pointerdown", (event) => {
       return;
     }
     if (tool !== "select") drag = { kind: "create", from: at };
+    // A number shows under the pointer as soon as it is pressed, and drops where it is let go.
+    if (tool === "number") draft = sketch(at, at);
   }
   showChoices();
   render();
 });
 
+/** `p`, or the nearest point where a numbered circle of this size is whole on the picture. */
+const onPicture = (p: Point, of: TextSize): Point => inside(p, canvas.width, canvas.height, numberRadius(of, unit));
+
 /** What a drag from `from` to `to` looks like while it goes on, even if it is still too short. */
 function sketch(from: Point, to: Point): Mark {
   if (tool === "arrow") return { id: 0, kind: "arrow", color, ...line, from, to };
+  if (tool === "number") return badgeOf(0, color, onPicture(to, size), size);
   return {
     id: 0,
     kind: "rect",
@@ -555,7 +564,10 @@ canvas.addEventListener("pointermove", (event) => {
     const dx = at.x - drag.from.x;
     const dy = at.y - drag.from.y;
     if (Math.hypot(dx, dy) > 3 * unit) drag.moved = true;
-    if (drag.moved) marks.live(moved(drag.base, dx, dy));
+    if (drag.moved) {
+      const next = moved(drag.base, dx, dy);
+      marks.live(next.kind === "number" ? { ...next, ...onPicture(next, next.size) } : next);
+    }
   } else {
     marks.live(resized(drag.base, drag.handle, at));
   }
@@ -576,7 +588,9 @@ canvas.addEventListener("pointerup", (event) => {
     const made =
       tool === "arrow"
         ? arrowOf(marks.newId(), color, done.from, at, unit, line)
-        : boxOf(marks.newId(), color, done.from, at, unit, line);
+        : tool === "number"
+          ? badgeOf(marks.newId(), color, onPicture(at, size), size)
+          : boxOf(marks.newId(), color, done.from, at, unit, line);
     if (made) marks.add(made);
   } else {
     marks.end();

@@ -7,7 +7,10 @@ import {
   type Text,
   Marks,
   arrowOf,
+  badgeOf,
   boxOf,
+  inside,
+  numberOf,
   PLAIN_LINE,
   distanceToSegment,
   grabAt,
@@ -336,5 +339,60 @@ describe("the line of a mark", () => {
     expect(hits(thin, { x: 60, y: 10 + 7.5 }, at1)).toBe(false);
     expect(hits(thick, { x: 60, y: 10 + 8.2 }, at1)).toBe(true);
     expect(hits(thin, { x: 60, y: 10 + 6.9 }, at1)).toBe(true);
+  });
+});
+
+describe("numbered circles", () => {
+  const drop = (marks: Marks, x: number) => {
+    const made = badgeOf(marks.newId(), "red", { x, y: 50 }, "medium");
+    marks.add(made);
+    return made;
+  };
+  const shown = (marks: Marks) => marks.all.filter((mark) => mark.kind === "number").map((mark) => numberOf(marks.all, mark.id));
+
+  it("counts from 1 in the order dropped, past other marks", () => {
+    const marks = new Marks();
+    const first = drop(marks, 10);
+    marks.add(arrow(marks.newId()));
+    const second = drop(marks, 60);
+    expect([numberOf(marks.all, first.id), numberOf(marks.all, second.id)]).toEqual([1, 2]);
+  });
+
+  it("renumbers after a delete, and undo gives the old numbers back", () => {
+    const marks = new Marks();
+    drop(marks, 10);
+    const second = drop(marks, 60);
+    const third = drop(marks, 110);
+    marks.remove(second.id);
+    expect(shown(marks)).toEqual([1, 2]);
+    expect(numberOf(marks.all, third.id)).toBe(2);
+    marks.undo();
+    expect(numberOf(marks.all, third.id)).toBe(3);
+  });
+
+  it("keeps its number when moved", () => {
+    const marks = new Marks();
+    const first = drop(marks, 10);
+    drop(marks, 60);
+    marks.update(moved(first, 500, 0));
+    expect(numberOf(marks.all, first.id)).toBe(1);
+  });
+
+  it("is grabbed anywhere on its circle, has no grips and does not resize by a drag", () => {
+    // 28 points across: 14 from the middle, 28 pixels on a Retina screen.
+    const badge = badgeOf(1, "blue", { x: 100, y: 100 }, "medium");
+    expect(hits(badge, { x: 114, y: 100 }, at1)).toBe(true);
+    expect(hits(badge, { x: 115, y: 100 }, at1)).toBe(false);
+    expect(hits(badge, { x: 128, y: 100 }, at2)).toBe(true);
+    expect(handlesOf(badge)).toEqual([]);
+    expect(grabAt([badge], { x: 100, y: 100 }, at1)).toEqual({ mark: badge, handle: null });
+    expect(resized(badge, "se", { x: 0, y: 0 })).toBe(badge);
+  });
+
+  it("stays on the picture", () => {
+    expect(inside({ x: -5, y: 700 }, 400, 300, 14)).toEqual({ x: 14, y: 286 });
+    expect(inside({ x: 20, y: 30 }, 400, 300, 14)).toEqual({ x: 20, y: 30 });
+    // A picture too small for the whole circle has it in the middle.
+    expect(inside({ x: 2, y: 100 }, 20, 300, 14)).toEqual({ x: 10, y: 100 });
   });
 });

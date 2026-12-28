@@ -42,6 +42,7 @@ describe("tool keys", () => {
     expect(toolOfKey("A")).toBe("arrow");
     expect(toolOfKey("r")).toBe("rect");
     expect(toolOfKey("t")).toBe("text");
+    expect(toolOfKey("n")).toBe("number");
   });
 
   it("knows no other key, and no command key as a tool key", () => {
