@@ -26,6 +26,8 @@ const view = (over: Partial<RecView> = {}): RecView => ({
   mp4: false,
   width: 640,
   height: 360,
+  fileWidth: 640,
+  fileHeight: 360,
   ms: 0,
   bytes: 0,
   notice: null,
@@ -250,8 +252,8 @@ describe("the frame rates", () => {
 });
 
 describe("the shapes of the frame", () => {
-  it("offers free and four landscape ratios, free first", () => {
-    expect(SHAPES.map((shape) => shape.name)).toEqual(["free", "1:1", "4:3", "3:2", "16:9"]);
+  it("offers free and three ratios that are not portrait, free first", () => {
+    expect(SHAPES.map((shape) => shape.name)).toEqual(["free", "1:1", "4:3", "3:2"]);
     expect(SHAPES[0].ratio).toBeNull();
     for (const { name, ratio } of SHAPES.slice(1)) {
       const [a, b] = ratio!;
@@ -268,5 +270,17 @@ describe("the shapes of the frame", () => {
       expect(width * height).toBeLessThan(160);
     }
     expect(shapeIcon([1, 1])).toEqual({ width: 12.2, height: 12.2 });
+  });
+});
+
+describe("the size in the header", () => {
+  it("adds the file's size when it is another", () => {
+    expect(sizeText(view({ width: 2400, height: 1350, fileWidth: 1280, fileHeight: 720 }))).toBe("2400 × 1350 → 1280 × 720");
+    // A Retina Mac: the file has more pixels than the area has points.
+    expect(sizeText(view({ fileWidth: 1280, fileHeight: 720 }))).toBe("640 × 360 → 1280 × 720");
+  });
+
+  it("says one size when only the pixel a side left off on Windows differs", () => {
+    expect(sizeText(view({ fileWidth: 638, fileHeight: 358 }))).toBe("640 × 360");
   });
 });

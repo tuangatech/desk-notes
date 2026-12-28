@@ -1,13 +1,14 @@
 //! The resize pointer of the recording frame on a Mac (technical design 15.10, 21.2).
 //!
-//! The four windows of the frame take no focus, so they are never the key window, and a web
-//! page in a window that is not key is not told that the mouse is over it: the pages' `cursor`
+//! The four windows of the frame take no focus (but for the header until another app is used),
+//! so they are not the key window, and a web page in a window that is not key is not told that
+//! the mouse is over it: the pages' `cursor`
 //! rules do nothing and the pointer stays an arrow over the grips. So, while the frame is open
 //! and can be resized, a thread looks at where the mouse is, finds the grip under it from the
 //! frame (the same places as the grips in `rec.css`) and sets the pointer itself.
 //! Resizing is still done by the pages.
 
-use crate::rec::{BAR, Frame, HEADER, SIDE};
+use crate::rec::{Frame, HEADER, SIDE, bar_height};
 
 /// How deep the grips along the header and the bar are, and how wide the corner squares: the
 /// numbers of `rec.css` (logical pixels).
@@ -19,7 +20,7 @@ const CORNER: f64 = 16.0;
 // Used on macOS only; built everywhere so its tests run everywhere.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn grip_at(frame: Frame, ui: f64, x: f64, y: f64) -> Option<&'static str> {
-    let (side, header, bar) = (SIDE * ui, HEADER * ui, BAR * ui);
+    let (side, header, bar) = (SIDE * ui, HEADER * ui, bar_height(frame.w, ui) * ui);
     let (grip, corner) = (GRIP * ui, CORNER * ui);
     let (left, top) = (f64::from(frame.x), f64::from(frame.y));
     let (width, height) = (f64::from(frame.w), f64::from(frame.h));

@@ -25,7 +25,7 @@
           <path d="M9 6v12M15 6v12" />
         </svg>
         <span id="title">Screen recorder</span>
-        <span id="size" class="chip" title="The size of the clear area" hidden></span>
+        <span id="size" class="chip" title="The size of the clear area, then the size in the file when it differs" hidden></span>
       </div>
       <button id="close" type="button" title="Close" aria-label="Close">
         <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -37,12 +37,14 @@
     <!-- rec-bottom: the bar. -->
     <footer id="bottom" hidden>
       <div id="choices">
-        <div class="row">
-          <span class="label">FPS</span>
-          <div id="fps" class="seg" role="radiogroup" aria-label="Frames a second"></div>
-          <div id="quality" class="seg" role="radiogroup" aria-label="Quality"></div>
+        <div class="row file">
+          <span class="label">File</span>
           <div id="format" class="seg" role="radiogroup" aria-label="Format" hidden></div>
           <span id="gif-only" class="chip" title="The format. MP4 comes later on this computer.">GIF</span>
+          <div id="fps" class="seg" role="radiogroup" aria-label="Frames a second"></div>
+          <!-- Starts a new line in a narrow bar. -->
+          <i class="break"></i>
+          <div id="quality" class="seg" role="radiogroup" aria-label="Quality"></div>
         </div>
         <div class="row">
           <span class="label" title="The shape of the frame: free, or one ratio of width to height">Shape</span>

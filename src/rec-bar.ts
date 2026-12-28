@@ -4,7 +4,7 @@
 export type RecPhase = "ready" | "starting" | "recording" | "paused" | "saving";
 export type RecQuality = "low" | "medium" | "high";
 export type RecFormat = "gif" | "mp4";
-export type RecShape = "free" | "1:1" | "4:3" | "3:2" | "16:9";
+export type RecShape = "free" | "1:1" | "4:3" | "3:2";
 
 /** What Rust sends with the `rec-state` event, and answers `rec_status` with. */
 export type RecView = {
@@ -20,6 +20,9 @@ export type RecView = {
   /** The clear area, in the unit of the screen (points on a Mac, pixels on Windows). */
   width: number;
   height: number;
+  /** The size of the pictures in the file, in pixels. */
+  fileWidth: number;
+  fileHeight: number;
   /** Milliseconds since the recording began. */
   ms: number;
   /** About how many bytes the file will be. */
@@ -49,14 +52,12 @@ export const FORMATS: readonly { name: RecFormat; label: string }[] = [
   { name: "gif", label: "GIF" },
   { name: "mp4", label: "MP4" },
 ];
-/** The shapes of the frame, as `Shape` in `rec.rs`: none for free. Portrait ones are not offered:
- * the smallest frame is 480 wide for its bar, which would make 9:16 too tall for a laptop. */
+/** The shapes of the frame, as `Shape` in `rec.rs`: none for free. Portrait ones are not offered. */
 export const SHAPES: readonly { name: RecShape; label: string; ratio: readonly [number, number] | null }[] = [
   { name: "free", label: "Free", ratio: null },
   { name: "1:1", label: "1:1", ratio: [1, 1] },
   { name: "4:3", label: "4:3", ratio: [4, 3] },
   { name: "3:2", label: "3:2", ratio: [3, 2] },
-  { name: "16:9", label: "16:9", ratio: [16, 9] },
 ];
 
 /** The little rectangle before a ratio's label (Free has its own drawing in `rec.ts`): the same area for each, so that none looks bigger. */
@@ -80,7 +81,13 @@ export function clock(ms: number): string {
   return `${two(Math.floor(seconds / 60))}:${two(seconds % 60)}`;
 }
 
-export const sizeText = (view: RecView): string => `${view.width} × ${view.height}`;
+/** The clear area and, when the file's pictures are another size, that size:
+ * "2400 × 1350 → 1280 × 720". The pixel a side that Windows leaves off is no change of size. */
+export function sizeText(view: RecView): string {
+  const area = `${view.width} × ${view.height}`;
+  const same = Math.abs(view.width - view.fileWidth) <= 2 && Math.abs(view.height - view.fileHeight) <= 2;
+  return same ? area : `${area} → ${view.fileWidth} × ${view.fileHeight}`;
+}
 
 /** The frame is red from Record until the recording ends. */
 export const isRed = (view: RecView): boolean => view.phase === "starting" || view.phase === "recording";

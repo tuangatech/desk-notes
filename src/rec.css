@@ -388,6 +388,19 @@ footer .grip[data-edge="se"] {
   cursor: default;
 }
 
+/* What the numbers are. */
+#fps::after {
+  content: "fps";
+  align-self: center;
+  padding: 0 4px 0 2px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.break {
+  display: none;
+}
+
 /* While it records: the time, how far of the longest, the file's size. */
 #readout {
   display: flex;
@@ -527,4 +540,70 @@ footer .grip[data-edge="se"] {
   height: 8px;
   border-radius: 1.5px;
   background: #fff;
+}
+
+/* A clear area under 500 px wide (`TWO_ROWS_FROM` in rec.rs; the bar is 12 px more): Quality
+ * goes to a line of its own, and Rust makes the bar higher. */
+@media (max-width: 511px) {
+  #choices .row.file {
+    flex-wrap: wrap;
+    row-gap: 3px;
+  }
+
+  .break {
+    display: block;
+    flex-basis: 100%;
+    height: 0;
+  }
+
+  #quality {
+    margin-left: 40px;
+  }
+
+  /* While it records or saves, or says what went wrong: the words over the buttons. */
+  footer:has(#choices[hidden]) {
+    flex-wrap: wrap;
+    align-content: center;
+    justify-content: center;
+    row-gap: 8px;
+  }
+
+  #readout,
+  #note,
+  #progress {
+    flex-basis: 100%;
+  }
+
+  #note {
+    text-align: center;
+    white-space: normal;
+  }
+}
+
+/* The header has no room for its title beside the two sizes. */
+@media (max-width: 439px) {
+  #handle:has(#size:not([hidden])) #title {
+    display: none;
+  }
+}
+
+/* No room for the names of the rows: they go, and Record stands beside Quality. */
+@media (max-width: 379px) {
+  footer {
+    padding: 0 8px;
+  }
+
+  #choices .label {
+    display: none;
+  }
+
+  #quality {
+    margin-left: 0;
+  }
+
+  footer:has(#choices:not([hidden])) #record {
+    position: absolute;
+    right: 8px;
+    top: calc(50% - 14px);
+  }
 }
