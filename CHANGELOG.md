@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **A plainer recorder header and close question.** The recorder's header shows one size, the file's (**1280 × 720**); the pointer on it says the clear area. Closing a picture with marks asks **Yes** or **No**, also by the keys **Y** and **N**. A numbered circle has a white ring on yellow too, and a light gray one on white.
 - **Recordings keep their size.** A GIF or an MP4 is made smaller only when the area is wider than the limit of its quality (GIF: 640 px at Low, else 1000; MP4: 960, 1280 or 2560), so small areas stay sharp; before, Low and Medium shrank every area. On Windows, a click on the recorder's frame now gets **Esc** working again after another app was used.
 - **A smaller screen recorder.** The frame goes down to 240 px wide (360 on a screen scaled to 150 %; it was 480), with the bar in three rows when narrow. **GIF / MP4** now comes before FPS, the header shows the size the file will be (**2400 × 1350 → 1280 × 720**), **Esc** closes a recorder that was just opened, and the **16:9** shape is gone.
 - **Numbered circles in the picture editor.** A new **Number** tool (N): each click drops the next number, 1, 2, 3, for a step by step guide. Drag them like any mark; deleting one renumbers those after it.

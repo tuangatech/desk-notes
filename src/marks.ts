@@ -22,6 +22,9 @@ export const COLOR_VALUES: Record<Color, string> = {
 export const LIGHT_COLORS: readonly Color[] = ["yellow", "white"];
 /** The colour of the thin outline around each letter of a text, so that it reads on any picture. */
 export const haloOf = (color: Color): string => (LIGHT_COLORS.includes(color) ? "#1b1b1b" : "#ffffff");
+/** The ring of a numbered circle: white, except around a white circle, where it is a light gray
+ * (a dark outline was too harsh on a disc). The number inside stays `haloOf`. */
+export const ringOf = (color: Color): string => (color === "white" ? "#e2e2e2" : "#ffffff");
 
 export type TextSize = "small" | "medium" | "large";
 export const TEXT_SIZES: readonly TextSize[] = ["small", "medium", "large"];

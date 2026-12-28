@@ -21,6 +21,7 @@ import {
   moved,
   onEdge,
   resized,
+  ringOf,
   textBounds,
   textOf,
 } from "../src/marks";
@@ -343,6 +344,13 @@ describe("the line of a mark", () => {
 });
 
 describe("numbered circles", () => {
+  it("has a white ring, and a light gray one around a white circle", () => {
+    expect(ringOf("red")).toBe("#ffffff");
+    expect(ringOf("black")).toBe("#ffffff");
+    expect(ringOf("yellow")).toBe("#ffffff");
+    expect(ringOf("white")).toBe("#e2e2e2");
+  });
+
   const drop = (marks: Marks, x: number) => {
     const made = badgeOf(marks.newId(), "red", { x, y: 50 }, "medium");
     marks.add(made);

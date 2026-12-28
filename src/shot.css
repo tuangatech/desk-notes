@@ -223,7 +223,7 @@ button svg {
   background: color-mix(in srgb, var(--ink) 10%, transparent);
 }
 
-#ask #discard {
+#ask #yes {
   color: #a32d2d;
 }
 

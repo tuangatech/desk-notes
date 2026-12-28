@@ -81,13 +81,20 @@ export function clock(ms: number): string {
   return `${two(Math.floor(seconds / 60))}:${two(seconds % 60)}`;
 }
 
-/** The clear area and, when the file's pictures are another size, that size:
- * "2400 × 1350 → 1280 × 720". The pixel a side that Windows leaves off, and the one that makes an
- * MP4's size even, are no change of size. */
+/** The size of the pictures in the file, the one number that matters: "1280 × 720". When the file
+ * is the clear area's size, the area is said, as the frame was drawn. The pixel a side that Windows
+ * leaves off, and the one that makes an MP4's size even, are no change of size. */
 export function sizeText(view: RecView): string {
-  const area = `${view.width} × ${view.height}`;
-  const same = Math.abs(view.width - view.fileWidth) <= 3 && Math.abs(view.height - view.fileHeight) <= 3;
-  return same ? area : `${area} → ${view.fileWidth} × ${view.fileHeight}`;
+  return sameSize(view) ? `${view.width} × ${view.height}` : `${view.fileWidth} × ${view.fileHeight}`;
+}
+
+const sameSize = (view: RecView): boolean =>
+  Math.abs(view.width - view.fileWidth) <= 3 && Math.abs(view.height - view.fileHeight) <= 3;
+
+/** What the pointer on the size says: the clear area, when the file's pictures are another size. */
+export function sizeTip(view: RecView): string {
+  const file = "The size of the pictures in the file.";
+  return sameSize(view) ? file : `${file} The clear area is ${view.width} × ${view.height}.`;
 }
 
 /** The frame is red from Record until the recording ends. */

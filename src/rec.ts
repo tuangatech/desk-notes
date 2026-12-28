@@ -34,6 +34,7 @@ import {
   allowed,
   barOf,
   headerOf,
+  sizeTip,
   shapeIcon,
   isPaused,
   isRed,
@@ -172,6 +173,7 @@ function render(next: RecView): void {
   const size = element("#size");
   size.hidden = header.size === null;
   size.textContent = header.size;
+  size.title = sizeTip(next);
 
   const bar = barOf(next);
   choices.hidden = !bar.choices;

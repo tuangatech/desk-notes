@@ -343,18 +343,18 @@ function askAboutClosing(): void {
   document.body.classList.add("asking");
   element("#ask").hidden = false;
   // The safe answer has the focus, so that a stray Enter loses nothing.
-  element("#keep").focus();
+  element("#no").focus();
 }
 
-function keepEditing(): void {
+function answerNo(): void {
   asking = false;
   document.body.classList.remove("asking");
   element("#ask").hidden = true;
 }
 
 let discarding = false;
-element("#keep").addEventListener("click", keepEditing);
-element("#discard").addEventListener("click", () => {
+element("#no").addEventListener("click", answerNo);
+element("#yes").addEventListener("click", () => {
   discarding = true;
   void getCurrentWindow().close();
 });
@@ -617,7 +617,9 @@ canvas.addEventListener("pointercancel", () => {
 
 document.addEventListener("keydown", (event) => {
   if (asking) {
-    if (event.key === "Escape") keepEditing();
+    const plain = !event.ctrlKey && !event.metaKey && !event.altKey;
+    if (event.key === "Escape" || (plain && event.key.toLowerCase() === "n")) answerNo();
+    else if (plain && event.key.toLowerCase() === "y") element<HTMLButtonElement>("#yes").click();
     return;
   }
   if (event.key === "Escape" && menus.some((menu) => menu.isOpen)) {
