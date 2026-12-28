@@ -1176,7 +1176,8 @@ textarea::placeholder {
 }
 
 /* After a recording is saved: its name and two links, for a while (spec 19.5a). */
-#saved-line {
+#saved-line,
+#update-line {
   display: flex;
   flex: none;
   flex-wrap: wrap;
@@ -1196,7 +1197,8 @@ textarea::placeholder {
   white-space: nowrap;
 }
 
-#saved-line .link {
+#saved-line .link,
+#update-line .link {
   width: auto;
   height: 20px;
   padding: 0 6px;
@@ -1208,8 +1210,34 @@ textarea::placeholder {
   text-underline-offset: 2px;
 }
 
-#saved-line .link:hover {
+#saved-line .link:hover,
+#update-line .link:hover {
   background: var(--quiet-bg);
+}
+
+/* Closes the update line: at the far right, quieter than its link. */
+#update-line .close {
+  display: grid;
+  width: 20px;
+  height: 20px;
+  margin-left: auto;
+  padding: 0;
+  place-items: center;
+  border-radius: 6px;
+  color: var(--ink-soft);
+}
+
+#update-line .close:hover {
+  background: var(--quiet-bg);
+}
+
+#update-line .close svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
 }
 
 /* The line is there only when something is wrong or has just happened. */

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **My desk says when a new version is out.** A line with **Get it**, which opens the release page, and **×**, which hides it until the next version. The app asks GitHub when it starts and then once a day; it downloads and installs nothing.
+
 ## 0.7.3 (2026-12-27)
 
 - **A Mac update keeps the Screen Recording permission.** The Mac app is signed again in the release with a rule that names the app, not its code, so Capture and Record go on working after an update. The first update to a version built this way still needs one reset: quit the app, run `tccutil reset ScreenCapture com.andy.desknotes` in Terminal, open the app and allow it again.

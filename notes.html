@@ -49,6 +49,16 @@
       </p>
       <!-- Shown with the permission message of the capture (a Mac). -->
       <button id="capture-settings" type="button" class="status-action" hidden>Open System Settings</button>
+      <!-- A newer version is out (spec 20). Stays until closed. -->
+      <p id="update-line" role="status" hidden>
+        <span id="update-text"></span>
+        <button id="update-get" type="button" class="link">Get it</button>
+        <button id="update-close" type="button" class="close" title="Hide until the next version" aria-label="Hide until the next version">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" />
+          </svg>
+        </button>
+      </p>
     </main>
     <!-- The footer: at the left the one thing that is made here, at the right the three tools. -->
     <footer id="desk-bar">

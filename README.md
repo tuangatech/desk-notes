@@ -158,7 +158,7 @@ In the capture editor: V, A, R, T choose a tool; Ctrl / Cmd with C copies, S sav
 
 ## Upgrading
 
-The app does not update itself. Open **Releases** from the foot of Settings, download the newest installer, **Quit** the app from the tray and run the installer. Your notes, token and settings are kept. The same warnings appear as at the first install.
+The app does not update itself. When a newer version is out, **My desk** says so: **Get it** opens its release page, and **×** hides the line until the next version. (**Releases** at the foot of Settings lists them all.) Download the installer, **Quit** the app from the tray and run the installer. Your notes, token and settings are kept. The same warnings appear as at the first install.
 
 **Up to version 0.6.0 the app was called DeskNotes.** The notes, token and settings carry over.
 

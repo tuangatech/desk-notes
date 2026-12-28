@@ -97,7 +97,7 @@ In Settings, change the address, enter the token for it and press **Connect**. I
 
 ### 5.9 Upgrading
 
-Settings shows the version and a **Releases** link, which opens the repository's releases page in the browser (the owner must be signed in to GitHub). To upgrade, download the installer there, **Quit** the app and run it. The app does not look for new versions. The first install is done the same way ([README](../README.md)).
+Settings shows the version and a **Releases** link, which opens the repository's releases page in the browser. To upgrade, download the installer there, **Quit** the app and run it. The app looks for a new version and says so on My desk (section 20); it does not download or install it. The first install is done the same way ([README](../README.md)).
 
 ## 6. Requirements
 
@@ -229,7 +229,7 @@ Opens in the same window, from the gear button. From the top: **General**, with 
 - The token is held in Windows Credential Manager or the macOS Keychain, and sent only to the server address it was saved with.
 - The note's text is kept unencrypted in the app's data folder on each laptop (and, as already accepted, on the server and in its backups).
 - The note text appears in no log.
-- The app downloads no new versions by itself. Installers are in the releases of its private GitHub repository.
+- The app downloads no new versions by itself. It asks GitHub which release is the newest (section 20). Installers are in the releases of its public GitHub repository.
 - There is no end-to-end encryption: the text travels over HTTPS, but Andy and Railway can read it. Findings and actions are in the [security review](02-technical-design.md#14-security-review).
 
 ## 9. iPhone
@@ -285,7 +285,7 @@ Confirmed with the owner on 2026-12-10.
 | Settings | A Settings page with address, token, start at login and always on top (6.4, 5.8) |
 | Icon | Sample A, the folded note; Dock icon shown on macOS |
 | Start at login | Off until turned on |
-| Upgrades | By hand: download the installer from this repository's releases and run it. No updater in the app and no second repository, as there is one user and releases are rare |
+| Upgrades | By hand: download the installer from this repository's releases and run it. No updater in the app and no second repository, as there is one user and releases are rare. From 2026-12-27 My desk says when a new version is out (section 20) |
 | Extra features in version 1 | Text size, Open backups |
 | Show/hide shortcut | None (removed by the owner after trying step 6) |
 | Disconnect button | None |
@@ -1082,3 +1082,18 @@ The same line follows a saved capture (15.2) and a saved recording. For a record
 - **Shape**: only landscape ratios and square are offered. A portrait one such as 9:16 would be 853 px high at the smallest width of 480 px, more than the room of a laptop screen (about 786 px on 1440 × 900), because the bar needs that width. The word was chosen over "Ratio" and "Aspect" as plainer; the hover text says "the shape of the frame: free, or one ratio of width to height". Other ratios (21:9, 2:1) can be added to the list in `Shape` and `SHAPES`.
 - No trimming, no editing, no sound, no clicks or keys shown, no global keyboard shortcut (the keys of 19.1 work only while My desk is in front), no delay setting, no choice of screen other than the one the frame is on.
 - The recording is held in a temporary file while it runs and made into the GIF or MP4 at **Stop**, so a long one at a large size takes a few seconds to save.
+
+## 20. A new version is out (2026-12-27)
+
+The owner asked that My desk show when there is an update.
+
+- **The line** sits at the foot of My desk's list, above the footer: **Version 0.7.4 is out**, **Get it** and a **×**. It is there only when a newer version is out, and stays until closed. It is not on the Settings page.
+- **Get it** opens that version's release page in the browser. Installing is as before (5.9).
+- **×** hides the line until a still newer version is out, also after a restart.
+- **When it looks:** each time the app starts, then 24 hours after the last answer. While running, the app looks at the clock once an hour, so after the computer has slept it asks within an hour of waking. With no answer (offline) it tries again an hour later and shows nothing.
+- **Only when this computer can have it:** the release must already hold the installer for this system (`-setup.exe` or `.dmg`), as the Mac one can arrive hours after the Windows one.
+- **No switch** (owner, 2026-12-27): it always looks. GitHub sees the computer's IP address, as with any web request; no token, version or note is sent.
+
+- [ ] With a newer release out, the line shows within a few seconds of starting; **Get it** opens its page.
+- [ ] After **×** it stays away, also after a restart.
+- [ ] On the newest version, and offline, there is no line.

@@ -375,7 +375,7 @@ The first release, v0.1.0, had nothing to bump and was tagged by hand. v0.2.0 (t
 
 ### 10.4 Upgrading
 
-The app does not update itself. **Releases** in Settings opens the releases page; the owner downloads the installer, quits the app and runs it. The data folder and the keychain entry are found by the app's identifier, so they carry over. As the installers are not signed with a paid certificate, each downloaded one is warned about like the first.
+The app does not update itself; it only says that a newer version is out (section 23). **Releases** in Settings opens the releases page; the owner downloads the installer, quits the app and runs it. The data folder and the keychain entry are found by the app's identifier, so they carry over. As the installers are not signed with a paid certificate, each downloaded one is warned about like the first.
 
 ## 11. Build order
 
@@ -1326,3 +1326,13 @@ The owner asked for Capture to work on any screen, as the recording frame does. 
 - **Cost.** Three screens are three full pictures in memory until the area is chosen (24 MB for a Retina 3024 × 1964 one), dropped at once after. The wait at the click is that of the slowest screen (2.0 s for the Retina one in a debug build, 17.1a).
 - **Tried on a Mac (2026-12-24, three screens, a test app driven by synthetic keys and mouse events):** the capture key opens three pickers, one on each screen at its frame; Esc closes all three; switching to another app closes all three within a second; a drag on a screen other than the focused one (the 1x screen on the right, and the Retina one) opens the editor on that area, at the right size; the first press on an unfocused picker starts the drag.
 - **Not tried:** anything on Windows (negative places, pixels counted per screen, screens of two scales); the pixels of an area on the 1x screen by eye.
+
+## 23. A new version is out
+
+Functional spec 20. `update.rs` asks `GET https://api.github.com/repos/tuangatech/desk-notes/releases/latest` (no drafts or pre-releases there) with the `User-Agent` `desk-notes`, no token, no redirects and a 15 s timeout.
+
+- A task made at start asks at once, then wakes every hour and asks when 24 hours of wall-clock time have passed since the last answer, or the clock was set back. One 24-hour sleep would not count the time the computer slept.
+- A release counts when its `tag_name` is three numbers newer than the app's version and an asset ends in this system's installer name. The page opened is built from those numbers, so no address is taken from the reply.
+- `settings.json` has `update_dismissed`, the version whose line was closed.
+- Commands, for the `notes` window only: `update_offer`, `update_open`, `update_dismiss`; the event `update-available`. `update-line.ts` shows the line.
+- To try it: run a test copy with a lower version (`tauri dev --config` with `"version": "0.7.0"`).
