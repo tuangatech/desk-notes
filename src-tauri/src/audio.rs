@@ -99,9 +99,10 @@ impl SoundSpool {
         Ok(())
     }
 
-    /// Makes the sound exactly `ms` long, as the recording is.
-    pub fn finish(&mut self, ms: u64) -> io::Result<()> {
-        self.set_frames(frames_of_ms(ms))
+    /// Makes the sound exactly `ms` long, as the recording is. The file is left as it is, so
+    /// that a full disk cannot lose the recording here: what it does not hold is read as silence.
+    pub fn finish(&mut self, ms: u64) {
+        self.frames = frames_of_ms(ms);
     }
 
     fn set_frames(&mut self, frames: u64) -> io::Result<()> {
@@ -116,9 +117,14 @@ impl SoundSpool {
     /// Puts up to `most` frames from frame `from` in `buffer`; none at the end.
     pub fn read(&mut self, from: u64, most: u64, buffer: &mut Vec<u8>) -> io::Result<()> {
         let count = self.frames.saturating_sub(from).min(most);
-        buffer.resize(count as usize * FRAME_BYTES, 0);
+        let bytes = count * FRAME_BYTES as u64;
+        buffer.clear();
         self.file.seek(SeekFrom::Start(from * FRAME_BYTES as u64))?;
-        self.file.read_exact(buffer)
+        Read::by_ref(&mut self.file)
+            .take(bytes)
+            .read_to_end(buffer)?;
+        buffer.resize(bytes as usize, 0);
+        Ok(())
     }
 }
 
@@ -198,8 +204,19 @@ mod tests {
         assert_eq!(spool.len(), 48);
         spool.cut_to(5).unwrap();
         assert_eq!(spool.len(), 48);
-        spool.finish(2).unwrap();
+        // Longer than the file: silence, and nothing written that a full disk could refuse.
+        spool.finish(2);
         assert_eq!(spool.len(), 96);
+        assert_eq!(
+            spool.file.metadata().unwrap().len(),
+            48 * FRAME_BYTES as u64
+        );
+        let kept = all(&mut spool);
+        assert_eq!(kept.len(), 96);
+        assert_eq!(&kept[48..], &[0; 48]);
+        // Shorter than the file: the rest is not read.
+        spool.finish(0);
+        assert!(all(&mut spool).is_empty());
         let path = spool.path.clone();
         drop(spool);
         assert!(!path.exists());

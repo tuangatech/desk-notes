@@ -710,7 +710,7 @@ pub fn record(
         spool.truncate_after(end_ms).map_err(|e| e.to_string())?;
         control.recorded_ms.store(end_ms, Ordering::Relaxed);
         if let Some(sound) = sound.as_mut() {
-            sound.finish(end_ms).map_err(|e| disk::io_text(&e))?;
+            sound.finish(end_ms);
         }
         Ok(Recording {
             sound,

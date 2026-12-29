@@ -1332,12 +1332,12 @@ Spec 19.2a. The system captures the sound and the system encodes it (AAC), as fo
 - **Windows** (`audio_win.rs`): WASAPI loopback on the default output (`eRender`), shared mode, `AUDCLNT_STREAMFLAGS_LOOPBACK` with `AUTOCONVERTPCM` and `SRC_DEFAULT_QUALITY`, so that the system gives the spool's format and no resampler is needed; polled about every 10 ms on a thread of its own. The `windows` crate gets `Win32_Media_Audio`; no new crate.
 - **Mac** (`audio_mac.rs`): an `SCStream` of its own, as `xcap`'s stream gives pictures only: the display as filter, `capturesAudio`, 48000 and 2 channels, the smallest picture and lowest rate (never read), an audio output only. The samples (float, expected one buffer a channel) are made 16-bit and interleaved. `objc2-screen-capture-kit` is already built for `xcap`; more features of `objc2-core-media`, and `objc2-core-audio-types` and `dispatch2`. macOS 13 is asked at run time, before any of these calls.
 
-**One clock.** The sound goes by the recording's clock (`Timeline` in `recorder.rs`), which stays in the one thread that has it: the capture of sound only sends pieces, each with the time it arrived, and `record` takes them in its loop.
+**One clock.** The sound goes by the recording's clock (`Timeline` in `recorder.rs`), which stays in the one thread that has it: the capture of sound only sends pieces, each with the time of its last sample, and `record` takes them in its loop. That time is the system's own for the piece (on Windows the packet's performance-counter time), not the moment the capture thread took it: after a busy moment several pieces wait, and stamped as they are taken they would all land at one time, the earlier ones cut as overlap.
 
-- A piece starts at the recorded time of its arrival less its own length. Pieces that follow each other are written one after the other; only one that is more than 100 ms from where the spool ends is put by the clock, with silence before it, or its overlap cut. So the small unevenness of arrival makes no clicks.
+- A piece starts at the recorded time of its end less its own length. Pieces that follow each other are written one after the other; only one that is more than 100 ms from where the spool ends is put by the clock, with silence before it, or its overlap cut. So the small unevenness of arrival makes no clicks.
 - Windows may send nothing while nothing plays: the silence above fills it.
 - Pieces from before the first picture, and while paused, are dropped. **Pause** and **Stop** cut the spool at the same time as the pictures (the 0.4 s trim too). A Resume in another place leaves the sound's capture running.
-- At the end the spool is made exactly `end_ms` long.
+- At the end the spool is made exactly `end_ms` long, without writing to the file (what it does not hold is read as silence), so that a full disk cannot lose the recording there.
 
 **Encoding.** Both encoders get a second track and write the two **in order of time**, a piece of sound of at most 0.5 s at a time; a still screen's one long picture does not hold the sound back.
 
@@ -1359,6 +1359,7 @@ Spec 19.2a. The system captures the sound and the system encodes it (AAC), as fo
 
 - `AUTOCONVERTPCM` works with loopback: the pieces came as 48 kHz 16-bit stereo, 10 ms each. Nothing came while nothing played, and the gaps of about 5 s were silence in the right places.
 - **In step:** in a recording of 119 s with a 12 s pause, the gap between each flash and its beep was the same in the MP4 as measured live, within about 12 ms, at the start, after the pause and at the end. No correction for late pieces is needed.
+- **A stalled capture thread** (made to stop for 500 ms now and then): the packets' own times stayed within 2 ms of even, where the times they were taken were up to 0.5 s off.
 - The AAC encoder added no delay, as read back by Media Foundation (a beep was at the same millisecond in the spool and in the file). Not looked at: other players, and by ear.
 - **A clock fault found:** on Windows `xcap` counts a frame's time from the end of its recorder's making (on a Mac from the start), and the app counted from before it: 87 ms here, which made the recorded time that much too long and shortened the trim. Put right in `open_capture`.
 
