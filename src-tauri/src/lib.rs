@@ -22,6 +22,7 @@ mod pasteboard;
 mod places;
 #[allow(dead_code)]
 mod rec;
+mod rec_full;
 mod rec_pointer;
 mod recorder;
 mod restore;
@@ -117,6 +118,7 @@ pub fn run() {
             rec::rec_open,
             rec::rec_status,
             rec::rec_set,
+            rec::rec_screen,
             rec::rec_move,
             rec::rec_resize,
             rec::rec_start,

@@ -16,6 +16,10 @@ import {
   sizeText,
   sizeTip,
   startingNote,
+  isControl,
+  longestMs,
+  offersFull,
+  screenChoice,
 } from "../src/rec-bar";
 
 const view = (over: Partial<RecView> = {}): RecView => ({
@@ -24,6 +28,8 @@ const view = (over: Partial<RecView> = {}): RecView => ({
   quality: "medium",
   format: "gif",
   shape: "free",
+  screens: [[1920, 1080]],
+  screen: 0,
   mp4: false,
   width: 640,
   height: 360,
@@ -39,11 +45,54 @@ const view = (over: Partial<RecView> = {}): RecView => ({
 
 describe("the clock", () => {
   it("counts whole seconds and never passes the longest recording", () => {
-    expect(clock(0)).toBe("00:00");
-    expect(clock(7999)).toBe("00:07");
-    expect(clock(60_000)).toBe("01:00");
-    expect(clock(75_000)).toBe("01:00");
-    expect(clock(-5)).toBe("00:00");
+    expect(clock(0, 60_000)).toBe("00:00");
+    expect(clock(7999, 60_000)).toBe("00:07");
+    expect(clock(60_000, 60_000)).toBe("01:00");
+    expect(clock(75_000, 60_000)).toBe("01:00");
+    expect(clock(75_000, 120_000)).toBe("01:15");
+    expect(clock(-5, 60_000)).toBe("00:00");
+  });
+
+  it("gives a GIF a minute and an MP4 two", () => {
+    expect([longestMs("gif"), longestMs("mp4")]).toEqual([60_000, 120_000]);
+    const bar = barOf(view({ phase: "recording", format: "mp4", ms: 90_000 }));
+    expect(bar.readout).toMatchObject({ time: "01:30", of: "/ 02:00", fraction: 0.75 });
+    expect(barOf(view({ phase: "recording", ms: 30_000 })).readout).toMatchObject({ of: "/ 01:00", fraction: 0.5 });
+  });
+});
+
+describe("a whole screen", () => {
+  const full = (over: Partial<RecView> = {}) => view({ shape: "full", format: "mp4", mp4: true, ...over });
+  const two = { screens: [[2560, 1600], [1920, 1080]] as [number, number][] };
+
+  it("is offered for an MP4 only", () => {
+    expect(offersFull(view({ format: "mp4", mp4: true }))).toBe(true);
+    expect(offersFull(view({ format: "gif", mp4: true }))).toBe(false);
+    expect(offersFull(view({ format: "mp4", mp4: false }))).toBe(false);
+    expect(SHAPES.map((shape) => shape.name)).toContain("full");
+  });
+
+  it("offers a choice of screen, with its size, when there are two or more", () => {
+    expect(screenChoice(full())).toBeNull();
+    expect(screenChoice(full(two))).toEqual({ count: 2, chosen: 0, size: "2560 × 1600" });
+    expect(screenChoice(full({ ...two, screen: 1 }))?.size).toBe("1920 × 1080");
+    expect(screenChoice(full({ ...two, phase: "recording" }))).toBeNull();
+    expect(screenChoice(view(two))).toBeNull();
+  });
+
+  it("has a small control from Record on, which can be moved and is never resized", () => {
+    expect(isControl(full())).toBe(false);
+    expect(isControl(view({ phase: "recording" }))).toBe(false);
+    for (const phase of ["starting", "recording", "paused", "saving"] as const) {
+      expect(isControl(full({ phase })), phase).toBe(true);
+      expect(allowed(full({ phase })).move, phase).toBe(true);
+    }
+    expect([allowed(full()).move, allowed(full()).resize, allowed(full()).close]).toEqual([true, false, true]);
+  });
+
+  it("calls the area the screen when the file is smaller", () => {
+    const smaller = full({ width: 2560, height: 1600, fileWidth: 1280, fileHeight: 800 });
+    expect(sizeTip(smaller)).toContain("The screen is 2560 × 1600.");
   });
 });
 
@@ -253,10 +302,10 @@ describe("the frame rates", () => {
 });
 
 describe("the shapes of the frame", () => {
-  it("offers free and three ratios that are not portrait, free first", () => {
-    expect(SHAPES.map((shape) => shape.name)).toEqual(["free", "1:1", "4:3", "3:2"]);
+  it("offers free, three ratios that are not portrait, and a whole screen, free first", () => {
+    expect(SHAPES.map((shape) => shape.name)).toEqual(["free", "1:1", "4:3", "3:2", "full"]);
     expect(SHAPES[0].ratio).toBeNull();
-    for (const { name, ratio } of SHAPES.slice(1)) {
+    for (const { name, ratio } of SHAPES.filter((shape) => shape.ratio !== null)) {
       const [a, b] = ratio!;
       expect(name).toBe(`${a}:${b}`);
       expect(a).toBeGreaterThanOrEqual(b);
@@ -264,7 +313,7 @@ describe("the shapes of the frame", () => {
   });
 
   it("draws each ratio as a rectangle of that shape and about the same area", () => {
-    for (const { ratio } of SHAPES.slice(1)) {
+    for (const { ratio } of SHAPES.filter((shape) => shape.ratio !== null)) {
       const { width, height } = shapeIcon(ratio!);
       expect(width / height).toBeCloseTo(ratio![0] / ratio![1], 1);
       expect(width * height).toBeGreaterThan(140);

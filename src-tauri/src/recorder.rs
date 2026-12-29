@@ -55,6 +55,14 @@ impl Format {
             .unwrap_or(FPS_DEFAULT)
     }
 
+    /// How long a recording of this format may be.
+    pub fn longest(self) -> Duration {
+        match self {
+            Format::Gif => LONGEST_GIF,
+            Format::Mp4 => LONGEST_MP4,
+        }
+    }
+
     /// The name the settings file and the pages know it by; also the file's extension.
     pub fn name(self) -> &'static str {
         match self {
@@ -90,8 +98,9 @@ fn is_odd_edge(from: (u32, u32), to: (u32, u32)) -> bool {
     to.0 <= from.0 && to.1 <= from.1 && from.0 - to.0 <= 1 && from.1 - to.1 <= 1
 }
 
-/// The longest recording (spec 19.2).
-pub const LONGEST: Duration = Duration::from_secs(60);
+/// The longest recording of a GIF, and of an MP4, whose file is much smaller (spec 19.2).
+pub const LONGEST_GIF: Duration = Duration::from_secs(60);
+pub const LONGEST_MP4: Duration = Duration::from_secs(120);
 
 /// What to record. The region is in `xcap`'s monitor units (points on a Mac, pixels on
 /// Windows), from the monitor's own top left corner.
@@ -339,9 +348,6 @@ impl Drop for Running<'_> {
 /// How often the free space of the disk is looked at while recording.
 const DISK_CHECK_EVERY: Duration = Duration::from_secs(1);
 
-/// The longest recording in milliseconds.
-const LONGEST_MS: u64 = LONGEST.as_millis() as u64;
-
 /// A stretch that ends with a click on Pause or Stop loses its last part: the pointer was on its
 /// way to the button then.
 pub const TRIM_MS: u64 = 400;
@@ -530,7 +536,7 @@ fn open_capture(
     })
 }
 
-/// Records until `control.stop` is set or [`LONGEST`] of recorded time has passed; while
+/// Records until `control.stop` is set or the format's longest recorded time has passed; while
 /// `control.pause` is set, frames are let go and the clock stands still. A Resume after the
 /// frame was moved (`control.retarget`) goes on from the new place into the same recording.
 /// `tick(milliseconds, pixels, size)` (the pixels the kept frames write, and the size of a picture
@@ -542,6 +548,7 @@ pub fn record(
 ) -> Result<Recording, String> {
     let mut capture = open_capture(job.on_monitor, job.region, job.fps)?;
     let colours = crate::mp4enc::colours_of(&capture.monitor);
+    let longest = job.format.longest().as_millis() as u64;
 
     let outcome = (|| {
         let mut spool: Option<Spool> = None;
@@ -571,8 +578,8 @@ pub fn record(
                 };
                 break;
             }
-            if recorded >= LONGEST_MS {
-                end_ms = LONGEST_MS;
+            if recorded >= longest {
+                end_ms = longest;
                 break;
             }
             // A disk that is nearly full ends the recording here, while the GIF still fits. Only
@@ -933,6 +940,12 @@ fn debug_run(prefix: &str) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_mp4_may_be_twice_as_long_as_a_gif() {
+        assert_eq!(Format::Gif.longest().as_secs(), 60);
+        assert_eq!(Format::Mp4.longest().as_secs(), 120);
+    }
 
     #[test]
     fn the_formats_are_known_by_their_names() {

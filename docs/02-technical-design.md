@@ -1305,6 +1305,18 @@ A quit (the tray's Quit, a shutdown: `RunEvent::Exit`) throws a recording away (
 
 **Not done, to check.** Also not tried: the MP4 played in a browser, a recording with a pause (variable times), an area that is odd or at 2× scale at the widest, the processor use while recording an MP4 (the capture and the encoder do not overlap: the encoder runs after Stop), and a disk that fills during the encoding (the writer's error text is shown if it is short, else "The recording failed.").
 
+### 21.16 Full screen, and 2 minutes for an MP4 (2026-12-29)
+
+Spec 19.1a. `Shape::Full` ("full") is a fifth shape; `Shape::for_format` makes it Free for a GIF, in `rec_set` and `rec_open`. `Format::longest` (60 s, 120 s) takes the place of the one `LONGEST`; `longestMs` in `rec-bar.ts` is the same.
+
+- **The area** is the screen itself (`Inner::cover_screen`), with no pixel left off its sides (`Inner::inset`).
+- **Windows.** The panel and the control are `rec-top` and `rec-bottom` (the control is the bar alone, `:root.control` in `rec.css`); the border is `rec-left`, `rec-right` and two more, `rec-north` and `rec-south`, made when Full screen is first chosen and hidden after. `Inner::arrangement` says where each goes and which are not shown; `rec_full.rs` has the arithmetic, with tests. The border lets clicks through (`set_ignore_cursor_events`) and takes no focus; on Windows showing it still took the keyboard, so `rec_set` gives it back to the header.
+- **Kept out of the picture.** A Mac: `xcap` leaves the calling app's windows out of a recording by default (`excludes_own_windows`), for those on screen when the capture starts. Windows: `set_content_protected` (`WDA_EXCLUDEFROMCAPTURE`) on the recorder's windows, only while Full screen is chosen, which hides them from screenshots and screen sharing too.
+- **Screens** are ordered from the left (`rec_full::ordered`); `View` has their sizes in pixels and the chosen one's number; `rec_screen(index)` chooses one. The panel or control moves with `rec_move` in any phase (`Inner::move_control`), and only before Record does it change the screen.
+- **Stop keys.** `take_stop_keys` registers Ctrl+Shift+R or Cmd+Ctrl+R with the global-shortcut plugin at Record and `release_stop_keys` gives it back when the capture ends, the recorder closes or an error returns to the panel.
+
+**Checked on Windows** (debug build, one screen of 2560 × 1600 at 150 %): with the control and the border on screen over a plain test window, the MP4 had none of their pixels; Pause, Resume, the control moved, the stop keys, Esc and the change between GIF and MP4 worked. **Not tried:** two screens; anything on a Mac (the border over the menu bar, the control over a program in full screen); the frames a second of a whole screen in a release build (21.15: a Retina screen at High gave about half the rate asked).
+
 ## 22. A compact My desk
 
 Functional spec 18.11, built on 2026-12-22. No new crate; one command.

@@ -1,4 +1,4 @@
-/* The four windows of the recording frame, in the look of My desk: white panels, dark blue ink,
+/* The windows of the recording frame, in the look of My desk: white panels, dark blue ink,
  * soft grey controls. A solid grey line runs round the whole frame; inside it, round the clear
  * area, the border is blue (red from Record until the recording ends). The header and the bar
  * are as wide as the two strips and the clear area together. */
@@ -346,7 +346,7 @@ footer .grip[data-edge="se"] {
 }
 
 .label {
-  min-width: 36px;
+  min-width: 40px;
   color: var(--muted);
   font-weight: 600;
   font-size: 11px;
@@ -399,6 +399,22 @@ footer .grip[data-edge="se"] {
 
 .break {
   display: none;
+}
+
+/* The four corners before Full screen. */
+.shape-full {
+  flex: none;
+  width: 14px;
+  height: 12px;
+  margin-right: 5px;
+  vertical-align: -2px;
+  stroke-width: 1.5;
+}
+
+#screen-size {
+  margin-left: 6px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 /* While it records: the time, how far of the longest, the file's size. */
@@ -542,6 +558,60 @@ footer .grip[data-edge="se"] {
   background: #fff;
 }
 
+/* A whole screen (spec 19.1): the border on its edges is solid, and the panel has one line, the
+ * header's, between header and bar. */
+.edge {
+  position: fixed;
+  inset: 0;
+  background: var(--tone);
+}
+
+:root.full #left,
+:root.full #right {
+  border: 0;
+  cursor: default;
+}
+
+:root.full footer::before {
+  display: none;
+}
+
+/* The small control: the bar alone, in one line. `:has(#choices)` puts these over the rules of a
+ * narrow bar below. */
+:root.control footer:has(#choices) {
+  flex-wrap: nowrap;
+  padding: 0 10px;
+  border: 1px solid var(--edge);
+  border-bottom: 3px solid var(--tone);
+}
+
+:root.control #readout,
+:root.control #note,
+:root.control #progress {
+  flex: 1;
+  min-width: 0;
+}
+
+:root.control #note {
+  flex: none;
+  white-space: nowrap;
+}
+
+#grip {
+  display: grid;
+  place-items: center;
+  flex: none;
+  align-self: stretch;
+  color: var(--muted);
+  cursor: grab;
+}
+
+#grip svg {
+  width: 8px;
+  height: 16px;
+  stroke-width: 2.2;
+}
+
 /* A clear area under 500 px wide (`TWO_ROWS_FROM` in rec.rs; the bar is 12 px more): Quality
  * goes to a line of its own, and Rust makes the bar higher. */
 @media (max-width: 511px) {
@@ -595,6 +665,15 @@ footer .grip[data-edge="se"] {
 
   #choices .label {
     display: none;
+  }
+
+  /* Full screen is its icon alone. */
+  #shape .word {
+    display: none;
+  }
+
+  .shape-full {
+    margin: 0;
   }
 
   #quality {
