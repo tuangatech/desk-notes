@@ -410,6 +410,30 @@ pub fn settled(frame: Frame, displays: &[Display], ui: f64) -> Option<(Frame, us
     Some((fitted(scaled, display.screen, display.ui), best))
 }
 
+/// How far a dragged window, its corner now at `corner`, is to go on this move, and where the
+/// pointer holds it, in units of the screen. `said` is the way the page saw the pointer go.
+/// Windows gives the system's `pointer` too: the page's numbers jump where screens of different
+/// scaling meet, so after the drag's first move, which tells where the window is held, the
+/// pointer itself is followed.
+pub fn followed(
+    corner: (i32, i32),
+    said: (i32, i32),
+    pointer: Option<(i32, i32)>,
+    grab: Option<(i32, i32)>,
+) -> ((i32, i32), Option<(i32, i32)>) {
+    match (pointer, grab) {
+        (None, _) => (said, None),
+        (Some(at), Some(grab)) => (
+            (at.0 - grab.0 - corner.0, at.1 - grab.1 - corner.1),
+            Some(grab),
+        ),
+        (Some(at), None) => (
+            said,
+            Some((at.0 - corner.0 - said.0, at.1 - corner.1 - said.1)),
+        ),
+    }
+}
+
 /// Where the four windows go for a frame, in the order of `LABELS`: the header above the clear
 /// area, the bar below it, a strip at each side. None of them is over the clear area.
 pub fn placed(frame: Frame, ui: f64) -> [Rect; 4] {
@@ -545,6 +569,8 @@ struct Inner {
     /// a logical pixel of the screen it is on.
     control_at: (i32, i32),
     control_ui: f64,
+    /// Windows, during a drag: where on the dragged window the pointer holds it.
+    grab: Option<(i32, i32)>,
     placed: [Option<Rect>; 6],
     ms: u64,
     bytes: u64,
@@ -568,6 +594,7 @@ impl Inner {
     fn cover_screen(&mut self) {
         let (x, y, w, h) = self.screen;
         self.frame = Frame { x, y, w, h };
+        self.grab = None;
         self.control_ui = self.ui;
         self.control_at = rec_full::middle(
             self.screen,
@@ -581,9 +608,32 @@ impl Inner {
         self.frame = centred(self.screen, size, self.ui);
     }
 
-    /// The panel or the control was dragged by `dx`, `dy` logical pixels, and `last` let go: it
-    /// then goes onto one screen. Before Record that screen is the one to be recorded.
-    fn move_control(&mut self, dx: f64, dy: f64, last: bool) {
+    /// The panel or the control being dragged takes the size of the screen the pointer is on, so
+    /// that it is whole there before it is let go; the pointer stays on the same spot of it.
+    fn rescale_under(&mut self, pointer: (i32, i32)) {
+        let holds = |(x, y, w, h): Screen| {
+            (x..x + w as i32).contains(&pointer.0) && (y..y + h as i32).contains(&pointer.1)
+        };
+        let (Some(grab), Some(display)) =
+            (self.grab, self.displays.iter().find(|d| holds(d.screen)))
+        else {
+            return;
+        };
+        let by = display.ui / self.control_ui;
+        if (by - 1.0).abs() < 0.001 {
+            return;
+        }
+        let scaled = |v: i32| (f64::from(v) * by).round() as i32;
+        let grab = (scaled(grab.0), scaled(grab.1));
+        self.grab = Some(grab);
+        self.control_ui = display.ui;
+        self.control_at = (pointer.0 - grab.0, pointer.1 - grab.1);
+    }
+
+    /// The panel or the control was dragged `by` units, the pointer now at `pointer` (Windows),
+    /// and `last` let go: it then goes onto one screen. Before Record that screen is the one to be
+    /// recorded.
+    fn move_control(&mut self, by: (i32, i32), pointer: Option<(i32, i32)>, last: bool) {
         let area = union(&self.displays).unwrap_or(self.screen);
         let open = self.phase == Phase::Open;
         let size = |ui: f64, screens: usize| {
@@ -594,12 +644,15 @@ impl Inner {
             }
         };
         let screens = self.displays.len();
-        let (w, h) = size(self.control_ui, screens);
-        let dragged = (
-            self.control_at.0.saturating_add(units(dx, self.control_ui)),
-            self.control_at.1.saturating_add(units(dy, self.control_ui)),
+        self.control_at = (
+            self.control_at.0.saturating_add(by.0),
+            self.control_at.1.saturating_add(by.1),
         );
-        self.control_at = rec_full::inside(dragged, (w, h), area);
+        if let Some(pointer) = pointer {
+            self.rescale_under(pointer);
+        }
+        let (w, h) = size(self.control_ui, screens);
+        self.control_at = rec_full::inside(self.control_at, (w, h), area);
         if !last {
             return;
         }
@@ -1115,6 +1168,11 @@ pub async fn rec_move(
     dy: f64,
     last: bool,
 ) -> Result<(), String> {
+    // Asked before the lock is taken: the answer comes from the main thread.
+    let pointer = cfg!(windows)
+        .then(|| app.cursor_position().ok())
+        .flatten()
+        .map(|at| (at.x.round() as i32, at.y.round() as i32));
     {
         let mut inner = rec.lock();
         // A whole screen: the panel or the control moves, also while recording.
@@ -1126,15 +1184,25 @@ pub async fn rec_move(
         if !may || !dx.is_finite() || !dy.is_finite() {
             return Ok(());
         }
-        if inner.full() {
-            inner.move_control(dx, dy, last);
+        let (ui, corner) = if inner.full() {
+            (inner.control_ui, inner.control_at)
         } else {
-            let ui = inner.ui;
+            (inner.ui, (inner.frame.x, inner.frame.y))
+        };
+        let said = (units(dx, ui), units(dy, ui));
+        let (by, grab) = followed(corner, said, pointer, inner.grab);
+        inner.grab = grab;
+        if inner.full() {
+            inner.move_control(by, pointer, last);
+        } else {
             let area = union(&inner.displays).unwrap_or(inner.screen);
-            inner.frame = moved(inner.frame, units(dx, ui), units(dy, ui), area, ui);
+            inner.frame = moved(inner.frame, by.0, by.1, area, ui);
             if last {
                 inner.settle();
             }
+        }
+        if last {
+            inner.grab = None;
         }
     }
     place_all(&app, &rec);
@@ -1292,6 +1360,7 @@ pub async fn rec_start(app: AppHandle, rec: State<'_, Rec>, name: String) -> Res
             inner.settle();
         }
         inner.phase = Phase::Starting;
+        inner.grab = None;
         inner.ms = 0;
         inner.bytes = 0;
         inner.notice = None;
@@ -1825,6 +1894,51 @@ mod tests {
 
     fn ratio_of(f: Frame) -> f64 {
         f64::from(f.w) / f64::from(f.h)
+    }
+
+    #[test]
+    fn a_drag_on_windows_follows_the_pointer_after_its_first_move() {
+        // A Mac: what the page saw is what counts.
+        assert_eq!(followed((100, 100), (5, -3), None, None), ((5, -3), None));
+        // The first move says where the window is held.
+        let (by, grab) = followed((100, 100), (10, 0), Some((150, 120)), None);
+        assert_eq!((by, grab), ((10, 0), Some((40, 20))));
+        // Then the pointer counts, however far off the page's numbers are.
+        let (by, _) = followed((110, 100), (999, -185), Some((250, 120)), grab);
+        assert_eq!(by, (100, 0));
+    }
+
+    #[test]
+    fn a_panel_dragged_to_another_scale_takes_its_size_under_the_pointer() {
+        let mut inner = Inner {
+            phase: Phase::Open,
+            shape: Shape::Full,
+            displays: vec![
+                Display {
+                    screen: (0, 0, 2560, 1600),
+                    ui: 1.5,
+                },
+                Display {
+                    screen: (2560, 0, 1920, 1080),
+                    ui: 1.0,
+                },
+            ],
+            screen: (0, 0, 2560, 1600),
+            ui: 1.5,
+            control_at: (2500, 300),
+            control_ui: 1.5,
+            grab: Some((300, 30)),
+            ..Inner::default()
+        };
+        // The pointer crosses to the screen at 100 %, the drag not over.
+        inner.move_control((300, 0), Some((3100, 330)), false);
+        assert_eq!(inner.control_ui, 1.0);
+        assert_eq!(inner.grab, Some((200, 20)));
+        assert_eq!(inner.control_at, (2900, 310));
+        // Still the screen being recorded: that changes at the drop.
+        assert_eq!(inner.screen, (0, 0, 2560, 1600));
+        inner.move_control((0, 0), Some((3100, 330)), true);
+        assert_eq!(inner.screen, (2560, 0, 1920, 1080));
     }
 
     #[test]
