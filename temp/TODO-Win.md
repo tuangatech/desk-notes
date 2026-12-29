@@ -1,5 +1,19 @@
 # TODO for the Windows Claude session
 
+## Result (Mac, 2026-12-28): `main` at `bcecad9` on a Mac, and some of the hand checks
+
+**Checks on `main` (`bcecad9`, v0.8.0):** `tsc` clean, `vitest` 510 passed (2 skipped), `cargo fmt --check` clean, `cargo clippy --all-targets --locked -- -D warnings` clean, `cargo test --locked` 308 passed (3 ignored).
+
+**Tried by the owner by hand** (a debug build from `main` before 0.8.0, with PR 117 to 120 in it):
+- **Recorder at its narrowest, PR 118:** 240 pt wide, on a Retina screen and on a normal screen: three rows, nothing cut off, the resize edge and corners look right. The header said `480 × 200` on the Retina screen (the file's pixels, PR 120) and `240 × 100` on the normal one. **Not tried:** the same while recording.
+- **Numbered circles, PR 117:** **Copy** and **Save** work. The rings of PR 120 were seen in the editor (white on yellow, gray on white), the Yes/No question too.
+- **Esc in the recorder (PR 119):** works on a Mac, said earlier.
+- **Menu bar icons (PR 116):** show on macOS 27.2.1.
+
+**Not tried yet:** the 0.8.0 `.dmg` installed by hand, and the Screen Recording permission after it (the owner has run `tccutil reset ScreenCapture com.andy.desknotes`; the result comes in a later note); the new-version line on 0.8.0 (needs a build with `"version":"0.7.0"`); the recorder's sizes against real files on the Retina screen (header against file); Windows-only items.
+
+**Branch cleanup:** `docs/mac-menu-icons` is deleted, local and on origin (the owner said yes). It had no PR.
+
 ## Result (Windows, 2026-12-28): v0.8.0 released, with a signed Mac `.dmg`
 
 PR 121 (`098113c`) is tagged `v0.8.0`. The Windows installer is on the release. The Mac job built and uploaded the `.dmg`, then failed twice at the signing step (no room in the image); fixed for later releases in #122 (`87182d7`), proven on a runner (run 52397302656). The owner had the release's `.dmg` replaced by a signed one (one-off job, run 52423412610; its branch is deleted). Neither installer has been tried by hand.
