@@ -624,6 +624,7 @@ A window of its own, in front, sized to the picture (at most 80 % of the screen;
 - [ ] **Save…** writes the PNG and closes the editor with no question; My desk comes back (also when it was hidden) with **Saved**, the name, **Open** and **Show in folder** for 15 seconds; **Open** shows the PNG in the system's own viewer, **Show in folder** shows the file in Finder or Explorer; nothing opens by itself. Cancel in the dialog keeps the editor and shows no line. **Copy** leaves the editor open.
 - [ ] The picture has the area's real pixels, on a scaled or Retina screen as well as at 100 %, and on a second screen.
 - [ ] Every screen is dimmed at once; a drag on any of them opens the editor on that area, with the picture's real pixels; Esc and a click cancel on all; the red lines follow the pointer on each screen.
+- [ ] With screens of different scaling, the dimmed picture covers each of them exactly, and an area chosen on each gives that area's pixels.
 - [ ] Esc, a click, a tiny drag and a lost focus cancel and bring My desk back.
 - [ ] The three widths and three dash styles draw as shown in their lists, change a selected mark, and are still chosen after the app is closed and opened again.
 - [ ] Each click with **Number** drops the next number; deleting one renumbers those after it, and Undo brings it back with its old number.

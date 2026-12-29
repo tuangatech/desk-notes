@@ -14,8 +14,8 @@ use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use tauri::{
-    AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, PhysicalPosition, PhysicalSize,
-    State, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Window, WindowEvent,
+    AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, State, WebviewUrl, WebviewWindow,
+    WebviewWindowBuilder, Window, WindowEvent,
 };
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
@@ -30,7 +30,7 @@ use crate::rec_full;
 use crate::recorder::{self, FPS_CHOICES, Format, Job};
 use crate::settings;
 use crate::shot;
-use crate::windows::open_notes_window;
+use crate::windows::{open_notes_window, put_in_pixels};
 
 /// The frame's windows' labels start with this (the window-state plugin and the capability file
 /// know it by this).
@@ -853,13 +853,7 @@ fn put(window: &WebviewWindow, rect: Rect, old: Option<Rect>) {
             let _ = window.set_position(LogicalPosition::new(f64::from(rect.x), f64::from(rect.y)));
         }
     } else if size_changed || place_changed {
-        // Windows resizes a window that comes onto a screen with another scale, by the ratio of
-        // the two: so the place first, and the size after. And both again: with the size it
-        // still had, the window may have been taken to be on the screen next to the new one.
-        for _ in 0..2 {
-            let _ = window.set_position(PhysicalPosition::new(rect.x, rect.y));
-            let _ = window.set_size(PhysicalSize::new(rect.w, rect.h));
-        }
+        put_in_pixels(window, (rect.x, rect.y, rect.w, rect.h));
     }
 }
 
