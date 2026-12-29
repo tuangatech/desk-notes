@@ -13,6 +13,7 @@ use std::time::Duration;
 use xcap::image::{RgbaImage, imageops};
 use xcap::{CaptureRegion, Monitor, VideoRecorderOptions};
 
+use crate::audio::{self, SoundSpool};
 use crate::disk;
 use crate::gifenc::{self, Quality};
 
@@ -112,6 +113,8 @@ pub struct Job {
     pub fps: u32,
     pub quality: Quality,
     pub format: Format,
+    /// The computer's sound goes into the file too (an MP4 only).
+    pub sound: bool,
 }
 
 /// The frames kept so far, in a temporary file, one after the other, each packed with LZ4 (a
@@ -291,6 +294,8 @@ pub struct Recording {
     pub cut_short: bool,
     /// What the pixels are written in (of the screen the recording began on), for an MP4's tags.
     pub colours: crate::mp4enc::Colours,
+    /// The computer's sound, as long as the recording; none when it was not asked for.
+    pub sound: Option<SoundSpool>,
 }
 
 /// What the recording thread is told, and tells: the window sets `stop` and `pause`, the thread
@@ -522,10 +527,18 @@ fn open_capture(
         .channel_capacity(4);
     // The system sends a frame only when something on the screen changes, so a still screen
     // gives one frame and then none: the end is the clock's, not the last frame's.
-    let created = std::time::Instant::now();
+    let before = std::time::Instant::now();
     let (recorder, frames) = monitor
         .video_recorder_with_options(options)
         .map_err(|e| e.to_string())?;
+    // A frame's time is counted from a moment inside that call: on a Mac from its start, on
+    // Windows from its end, after the screen is opened (87 ms was measured here). A wrong one
+    // puts the sound that much after the pictures, and weakens the trim of Pause and Stop.
+    let created = if cfg!(windows) {
+        std::time::Instant::now()
+    } else {
+        before
+    };
     recorder.start().map_err(|e| e.to_string())?;
     Ok(Capture {
         monitor,
@@ -549,8 +562,15 @@ pub fn record(
     let mut capture = open_capture(job.on_monitor, job.region, job.fps)?;
     let colours = crate::mp4enc::colours_of(&capture.monitor);
     let longest = job.format.longest().as_millis() as u64;
+    let (pieces, heard) = std::sync::mpsc::channel::<audio::Piece>();
+    // A sound that cannot be taken stops the recording before it starts.
+    let listening = job.sound.then(|| audio::start(pieces)).transpose()?;
 
     let outcome = (|| {
+        let mut sound = match &listening {
+            Some(_) => Some(SoundSpool::create().map_err(|e| disk::io_text(&e))?),
+            None => None,
+        };
         let mut spool: Option<Spool> = None;
         let mut last = Vec::new();
         let mut timeline = Timeline::default();
@@ -569,6 +589,24 @@ pub fn record(
             let wall = wall.as_millis() as u64;
             let recorded = timeline.recorded(wall);
             control.recorded_ms.store(recorded, Ordering::Relaxed);
+            // Before Pause or Resume is acted on: these pieces came under the state as it is.
+            while let Ok(piece) = heard.try_recv() {
+                let Some(first) = first else { continue };
+                if timeline.is_paused() {
+                    continue;
+                }
+                let ended = piece
+                    .ended
+                    .saturating_duration_since(capture.created)
+                    .saturating_sub(first);
+                let ended = audio::frames_of_ms(timeline.recorded(ended.as_millis() as u64));
+                let length = (piece.samples.len() / audio::FRAME_BYTES) as i64;
+                if let Some(sound) = sound.as_mut()
+                    && sound.add(ended as i64 - length, &piece.samples).is_err()
+                {
+                    cut_short = true;
+                }
+            }
             if control.stop.load(Ordering::Relaxed) {
                 // From Pause the end is already trimmed; from a run the pointer's walk to Stop goes.
                 end_ms = if timeline.is_paused() {
@@ -599,6 +637,9 @@ pub fn record(
                 if let Some(kept) = spool.as_mut() {
                     kept.truncate_after(end).map_err(|e| e.to_string())?;
                     last.clear();
+                }
+                if let Some(sound) = sound.as_mut() {
+                    sound.cut_to(end).map_err(|e| e.to_string())?;
                 }
                 held = None;
             } else if !paused && timeline.is_paused() {
@@ -668,7 +709,11 @@ pub fn record(
         let mut spool = spool.ok_or_else(|| "nothing was recorded".to_string())?;
         spool.truncate_after(end_ms).map_err(|e| e.to_string())?;
         control.recorded_ms.store(end_ms, Ordering::Relaxed);
+        if let Some(sound) = sound.as_mut() {
+            sound.finish(end_ms).map_err(|e| disk::io_text(&e))?;
+        }
         Ok(Recording {
+            sound,
             spool,
             received,
             end_ms,
@@ -818,6 +863,7 @@ fn debug_run(prefix: &str) -> Result<(), String> {
         fps,
         quality,
         format,
+        sound: false,
     };
     let control = Control::default();
     let seconds = number("DESKNOTES_REC_SECONDS", 5);
@@ -854,6 +900,7 @@ fn debug_run(prefix: &str) -> Result<(), String> {
             &delays,
             |i, buf| recording.spool.read(i, buf),
             |_, _| {},
+            None,
         )?;
         let bytes = fs::metadata(&path).map_err(|e| e.to_string())?.len();
         let ms = recording.end_ms;

@@ -1350,14 +1350,21 @@ Spec 19.2a. The system captures the sound and the system encodes it (AAC), as fo
 
 | Step | What | Done when |
 |---|---|---|
-| A0 | A trial on Windows, by a debug command: loopback to the spool and into the MP4 | A flash and a beep are together at the start and after 2 minutes; a silent stretch is right |
+| A0 (done, below) | A trial on Windows, by a debug command: loopback to the spool and into the MP4 | A flash and a beep are together at the start and after 2 minutes; a silent stretch is right |
 | A1 | `audio.rs` with its tests, the setting, the bar | `cargo test` and `npm test` pass |
 | A2 | Windows | The sound rows of 19.5 on Windows |
 | A3 | Mac | The same on a Mac |
 
+**Results of A0 (2026-12-29, Windows, debug build, one screen of 2560 × 1600 at 150 %).** Built: `audio.rs`, `audio_win.rs`, the second stream in `mp4_win.rs`, `Job::sound` (always off from the bar until A1), and the trial itself, an ignored test `sound_trial` in `mp4_win.rs`, run by hand while something flashes and beeps.
+
+- `AUTOCONVERTPCM` works with loopback: the pieces came as 48 kHz 16-bit stereo, 10 ms each. Nothing came while nothing played, and the gaps of about 5 s were silence in the right places.
+- **In step:** in a recording of 119 s with a 12 s pause, the gap between each flash and its beep was the same in the MP4 as measured live, within about 12 ms, at the start, after the pause and at the end. No correction for late pieces is needed.
+- The AAC encoder added no delay, as read back by Media Foundation (a beep was at the same millisecond in the spool and in the file). Not looked at: other players, and by ear.
+- **A clock fault found:** on Windows `xcap` counts a frame's time from the end of its recorder's making (on a Mac from the start), and the app counted from before it: 87 ms here, which made the recorded time that much too long and shortened the trim. Put right in `open_capture`.
+
 **Tests.** `audio.rs`: a gap becomes silence, an overlap is cut, a pause and its trim, the length at the end. Each encoder: a clip with sound has an `mp4a` entry, one without has none.
 
-**To check, none of it known yet:** that `AUTOCONVERTPCM` works with loopback; what Windows and a Mac give with the output muted or turned down; how late each system's pieces arrive (a fixed correction if the flash and beep are apart); that a second `SCStream` runs beside `xcap`'s and asks for no new permission; whether the app's chimes (played by the web view's process) are heard; an output changed during a recording.
+**Still to check:** what Windows and a Mac give with the output muted or turned down; how late a Mac's pieces arrive; that a second `SCStream` runs beside `xcap`'s and asks for no new permission; whether the app's chimes (played by the web view's process) are heard; an output changed during a recording.
 
 ## 22. A compact My desk
 
