@@ -345,6 +345,18 @@ footer .grip[data-edge="se"] {
   stroke-width: 1.2;
 }
 
+/* Sound, at the end of the Shape row: its name and its two buttons stay together. */
+#sound-part {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 6px;
+}
+
+#sound-part .label {
+  min-width: 0;
+}
+
 .label {
   min-width: 40px;
   color: var(--muted);
@@ -612,6 +624,18 @@ footer .grip[data-edge="se"] {
   stroke-width: 2.2;
 }
 
+/* A clear area of 500 to 559 px: with Sound in the Shape row, Full screen is its icon alone, or
+ * the row would run into Record. A whole screen's panel is wide enough. */
+@media (min-width: 512px) and (max-width: 571px) {
+  :root:not(.full) footer.sound #shape .word {
+    display: none;
+  }
+
+  :root:not(.full) footer.sound .shape-full {
+    margin: 0;
+  }
+}
+
 /* A clear area under 500 px wide (`TWO_ROWS_FROM` in rec.rs; the bar is 12 px more): Quality
  * goes to a line of its own, and Rust makes the bar higher. */
 @media (max-width: 511px) {
@@ -628,6 +652,28 @@ footer .grip[data-edge="se"] {
 
   #quality {
     margin-left: 40px;
+  }
+
+  /* Sound goes to a line of its own, and Record stands beside it, the one short row. */
+  /* A grid, not a wrapping row: the shapes stay beside their name even where they are wide. */
+  #choices .row.shape {
+    display: grid;
+    grid-template-columns: max-content max-content;
+    row-gap: 6px;
+  }
+
+  #sound-part {
+    grid-column: 1 / -1;
+    margin-left: 0;
+  }
+
+  #sound-part .label {
+    min-width: 40px;
+  }
+
+  footer.sound:has(#choices:not([hidden])) #record {
+    align-self: flex-end;
+    margin-bottom: 12px;
   }
 
   /* While it records or saves, or says what went wrong: the words over the buttons. */
@@ -684,5 +730,17 @@ footer .grip[data-edge="se"] {
     position: absolute;
     right: 8px;
     top: calc(50% - 14px);
+  }
+
+  /* Sound keeps its name: Off and On alone would not say of what. */
+  #choices #sound-part .label {
+    display: inline;
+    min-width: 0;
+  }
+
+  footer.sound:has(#choices:not([hidden])) #record {
+    top: auto;
+    bottom: 12px;
+    margin: 0;
   }
 }

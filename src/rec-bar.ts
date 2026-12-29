@@ -20,6 +20,9 @@ export type RecView = {
   screen: number;
   /** This computer can make an MP4, so the bar offers it (not yet on Windows). */
   mp4: boolean;
+  /** An MP4 gets the computer's sound; and whether that can be had here. */
+  sound: boolean;
+  canSound: boolean;
   /** The area recorded, in the unit of the screen (points on a Mac, pixels on Windows). */
   width: number;
   height: number;
@@ -66,6 +69,14 @@ export const SHAPES: readonly { name: RecShape; label: string; ratio: readonly [
 
 /** A whole screen is offered for an MP4 only: a GIF of one is big and its text is unreadable. */
 export const offersFull = (view: RecView): boolean => view.mp4 && view.format === "mp4";
+
+/** Sound is offered for an MP4 only, where it can be had: a GIF holds none. */
+export const offersSound = (view: RecView): boolean => view.canSound && view.format === "mp4";
+
+export const SOUNDS: readonly { name: "off" | "on"; label: string }[] = [
+  { name: "off", label: "Off" },
+  { name: "on", label: "On" },
+];
 
 export const isFull = (view: RecView): boolean => view.shape === "full";
 

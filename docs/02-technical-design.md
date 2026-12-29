@@ -1122,7 +1122,7 @@ The quality (19.3) only chooses the number of colours and the scale; 1 to 5 are 
 | Scaling | `xcap::image::imageops` (already in `capture.rs`) | As the picker |
 | MP4 | **The system's encoder** (decided in R4, 21.15): AVAssetWriter on a Mac (`objc2-av-foundation`, `objc2-core-media`, `objc2-core-video`, `objc2-foundation`, `block2`), Media Foundation's sink writer on Windows (the `windows` crate, more features). Not `openh264`: built from source it leaves the H.264 patent fees to us, and it writes no MP4 (the `mp4` crate was last released in 2023) | No codec in the installer
 | Save dialog | `tauri-plugin-dialog`, as the editor's **Save…** | Already there |
-| Sound in an MP4 (designed, not built) | The system's capture and AAC encoder (21.17) | No codec in the installer |
+| Sound in an MP4 (built on Windows) | The system's capture and AAC encoder (21.17) | No codec in the installer |
 
 ### 21.2 Windows
 
@@ -1321,7 +1321,7 @@ Spec 19.1a. `Shape::Full` ("full") is a fifth shape; `Shape::for_format` makes i
 
 **Checked on Windows** (debug build, one screen of 2560 × 1600 at 150 %): with the control and the border on screen over a plain test window, the MP4 had none of their pixels; Pause, Resume, the control moved, the stop keys, Esc and the change between GIF and MP4 worked. Later, with three screens (150 % in the middle, 100 % on each side), every window had its exact place and size: the panel moved by number and by dragging, the border, the small control dragged during a recording, and the normal frame dragged across. With the mouse, the panel, the control and the frame stayed under the pointer across scales. **Not tried:** anything on a Mac (the border over the menu bar, the control over a program in full screen); the frames a second of a whole screen in a release build (21.15: a Retina screen at High gave about half the rate asked).
 
-### 21.17 The computer's sound in an MP4 (designed 2026-12-29, not built)
+### 21.17 The computer's sound in an MP4 (designed 2026-12-29; built on Windows)
 
 Spec 19.2a. The system captures the sound and the system encodes it (AAC), as for the H.264 pictures: no codec is shipped. Not `cpal`: it would cover the capture on both systems, but its Mac loopback needs macOS 14.6 (and, as far as is known, a permission of its own), where ScreenCaptureKit needs macOS 13 and the permission the pictures already use. Not FFmpeg or `fdk-aac`: size, licence and patents.
 
@@ -1344,14 +1344,14 @@ Spec 19.2a. The system captures the sound and the system encodes it (AAC), as fo
 - **Windows** (`mp4_win.rs`): a second stream of the sink writer, out `MFAudioFormat_AAC` (48 kHz, 2 channels, `MF_MT_AUDIO_AVG_BYTES_PER_SECOND` 16000, that is 128 kbit/s), in `MFAudioFormat_PCM`.
 - **Mac** (`mp4_mac.rs`): a second `AVAssetWriterInput` for audio (AAC, 48000, 2, 128000 bit/s), the PCM wrapped in `CMSampleBuffer`s with an audio format description. An input may not be ready while the writer waits for the other, so the loop must not wait on one only. The keys of the audio settings are expected from `objc2-avf-audio`.
 
-**The rest.** `rec_sound` in `settings.json`, false unless true; `rec_set` takes it; the view says whether it can be had and whether it is on; `Clip` gets the sound, or none. The bar's estimate adds 16 000 bytes a second. **Sound** goes on the second row after **Shape**; if that does not fit, with **Full screen** in the row, on a row of its own and the bar is taller (measured when built).
+**The rest.** `rec_sound` in `settings.json`, false unless true; `rec_set` takes it; the view says whether it can be had and whether it is on; `Clip` gets the sound, or none. The bar's estimate adds 16 000 bytes a second. A GIF never starts a capture of sound: `Job::records_sound` asks for both the choice and MP4. **Sound** goes on the second row after **Shape**. Measured when built (A1): it fits from a clear area of 560 px, and from 500 px with **Full screen** as its icon alone; under 500 px it has a row of its own and `TALL_BAR` is 146 instead of 114 where `audio::available()`. A whole screen's panel (560 px) has room.
 
 **Build order.** Each step its own pull request.
 
 | Step | What | Done when |
 |---|---|---|
 | A0 (done, below) | A trial on Windows, by a debug command: loopback to the spool and into the MP4 | A flash and a beep are together at the start and after 2 minutes; a silent stretch is right |
-| A1 | `audio.rs` with its tests, the setting, the bar | `cargo test` and `npm test` pass |
+| A1 (done) | `audio.rs` with its tests, the setting, the bar | `cargo test` and `npm test` pass |
 | A2 | Windows | The sound rows of 19.5 on Windows |
 | A3 | Mac | The same on a Mac |
 

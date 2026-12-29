@@ -216,7 +216,7 @@ fn sound_type(subtype: GUID, bytes_a_second: u32) -> Result<IMFMediaType, String
 /// The stream of the sound: AAC at 128 kbit/s, made from the spool's samples.
 fn add_sound(writer: &IMFSinkWriter) -> Result<u32, String> {
     let set = |error| text("the encoder refused the sound", error);
-    let out = sound_type(MFAudioFormat_AAC, 16_000)?;
+    let out = sound_type(MFAudioFormat_AAC, audio::AAC_BYTES_A_SECOND as u32)?;
     let input = sound_type(
         MFAudioFormat_PCM,
         audio::RATE as u32 * audio::FRAME_BYTES as u32,
