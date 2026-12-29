@@ -4,7 +4,7 @@
 
 This replaces the request made after PR 119. `main` has 0.8.0 (#121, tagged `v0.8.0`) and the signing fix (#122). PR 121 was merged on the Windows check at the owner's word: the Mac check got no runner.
 
-**The release's Mac job failed twice** at "Sign the Mac app with a rule that lasts across versions": `codesign` said "internal error in Code Signing subsystem", as the disk image had about 25 MB free. #122 makes the image 200 MB larger first. Tried on a GitHub runner with the released `.dmg`: the old script fails, the new one passes (`designated => identifier "com.andy.desknotes"`, `flags=0x10002(adhoc,runtime)`). The `.dmg` on the release is still the one from before that step (hash rule), until the owner says to replace it.
+**The release's Mac job failed twice** at "Sign the Mac app with a rule that lasts across versions": `codesign` said "internal error in Code Signing subsystem", as the disk image had about 25 MB free. #122 makes the image 200 MB larger first. Tried on a GitHub runner with the released `.dmg`: the old script fails, the new one passes (`designated => identifier "com.andy.desknotes"`, `flags=0x10002(adhoc,runtime)`). The owner had the release's `.dmg` replaced with a signed one (run 52423412610, same name): rule and runtime flag as above, both processors, version 0.8.0, checked on the runner after the upload. Not installed by anyone yet.
 
 **To try**, with the `.dmg` from the release or a build of `main`: the new-version line (build with `"version":"0.7.0"` in the extra config: **Version 0.8.0 is out**, **Get it**, **×**); the recorder at its narrowest and its sizes on the Retina screen; **Copy** and **Save** of numbered circles.
 

@@ -1,8 +1,8 @@
 # TODO for the Windows Claude session
 
-## Result (Windows, 2026-12-28): v0.8.0 released; the Mac `.dmg` still needs its signature
+## Result (Windows, 2026-12-28): v0.8.0 released, with a signed Mac `.dmg`
 
-PR 121 (`098113c`) is tagged `v0.8.0`. The Windows installer is on the release. The Mac job built and uploaded the `.dmg`, then failed twice at the signing step (no room in the image); fixed for later releases in #122 (`87182d7`), proven on a runner (run 52397302656). **Open:** replacing the release's `.dmg` with a signed one, for which the owner has not yet said yes.
+PR 121 (`098113c`) is tagged `v0.8.0`. The Windows installer is on the release. The Mac job built and uploaded the `.dmg`, then failed twice at the signing step (no room in the image); fixed for later releases in #122 (`87182d7`), proven on a runner (run 52397302656). The owner had the release's `.dmg` replaced by a signed one (one-off job, run 52423412610; its branch is deleted). Neither installer has been tried by hand.
 
 ## Result (Windows, 2026-12-28): PR 120 merged
 
