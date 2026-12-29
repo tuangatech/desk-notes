@@ -191,6 +191,8 @@ pub fn encode(
     clip: &Clip,
     mut load: impl FnMut(usize, &mut Vec<u8>) -> io::Result<()>,
     mut progress: impl FnMut(usize, usize),
+    // Step A3 of the technical design 21.17.
+    _sound: Option<&mut crate::audio::SoundSpool>,
 ) -> Result<(), String> {
     // A writer refuses a file that is there already.
     let _ = std::fs::remove_file(path);
@@ -307,6 +309,7 @@ mod tests {
                 told = done;
                 assert_eq!(all, 12);
             },
+            None,
         );
         let bytes = std::fs::read(&path).unwrap_or_default();
         let _ = std::fs::remove_file(&path);

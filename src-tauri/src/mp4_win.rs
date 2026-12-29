@@ -10,20 +10,23 @@ use std::sync::OnceLock;
 use windows::Win32::Media::MediaFoundation::{
     CODECAPI_AVEncCommonQuality, CODECAPI_AVEncCommonRateControlMode,
     CODECAPI_AVEncMPVDefaultBPictureCount, CODECAPI_AVEncMPVGOPSize, IMFAttributes, IMFMediaType,
-    IMFSinkWriter, MF_MT_AVG_BITRATE, MF_MT_DEFAULT_STRIDE, MF_MT_FRAME_RATE, MF_MT_FRAME_SIZE,
+    IMFSinkWriter, MF_MT_AUDIO_AVG_BYTES_PER_SECOND, MF_MT_AUDIO_BITS_PER_SAMPLE,
+    MF_MT_AUDIO_BLOCK_ALIGNMENT, MF_MT_AUDIO_NUM_CHANNELS, MF_MT_AUDIO_SAMPLES_PER_SECOND,
+    MF_MT_AVG_BITRATE, MF_MT_DEFAULT_STRIDE, MF_MT_FRAME_RATE, MF_MT_FRAME_SIZE,
     MF_MT_INTERLACE_MODE, MF_MT_MAJOR_TYPE, MF_MT_MPEG2_PROFILE, MF_MT_PIXEL_ASPECT_RATIO,
     MF_MT_SUBTYPE, MF_MT_TRANSFER_FUNCTION, MF_MT_VIDEO_NOMINAL_RANGE, MF_MT_VIDEO_PRIMARIES,
-    MF_MT_YUV_MATRIX, MF_SINK_WRITER_DISABLE_THROTTLING, MF_VERSION, MFCreateAttributes,
-    MFCreateMediaType, MFCreateMemoryBuffer, MFCreateSample, MFCreateSinkWriterFromURL,
-    MFMediaType_Video, MFNominalRange_16_235, MFSTARTUP_FULL, MFShutdown, MFStartup,
-    MFVideoFormat_H264, MFVideoFormat_NV12, MFVideoInterlace_Progressive, MFVideoPrimaries_BT709,
-    MFVideoTransFunc_sRGB, MFVideoTransferMatrix_BT709, eAVEncCommonRateControlMode_Quality,
-    eAVEncH264VProfile_High,
+    MF_MT_YUV_MATRIX, MF_SINK_WRITER_DISABLE_THROTTLING, MF_VERSION, MFAudioFormat_AAC,
+    MFAudioFormat_PCM, MFCreateAttributes, MFCreateMediaType, MFCreateMemoryBuffer, MFCreateSample,
+    MFCreateSinkWriterFromURL, MFMediaType_Audio, MFMediaType_Video, MFNominalRange_16_235,
+    MFSTARTUP_FULL, MFShutdown, MFStartup, MFVideoFormat_H264, MFVideoFormat_NV12,
+    MFVideoInterlace_Progressive, MFVideoPrimaries_BT709, MFVideoTransFunc_sRGB,
+    MFVideoTransferMatrix_BT709, eAVEncCommonRateControlMode_Quality, eAVEncH264VProfile_High,
 };
 use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx, CoUninitialize};
 use windows::core::{GUID, HSTRING};
 
 use super::Clip;
+use crate::audio::{self, SoundSpool};
 use crate::gifenc::Quality;
 
 /// A key frame this often, in seconds, so that a player can jump about.
@@ -66,6 +69,7 @@ fn try_once() -> bool {
             Ok(())
         },
         |_, _| {},
+        None,
     );
     let _ = std::fs::remove_file(&path);
     made.is_ok()
@@ -190,8 +194,89 @@ fn encoder_settings(clip: &Clip) -> Result<IMFAttributes, String> {
     }
 }
 
-/// The writer of the file, with its one video stream, ready for pictures.
-fn open(path: &Path, clip: &Clip) -> Result<(IMFSinkWriter, u32), String> {
+/// The type of the sound, as it goes in (PCM) or out (AAC).
+fn sound_type(subtype: GUID, bytes_a_second: u32) -> Result<IMFMediaType, String> {
+    let fail = |error| text("a media type could not be made", error);
+    unsafe {
+        let kind = MFCreateMediaType().map_err(fail)?;
+        kind.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Audio)
+            .map_err(fail)?;
+        kind.SetGUID(&MF_MT_SUBTYPE, &subtype).map_err(fail)?;
+        kind.SetUINT32(&MF_MT_AUDIO_BITS_PER_SAMPLE, 16)
+            .map_err(fail)?;
+        kind.SetUINT32(&MF_MT_AUDIO_SAMPLES_PER_SECOND, audio::RATE as u32)
+            .map_err(fail)?;
+        kind.SetUINT32(&MF_MT_AUDIO_NUM_CHANNELS, 2).map_err(fail)?;
+        kind.SetUINT32(&MF_MT_AUDIO_AVG_BYTES_PER_SECOND, bytes_a_second)
+            .map_err(fail)?;
+        Ok(kind)
+    }
+}
+
+/// The stream of the sound: AAC at 128 kbit/s, made from the spool's samples.
+fn add_sound(writer: &IMFSinkWriter) -> Result<u32, String> {
+    let set = |error| text("the encoder refused the sound", error);
+    let out = sound_type(MFAudioFormat_AAC, 16_000)?;
+    let input = sound_type(
+        MFAudioFormat_PCM,
+        audio::RATE as u32 * audio::FRAME_BYTES as u32,
+    )?;
+    unsafe {
+        input
+            .SetUINT32(&MF_MT_AUDIO_BLOCK_ALIGNMENT, audio::FRAME_BYTES as u32)
+            .map_err(set)?;
+        let stream = writer.AddStream(&out).map_err(set)?;
+        writer
+            .SetInputMediaType(stream, &input, None)
+            .map_err(set)?;
+        Ok(stream)
+    }
+}
+
+/// Writes the sound from `*at` up to frame `until`, half a second at most at a time.
+fn write_sound(
+    writer: &IMFSinkWriter,
+    stream: u32,
+    sound: &mut SoundSpool,
+    at: &mut u64,
+    until: u64,
+) -> Result<(), String> {
+    let fail = |error| text("the sound could not be written", error);
+    let until = until.min(sound.len());
+    let mut bytes = Vec::new();
+    // Times are in units of 100 ns.
+    let time = |frame: u64| (frame * 10_000_000 / audio::RATE) as i64;
+    while *at < until {
+        let count = (until - *at).min(audio::RATE / 2);
+        sound
+            .read(*at, count, &mut bytes)
+            .map_err(|error| crate::disk::io_text(&error))?;
+        unsafe {
+            let buffer = MFCreateMemoryBuffer(bytes.len() as u32).map_err(fail)?;
+            let mut to = std::ptr::null_mut();
+            buffer.Lock(&mut to, None, None).map_err(fail)?;
+            std::ptr::copy_nonoverlapping(bytes.as_ptr(), to, bytes.len());
+            buffer.Unlock().map_err(fail)?;
+            buffer.SetCurrentLength(bytes.len() as u32).map_err(fail)?;
+            let sample = MFCreateSample().map_err(fail)?;
+            sample.AddBuffer(&buffer).map_err(fail)?;
+            sample.SetSampleTime(time(*at)).map_err(fail)?;
+            sample
+                .SetSampleDuration(time(*at + count) - time(*at))
+                .map_err(fail)?;
+            writer.WriteSample(stream, &sample).map_err(fail)?;
+        }
+        *at += count;
+    }
+    Ok(())
+}
+
+/// The writer of the file, with its video stream and, if asked, its sound, ready for both.
+fn open(
+    path: &Path,
+    clip: &Clip,
+    with_sound: bool,
+) -> Result<(IMFSinkWriter, u32, Option<u32>), String> {
     let name = path.to_str().ok_or("the file's name cannot be used")?;
     let fail = |error| text("the file could not be started", error);
     unsafe {
@@ -233,8 +318,9 @@ fn open(path: &Path, clip: &Clip) -> Result<(IMFSinkWriter, u32), String> {
         writer
             .SetInputMediaType(stream, &input, &encoder_settings(clip)?)
             .map_err(|error| text("this computer has no H.264 encoder", error))?;
+        let sound = with_sound.then(|| add_sound(&writer)).transpose()?;
         writer.BeginWriting().map_err(fail)?;
-        Ok((writer, stream))
+        Ok((writer, stream, sound))
     }
 }
 
@@ -307,21 +393,36 @@ pub fn encode(
     clip: &Clip,
     mut load: impl FnMut(usize, &mut Vec<u8>) -> io::Result<()>,
     mut progress: impl FnMut(usize, usize),
+    mut sound: Option<&mut SoundSpool>,
 ) -> Result<(), String> {
     // A writer replaces a file that is there, but a half-written one should not stay.
     let _ = std::fs::remove_file(path);
     let _session = Session::new()?;
     let count = clip.starts.len();
     let made = (|| {
-        let (writer, stream) = open(path, clip)?;
+        let (writer, stream, track) = open(path, clip, sound.is_some())?;
         let mut rgba = Vec::new();
+        let mut heard = 0;
         for (i, &start) in clip.starts.iter().enumerate() {
             load(i, &mut rgba).map_err(|error| crate::disk::io_text(&error))?;
             let next = clip.starts.get(i + 1).copied().unwrap_or(clip.end_ms);
             let picture = sample(clip, &rgba, start, next)?;
+            // The two go in by time: the sound that comes before this picture goes first.
+            if let (Some(track), Some(sound)) = (track, sound.as_deref_mut()) {
+                write_sound(
+                    &writer,
+                    track,
+                    sound,
+                    &mut heard,
+                    audio::frames_of_ms(start),
+                )?;
+            }
             unsafe { writer.WriteSample(stream, &picture) }
                 .map_err(|error| text("a picture could not be written", error))?;
             progress(i + 1, count);
+        }
+        if let (Some(track), Some(sound)) = (track, sound.as_deref_mut()) {
+            write_sound(&writer, track, sound, &mut heard, u64::MAX)?;
         }
         unsafe { writer.Finalize() }.map_err(|error| text("the file could not be finished", error))
     })();
@@ -380,6 +481,7 @@ mod tests {
                 told = done;
                 assert_eq!(all, 12);
             },
+            None,
         );
         let bytes = std::fs::read(&path).unwrap_or_default();
         let _ = std::fs::remove_file(&path);
@@ -461,7 +563,169 @@ mod tests {
                 Ok(())
             },
             |_, _| {},
+            None,
         );
         assert!(made.is_err());
+    }
+
+    /// Trial A0 of the technical design 21.17, run by hand: records the middle of the main
+    /// screen with the computer's sound, then reads the MP4 back and says when the picture
+    /// turned bright and when the sound started. Flash and beep something while it runs:
+    /// `TRIAL_SECONDS=20 TRIAL_OUT=trial.mp4 cargo test sound_trial -- --ignored --nocapture`
+    #[test]
+    #[ignore = "records this computer's screen and sound"]
+    fn sound_trial() {
+        use crate::recorder::{Control, Format, Job, record};
+        use std::sync::atomic::Ordering;
+
+        let seconds: u64 = std::env::var("TRIAL_SECONDS")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(20);
+        let out = std::path::PathBuf::from(std::env::var("TRIAL_OUT").expect("TRIAL_OUT"));
+        let monitor = xcap::Monitor::all()
+            .unwrap()
+            .into_iter()
+            .find(|m| m.is_primary().unwrap_or(false))
+            .unwrap();
+        let (mw, mh) = (monitor.width().unwrap(), monitor.height().unwrap());
+        let job = Job {
+            on_monitor: (monitor.x().unwrap() + 1, monitor.y().unwrap() + 1),
+            region: ((mw - 320) / 2, (mh - 200) / 2, 320, 200),
+            fps: 30,
+            quality: Quality::Medium,
+            format: Format::Mp4,
+            sound: true,
+        };
+        let control = Control::default();
+        let mut recording = std::thread::scope(|scope| {
+            scope.spawn(|| {
+                std::thread::sleep(std::time::Duration::from_secs(seconds));
+                control.stop.store(true, Ordering::Relaxed);
+            });
+            record(&job, &control, |_, _, _| {})
+        })
+        .unwrap();
+        let (width, height) = recording.spool.size();
+        let delays = recording.spool.delays(recording.end_ms, job.fps);
+        let mut sound = recording.sound.take();
+        if let Some(sound) = sound.as_mut() {
+            let mut all = Vec::new();
+            sound.read(0, u64::MAX, &mut all).unwrap();
+            let (mut quiet_from, mut starts) = (0.0f64, Vec::new());
+            for (i, frame) in all.as_chunks::<4>().0.iter().enumerate() {
+                let t = i as f64 / audio::RATE as f64;
+                if i16::from_le_bytes([frame[0], frame[1]]).unsigned_abs() > 3000 {
+                    if t - quiet_from > 1.0 {
+                        starts.push(format!("{t:.3}"));
+                    }
+                    quiet_from = t;
+                }
+            }
+            println!("sounds in the spool: {}", starts.join(" "));
+        }
+        println!(
+            "recorded {} ms, {} pictures, sound {} ms",
+            recording.end_ms,
+            recording.spool.len(),
+            sound.as_ref().map_or(0, |s| s.len() * 1000 / audio::RATE)
+        );
+        super::super::encode(
+            &out,
+            width,
+            height,
+            job.fps,
+            job.quality,
+            recording.colours,
+            &delays,
+            |i, buf| recording.spool.read(i, buf),
+            |_, _| {},
+            sound.as_mut(),
+        )
+        .unwrap();
+        println!("{} bytes", std::fs::metadata(&out).unwrap().len());
+        read_back(&out, (width * height) as usize);
+    }
+
+    fn read_back(path: &Path, pixels: usize) {
+        use windows::Win32::Media::MediaFoundation::{
+            IMFSample, IMFSourceReader, MF_SOURCE_READER_FIRST_AUDIO_STREAM,
+            MF_SOURCE_READER_FIRST_VIDEO_STREAM, MF_SOURCE_READERF_ENDOFSTREAM,
+            MFCreateSourceReaderFromURL,
+        };
+        let _session = Session::new().unwrap();
+        for (stream, major, subtype) in [
+            (
+                MF_SOURCE_READER_FIRST_VIDEO_STREAM.0 as u32,
+                MFMediaType_Video,
+                MFVideoFormat_NV12,
+            ),
+            (
+                MF_SOURCE_READER_FIRST_AUDIO_STREAM.0 as u32,
+                MFMediaType_Audio,
+                MFAudioFormat_PCM,
+            ),
+        ] {
+            unsafe {
+                let name = HSTRING::from(path.to_str().unwrap());
+                let reader: IMFSourceReader = MFCreateSourceReaderFromURL(&name, None).unwrap();
+                let kind = MFCreateMediaType().unwrap();
+                kind.SetGUID(&MF_MT_MAJOR_TYPE, &major).unwrap();
+                kind.SetGUID(&MF_MT_SUBTYPE, &subtype).unwrap();
+                reader.SetCurrentMediaType(stream, None, &kind).unwrap();
+                let video = major == MFMediaType_Video;
+                let (mut on, mut quiet_from, mut last_end) = (false, 0.0f64, 0.0f64);
+                let mut starts = Vec::new();
+                loop {
+                    let (mut flags, mut at) = (0u32, 0i64);
+                    let mut sample: Option<IMFSample> = None;
+                    reader
+                        .ReadSample(
+                            stream,
+                            0,
+                            None,
+                            Some(&mut flags),
+                            Some(&mut at),
+                            Some(&mut sample),
+                        )
+                        .unwrap();
+                    if let Some(sample) = sample {
+                        let buffer = sample.ConvertToContiguousBuffer().unwrap();
+                        let (mut data, mut len) = (std::ptr::null_mut(), 0u32);
+                        buffer.Lock(&mut data, None, Some(&mut len)).unwrap();
+                        let bytes = std::slice::from_raw_parts(data, len as usize);
+                        let at = at as f64 / 10_000_000.0;
+                        if video {
+                            let luma = &bytes[..pixels.min(bytes.len())];
+                            let mean =
+                                luma.iter().map(|&v| u64::from(v)).sum::<u64>() / luma.len() as u64;
+                            if mean > 160 && !on {
+                                starts.push(at);
+                            }
+                            on = mean > 160;
+                            last_end = at;
+                        } else {
+                            for (i, frame) in bytes.as_chunks::<4>().0.iter().enumerate() {
+                                let t = at + i as f64 / audio::RATE as f64;
+                                if i16::from_le_bytes([frame[0], frame[1]]).unsigned_abs() > 3000 {
+                                    if t - quiet_from > 1.0 {
+                                        starts.push(t);
+                                    }
+                                    quiet_from = t;
+                                }
+                                last_end = t;
+                            }
+                        }
+                        buffer.Unlock().unwrap();
+                    }
+                    if flags & MF_SOURCE_READERF_ENDOFSTREAM.0 as u32 != 0 {
+                        break;
+                    }
+                }
+                let what = if video { "flashes" } else { "sounds" };
+                let list: Vec<String> = starts.iter().map(|t| format!("{t:.3}")).collect();
+                println!("{what} (last at {last_end:.3} s): {}", list.join(" "));
+            }
+        }
     }
 }

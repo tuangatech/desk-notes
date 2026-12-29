@@ -6,6 +6,7 @@
 - **An MP4 can be 2 minutes long** (it was 60 seconds). A GIF stays at 60 seconds.
 - **Screens with different scaling (Windows).** The recorder's frame stays under the pointer when you drag it from one screen to another.
 - **Capture on screens with different scaling (Windows).** It covers the whole of every screen; on a screen scaled unlike the main one it covered only part of it.
+- **Pause and Stop when recording (Windows).** The last 0.4 second before the click is now left out in full; up to about 0.1 second of it stayed in.
 
 ## 0.8.0 (2026-12-28)
 

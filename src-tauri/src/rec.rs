@@ -1402,6 +1402,8 @@ pub async fn rec_start(app: AppHandle, rec: State<'_, Rec>, name: String) -> Res
         fps,
         quality,
         format,
+        // The bar has no Sound yet (step A1 of the technical design 21.17).
+        sound: false,
     };
     tauri::async_runtime::spawn(run(app, job, shot::safe_name(&name)));
     Ok(())
@@ -1713,6 +1715,7 @@ fn make_file(app: &AppHandle, job: &Job, recording: recorder::Recording) -> Resu
         mut spool,
         end_ms,
         colours,
+        mut sound,
         ..
     } = recording;
     let (width, height) = spool.size();
@@ -1762,6 +1765,7 @@ fn make_file(app: &AppHandle, job: &Job, recording: recorder::Recording) -> Resu
                 &delays,
                 load,
                 progress,
+                sound.as_mut(),
             )?;
         }
     }

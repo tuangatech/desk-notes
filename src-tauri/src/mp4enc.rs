@@ -8,6 +8,7 @@
 use std::io;
 use std::path::Path;
 
+use crate::audio::SoundSpool;
 use crate::gifenc::Quality;
 
 /// A picture wider than this is made smaller, at Medium. Wider than the GIF's 1000: an MP4
@@ -116,6 +117,7 @@ pub fn encode(
     delays_ms: &[u32],
     load: impl FnMut(usize, &mut Vec<u8>) -> io::Result<()>,
     progress: impl FnMut(usize, usize),
+    sound: Option<&mut SoundSpool>,
 ) -> Result<(), String> {
     if delays_ms.is_empty() {
         return Err("nothing was recorded".to_string());
@@ -133,7 +135,7 @@ pub fn encode(
         starts: starts(delays_ms),
         end_ms: delays_ms.iter().map(|&d| u64::from(d)).sum(),
     };
-    platform::encode(path, &job, load, progress)
+    platform::encode(path, &job, load, progress, sound)
 }
 
 /// What the system's encoder is given.
@@ -184,6 +186,7 @@ mod platform {
         _clip: &Clip,
         _load: impl FnMut(usize, &mut Vec<u8>) -> io::Result<()>,
         _progress: impl FnMut(usize, usize),
+        _sound: Option<&mut super::SoundSpool>,
     ) -> Result<(), String> {
         Err("MP4 is not available on this computer".to_string())
     }
@@ -272,7 +275,8 @@ mod tests {
                 Colours::Srgb,
                 &[],
                 load,
-                |_, _| {}
+                |_, _| {},
+                None
             )
             .is_err()
         );
@@ -286,7 +290,8 @@ mod tests {
                 Colours::Srgb,
                 &[125],
                 load,
-                |_, _| {}
+                |_, _| {},
+                None
             )
             .is_err()
         );
