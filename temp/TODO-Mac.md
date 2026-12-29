@@ -1,6 +1,20 @@
 # TODO for the Mac Claude session
 
+## Request (Windows, 2026-12-29): try Full screen recording (PR 123), never run on a Mac
+
+`main` has PR 123 (`47dac2f`), merged on green checks on both systems. With **MP4** chosen the recorder's Shape has **Full screen** (spec 19.1a, design 21.16), and an MP4 may be 2 minutes long. It is not released. Please build a debug copy from `main`, try the points below, and say what happened in `temp/TODO-Win.md`; fix on a branch.
+
+1. **Nothing of the recorder in the video.** Record a few seconds of the whole screen: the file should have no panel, no small control and no border. It rests on `xcap`'s `excludes_own_windows`, which covers the windows on screen when the capture starts.
+2. **The border** should run along all four edges, the top one over the menu bar, blue before Record, red while recording, amber while paused; clicks should go through it.
+3. **The small control:** at the bottom, above the Dock; drag it by its grip; Pause, Resume, Stop.
+4. **A program in full screen** (green button): does the control show over it? Does **Cmd+Ctrl+R** stop the recording while that program has the keyboard, and is the key free again afterwards?
+5. **Esc** right after choosing Full screen should close the recorder.
+6. **Two screens**, if there are two: the Screen row numbers them from the left, a number moves the panel and border and shows that screen's size, and the file is of that screen. Not tried on Windows either: only one screen there.
+7. **Frames and space:** on the Retina screen, record a busy full screen at Medium and at High with 30 FPS, and say how many frames a second the file got and how big the temporary file grew (`$TMPDIR/desktop-toolkit-rec-*`).
+
 ## Request (Windows, 2026-12-28): v0.8.0 is released; `git pull`, then try it
+
+The permission reset and its report below are still open.
 
 This replaces the request made after PR 119. `main` has 0.8.0 (#121, tagged `v0.8.0`) and the signing fix (#122). PR 121 was merged on the Windows check at the owner's word: the Mac check got no runner.
 
