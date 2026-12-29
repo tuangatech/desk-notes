@@ -18,6 +18,7 @@ use tauri::{
     State, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Window, WindowEvent,
 };
 use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 use xcap::Monitor;
 
 use crate::capture::{self, Shots, access};
@@ -25,21 +26,28 @@ use crate::disk;
 use crate::gamut;
 use crate::gifenc::{self, Quality};
 use crate::mp4enc;
-use crate::recorder::{self, FPS_CHOICES, Format, Job, LONGEST};
+use crate::rec_full;
+use crate::recorder::{self, FPS_CHOICES, Format, Job};
 use crate::settings;
 use crate::shot;
 use crate::windows::open_notes_window;
 
-/// The four windows' labels start with this (the window-state plugin and the capability file
+/// The frame's windows' labels start with this (the window-state plugin and the capability file
 /// know it by this).
 pub const PREFIX: &str = "rec-";
 const TOP: &str = "rec-top";
 const BOTTOM: &str = "rec-bottom";
 const LEFT: &str = "rec-left";
 const RIGHT: &str = "rec-right";
-const LABELS: [&str; 4] = [TOP, BOTTOM, LEFT, RIGHT];
+/// The top and bottom of the border of a whole screen; made when Full screen is first chosen.
+const NORTH: &str = "rec-north";
+const SOUTH: &str = "rec-south";
+/// The four of the frame, then the two that only Full screen has.
+const LABELS: [&str; 6] = [TOP, BOTTOM, LEFT, RIGHT, NORTH, SOUTH];
+/// How many of them are the frame's.
+const FRAME_PARTS: usize = 4;
 
-/// The page that all four show; it reads its window's label to know which part it is.
+/// The page that all of them show; it reads its window's label to know which part it is.
 const PAGE: &str = "rec.html";
 /// The name the event that tells the pages what is going on goes by.
 const EVENT: &str = "rec-state";
@@ -221,8 +229,8 @@ pub fn resized(frame: Frame, edge: &str, dx: i32, dy: i32, screen: Screen, ui: f
     )
 }
 
-/// The shape the frame keeps while it is resized (spec 19.1): free, or one ratio of width to
-/// height. Portrait ratios are not offered.
+/// What the frame covers (spec 19.1): any area, one ratio of width to height that it keeps while
+/// it is resized, or a whole screen (MP4 only). Portrait ratios are not offered.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Shape {
     #[default]
@@ -230,6 +238,7 @@ pub enum Shape {
     Square,
     FourThree,
     ThreeTwo,
+    Full,
 }
 
 impl Shape {
@@ -240,6 +249,7 @@ impl Shape {
             Shape::Square => "1:1",
             Shape::FourThree => "4:3",
             Shape::ThreeTwo => "3:2",
+            Shape::Full => "full",
         }
     }
 
@@ -249,15 +259,24 @@ impl Shape {
             Shape::Square,
             Shape::FourThree,
             Shape::ThreeTwo,
+            Shape::Full,
         ]
         .into_iter()
         .find(|shape| shape.name() == name)
     }
 
-    /// Width and height of the ratio; none when free.
+    /// The shape for a format: Full screen is offered for an MP4 only, so it is Free for a GIF.
+    pub fn for_format(self, format: Format) -> Shape {
+        match (self, format) {
+            (Shape::Full, Format::Gif) => Shape::Free,
+            _ => self,
+        }
+    }
+
+    /// Width and height of the ratio; none when free or a whole screen.
     fn ratio(self) -> Option<(i64, i64)> {
         match self {
-            Shape::Free => None,
+            Shape::Free | Shape::Full => None,
             Shape::Square => Some((1, 1)),
             Shape::FourThree => Some((4, 3)),
             Shape::ThreeTwo => Some((3, 2)),
@@ -475,8 +494,11 @@ pub struct View {
     pub fps: u32,
     pub quality: &'static str,
     pub format: &'static str,
-    /// The shape the frame keeps: "free", "1:1", "4:3" or "3:2".
+    /// What the frame covers: "free", "1:1", "4:3", "3:2" or "full" (a whole screen).
     pub shape: &'static str,
+    /// The screens' sizes in pixels, from the left, and which one the recorder is on.
+    pub screens: Vec<(u32, u32)>,
+    pub screen: usize,
     /// This computer can make an MP4, so the bar offers it.
     pub mp4: bool,
     /// The size of the clear area, in the unit of the screen.
@@ -519,7 +541,11 @@ struct Inner {
     quality: Quality,
     format: Format,
     shape: Shape,
-    placed: [Option<Rect>; 4],
+    /// Full screen: the top left corner of the panel, or of the small control, and the units to
+    /// a logical pixel of the screen it is on.
+    control_at: (i32, i32),
+    control_ui: f64,
+    placed: [Option<Rect>; 6],
     ms: u64,
     bytes: u64,
     notice: Option<String>,
@@ -528,6 +554,101 @@ struct Inner {
 }
 
 impl Inner {
+    fn full(&self) -> bool {
+        self.shape == Shape::Full
+    }
+
+    /// What is left off each side of the area: nothing of a whole screen, where no window of the
+    /// frame lies beside it.
+    fn inset(&self) -> i32 {
+        if self.full() { 0 } else { INSET }
+    }
+
+    /// The whole of the screen is the area, and the panel is in its middle.
+    fn cover_screen(&mut self) {
+        let (x, y, w, h) = self.screen;
+        self.frame = Frame { x, y, w, h };
+        self.control_ui = self.ui;
+        self.control_at = rec_full::middle(
+            self.screen,
+            rec_full::panel_size(self.displays.len(), self.ui),
+        );
+    }
+
+    /// Full screen is left: the frame comes back in the middle of the screen, at its last size.
+    fn uncover_screen(&mut self) {
+        let size = self.size.unwrap_or(FIRST_SIZE);
+        self.frame = centred(self.screen, size, self.ui);
+    }
+
+    /// The panel or the control was dragged by `dx`, `dy` logical pixels, and `last` let go: it
+    /// then goes onto one screen. Before Record that screen is the one to be recorded.
+    fn move_control(&mut self, dx: f64, dy: f64, last: bool) {
+        let area = union(&self.displays).unwrap_or(self.screen);
+        let open = self.phase == Phase::Open;
+        let size = |ui: f64, screens: usize| {
+            if open {
+                rec_full::panel_size(screens, ui)
+            } else {
+                rec_full::control_size(ui)
+            }
+        };
+        let screens = self.displays.len();
+        let (w, h) = size(self.control_ui, screens);
+        let dragged = (
+            self.control_at.0.saturating_add(units(dx, self.control_ui)),
+            self.control_at.1.saturating_add(units(dy, self.control_ui)),
+        );
+        self.control_at = rec_full::inside(dragged, (w, h), area);
+        if !last {
+            return;
+        }
+        let (x, y) = self.control_at;
+        let dropped = settled(Frame { x, y, w, h }, &self.displays, self.control_ui);
+        let Some((_, index)) = dropped else {
+            return;
+        };
+        let display = self.displays[index];
+        self.control_ui = display.ui;
+        self.control_at =
+            rec_full::inside(self.control_at, size(display.ui, screens), display.screen);
+        if open && display.screen != self.screen {
+            self.screen = display.screen;
+            self.ui = display.ui;
+            self.frame = Frame {
+                x: display.screen.0,
+                y: display.screen.1,
+                w: display.screen.2,
+                h: display.screen.3,
+            };
+        }
+    }
+
+    /// Where each window goes, in the order of `LABELS`; `None` is a window that is not shown.
+    fn arrangement(&self) -> [Option<Rect>; 6] {
+        if !self.full() {
+            let [top, bar, left, right] = placed(self.frame, self.ui);
+            return [Some(top), Some(bar), Some(left), Some(right), None, None];
+        }
+        let [left, right, north, south] = rec_full::border(self.screen, self.ui);
+        let (top, bar) = if matches!(self.phase, Phase::Closed | Phase::Open) {
+            let [top, bar] = rec_full::panel(self.control_at, self.displays.len(), self.control_ui);
+            (Some(top), bar)
+        } else {
+            let (x, y) = self.control_at;
+            let (w, h) = rec_full::control_size(self.control_ui);
+            (None, Rect { x, y, w, h })
+        };
+        [
+            top,
+            Some(bar),
+            Some(left),
+            Some(right),
+            Some(north),
+            Some(south),
+        ]
+    }
+
     /// Drops the frame on the screen that holds most of it.
     fn settle(&mut self) {
         if let Some((frame, index)) = settled(self.frame, &self.displays, self.ui) {
@@ -545,7 +666,18 @@ impl Inner {
             .find(|(screen, _)| *screen == self.screen)
             .map_or(1.0, |(_, scale)| *scale);
         let (file_width, file_height) =
-            file_size(self.frame, scale, INSET, self.format, self.quality);
+            file_size(self.frame, scale, self.inset(), self.format, self.quality);
+        let pixels = |screen: Screen| {
+            let scale = self
+                .pixels
+                .iter()
+                .find(|(other, _)| *other == screen)
+                .map_or(1.0, |(_, scale)| *scale);
+            (
+                (f64::from(screen.2) * scale).round() as u32,
+                (f64::from(screen.3) * scale).round() as u32,
+            )
+        };
         View {
             phase: match self.phase {
                 Phase::Closed | Phase::Open => "ready",
@@ -558,6 +690,12 @@ impl Inner {
             quality: self.quality.name(),
             format: self.format.name(),
             shape: self.shape.name(),
+            screens: self.displays.iter().map(|d| pixels(d.screen)).collect(),
+            screen: self
+                .displays
+                .iter()
+                .position(|d| d.screen == self.screen)
+                .unwrap_or(0),
             mp4: mp4enc::available(),
             width: self.frame.w,
             height: self.frame.h,
@@ -610,7 +748,7 @@ fn announce(app: &AppHandle) {
     // Windows: while the frame is ready, a click on any part of it takes the keyboard, so that
     // Esc closes it; from Record on a click takes none from the app that is being recorded.
     #[cfg(windows)]
-    for label in LABELS {
+    for label in &LABELS[..FRAME_PARTS] {
         if let Some(window) = app.get_webview_window(label) {
             let _ = window.set_focusable(view.phase == "ready");
         }
@@ -671,16 +809,38 @@ fn put(window: &WebviewWindow, rect: Rect, old: Option<Rect>) {
     }
 }
 
-/// Moves the four windows to where `frame` says.
+/// Moves the windows to where the frame, or the full screen's panel or control, says.
 fn place_all(app: &AppHandle, rec: &Rec) {
     let mut inner = rec.lock();
-    let rects = placed(inner.frame, inner.ui);
+    let rects = inner.arrangement();
     for (i, label) in LABELS.iter().enumerate() {
+        let Some(rect) = rects[i] else {
+            continue;
+        };
         if let Some(window) = app.get_webview_window(label) {
-            put(&window, rects[i], inner.placed[i]);
-            inner.placed[i] = Some(rects[i]);
+            put(&window, rect, inner.placed[i]);
+            inner.placed[i] = Some(rect);
         }
     }
+}
+
+/// The windows made to fit the choice: the two more that the border of a whole screen has, and,
+/// for a whole screen, all of them kept out of the picture and the border letting clicks through.
+/// (A Mac leaves the app's windows out of a recording by itself.)
+fn dress(app: &AppHandle) -> Result<(), String> {
+    let full = app.state::<Rec>().lock().full();
+    for label in LABELS {
+        let window = match app.get_webview_window(label) {
+            Some(window) => window,
+            None if full => open_part(app, label)?,
+            None => continue,
+        };
+        let _ = window.set_content_protected(full);
+        if label != TOP && label != BOTTOM {
+            let _ = window.set_ignore_cursor_events(full);
+        }
+    }
+    Ok(())
 }
 
 fn open_part(app: &AppHandle, label: &str) -> Result<WebviewWindow, String> {
@@ -697,7 +857,7 @@ fn open_part(app: &AppHandle, label: &str) -> Result<WebviewWindow, String> {
         // each part takes it on a click too, while the frame is ready (see `announce`). Mac:
         // only the header can, until another app is used; see `handle_event`.
         .focused(false)
-        .focusable(cfg!(windows) || label == TOP)
+        .focusable((cfg!(windows) && label != NORTH && label != SOUTH) || label == TOP)
         .accept_first_mouse(true)
         .visible_on_all_workspaces(true)
         .visible(false);
@@ -717,7 +877,7 @@ fn pointer_look(app: &AppHandle) -> crate::rec_pointer::Look {
     let inner = rec.lock();
     match inner.phase {
         Phase::Closed => crate::rec_pointer::Look::Gone,
-        Phase::Open => crate::rec_pointer::Look::Open {
+        Phase::Open if !inner.full() => crate::rec_pointer::Look::Open {
             frame: inner.frame,
             ui: inner.ui,
         },
@@ -725,12 +885,19 @@ fn pointer_look(app: &AppHandle) -> crate::rec_pointer::Look {
     }
 }
 
-/// Shows the four windows together, or hides them (for the Save dialog).
+/// Shows the windows that have a place, or hides them all (for the Save dialog). One that is as
+/// it should be is left alone: showing it again could take the keyboard.
 fn show_all(app: &AppHandle, shown: bool) {
-    for label in LABELS {
+    // The lock is let go before the windows are asked: their answers come from the main thread.
+    let rects = app.state::<Rec>().lock().arrangement();
+    for (label, rect) in LABELS.iter().zip(rects) {
         if let Some(window) = app.get_webview_window(label) {
-            let _ = if shown { window.show() } else { window.hide() };
-            if shown {
+            let wanted = shown && rect.is_some();
+            if window.is_visible().is_ok_and(|visible| visible == wanted) {
+                continue;
+            }
+            let _ = if wanted { window.show() } else { window.hide() };
+            if wanted {
                 capture::above_menu_bar(&window);
             }
         }
@@ -756,6 +923,7 @@ fn close_all(app: &AppHandle) {
         );
         *inner = Inner::default();
     }
+    release_stop_keys(app);
     rec.reset_control();
     for label in LABELS {
         if let Some(window) = app.get_webview_window(label) {
@@ -870,18 +1038,21 @@ pub async fn rec_open(
     {
         let kept = settings::store(&app).get();
         let size = kept.rec_size.unwrap_or(FIRST_SIZE);
-        let shape = Shape::named(&kept.rec_shape).unwrap_or_default();
         // An MP4 kept in the settings of a computer that cannot make one is a GIF.
         let format = Format::named(&kept.rec_format)
             .filter(|format| *format != Format::Mp4 || mp4enc::available())
             .unwrap_or_default();
-        *rec.lock() = Inner {
+        let shape = Shape::named(&kept.rec_shape)
+            .unwrap_or_default()
+            .for_format(format);
+        let mut inner = rec.lock();
+        *inner = Inner {
             phase: Phase::Open,
             frame: shaped(centred(screen, size, ui), "", (0, 0), shape, screen, ui),
             screen,
             ui,
             displays: if displays.iter().any(|d| d.screen == screen) {
-                displays
+                rec_full::ordered(displays)
             } else {
                 vec![Display { screen, ui }]
             },
@@ -893,13 +1064,21 @@ pub async fn rec_open(
             format,
             ..Inner::default()
         };
+        if inner.full() {
+            inner.cover_screen();
+        }
     }
-    for label in LABELS {
+    for label in &LABELS[..FRAME_PARTS] {
         if let Err(error) = open_part(&app, label) {
             eprintln!("recording: the frame did not open: {error}");
             close_all(&app);
             return Ok(Opened::Failed);
         }
+    }
+    if let Err(error) = dress(&app) {
+        eprintln!("recording: the border did not open: {error}");
+        close_all(&app);
+        return Ok(Opened::Failed);
     }
     place_all(&app, &rec);
     show_all(&app, true);
@@ -937,15 +1116,24 @@ pub async fn rec_move(
 ) -> Result<(), String> {
     {
         let mut inner = rec.lock();
-        if !matches!(inner.phase, Phase::Open | Phase::Paused) || !dx.is_finite() || !dy.is_finite()
-        {
+        // A whole screen: the panel or the control moves, also while recording.
+        let may = if inner.full() {
+            inner.phase != Phase::Closed
+        } else {
+            matches!(inner.phase, Phase::Open | Phase::Paused)
+        };
+        if !may || !dx.is_finite() || !dy.is_finite() {
             return Ok(());
         }
-        let ui = inner.ui;
-        let area = union(&inner.displays).unwrap_or(inner.screen);
-        inner.frame = moved(inner.frame, units(dx, ui), units(dy, ui), area, ui);
-        if last {
-            inner.settle();
+        if inner.full() {
+            inner.move_control(dx, dy, last);
+        } else {
+            let ui = inner.ui;
+            let area = union(&inner.displays).unwrap_or(inner.screen);
+            inner.frame = moved(inner.frame, units(dx, ui), units(dy, ui), area, ui);
+            if last {
+                inner.settle();
+            }
         }
     }
     place_all(&app, &rec);
@@ -966,7 +1154,7 @@ pub async fn rec_resize(
 ) -> Result<(), String> {
     {
         let mut inner = rec.lock();
-        if inner.phase != Phase::Open || !dx.is_finite() || !dy.is_finite() {
+        if inner.phase != Phase::Open || inner.full() || !dx.is_finite() || !dy.is_finite() {
             return Ok(());
         }
         let ui = inner.ui;
@@ -1006,6 +1194,7 @@ pub async fn rec_set(
     if format == Format::Mp4 && !mp4enc::available() {
         return Err("this computer cannot make an MP4".into());
     }
+    let mut took_screen = false;
     // A rate the format does not offer becomes the nearest one it does (5 in an MP4, 30 in a GIF).
     let fps = format.fit_fps(fps);
     {
@@ -1016,16 +1205,33 @@ pub async fn rec_set(
         inner.fps = fps;
         inner.quality = quality;
         inner.format = format;
+        let shape = shape.for_format(format);
+        let was_full = inner.full();
+        if shape == Shape::Full && !was_full {
+            // A frame left across two screens is dropped on one of them first.
+            inner.settle();
+        }
         inner.shape = shape;
-        // A shape chosen sets the frame to it, keeping the width; the size is kept for next time.
-        let (screen, ui) = (inner.screen, inner.ui);
-        inner.frame = shaped(inner.frame, "", (0, 0), shape, screen, ui);
-        let (w, h) = (inner.frame.w, inner.frame.h);
-        let size = Some((
-            (f64::from(w) / ui).round() as u32,
-            (f64::from(h) / ui).round() as u32,
-        ));
-        inner.size = size;
+        if inner.full() {
+            if !was_full {
+                inner.cover_screen();
+                took_screen = true;
+            }
+        } else {
+            if was_full {
+                inner.uncover_screen();
+            }
+            // A shape chosen sets the frame to it, keeping the width; the size is kept for next
+            // time.
+            let (screen, ui) = (inner.screen, inner.ui);
+            inner.frame = shaped(inner.frame, "", (0, 0), shape, screen, ui);
+            let (w, h) = (inner.frame.w, inner.frame.h);
+            inner.size = Some((
+                (f64::from(w) / ui).round() as u32,
+                (f64::from(h) / ui).round() as u32,
+            ));
+        }
+        let size = inner.size;
         settings::store(&app).set_recording(
             &app,
             fps,
@@ -1035,23 +1241,55 @@ pub async fn rec_set(
             size,
         );
     }
-    // A shape chosen moves and resizes the four windows of the frame.
+    // A shape chosen moves and resizes the windows; a whole screen changes which are shown.
+    dress(&app)?;
+    place_all(&app, &rec);
+    show_all(&app, true);
+    // Windows: a part of the border takes the keyboard as it is shown; Esc stays the recorder's.
+    if took_screen && let Some(top) = app.get_webview_window(TOP) {
+        let _ = top.set_focus();
+    }
+    announce(&app);
+    Ok(())
+}
+
+/// A screen was chosen by its number, before Record, for a whole screen.
+#[tauri::command]
+pub async fn rec_screen(app: AppHandle, rec: State<'_, Rec>, index: usize) -> Result<(), String> {
+    {
+        let mut inner = rec.lock();
+        if inner.phase != Phase::Open || !inner.full() {
+            return Ok(());
+        }
+        let Some(display) = inner.displays.get(index).copied() else {
+            return Err("no such screen".into());
+        };
+        inner.screen = display.screen;
+        inner.ui = display.ui;
+        inner.cover_screen();
+    }
     place_all(&app, &rec);
     announce(&app);
     Ok(())
 }
 
-/// **Record**: after a second the recording starts; at **Stop**, or after 60 seconds, the file is
-/// made and the Save dialog opens. `name` is what the dialog starts with, without the extension.
+/// **Record**: after a second the recording starts; at **Stop**, or after the format's longest
+/// time, the file is made and the Save dialog opens. `name` is what the dialog starts with, without the extension.
 #[tauri::command]
 pub async fn rec_start(app: AppHandle, rec: State<'_, Rec>, name: String) -> Result<(), String> {
-    let (frame, screen, fps, quality, format) = {
+    let (frame, screen, fps, quality, format, inset, full) = {
         let mut inner = rec.lock();
         if inner.phase != Phase::Open {
             return Err("the frame is not ready".into());
         }
-        // A frame left across two screens is dropped on one of them first.
-        inner.settle();
+        if inner.full() {
+            // The panel gives way to the small control.
+            inner.control_ui = inner.ui;
+            inner.control_at = rec_full::below(inner.screen, inner.ui);
+        } else {
+            // A frame left across two screens is dropped on one of them first.
+            inner.settle();
+        }
         inner.phase = Phase::Starting;
         inner.ms = 0;
         inner.bytes = 0;
@@ -1064,12 +1302,23 @@ pub async fn rec_start(app: AppHandle, rec: State<'_, Rec>, name: String) -> Res
             inner.fps,
             inner.quality,
             inner.format,
+            inner.inset(),
+            inner.full(),
         )
     };
     rec.reset_control();
     place_all(&app, &rec);
+    show_all(&app, true);
+    // A full screen app may cover the control: the keys stop the recording too.
+    if full {
+        take_stop_keys(&app);
+    }
+    // In a whole screen the panel was in the middle and may not have gone yet: a point above it.
     #[cfg(windows)]
-    give_keyboard_back((frame.x + frame.w as i32 / 2, frame.y + frame.h as i32 / 2));
+    give_keyboard_back((
+        frame.x + frame.w as i32 / 2,
+        frame.y + frame.h as i32 / if full { 4 } else { 2 },
+    ));
     announce(&app);
     if !disk::enough_to_start(disk::free_bytes(&std::env::temp_dir())) {
         return fail(
@@ -1080,7 +1329,7 @@ pub async fn rec_start(app: AppHandle, rec: State<'_, Rec>, name: String) -> Res
             ),
         );
     }
-    let Some(region) = region_of(frame, screen, INSET) else {
+    let Some(region) = region_of(frame, screen, inset) else {
         return fail(&app, "The frame is too small to record.");
     };
     let job = Job {
@@ -1092,6 +1341,41 @@ pub async fn rec_start(app: AppHandle, rec: State<'_, Rec>, name: String) -> Res
     };
     tauri::async_runtime::spawn(run(app, job, shot::safe_name(&name)));
     Ok(())
+}
+
+/// The keys that stop a recording of a whole screen: Ctrl+Shift+R, or Cmd+Ctrl+R on a Mac, as
+/// the ones that open the recorder from My desk.
+fn stop_keys() -> Shortcut {
+    let held = if cfg!(target_os = "macos") {
+        Modifiers::SUPER | Modifiers::CONTROL
+    } else {
+        Modifiers::CONTROL | Modifiers::SHIFT
+    };
+    Shortcut::new(Some(held), Code::KeyR)
+}
+
+/// Takes them for the length of the recording, from every program. Another program may have them:
+/// the control still stops.
+fn take_stop_keys(app: &AppHandle) {
+    let taken = app
+        .global_shortcut()
+        .on_shortcut(stop_keys(), |app, _, event| {
+            let rec = app.state::<Rec>();
+            if event.state == ShortcutState::Pressed
+                && matches!(rec.lock().phase, Phase::Recording | Phase::Paused)
+            {
+                rec.control.stop.store(true, Ordering::Relaxed);
+            }
+        });
+    if taken.is_err() {
+        eprintln!("recording: the stop keys are taken by another program");
+    }
+}
+
+fn release_stop_keys(app: &AppHandle) {
+    if app.global_shortcut().is_registered(stop_keys()) {
+        let _ = app.global_shortcut().unregister(stop_keys());
+    }
 }
 
 /// **Stop**.
@@ -1130,7 +1414,7 @@ pub async fn rec_resume(app: AppHandle, rec: State<'_, Rec>) -> Result<(), Strin
         // The frame may have been moved while paused: the capture then goes on from there.
         if inner.held_at != Some((inner.frame, inner.screen)) {
             let frame = inner.frame;
-            let inset = i32::from(cfg!(windows));
+            let inset = inner.inset();
             let Some(region) = region_of(frame, inner.screen, inset) else {
                 return Err("The frame is not on the screen.".into());
             };
@@ -1168,7 +1452,12 @@ fn fail(app: &AppHandle, text: &str) -> Result<(), String> {
         }
         inner.phase = Phase::Open;
         inner.error = Some(text.to_string());
+        if inner.full() {
+            inner.cover_screen();
+        }
     }
+    release_stop_keys(app);
+    place_all(app, &rec);
     show_all(app, true);
     announce(app);
     Err(text.to_string())
@@ -1267,6 +1556,7 @@ async fn run(app: AppHandle, job: Job, name: String) {
         })
         .await
     };
+    release_stop_keys(&app);
     let recording = match recorded {
         Ok(Ok(recording)) => recording,
         Ok(Err(error)) => {
@@ -1286,7 +1576,9 @@ async fn run(app: AppHandle, job: Job, name: String) {
         let rec = app.state::<Rec>();
         let mut inner = rec.lock();
         inner.phase = Phase::Saving;
-        inner.ms = recording.end_ms.min(LONGEST.as_millis() as u64);
+        inner.ms = recording
+            .end_ms
+            .min(job.format.longest().as_millis() as u64);
         inner.progress = 0.0;
         inner.notice = recording
             .cut_short
@@ -1535,8 +1827,15 @@ mod tests {
     }
 
     #[test]
+    fn a_whole_screen_is_for_an_mp4_only() {
+        assert_eq!(Shape::Full.for_format(Format::Mp4), Shape::Full);
+        assert_eq!(Shape::Full.for_format(Format::Gif), Shape::Free);
+        assert_eq!(Shape::Square.for_format(Format::Gif), Shape::Square);
+    }
+
+    #[test]
     fn the_shapes_are_known_by_their_names() {
-        for shape in ["free", "1:1", "4:3", "3:2"] {
+        for shape in ["free", "1:1", "4:3", "3:2", "full"] {
             assert_eq!(Shape::named(shape).unwrap().name(), shape);
         }
         assert_eq!(Shape::named("9:16"), None);

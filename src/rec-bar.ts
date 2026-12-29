@@ -4,7 +4,7 @@
 export type RecPhase = "ready" | "starting" | "recording" | "paused" | "saving";
 export type RecQuality = "low" | "medium" | "high";
 export type RecFormat = "gif" | "mp4";
-export type RecShape = "free" | "1:1" | "4:3" | "3:2";
+export type RecShape = "free" | "1:1" | "4:3" | "3:2" | "full";
 
 /** What Rust sends with the `rec-state` event, and answers `rec_status` with. */
 export type RecView = {
@@ -13,11 +13,14 @@ export type RecView = {
   fps: number;
   quality: RecQuality;
   format: RecFormat;
-  /** The shape the frame keeps while it is resized. */
+  /** What the frame covers: any area, one that keeps a ratio, or a whole screen. */
   shape: RecShape;
+  /** The screens' sizes in pixels, from the left, and which one the recorder is on. */
+  screens: [number, number][];
+  screen: number;
   /** This computer can make an MP4, so the bar offers it (not yet on Windows). */
   mp4: boolean;
-  /** The clear area, in the unit of the screen (points on a Mac, pixels on Windows). */
+  /** The area recorded, in the unit of the screen (points on a Mac, pixels on Windows). */
   width: number;
   height: number;
   /** The size of the pictures in the file, in pixels. */
@@ -35,8 +38,8 @@ export type RecView = {
   error: string | null;
 };
 
-/** The longest recording, as in `LONGEST` in `recorder.rs`. */
-export const LONGEST_MS = 60_000;
+/** The longest recording of a format, as `Format::longest` in `recorder.rs`: an MP4's file is much smaller. */
+export const longestMs = (format: RecFormat): number => (format === "mp4" ? 120_000 : 60_000);
 
 /** What the bar offers, as in `FPS_CHOICES` in `recorder.rs` and the names of `Quality`. */
 export const FPS_CHOICES = [5, 8, 10, 15, 30] as const;
@@ -52,13 +55,31 @@ export const FORMATS: readonly { name: RecFormat; label: string }[] = [
   { name: "gif", label: "GIF" },
   { name: "mp4", label: "MP4" },
 ];
-/** The shapes of the frame, as `Shape` in `rec.rs`: none for free. Portrait ones are not offered. */
+/** What the frame covers, as `Shape` in `rec.rs`: no ratio for free and a whole screen. Portrait ones are not offered. */
 export const SHAPES: readonly { name: RecShape; label: string; ratio: readonly [number, number] | null }[] = [
   { name: "free", label: "Free", ratio: null },
   { name: "1:1", label: "1:1", ratio: [1, 1] },
   { name: "4:3", label: "4:3", ratio: [4, 3] },
   { name: "3:2", label: "3:2", ratio: [3, 2] },
+  { name: "full", label: "Full screen", ratio: null },
 ];
+
+/** A whole screen is offered for an MP4 only: a GIF of one is big and its text is unreadable. */
+export const offersFull = (view: RecView): boolean => view.mp4 && view.format === "mp4";
+
+export const isFull = (view: RecView): boolean => view.shape === "full";
+
+/** While a whole screen is recorded and saved, the panel is a small control. */
+export const isControl = (view: RecView): boolean => isFull(view) && view.phase !== "ready";
+
+/** The row that chooses a screen: with a whole screen and more screens than one. */
+export type ScreenChoice = { count: number; chosen: number; size: string };
+
+export function screenChoice(view: RecView): ScreenChoice | null {
+  if (!isFull(view) || view.phase !== "ready" || view.screens.length < 2) return null;
+  const [width, height] = view.screens[view.screen] ?? view.screens[0]!;
+  return { count: view.screens.length, chosen: view.screen, size: `${width} × ${height}` };
+}
 
 /** The little rectangle before a ratio's label (Free has its own drawing in `rec.ts`): the same area for each, so that none looks bigger. */
 export function shapeIcon(ratio: readonly [number, number]): { width: number; height: number } {
@@ -76,8 +97,8 @@ export const QUALITIES: readonly { name: RecQuality; label: string }[] = [
 const two = (n: number): string => String(n).padStart(2, "0");
 
 /** `00:07`: whole seconds, and never more than the longest. */
-export function clock(ms: number): string {
-  const seconds = Math.floor(Math.min(Math.max(ms, 0), LONGEST_MS) / 1000);
+export function clock(ms: number, longest: number): string {
+  const seconds = Math.floor(Math.min(Math.max(ms, 0), longest) / 1000);
   return `${two(Math.floor(seconds / 60))}:${two(seconds % 60)}`;
 }
 
@@ -94,14 +115,15 @@ const sameSize = (view: RecView): boolean =>
 /** What the pointer on the size says: the clear area, when the file's pictures are another size. */
 export function sizeTip(view: RecView): string {
   const file = "The size of the pictures in the file.";
-  return sameSize(view) ? file : `${file} The clear area is ${view.width} × ${view.height}.`;
+  return sameSize(view) ? file : `${file} The ${isFull(view) ? "screen" : "clear area"} is ${view.width} × ${view.height}.`;
 }
 
 /** The frame is red from Record until the recording ends. */
 export const isRed = (view: RecView): boolean => view.phase === "starting" || view.phase === "recording";
 
 /** What may be done in each state. The frame resizes, and closes, only when ready; it moves also
- * while paused (the capture then goes on from the new place), but not while recording. */
+ * while paused (the capture then goes on from the new place), but not while recording. A whole
+ * screen is not resized, and its panel or control moves at any time: it is not in the picture. */
 export type Allowed = {
   move: boolean;
   resize: boolean;
@@ -116,8 +138,8 @@ export type Allowed = {
 export function allowed(view: RecView): Allowed {
   const ready = view.phase === "ready";
   return {
-    move: ready || view.phase === "paused",
-    resize: ready,
+    move: ready || view.phase === "paused" || isFull(view),
+    resize: ready && !isFull(view),
     close: ready,
     record: ready,
     pause: view.phase === "recording",
@@ -183,18 +205,20 @@ export function barOf(view: RecView): Bar {
     case "starting":
       return { ...none, note: startingNote(0) };
     case "recording":
-    case "paused":
+    case "paused": {
       // The same readout; while paused the clock stands still and the one button is Resume.
+      const longest = longestMs(view.format);
       return {
         ...none,
         readout: {
-          time: clock(view.ms),
-          of: `/ ${clock(LONGEST_MS)}`,
+          time: clock(view.ms, longest),
+          of: `/ ${clock(longest, longest)}`,
           size: fileSizeText(view.bytes),
-          fraction: Math.min(Math.max(view.ms / LONGEST_MS, 0), 1),
+          fraction: Math.min(Math.max(view.ms / longest, 0), 1),
         },
         buttons: view.phase === "paused" ? ["resume", "stop"] : ["pause", "stop"],
       };
+    }
     case "saving":
       return { ...none, note: view.notice ? `${view.notice} ${making(view)}` : making(view), progress: Math.min(Math.max(view.progress, 0), 1) };
     case "ready":

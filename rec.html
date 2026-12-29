@@ -6,7 +6,7 @@
     <title>Screen recorder</title>
     <link rel="stylesheet" href="/src/rec.css" />
   </head>
-  <!-- One page for the four windows of the frame: src/rec.ts shows the part of its window. -->
+  <!-- One page for the windows of the frame: src/rec.ts shows the part of its window. -->
   <body>
     <!-- rec-top: the header. A drag on it moves the frame; its top edge and corners resize. -->
     <header id="top" hidden>
@@ -36,7 +36,18 @@
 
     <!-- rec-bottom: the bar. -->
     <footer id="bottom" hidden>
+      <!-- A whole screen's small control is dragged by this. -->
+      <span id="grip" title="Drag to move" hidden>
+        <svg viewBox="0 0 8 16" aria-hidden="true">
+          <path d="M2 3v.01M6 3v.01M2 8v.01M6 8v.01M2 13v.01M6 13v.01" />
+        </svg>
+      </span>
       <div id="choices">
+        <div id="screen-row" class="row" hidden>
+          <span class="label" title="The screens, from the left">Screen</span>
+          <div id="screens" class="seg" role="radiogroup" aria-label="Screen"></div>
+          <b id="screen-size" title="The screen's size in pixels"></b>
+        </div>
         <div class="row file">
           <span class="label">File</span>
           <div id="format" class="seg" role="radiogroup" aria-label="Format" hidden></div>
@@ -47,7 +58,7 @@
           <div id="quality" class="seg" role="radiogroup" aria-label="Quality"></div>
         </div>
         <div class="row">
-          <span class="label" title="The shape of the frame: free, or one ratio of width to height">Shape</span>
+          <span class="label" title="What is recorded: any area, one ratio of width to height, or a whole screen">Shape</span>
           <div id="shape" class="seg" role="radiogroup" aria-label="Shape of the frame"></div>
         </div>
       </div>
@@ -88,6 +99,9 @@
     <!-- rec-left and rec-right: the sides of the border, to resize by. -->
     <div id="left" class="strip" data-edge="w" hidden></div>
     <div id="right" class="strip" data-edge="e" hidden></div>
+    <!-- rec-north and rec-south: with left and right, the border of a whole screen. -->
+    <div id="north" class="edge" hidden></div>
+    <div id="south" class="edge" hidden></div>
 
     <script type="module" src="/src/rec.ts"></script>
   </body>

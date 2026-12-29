@@ -116,8 +116,10 @@ export const recStatus = (): Promise<RecView> => invoke<RecView>("rec_status");
 /** FPS, quality, format and shape, before Record; kept for next time. */
 export const recSet = (fps: number, quality: RecQuality, format: RecFormat, shape: RecShape): Promise<void> =>
   invoke("rec_set", { fps, quality, format, shape });
-/** The header was dragged: how far the pointer went, in logical pixels; `last`: it was let go,
- * and the frame is dropped on one screen. */
+/** A screen chosen by its number, for a whole screen. */
+export const recScreen = (index: number): Promise<void> => invoke("rec_screen", { index });
+/** The header (or the small control's grip) was dragged: how far the pointer went, in logical
+ * pixels; `last`: it was let go, and it is dropped on one screen. */
 export const recMove = (dx: number, dy: number, last: boolean): Promise<void> =>
   invoke("rec_move", { dx, dy, last });
 /** An edge or a corner was dragged. */

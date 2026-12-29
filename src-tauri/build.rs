@@ -34,6 +34,7 @@ const COMMANDS: &[&str] = &[
     "rec_open",
     "rec_status",
     "rec_set",
+    "rec_screen",
     "rec_move",
     "rec_resize",
     "rec_start",

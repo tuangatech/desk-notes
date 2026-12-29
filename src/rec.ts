@@ -11,11 +11,13 @@ import {
   recPause,
   recResize,
   recResume,
+  recScreen,
   recSet,
   recStart,
   recStatus,
   recStop,
 } from "./api";
+import { recordShortcut } from "./capture-key";
 import { element } from "./dom";
 import { Coalescer } from "./rec-drag";
 import {
@@ -34,6 +36,10 @@ import {
   allowed,
   barOf,
   headerOf,
+  isControl,
+  isFull,
+  offersFull,
+  screenChoice,
   sizeTip,
   shapeIcon,
   isPaused,
@@ -47,6 +53,8 @@ const parts: Record<string, string> = {
   "rec-bottom": "#bottom",
   "rec-left": "#left",
   "rec-right": "#right",
+  "rec-north": "#north",
+  "rec-south": "#south",
 };
 const selector = parts[here.label];
 if (selector) element(selector).hidden = false;
@@ -135,12 +143,35 @@ function freeIcon(): SVGSVGElement {
   return svg;
 }
 
+/** A whole screen: its four corners. */
+function fullIcon(): SVGSVGElement {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 14 12");
+  svg.setAttribute("aria-hidden", "true");
+  svg.classList.add("shape-full");
+  const path = document.createElementNS(ns, "path");
+  path.setAttribute("d", "M1 4V1h3M10 1h3v3M13 8v3h-3M4 11H1V8");
+  svg.append(path);
+  return svg;
+}
+
 for (const { name, label, ratio } of SHAPES) {
   choice(shapeGroup, name, label, () => pickShape(name));
   // The rectangle before the label shows the shape.
-  const button = shapeGroup.lastElementChild;
+  const button = shapeGroup.lastElementChild as HTMLButtonElement;
+  if (name === "full") {
+    // A narrow bar shows the icon alone.
+    const word = document.createElement("span");
+    word.className = "word";
+    word.textContent = label;
+    button.replaceChildren(fullIcon(), word);
+    button.title = "Full screen: all of one screen";
+    button.setAttribute("aria-label", label);
+    continue;
+  }
   if (ratio === null) {
-    button?.prepend(freeIcon());
+    button.prepend(freeIcon());
     continue;
   }
   const icon = document.createElement("i");
@@ -148,8 +179,29 @@ for (const { name, label, ratio } of SHAPES) {
   icon.className = "shape-icon";
   icon.style.width = `${width}px`;
   icon.style.height = `${height}px`;
-  button?.prepend(icon);
+  button.prepend(icon);
 }
+
+const screenRow = element("#screen-row");
+const screenGroup = element("#screens");
+
+/** The row of screens, with a button for each, numbered from the left. */
+function showScreens(next: RecView): void {
+  const shown = screenChoice(next);
+  screenRow.hidden = shown === null || next.error !== null;
+  if (!shown) return;
+  if (screenGroup.childElementCount !== shown.count) {
+    screenGroup.replaceChildren();
+    for (let index = 0; index < shown.count; index++) {
+      choice(screenGroup, String(index), String(index + 1), () => void recScreen(index).catch(() => {}));
+    }
+  }
+  mark(screenGroup, String(shown.chosen), true);
+  element("#screen-size").textContent = shown.size;
+}
+
+const grip = element("#grip");
+const stopKeys = recordShortcut(/Mac/i.test(navigator.userAgent));
 
 /** Marks the chosen button of a group. */
 function mark(group: HTMLElement, value: string, enabled: boolean): void {
@@ -166,6 +218,10 @@ function render(next: RecView): void {
   view = next;
   document.documentElement.classList.toggle("red", isRed(next));
   document.documentElement.classList.toggle("paused", isPaused(next));
+  document.documentElement.classList.toggle("full", isFull(next));
+  document.documentElement.classList.toggle("control", isControl(next));
+  grip.hidden = !isControl(next);
+  buttons.stop.title = isFull(next) ? `Stop (${stopKeys})` : "";
   const header = headerOf(next);
   element("#title").textContent = header.title;
   element("#live").hidden = !header.live;
@@ -184,6 +240,9 @@ function render(next: RecView): void {
   mark(qualityGroup, next.quality, allowed(next).choose);
   mark(formatGroup, next.format, allowed(next).choose);
   mark(shapeGroup, next.shape, allowed(next).choose);
+  const full = shapeGroup.querySelector<HTMLButtonElement>('[data-value="full"]');
+  if (full) full.hidden = !offersFull(next);
+  showScreens(next);
   // Where there is no MP4 yet the format is a label, as before.
   formatGroup.hidden = !next.mp4;
   element("#gif-only").hidden = next.mp4;
@@ -238,6 +297,7 @@ function drag(
 }
 
 drag(element("#handle"), (view) => allowed(view).move, recMove);
+drag(grip, (view) => allowed(view).move, recMove);
 for (const grip of document.querySelectorAll<HTMLElement>("[data-edge]")) {
   const edge = grip.dataset.edge as Edge;
   drag(grip, (view) => allowed(view).resize, (dx, dy) => recResize(edge, dx, dy));
