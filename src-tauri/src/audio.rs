@@ -67,6 +67,7 @@ impl SoundSpool {
         })
     }
 
+    #[cfg_attr(not(windows), allow(dead_code))]
     /// How many frames are kept.
     pub fn len(&self) -> u64 {
         self.frames
@@ -111,6 +112,7 @@ impl SoundSpool {
         Ok(())
     }
 
+    #[cfg_attr(not(windows), allow(dead_code))]
     /// Puts up to `most` frames from frame `from` in `buffer`; none at the end.
     pub fn read(&mut self, from: u64, most: u64, buffer: &mut Vec<u8>) -> io::Result<()> {
         let count = self.frames.saturating_sub(from).min(most);

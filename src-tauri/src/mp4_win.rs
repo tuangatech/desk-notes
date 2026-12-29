@@ -613,7 +613,7 @@ mod tests {
             let mut all = Vec::new();
             sound.read(0, u64::MAX, &mut all).unwrap();
             let (mut quiet_from, mut starts) = (0.0f64, Vec::new());
-            for (i, frame) in all.chunks_exact(4).enumerate() {
+            for (i, frame) in all.as_chunks::<4>().0.iter().enumerate() {
                 let t = i as f64 / audio::RATE as f64;
                 if i16::from_le_bytes([frame[0], frame[1]]).unsigned_abs() > 3000 {
                     if t - quiet_from > 1.0 {
@@ -705,7 +705,7 @@ mod tests {
                             on = mean > 160;
                             last_end = at;
                         } else {
-                            for (i, frame) in bytes.chunks_exact(4).enumerate() {
+                            for (i, frame) in bytes.as_chunks::<4>().0.iter().enumerate() {
                                 let t = at + i as f64 / audio::RATE as f64;
                                 if i16::from_le_bytes([frame[0], frame[1]]).unsigned_abs() > 3000 {
                                     if t - quiet_from > 1.0 {
