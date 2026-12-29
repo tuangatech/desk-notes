@@ -1122,6 +1122,7 @@ The quality (19.3) only chooses the number of colours and the scale; 1 to 5 are 
 | Scaling | `xcap::image::imageops` (already in `capture.rs`) | As the picker |
 | MP4 | **The system's encoder** (decided in R4, 21.15): AVAssetWriter on a Mac (`objc2-av-foundation`, `objc2-core-media`, `objc2-core-video`, `objc2-foundation`, `block2`), Media Foundation's sink writer on Windows (the `windows` crate, more features). Not `openh264`: built from source it leaves the H.264 patent fees to us, and it writes no MP4 (the `mp4` crate was last released in 2023) | No codec in the installer
 | Save dialog | `tauri-plugin-dialog`, as the editor's **Save…** | Already there |
+| Sound in an MP4 (designed, not built) | The system's capture and AAC encoder (21.17) | No codec in the installer |
 
 ### 21.2 Windows
 
@@ -1319,6 +1320,44 @@ Spec 19.1a. `Shape::Full` ("full") is a fifth shape; `Shape::for_format` makes i
 - **Dragging across scales (Windows).** Where screens of different scaling meet, the page's `screenX` and `screenY` jump (by 185 px up in one try, the mouse going sideways), so a window moved by the page's distances ran off from the pointer. After a drag's first move, which tells where the window is held, `rec_move` follows the system's pointer (`followed`). The panel or control takes the size of the screen the pointer is on while it is still held (`rescale_under`); the frame takes it at the drop.
 
 **Checked on Windows** (debug build, one screen of 2560 × 1600 at 150 %): with the control and the border on screen over a plain test window, the MP4 had none of their pixels; Pause, Resume, the control moved, the stop keys, Esc and the change between GIF and MP4 worked. Later, with three screens (150 % in the middle, 100 % on each side), every window had its exact place and size: the panel moved by number and by dragging, the border, the small control dragged during a recording, and the normal frame dragged across. With the mouse, the panel, the control and the frame stayed under the pointer across scales. **Not tried:** anything on a Mac (the border over the menu bar, the control over a program in full screen); the frames a second of a whole screen in a release build (21.15: a Retina screen at High gave about half the rate asked).
+
+### 21.17 The computer's sound in an MP4 (designed 2026-12-29, not built)
+
+Spec 19.2a. The system captures the sound and the system encodes it (AAC), as for the H.264 pictures: no codec is shipped. Not `cpal`: it would cover the capture on both systems, but its Mac loopback needs macOS 14.6 (and, as far as is known, a permission of its own), where ScreenCaptureKit needs macOS 13 and the permission the pictures already use. Not FFmpeg or `fdk-aac`: size, licence and patents.
+
+**Parts.**
+
+- `audio.rs`, the shared part, with no system calls, so it is tested: the **sound spool** and where each piece goes in it. The system's part is `audio_win.rs` and `audio_mac.rs`, as `mp4enc.rs` has its two.
+- **The spool** is a second temporary file of raw samples: 48 kHz, stereo, 16-bit, 192 000 bytes a second, 23 MB for 2 minutes. It is not packed. It is named, removed and swept up as the picture spool is (21.13, 21.14).
+- **Windows** (`audio_win.rs`): WASAPI loopback on the default output (`eRender`), shared mode, `AUDCLNT_STREAMFLAGS_LOOPBACK` with `AUTOCONVERTPCM` and `SRC_DEFAULT_QUALITY`, so that the system gives the spool's format and no resampler is needed; polled about every 10 ms on a thread of its own. The `windows` crate gets `Win32_Media_Audio`; no new crate.
+- **Mac** (`audio_mac.rs`): an `SCStream` of its own, as `xcap`'s stream gives pictures only: the display as filter, `capturesAudio`, 48000 and 2 channels, the smallest picture and lowest rate (never read), an audio output only. The samples (float, expected one buffer a channel) are made 16-bit and interleaved. `objc2-screen-capture-kit` is already built for `xcap`; more features of `objc2-core-media`, and `objc2-core-audio-types` and `dispatch2`. macOS 13 is asked at run time, before any of these calls.
+
+**One clock.** The sound goes by the recording's clock (`Timeline` in `recorder.rs`), which stays in the one thread that has it: the capture of sound only sends pieces, each with the time it arrived, and `record` takes them in its loop.
+
+- A piece starts at the recorded time of its arrival less its own length. Pieces that follow each other are written one after the other; only one that is more than 100 ms from where the spool ends is put by the clock, with silence before it, or its overlap cut. So the small unevenness of arrival makes no clicks.
+- Windows may send nothing while nothing plays: the silence above fills it.
+- Pieces from before the first picture, and while paused, are dropped. **Pause** and **Stop** cut the spool at the same time as the pictures (the 0.4 s trim too). A Resume in another place leaves the sound's capture running.
+- At the end the spool is made exactly `end_ms` long.
+
+**Encoding.** Both encoders get a second track and write the two **in order of time**, a piece of sound of at most 0.5 s at a time; a still screen's one long picture does not hold the sound back.
+
+- **Windows** (`mp4_win.rs`): a second stream of the sink writer, out `MFAudioFormat_AAC` (48 kHz, 2 channels, `MF_MT_AUDIO_AVG_BYTES_PER_SECOND` 16000, that is 128 kbit/s), in `MFAudioFormat_PCM`.
+- **Mac** (`mp4_mac.rs`): a second `AVAssetWriterInput` for audio (AAC, 48000, 2, 128000 bit/s), the PCM wrapped in `CMSampleBuffer`s with an audio format description. An input may not be ready while the writer waits for the other, so the loop must not wait on one only. The keys of the audio settings are expected from `objc2-avf-audio`.
+
+**The rest.** `rec_sound` in `settings.json`, false unless true; `rec_set` takes it; the view says whether it can be had and whether it is on; `Clip` gets the sound, or none. The bar's estimate adds 16 000 bytes a second. **Sound** goes on the second row after **Shape**; if that does not fit, with **Full screen** in the row, on a row of its own and the bar is taller (measured when built).
+
+**Build order.** Each step its own pull request.
+
+| Step | What | Done when |
+|---|---|---|
+| A0 | A trial on Windows, by a debug command: loopback to the spool and into the MP4 | A flash and a beep are together at the start and after 2 minutes; a silent stretch is right |
+| A1 | `audio.rs` with its tests, the setting, the bar | `cargo test` and `npm test` pass |
+| A2 | Windows | The sound rows of 19.5 on Windows |
+| A3 | Mac | The same on a Mac |
+
+**Tests.** `audio.rs`: a gap becomes silence, an overlap is cut, a pause and its trim, the length at the end. Each encoder: a clip with sound has an `mp4a` entry, one without has none.
+
+**To check, none of it known yet:** that `AUTOCONVERTPCM` works with loopback; what Windows and a Mac give with the output muted or turned down; how late each system's pieces arrive (a fixed correction if the flash and beep are apart); that a second `SCStream` runs beside `xcap`'s and asks for no new permission; whether the app's chimes (played by the web view's process) are heard; an output changed during a recording.
 
 ## 22. A compact My desk
 
