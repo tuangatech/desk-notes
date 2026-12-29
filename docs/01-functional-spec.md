@@ -1050,7 +1050,7 @@ The frame's header and bar need room round the area, so the frame cannot cover a
 3. **Pause** holds the sound as it holds the picture: none of the paused time is in the file, nor the last 0.4 second before the click. Where nothing plays there is silence, and sound and picture stay together to the end.
 4. The sound is **stereo AAC at 128 kbit/s**, whatever the quality: about 1 MB a minute, counted in the bar's size.
 5. It is taken from the output that is the system's default at **Record**. If that output goes away, or another is chosen during the recording, the rest may be silent; the picture goes on.
-6. If the sound cannot be taken at **Record**, the bar says **Couldn't record the computer's sound** and nothing starts: the user turns **Sound** off to record without it.
+6. If the sound cannot be taken at **Record**, the bar says **Couldn't record the computer's sound** and nothing starts: **OK** beside the message brings the choices back, and the user turns **Sound** off to record without it.
 7. **Sound** is shown only where it can be had: Windows, and a Mac with macOS 13 or later. On a Mac it needs no permission beyond the Screen Recording one of the picture (to be confirmed, technical design 21.17).
 
 ### 19.3 What the file is
@@ -1063,7 +1063,7 @@ The frame's header and bar need room round the area, so the frame cannot cover a
 ### 19.4 Permission and errors
 
 - On a Mac the **Screen Recording** permission is the one of the capture (15.3): without it the button says what to do, as the camera does.
-- If the picture cannot be taken, or the file cannot be written, the frame says so in its bar and nothing is saved. **A disk that fills up** does not lose the recording: while it records, the app looks at the free space once a second, and when less than **300 MB** is left it **stops as if Stop was pressed**, makes the GIF of what it has and opens the Save dialog; the bar and the dialog's title say **Disk nearly full: stopped at 00:41.** **Record** is refused with less than **500 MB** free ("There is not enough room on the disk to record: 500 MB must be free."). If a write fails all the same, a recording with some frames ends the same way; with none, the bar says **The disk is full.** The temporary file is the part that grows (technical design 21.3: about 0.6 GB for a minute at Medium, 1 GB at High, more at 15 FPS).
+- If the picture cannot be taken, or the file cannot be written, the frame says so in its bar and nothing is saved. The message stands in place of the choices: **OK** takes it away (2026-12-29), **Record** tries again. **A disk that fills up** does not lose the recording: while it records, the app looks at the free space once a second, and when less than **300 MB** is left it **stops as if Stop was pressed**, makes the GIF of what it has and opens the Save dialog; the bar and the dialog's title say **Disk nearly full: stopped at 00:41.** **Record** is refused with less than **500 MB** free ("There is not enough room on the disk to record: 500 MB must be free."). If a write fails all the same, a recording with some frames ends the same way; with none, the bar says **The disk is full.** The temporary file is the part that grows (technical design 21.3: about 0.6 GB for a minute at Medium, 1 GB at High, more at 15 FPS).
 - Only one recording or capture at a time: the camera and the film button do nothing while the other is going on.
 
 ### 19.5 Acceptance checklist

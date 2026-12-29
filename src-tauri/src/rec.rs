@@ -55,11 +55,9 @@ const EVENT: &str = "rec-state";
 
 /// Sizes in logical pixels (one on a Mac point; on Windows scaled by the screen).
 pub const HEADER: f64 = 34.0;
-/// The bar with its choices in two rows, and in more under a clear area too narrow for two: in
-/// three, or in four where there is Sound, which then has a row of its own. The height is the
-/// same for a GIF, so that the frame does not move when the format changes.
+/// The bar with its choices in two rows. Under a clear area too narrow for two it has more: see
+/// [`tall_bar`].
 pub const BAR: f64 = 80.0;
-pub const TALL_BAR: f64 = if audio::available() { 146.0 } else { 114.0 };
 pub const SIDE: f64 = 6.0;
 /// A clear area narrower than this has the tall bar. `rec.css` breaks at the same width: the bar
 /// is the area and the two strips, 512 wide.
@@ -112,10 +110,22 @@ fn units(logical: f64, ui: f64) -> i32 {
     (logical * ui).round() as i32
 }
 
+/// Whether Sound is offered: the system's sound can be taken here, and an MP4 can be made.
+fn can_sound() -> bool {
+    audio::available() && mp4enc::available()
+}
+
+/// The bar of a narrow frame: three rows, or four where there is Sound, which then has a row of
+/// its own. The height is the same for a GIF, so that the frame does not move when the format
+/// changes.
+pub fn tall_bar() -> f64 {
+    if can_sound() { 146.0 } else { 114.0 }
+}
+
 /// How high the bar is, in logical pixels, under a clear area `width` units wide.
 pub fn bar_height(width: u32, ui: f64) -> f64 {
     if f64::from(width) < TWO_ROWS_FROM * ui - 0.5 {
-        TALL_BAR
+        tall_bar()
     } else {
         BAR
     }
@@ -760,7 +770,7 @@ impl Inner {
                 .unwrap_or(0),
             mp4: mp4enc::available(),
             sound: self.sound,
-            can_sound: audio::available(),
+            can_sound: can_sound(),
             width: self.frame.w,
             height: self.frame.h,
             file_width,
@@ -1351,6 +1361,20 @@ pub async fn rec_screen(app: AppHandle, rec: State<'_, Rec>, index: usize) -> Re
     Ok(())
 }
 
+/// **OK** under a message of something that went wrong: the choices come back.
+#[tauri::command]
+pub async fn rec_dismiss(app: AppHandle, rec: State<'_, Rec>) -> Result<(), String> {
+    {
+        let mut inner = rec.lock();
+        if inner.phase != Phase::Open {
+            return Ok(());
+        }
+        inner.error = None;
+    }
+    announce(&app);
+    Ok(())
+}
+
 /// **Record**: after a second the recording starts; at **Stop**, or after the format's longest
 /// time, the file is made and the Save dialog opens. `name` is what the dialog starts with, without the extension.
 #[tauri::command]
@@ -1381,7 +1405,7 @@ pub async fn rec_start(app: AppHandle, rec: State<'_, Rec>, name: String) -> Res
             inner.fps,
             inner.quality,
             inner.format,
-            inner.sound && audio::available(),
+            inner.sound && can_sound(),
             inner.inset(),
             inner.full(),
         )
@@ -2191,11 +2215,11 @@ mod tests {
     #[test]
     fn a_narrow_frame_has_a_higher_bar_and_room_for_it() {
         assert_eq!(bar_height(500, 1.0), BAR);
-        assert_eq!(bar_height(499, 1.0), TALL_BAR);
+        assert_eq!(bar_height(499, 1.0), tall_bar());
         assert_eq!(bar_height(750, 1.5), BAR);
-        assert_eq!(bar_height(360, 1.5), TALL_BAR);
+        assert_eq!(bar_height(360, 1.5), tall_bar());
         let narrow = moved(frame(400, 270, 240, 360), 0, 5000, SCREEN, 1.0);
-        let bar = TALL_BAR as u32;
+        let bar = tall_bar() as u32;
         assert_eq!(narrow.y + narrow.h as i32, 900 - bar as i32);
         assert_eq!(placed(narrow, 1.0)[1].h, bar);
         // Made narrow at the bottom of the screen, the frame goes up to make room.

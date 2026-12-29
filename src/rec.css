@@ -489,6 +489,7 @@ footer .grip[data-edge="se"] {
   color: #a32d2d;
 }
 
+#ok,
 #record,
 #pause,
 #resume,
@@ -521,11 +522,13 @@ footer .grip[data-edge="se"] {
   background: #2d4057;
 }
 
+#ok,
 #pause {
   background: var(--track);
   color: var(--ink);
 }
 
+#ok:hover,
 #pause:hover {
   background: #e1e7ee;
 }
@@ -549,6 +552,7 @@ footer .grip[data-edge="se"] {
   fill: currentColor;
 }
 
+#ok:active,
 #record:active,
 #pause:active,
 #resume:active,

@@ -199,12 +199,12 @@ describe("the bar", () => {
     );
   });
 
-  it("puts an error in place of the choices, and still offers Record", () => {
+  it("puts an error in place of the choices, with OK to go back and Record to try again", () => {
     expect(barOf(view({ error: "No picture" }))).toMatchObject({
       note: "No picture",
       isError: true,
       choices: false,
-      buttons: ["record"],
+      buttons: ["ok", "record"],
     });
   });
 });

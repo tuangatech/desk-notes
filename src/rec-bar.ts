@@ -206,7 +206,7 @@ export type Bar = {
   buttons: ButtonName[];
 };
 
-export type ButtonName = "record" | "pause" | "resume" | "stop";
+export type ButtonName = "ok" | "record" | "pause" | "resume" | "stop";
 
 const making = (view: RecView): string => `Making the ${view.format === "mp4" ? "MP4" : "GIF"}…`;
 
@@ -233,9 +233,9 @@ export function barOf(view: RecView): Bar {
     case "saving":
       return { ...none, note: view.notice ? `${view.notice} ${making(view)}` : making(view), progress: Math.min(Math.max(view.progress, 0), 1) };
     case "ready":
-      // An error takes the place of the choices until Record is pressed again.
+      // An error takes the place of the choices: OK brings them back, Record tries again.
       return view.error
-        ? { ...none, note: view.error, isError: true, buttons: ["record"] }
+        ? { ...none, note: view.error, isError: true, buttons: ["ok", "record"] }
         : { ...none, choices: true, buttons: ["record"] };
   }
 }

@@ -494,6 +494,59 @@ mod tests {
         assert!(bytes.len() > 1000);
     }
 
+    /// A second of a 440 Hz tone, as the spool holds it.
+    fn tone() -> SoundSpool {
+        let samples: Vec<u8> = (0..audio::RATE)
+            .flat_map(|i| {
+                let t = i as f64 / audio::RATE as f64;
+                let level = ((t * 440.0 * std::f64::consts::TAU).sin() * 8000.0) as i16;
+                [level.to_le_bytes(), level.to_le_bytes()].concat()
+            })
+            .collect();
+        let mut sound = SoundSpool::create().unwrap();
+        sound.add(0, &samples).unwrap();
+        sound
+    }
+
+    #[test]
+    fn a_clip_with_sound_has_a_sound_track_and_one_without_has_none() {
+        if !available() {
+            eprintln!("no H.264 encoder here: skipped");
+            return;
+        }
+        let delays = [125u32; 8];
+        let clip = Clip {
+            width: 128,
+            height: 96,
+            bitrate: 200_000,
+            quality: Quality::Medium,
+            colours: super::super::Colours::Srgb,
+            fps: 8,
+            starts: super::super::starts(&delays),
+            end_ms: 1000,
+        };
+        for mut sound in [Some(tone()), None] {
+            let wanted = sound.is_some();
+            let path = std::env::temp_dir()
+                .join(format!("desktop-toolkit-test-{}.mp4", uuid::Uuid::new_v4()));
+            let made = encode(
+                &path,
+                &clip,
+                |_, buffer| {
+                    buffer.clear();
+                    buffer.resize(128 * 96 * 4, 200);
+                    Ok(())
+                },
+                |_, _| {},
+                sound.as_mut(),
+            );
+            let bytes = std::fs::read(&path).unwrap_or_default();
+            let _ = std::fs::remove_file(&path);
+            made.unwrap();
+            assert_eq!(bytes.windows(4).any(|part| part == b"mp4a"), wanted);
+        }
+    }
+
     /// A 2 x 2 picture of one colour, as its four brightnesses and its pair of colour values.
     fn nv12_of(rgb: [u8; 3]) -> [u8; 6] {
         let rgba = [rgb[0], rgb[1], rgb[2], 255].repeat(4);

@@ -12,6 +12,7 @@ import {
   recResize,
   recResume,
   recScreen,
+  recDismiss,
   recSet,
   recStart,
   recStatus,
@@ -90,6 +91,7 @@ const progress = element("#progress");
 const fill = element("#progress-fill");
 const recordButton = element<HTMLButtonElement>("#record");
 const buttons: Record<ButtonName, HTMLButtonElement> = {
+  ok: element<HTMLButtonElement>("#ok"),
   record: recordButton,
   pause: element<HTMLButtonElement>("#pause"),
   resume: element<HTMLButtonElement>("#resume"),
@@ -324,6 +326,7 @@ document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && view && allowed(view).close) void recClose().catch(() => {});
 });
 recordButton.addEventListener("click", () => void recStart(recordingStem(new Date())).catch(() => {}));
+buttons.ok.addEventListener("click", () => void recDismiss().catch(() => {}));
 buttons.pause.addEventListener("click", () => void recPause().catch(() => {}));
 buttons.resume.addEventListener("click", () => void recResume().catch(() => {}));
 buttons.stop.addEventListener("click", () => void recStop().catch(() => {}));
