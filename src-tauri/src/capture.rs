@@ -13,14 +13,14 @@ use std::time::Duration;
 use serde::Serialize;
 use tauri::ipc::Response;
 use tauri::{
-    AppHandle, LogicalPosition, LogicalSize, Manager, PhysicalPosition, PhysicalSize, State,
-    WebviewUrl, WebviewWindow, WebviewWindowBuilder, Window, WindowEvent,
+    AppHandle, LogicalPosition, LogicalSize, Manager, State, WebviewUrl, WebviewWindow,
+    WebviewWindowBuilder, Window, WindowEvent,
 };
 use xcap::Monitor;
 use xcap::image::{RgbaImage, imageops};
 
 use crate::shot;
-use crate::windows::open_notes_window;
+use crate::windows::{open_notes_window, put_in_pixels};
 
 /// The smallest area worth keeping, in pixels on each side: a smaller drag is a cancel.
 pub const SMALLEST: u32 = 8;
@@ -510,9 +510,9 @@ pub enum Started {
     Failed,
 }
 
-/// Puts the window over the whole screen it photographed, and above everything else. The size
-/// goes first: on macOS a change of size keeps the window's bottom edge, so a size set after
-/// the place would move the window up and off the screen.
+/// Puts the window over the whole screen it photographed, and above everything else. On macOS the
+/// size goes first: a change of size keeps the window's bottom edge, so a size set after the place
+/// would move the window up and off the screen. Windows needs the other order (`put_in_pixels`).
 fn cover(window: &WebviewWindow, screen: (i32, i32, u32, u32)) {
     if cfg!(target_os = "macos") {
         let _ = window.set_size(LogicalSize::new(f64::from(screen.2), f64::from(screen.3)));
@@ -522,8 +522,7 @@ fn cover(window: &WebviewWindow, screen: (i32, i32, u32, u32)) {
         ));
         above_menu_bar(window);
     } else {
-        let _ = window.set_size(PhysicalSize::new(screen.2, screen.3));
-        let _ = window.set_position(PhysicalPosition::new(screen.0, screen.1));
+        put_in_pixels(window, screen);
     }
 }
 

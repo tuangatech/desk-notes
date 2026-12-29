@@ -85,6 +85,17 @@ const CORNER_GAP: f64 = if cfg!(windows) { 0.0 } else { 8.0 };
 
 /// Where a window of `size` stands in the bottom right of the area at `from` that is `room`
 /// wide and high, `gap` in from both edges. All in pixels.
+/// Windows: puts a window at a place with a size, both in pixels, also on a screen of another
+/// scale. A window that comes onto such a screen is resized by Windows, by the ratio of the two:
+/// so the place first, and the size after. And both again: with the size it still had, the window
+/// may have been taken to be on the screen next to the new one.
+pub(crate) fn put_in_pixels(window: &WebviewWindow, (x, y, w, h): (i32, i32, u32, u32)) {
+    for _ in 0..2 {
+        let _ = window.set_position(PhysicalPosition::new(x, y));
+        let _ = window.set_size(PhysicalSize::new(w, h));
+    }
+}
+
 fn bottom_right(
     from: PhysicalPosition<i32>,
     room: PhysicalSize<u32>,
