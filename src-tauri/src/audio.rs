@@ -11,6 +11,8 @@ use std::time::Instant;
 /// Samples a second, each a "frame" of a left and a right value of 16 bits.
 pub const RATE: u64 = 48_000;
 pub const FRAME_BYTES: usize = 4;
+/// What the sound takes in the MP4: AAC at 128 kbit/s, whatever the quality.
+pub const AAC_BYTES_A_SECOND: u64 = 16_000;
 /// A piece that starts this close to where the sound ends is written right after it: pieces
 /// arrive a little unevenly, and a gap or a cut for each would click.
 const TOLERANCE: u64 = RATE / 10;
@@ -22,6 +24,16 @@ pub struct Piece {
     pub ended: Instant,
     /// Interleaved 16-bit stereo at [`RATE`].
     pub samples: Vec<u8>,
+}
+
+/// Whether this computer's sound can be recorded. A Mac's capture is step A3 of the design.
+pub const fn available() -> bool {
+    cfg!(windows)
+}
+
+/// About how many bytes `ms` of sound takes in the MP4.
+pub fn encoded_bytes(ms: u64) -> u64 {
+    ms * AAC_BYTES_A_SECOND / 1000
 }
 
 pub fn frames_of_ms(ms: u64) -> u64 {

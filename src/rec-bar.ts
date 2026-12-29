@@ -20,6 +20,9 @@ export type RecView = {
   screen: number;
   /** This computer can make an MP4, so the bar offers it (not yet on Windows). */
   mp4: boolean;
+  /** An MP4 gets the computer's sound; and whether that can be had here. */
+  sound: boolean;
+  canSound: boolean;
   /** The area recorded, in the unit of the screen (points on a Mac, pixels on Windows). */
   width: number;
   height: number;
@@ -66,6 +69,14 @@ export const SHAPES: readonly { name: RecShape; label: string; ratio: readonly [
 
 /** A whole screen is offered for an MP4 only: a GIF of one is big and its text is unreadable. */
 export const offersFull = (view: RecView): boolean => view.mp4 && view.format === "mp4";
+
+/** Sound is offered for an MP4 only, where it can be had: a GIF holds none. */
+export const offersSound = (view: RecView): boolean => view.canSound && view.format === "mp4";
+
+export const SOUNDS: readonly { name: "off" | "on"; label: string }[] = [
+  { name: "off", label: "Off" },
+  { name: "on", label: "On" },
+];
 
 export const isFull = (view: RecView): boolean => view.shape === "full";
 
@@ -195,7 +206,7 @@ export type Bar = {
   buttons: ButtonName[];
 };
 
-export type ButtonName = "record" | "pause" | "resume" | "stop";
+export type ButtonName = "ok" | "record" | "pause" | "resume" | "stop";
 
 const making = (view: RecView): string => `Making the ${view.format === "mp4" ? "MP4" : "GIF"}…`;
 
@@ -222,9 +233,9 @@ export function barOf(view: RecView): Bar {
     case "saving":
       return { ...none, note: view.notice ? `${view.notice} ${making(view)}` : making(view), progress: Math.min(Math.max(view.progress, 0), 1) };
     case "ready":
-      // An error takes the place of the choices until Record is pressed again.
+      // An error takes the place of the choices: OK brings them back, Record tries again.
       return view.error
-        ? { ...none, note: view.error, isError: true, buttons: ["record"] }
+        ? { ...none, note: view.error, isError: true, buttons: ["ok", "record"] }
         : { ...none, choices: true, buttons: ["record"] };
   }
 }

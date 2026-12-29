@@ -118,6 +118,8 @@ pub struct Settings {
     pub rec_format: String,
     /// "free", "1:1", "4:3" or "3:2".
     pub rec_shape: String,
+    /// An MP4 gets the computer's sound; off at first.
+    pub rec_sound: bool,
     pub rec_size: Option<(u32, u32)>,
     pub notes: BTreeMap<String, NoteSettings>,
 }
@@ -138,6 +140,7 @@ impl Default for Settings {
             rec_quality: Quality::default().name().to_string(),
             rec_format: crate::recorder::Format::default().name().to_string(),
             rec_shape: crate::rec::Shape::default().name().to_string(),
+            rec_sound: false,
             rec_size: None,
             notes: BTreeMap::new(),
         }
@@ -231,6 +234,10 @@ pub fn parse(json: &str) -> Option<Settings> {
             .unwrap_or_default()
             .name()
             .to_string(),
+        rec_sound: value
+            .get("rec_sound")
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
         rec_size: rec_size_of(&value),
         notes: BTreeMap::new(),
     };
@@ -308,6 +315,7 @@ pub fn to_json(settings: &Settings) -> String {
         "rec_quality": settings.rec_quality,
         "rec_format": settings.rec_format,
         "rec_shape": settings.rec_shape,
+        "rec_sound": settings.rec_sound,
         "rec_size": settings.rec_size,
         "notes": notes,
     })
@@ -485,6 +493,12 @@ impl Store {
         self.write(app);
     }
 
+    /// Keeps whether a recording gets the computer's sound.
+    pub fn set_recording_sound(&self, app: &AppHandle, on: bool) {
+        self.lock().rec_sound = on;
+        self.write(app);
+    }
+
     /// Keeps whether clipboard history is on.
     pub fn set_clipboard_history(&self, app: &AppHandle, on: bool) {
         self.lock().clipboard_history = on;
@@ -575,11 +589,13 @@ mod tests {
             (settings.rec_format.as_str(), settings.rec_shape.as_str()),
             ("gif", "free")
         );
+        assert!(!settings.rec_sound);
         let chosen = Settings {
             rec_fps: 30,
             rec_quality: "high".into(),
             rec_format: "mp4".into(),
             rec_shape: "3:2".into(),
+            rec_sound: true,
             rec_size: Some((700, 400)),
             ..Settings::default()
         };
@@ -588,7 +604,7 @@ mod tests {
 
     #[test]
     fn a_bad_recording_choice_gets_its_default() {
-        let json = r#"{"schema":2,"rec_fps":7,"rec_quality":"best","rec_format":"avi","rec_shape":"5:4","rec_size":[0,99999999],"notes":{}}"#;
+        let json = r#"{"schema":2,"rec_fps":7,"rec_quality":"best","rec_format":"avi","rec_shape":"5:4","rec_sound":"yes","rec_size":[0,99999999],"notes":{}}"#;
         let settings = parse(json).unwrap();
         assert_eq!(
             (

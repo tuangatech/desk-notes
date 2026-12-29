@@ -120,6 +120,7 @@ pub fn run() {
             rec::rec_status,
             rec::rec_set,
             rec::rec_screen,
+            rec::rec_dismiss,
             rec::rec_move,
             rec::rec_resize,
             rec::rec_start,

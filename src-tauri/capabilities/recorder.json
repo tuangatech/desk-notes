@@ -10,6 +10,7 @@
     "allow-rec-status",
     "allow-rec-set",
     "allow-rec-screen",
+    "allow-rec-dismiss",
     "allow-rec-move",
     "allow-rec-resize",
     "allow-rec-start",

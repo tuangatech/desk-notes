@@ -113,8 +113,16 @@ pub struct Job {
     pub fps: u32,
     pub quality: Quality,
     pub format: Format,
-    /// The computer's sound goes into the file too (an MP4 only).
+    /// The computer's sound is asked for. Only an MP4 gets it: see [`Job::records_sound`].
     pub sound: bool,
+}
+
+impl Job {
+    /// Whether the computer's sound is recorded. A GIF holds none, so for one the capture of
+    /// sound is never started, whatever was asked.
+    pub fn records_sound(&self) -> bool {
+        self.sound && self.format == Format::Mp4
+    }
 }
 
 /// The frames kept so far, in a temporary file, one after the other, each packed with LZ4 (a
@@ -564,7 +572,10 @@ pub fn record(
     let longest = job.format.longest().as_millis() as u64;
     let (pieces, heard) = std::sync::mpsc::channel::<audio::Piece>();
     // A sound that cannot be taken stops the recording before it starts.
-    let listening = job.sound.then(|| audio::start(pieces)).transpose()?;
+    let listening = job
+        .records_sound()
+        .then(|| audio::start(pieces))
+        .transpose()?;
 
     let outcome = (|| {
         let mut sound = match &listening {
@@ -624,7 +635,8 @@ pub fn record(
             // a recording that writes is looked at, once a second.
             if !timeline.is_paused() && spool.is_some() && checked.elapsed() >= DISK_CHECK_EVERY {
                 checked = std::time::Instant::now();
-                cut_short = disk::is_low(disk::free_bytes(&std::env::temp_dir()));
+                // Not over a sound that could not be written, which ends the recording too.
+                cut_short |= disk::is_low(disk::free_bytes(&std::env::temp_dir()));
             }
             if cut_short {
                 end_ms = recorded;
@@ -987,6 +999,22 @@ fn debug_run(prefix: &str) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_gif_never_records_the_sound() {
+        let job = |format, sound| Job {
+            on_monitor: (0, 0),
+            region: (0, 0, 4, 4),
+            fps: 8,
+            quality: Quality::Medium,
+            format,
+            sound,
+        };
+        assert!(!job(Format::Gif, true).records_sound());
+        assert!(!job(Format::Gif, false).records_sound());
+        assert!(!job(Format::Mp4, false).records_sound());
+        assert!(job(Format::Mp4, true).records_sound());
+    }
 
     #[test]
     fn an_mp4_may_be_twice_as_long_as_a_gif() {

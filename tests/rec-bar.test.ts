@@ -19,6 +19,7 @@ import {
   isControl,
   longestMs,
   offersFull,
+  offersSound,
   screenChoice,
 } from "../src/rec-bar";
 
@@ -31,6 +32,8 @@ const view = (over: Partial<RecView> = {}): RecView => ({
   screens: [[1920, 1080]],
   screen: 0,
   mp4: false,
+  sound: false,
+  canSound: false,
   width: 640,
   height: 360,
   fileWidth: 640,
@@ -196,12 +199,12 @@ describe("the bar", () => {
     );
   });
 
-  it("puts an error in place of the choices, and still offers Record", () => {
+  it("puts an error in place of the choices, with OK to go back and Record to try again", () => {
     expect(barOf(view({ error: "No picture" }))).toMatchObject({
       note: "No picture",
       isError: true,
       choices: false,
-      buttons: ["record"],
+      buttons: ["ok", "record"],
     });
   });
 });
@@ -340,5 +343,14 @@ describe("the size in the header", () => {
   it("says one size when only the edge differs: a pixel a side on Windows, and one to make it even", () => {
     expect(sizeText(view({ fileWidth: 638, fileHeight: 358 }))).toBe("640 × 360");
     expect(sizeText(view({ width: 711, height: 383, fileWidth: 708, fileHeight: 380 }))).toBe("711 × 383");
+  });
+});
+
+describe("sound", () => {
+  it("is offered for an MP4 where it can be had, on or off, and never for a GIF", () => {
+    expect(offersSound(view({ mp4: true, canSound: true, format: "mp4" }))).toBe(true);
+    expect(offersSound(view({ mp4: true, canSound: true, format: "mp4", shape: "full" }))).toBe(true);
+    expect(offersSound(view({ mp4: true, canSound: true, format: "gif", sound: true }))).toBe(false);
+    expect(offersSound(view({ mp4: true, canSound: false, format: "mp4", sound: true }))).toBe(false);
   });
 });

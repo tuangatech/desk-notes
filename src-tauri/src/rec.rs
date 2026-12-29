@@ -21,6 +21,7 @@ use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 use xcap::Monitor;
 
+use crate::audio;
 use crate::capture::{self, Shots, access};
 use crate::disk;
 use crate::gamut;
@@ -54,9 +55,9 @@ const EVENT: &str = "rec-state";
 
 /// Sizes in logical pixels (one on a Mac point; on Windows scaled by the screen).
 pub const HEADER: f64 = 34.0;
-/// The bar with its choices in two rows, and in three under a clear area too narrow for two.
+/// The bar with its choices in two rows. Under a clear area too narrow for two it has more: see
+/// [`tall_bar`].
 pub const BAR: f64 = 80.0;
-pub const TALL_BAR: f64 = 114.0;
 pub const SIDE: f64 = 6.0;
 /// A clear area narrower than this has the tall bar. `rec.css` breaks at the same width: the bar
 /// is the area and the two strips, 512 wide.
@@ -109,10 +110,22 @@ fn units(logical: f64, ui: f64) -> i32 {
     (logical * ui).round() as i32
 }
 
+/// Whether Sound is offered: the system's sound can be taken here, and an MP4 can be made.
+fn can_sound() -> bool {
+    audio::available() && mp4enc::available()
+}
+
+/// The bar of a narrow frame: three rows, or four where there is Sound, which then has a row of
+/// its own. The height is the same for a GIF, so that the frame does not move when the format
+/// changes.
+pub fn tall_bar() -> f64 {
+    if can_sound() { 146.0 } else { 114.0 }
+}
+
 /// How high the bar is, in logical pixels, under a clear area `width` units wide.
 pub fn bar_height(width: u32, ui: f64) -> f64 {
     if f64::from(width) < TWO_ROWS_FROM * ui - 0.5 {
-        TALL_BAR
+        tall_bar()
     } else {
         BAR
     }
@@ -525,6 +538,10 @@ pub struct View {
     pub screen: usize,
     /// This computer can make an MP4, so the bar offers it.
     pub mp4: bool,
+    /// Sound is chosen for an MP4; and whether it can be had here, so the bar offers it.
+    pub sound: bool,
+    #[serde(rename = "canSound")]
+    pub can_sound: bool,
     /// The size of the clear area, in the unit of the screen.
     pub width: u32,
     pub height: u32,
@@ -565,6 +582,8 @@ struct Inner {
     quality: Quality,
     format: Format,
     shape: Shape,
+    /// Kept while the format is a GIF, which records none (`Job::records_sound`).
+    sound: bool,
     /// Full screen: the top left corner of the panel, or of the small control, and the units to
     /// a logical pixel of the screen it is on.
     control_at: (i32, i32),
@@ -750,6 +769,8 @@ impl Inner {
                 .position(|d| d.screen == self.screen)
                 .unwrap_or(0),
             mp4: mp4enc::available(),
+            sound: self.sound,
+            can_sound: can_sound(),
             width: self.frame.w,
             height: self.frame.h,
             file_width,
@@ -1110,6 +1131,7 @@ pub async fn rec_open(
             quality: Quality::named(&kept.rec_quality).unwrap_or_default(),
             shape,
             format,
+            sound: kept.rec_sound,
             ..Inner::default()
         };
         if inner.full() {
@@ -1235,8 +1257,8 @@ pub async fn rec_resize(
     Ok(())
 }
 
-/// The choices of the bar, before Record: frames a second, and the names of the quality, the
-/// format and the shape.
+/// The choices of the bar, before Record: frames a second, the names of the quality, the
+/// format and the shape, and whether an MP4 gets the computer's sound.
 #[tauri::command]
 pub async fn rec_set(
     app: AppHandle,
@@ -1245,6 +1267,7 @@ pub async fn rec_set(
     quality: String,
     format: String,
     shape: String,
+    sound: bool,
 ) -> Result<(), String> {
     let (Some(quality), Some(format), Some(shape), true) = (
         Quality::named(&quality),
@@ -1268,6 +1291,8 @@ pub async fn rec_set(
         inner.fps = fps;
         inner.quality = quality;
         inner.format = format;
+        inner.sound = sound;
+        settings::store(&app).set_recording_sound(&app, sound);
         let shape = shape.for_format(format);
         let was_full = inner.full();
         if shape == Shape::Full && !was_full {
@@ -1336,11 +1361,25 @@ pub async fn rec_screen(app: AppHandle, rec: State<'_, Rec>, index: usize) -> Re
     Ok(())
 }
 
+/// **OK** under a message of something that went wrong: the choices come back.
+#[tauri::command]
+pub async fn rec_dismiss(app: AppHandle, rec: State<'_, Rec>) -> Result<(), String> {
+    {
+        let mut inner = rec.lock();
+        if inner.phase != Phase::Open {
+            return Ok(());
+        }
+        inner.error = None;
+    }
+    announce(&app);
+    Ok(())
+}
+
 /// **Record**: after a second the recording starts; at **Stop**, or after the format's longest
 /// time, the file is made and the Save dialog opens. `name` is what the dialog starts with, without the extension.
 #[tauri::command]
 pub async fn rec_start(app: AppHandle, rec: State<'_, Rec>, name: String) -> Result<(), String> {
-    let (frame, screen, fps, quality, format, inset, full) = {
+    let (frame, screen, fps, quality, format, sound, inset, full) = {
         let mut inner = rec.lock();
         if inner.phase != Phase::Open {
             return Err("the frame is not ready".into());
@@ -1366,6 +1405,7 @@ pub async fn rec_start(app: AppHandle, rec: State<'_, Rec>, name: String) -> Res
             inner.fps,
             inner.quality,
             inner.format,
+            inner.sound && can_sound(),
             inner.inset(),
             inner.full(),
         )
@@ -1402,8 +1442,7 @@ pub async fn rec_start(app: AppHandle, rec: State<'_, Rec>, name: String) -> Res
         fps,
         quality,
         format,
-        // The bar has no Sound yet (step A1 of the technical design 21.17).
-        sound: false,
+        sound,
     };
     tauri::async_runtime::spawn(run(app, job, shot::safe_name(&name)));
     Ok(())
@@ -1616,7 +1655,14 @@ async fn run(app: AppHandle, job: Job, name: String) {
             recorder::record(&job, &rec.control, |ms, pixels, size| {
                 rec.lock().bytes = match job.format {
                     Format::Gif => gifenc::estimated_bytes(pixels, job.quality),
-                    Format::Mp4 => mp4enc::estimated_bytes(ms, size, job.fps, job.quality),
+                    Format::Mp4 => {
+                        let sound = if job.records_sound() {
+                            audio::encoded_bytes(ms)
+                        } else {
+                            0
+                        };
+                        mp4enc::estimated_bytes(ms, size, job.fps, job.quality) + sound
+                    }
                 };
             })
         })
@@ -2169,16 +2215,17 @@ mod tests {
     #[test]
     fn a_narrow_frame_has_a_higher_bar_and_room_for_it() {
         assert_eq!(bar_height(500, 1.0), BAR);
-        assert_eq!(bar_height(499, 1.0), TALL_BAR);
+        assert_eq!(bar_height(499, 1.0), tall_bar());
         assert_eq!(bar_height(750, 1.5), BAR);
-        assert_eq!(bar_height(360, 1.5), TALL_BAR);
+        assert_eq!(bar_height(360, 1.5), tall_bar());
         let narrow = moved(frame(400, 270, 240, 360), 0, 5000, SCREEN, 1.0);
-        assert_eq!(narrow.y + narrow.h as i32, 900 - 114);
-        assert_eq!(placed(narrow, 1.0)[1].h, 114);
+        let bar = tall_bar() as u32;
+        assert_eq!(narrow.y + narrow.h as i32, 900 - bar as i32);
+        assert_eq!(placed(narrow, 1.0)[1].h, bar);
         // Made narrow at the bottom of the screen, the frame goes up to make room.
         let low = frame(400, 900 - 80 - 360, 640, 360);
         let g = resized(low, "e", -500, 0, SCREEN, 1.0);
-        assert_eq!((g.w, g.y + g.h as i32), (240, 900 - 114));
+        assert_eq!((g.w, g.y + g.h as i32), (240, 900 - bar as i32));
     }
 
     #[test]

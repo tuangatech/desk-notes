@@ -124,9 +124,10 @@ describe("which window may call which command", () => {
     }
   });
 
-  it("gives the recording frame its ten commands and My desk only the one that opens it", () => {
+  it("gives the recording frame its eleven commands and My desk only the one that opens it", () => {
     expect(forWindow("rec-*").sort()).toEqual([
       "rec_close",
+      "rec_dismiss",
       "rec_move",
       "rec_pause",
       "rec_resize",
@@ -141,7 +142,7 @@ describe("which window may call which command", () => {
     for (const window of ["rec-*", "note-*", "main", "capture-*", "shot-*", "clip"]) {
       expect(forWindow(window), window).not.toContain("rec_open");
     }
-    for (const command of ["rec_status", "rec_set", "rec_screen", "rec_move", "rec_pause", "rec_resume", "rec_resize", "rec_start", "rec_stop", "rec_close"]) {
+    for (const command of ["rec_status", "rec_set", "rec_screen", "rec_dismiss", "rec_move", "rec_pause", "rec_resume", "rec_resize", "rec_start", "rec_stop", "rec_close"]) {
       for (const window of ["notes", "note-*", "main", "capture-*", "shot-*", "clip"]) {
         expect(forWindow(window), `${window} ${command}`).not.toContain(command);
       }

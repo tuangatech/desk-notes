@@ -113,11 +113,13 @@ export const openCaptureSettings = (): Promise<void> => invoke("open_capture_set
 /** From My desk: hides it and opens the frame. */
 export const recOpen = (): Promise<RecOpened> => invoke<RecOpened>("rec_open");
 export const recStatus = (): Promise<RecView> => invoke<RecView>("rec_status");
-/** FPS, quality, format and shape, before Record; kept for next time. */
-export const recSet = (fps: number, quality: RecQuality, format: RecFormat, shape: RecShape): Promise<void> =>
-  invoke("rec_set", { fps, quality, format, shape });
+/** FPS, quality, format, shape and sound, before Record; kept for next time. */
+export const recSet = (fps: number, quality: RecQuality, format: RecFormat, shape: RecShape, sound: boolean): Promise<void> =>
+  invoke("rec_set", { fps, quality, format, shape, sound });
 /** A screen chosen by its number, for a whole screen. */
 export const recScreen = (index: number): Promise<void> => invoke("rec_screen", { index });
+/** OK under a message of something that went wrong: the choices come back. */
+export const recDismiss = (): Promise<void> => invoke("rec_dismiss");
 /** The header (or the small control's grip) was dragged: how far the pointer went, in logical
  * pixels; `last`: it was let go, and it is dropped on one screen. */
 export const recMove = (dx: number, dy: number, last: boolean): Promise<void> =>

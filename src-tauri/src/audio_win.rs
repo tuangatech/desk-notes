@@ -26,6 +26,10 @@ const EVERY: Duration = Duration::from_millis(10);
 /// loses nothing.
 const BUFFER: i64 = 10_000_000;
 
+/// What the bar says when the sound cannot be taken (spec 19.2a). What the system said goes to
+/// the terminal: it can be too long for the bar.
+const CANNOT: &str = "Couldn't record the computer's sound";
+
 pub struct Capture {
     stop: Arc<AtomicBool>,
     thread: Option<JoinHandle<()>>,
@@ -61,10 +65,13 @@ fn answered(
 ) -> Result<Capture, String> {
     match started.recv_timeout(within) {
         Ok(Ok(())) => Ok(capture),
-        Ok(Err(error)) => Err(format!("Couldn't record the computer's sound: {error}")),
+        Ok(Err(error)) => {
+            eprintln!("recording: the computer's sound: {error}");
+            Err(CANNOT.to_string())
+        }
         Err(_) => {
             capture.thread = None;
-            Err("Couldn't record the computer's sound".to_string())
+            Err(CANNOT.to_string())
         }
     }
 }
@@ -200,6 +207,20 @@ mod tests {
         // No time, or one from long ago.
         assert_eq!(ended(taken, now, 0, 480), taken);
         assert_eq!(ended(taken, now, now + 30_000_000, 480), taken);
+    }
+
+    #[test]
+    fn the_bar_is_told_only_that_the_sound_could_not_be_taken() {
+        let (ready, started) = mpsc::channel();
+        ready
+            .send(Err("what the system said, at length ".repeat(8)))
+            .unwrap();
+        let capture = Capture {
+            stop: Arc::new(AtomicBool::new(false)),
+            thread: None,
+        };
+        let said = answered(capture, &started, Duration::from_secs(1)).err();
+        assert_eq!(said.as_deref(), Some(CANNOT));
     }
 
     #[test]

@@ -12,6 +12,7 @@ import {
   recResize,
   recResume,
   recScreen,
+  recDismiss,
   recSet,
   recStart,
   recStatus,
@@ -27,6 +28,7 @@ import {
   startingNote,
   QUALITIES,
   SHAPES,
+  SOUNDS,
   type ButtonName,
   type Edge,
   type RecFormat,
@@ -39,6 +41,7 @@ import {
   isControl,
   isFull,
   offersFull,
+  offersSound,
   screenChoice,
   sizeTip,
   shapeIcon,
@@ -88,6 +91,7 @@ const progress = element("#progress");
 const fill = element("#progress-fill");
 const recordButton = element<HTMLButtonElement>("#record");
 const buttons: Record<ButtonName, HTMLButtonElement> = {
+  ok: element<HTMLButtonElement>("#ok"),
   record: recordButton,
   pause: element<HTMLButtonElement>("#pause"),
   resume: element<HTMLButtonElement>("#resume"),
@@ -110,12 +114,20 @@ function choice(group: HTMLElement, value: string, label: string, pick: () => vo
 
 const formatGroup = element("#format");
 const shapeGroup = element("#shape");
+const soundPart = element("#sound-part");
+const soundGroup = element("#sound");
 
 /** Tells Rust the choices of the bar, with the one that changed. */
-function choose(over: { fps?: number; quality?: RecQuality; format?: RecFormat; shape?: RecShape }): void {
-  const now = { fps: view?.fps ?? 8, quality: view?.quality ?? "medium", format: view?.format ?? "gif", shape: view?.shape ?? "free" };
+function choose(over: { fps?: number; quality?: RecQuality; format?: RecFormat; shape?: RecShape; sound?: boolean }): void {
+  const now = {
+    fps: view?.fps ?? 8,
+    quality: view?.quality ?? "medium",
+    format: view?.format ?? "gif",
+    shape: view?.shape ?? "free",
+    sound: view?.sound ?? false,
+  };
   const next = { ...now, ...over };
-  void recSet(next.fps, next.quality, next.format, next.shape).catch(() => {});
+  void recSet(next.fps, next.quality, next.format, next.shape, next.sound).catch(() => {});
 }
 const pickFps = (fps: number) => choose({ fps });
 const pickQuality = (quality: RecQuality) => choose({ quality });
@@ -125,6 +137,7 @@ const pickShape = (shape: RecShape) => choose({ shape });
 for (const fps of FPS_CHOICES) choice(fpsGroup, String(fps), String(fps), () => pickFps(fps));
 for (const { name, label } of QUALITIES) choice(qualityGroup, name, label, () => pickQuality(name));
 for (const { name, label } of FORMATS) choice(formatGroup, name, label, () => pickFormat(name));
+for (const { name, label } of SOUNDS) choice(soundGroup, name, label, () => choose({ sound: name === "on" }));
 /** Free: a rectangle with a small square on each corner, as a box that can be pulled any way. */
 function freeIcon(): SVGSVGElement {
   const ns = "http://www.w3.org/2000/svg";
@@ -240,6 +253,10 @@ function render(next: RecView): void {
   mark(qualityGroup, next.quality, allowed(next).choose);
   mark(formatGroup, next.format, allowed(next).choose);
   mark(shapeGroup, next.shape, allowed(next).choose);
+  mark(soundGroup, next.sound ? "on" : "off", allowed(next).choose);
+  soundPart.hidden = !offersSound(next);
+  // The bar makes room for it.
+  element("#bottom").classList.toggle("sound", offersSound(next));
   const full = shapeGroup.querySelector<HTMLButtonElement>('[data-value="full"]');
   if (full) full.hidden = !offersFull(next);
   showScreens(next);
@@ -309,6 +326,7 @@ document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && view && allowed(view).close) void recClose().catch(() => {});
 });
 recordButton.addEventListener("click", () => void recStart(recordingStem(new Date())).catch(() => {}));
+buttons.ok.addEventListener("click", () => void recDismiss().catch(() => {}));
 buttons.pause.addEventListener("click", () => void recPause().catch(() => {}));
 buttons.resume.addEventListener("click", () => void recResume().catch(() => {}));
 buttons.stop.addEventListener("click", () => void recStop().catch(() => {}));
