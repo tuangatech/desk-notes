@@ -799,12 +799,13 @@ fn put(window: &WebviewWindow, rect: Rect, old: Option<Rect>) {
         if place_changed {
             let _ = window.set_position(LogicalPosition::new(f64::from(rect.x), f64::from(rect.y)));
         }
-    } else {
-        if size_changed {
-            let _ = window.set_size(PhysicalSize::new(rect.w, rect.h));
-        }
-        if place_changed {
+    } else if size_changed || place_changed {
+        // Windows resizes a window that comes onto a screen with another scale, by the ratio of
+        // the two: so the place first, and the size after. And both again: with the size it
+        // still had, the window may have been taken to be on the screen next to the new one.
+        for _ in 0..2 {
             let _ = window.set_position(PhysicalPosition::new(rect.x, rect.y));
+            let _ = window.set_size(PhysicalSize::new(rect.w, rect.h));
         }
     }
 }
