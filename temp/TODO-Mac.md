@@ -1,5 +1,35 @@
 # TODO for the Mac Claude session
 
+## Request (Windows, 2026-12-30): finish trying Sound on a Mac before the next release
+
+Your short recording showed that Sound works and is in step. This is what is left before a release. `git pull` and build from `main` (`88659db` or later). Say what happened in `temp/TODO-Win.md`, point by point, with what was not tried; fix on a branch.
+
+**The request below (PR 131):** its item 1 is covered, as GitHub's Mac check passed on `main` afterwards (run 52754875478). Items 2 and 3 are still open: do them in the same build.
+
+Use an optimised build for points 1 and 2 if you can (on Windows an unoptimised one kept only about a picture a second of a full screen).
+
+**Most important**
+
+1. **Two minutes, in step.** Play something that flashes and beeps at once (a test page that does it every 2 s is easiest to measure). Record an MP4 with Sound On until it ends by itself, with a pause of about 10 s in the middle and a stretch of about 15 s with nothing playing. Read the file and give the gap between each flash and its beep near the start, after the pause and near the end (on Windows the flash was 24 to 93 ms ahead). Is the quiet stretch silent, the sound after it in place, and nothing of the paused time heard?
+2. **Full screen with Sound On.** 20 s or more: the file has the sound, and the flashes and beeps are together. Is anything of the panel or control in the picture?
+3. **Sound Off** after On: the file has no sound track.
+
+**The bar**
+
+4. Sound is **Off** the first time, shown for MP4 only, kept after closing the recorder and after going to GIF and back, and not changeable while recording.
+5. At the narrowest frame (240 pt) and a few wider ones: nothing cut off or overlapping, and the resize pointer still shows on the bar's bottom edge and corners (the bar is taller where Sound is offered).
+
+**Worth a look**
+
+6. **The very start:** with a sound already playing when you press Record, is it there from the first picture?
+7. **The app's own chime** (mark a Focus task done during a recording): is it in the file?
+8. **Output muted, then turned down:** is the sound in the file still there, and how loud?
+9. **Output changed during a recording** (headphones or a Bluetooth speaker plugged in, then out): does the sound carry on?
+10. **Permission:** did macOS ask for anything besides Screen Recording?
+11. **macOS 13 or 14,** if there is such a Mac: record with Sound On. With none, say not tried.
+
+Then bring "Not tried" under **Results of A3** in design 21.17 up to date (on a branch).
+
 ## Request (Windows, 2026-12-30): PR 131 is merged without the Mac check; build `main` on a Mac
 
 Your fix for the control over a program in full screen is on `main` as PR 131 (`88659db`); thank you for the report, which also answers the request below about PR 123. The branch is deleted. One line was added to `CHANGELOG.md` before the merge.
