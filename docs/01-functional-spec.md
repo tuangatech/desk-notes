@@ -1013,7 +1013,7 @@ Asked for by the owner: the time tag, the check and **+ Reminder** took the stro
 
 ## 19. Screen recording
 
-**Designed on 2026-12-20; steps R2 (the frame, FPS and quality, Record and Stop, the GIF saved from the Save dialog), R3 (the rest of the errors and the clean-up) and the MP4 on a Mac and on Windows (R4, technical design 21.15) are built; the rest of the checklist is not tried (technical design 21.7). The computer's sound in an MP4 (19.2a, designed on 2026-12-29) is built on Windows, not released; its rows of the checklist were tried there on 2026-12-29, not by ear (technical design 21.17); a Mac does not have it yet.** A button in **My desk** opens a small frame that is placed over what is to be recorded; **Record** films that area and **Stop** ends it, and the result is a **GIF** (later also an **MP4**) that is saved to a file. Owner's choices, 2026-12-20: the frame has a header and a bottom bar (the bar holds size, frames per second, format, quality and Record); the film is at most 60 seconds (an MP4 2 minutes, and it may be of a whole screen, since 2026-12-29); Record waits 1 second; the frames per second are chosen before recording, 8 at first; GIF first, MP4 after it.
+**Designed on 2026-12-20; steps R2 (the frame, FPS and quality, Record and Stop, the GIF saved from the Save dialog), R3 (the rest of the errors and the clean-up) and the MP4 on a Mac and on Windows (R4, technical design 21.15) are built; the rest of the checklist is not tried (technical design 21.7). The computer's sound in an MP4 (19.2a, designed on 2026-12-29) is built, not released; its rows of the checklist were tried on Windows on 2026-12-29, not by ear, and **not on a Mac** (technical design 21.17).** A button in **My desk** opens a small frame that is placed over what is to be recorded; **Record** films that area and **Stop** ends it, and the result is a **GIF** (later also an **MP4**) that is saved to a file. Owner's choices, 2026-12-20: the frame has a header and a bottom bar (the bar holds size, frames per second, format, quality and Record); the film is at most 60 seconds (an MP4 2 minutes, and it may be of a whole screen, since 2026-12-29); Record waits 1 second; the frames per second are chosen before recording, 8 at first; GIF first, MP4 after it.
 
 ### 19.1 The frame
 
@@ -1043,7 +1043,7 @@ The frame's header and bar need room round the area, so the frame cannot cover a
 4. Quitting the app while recording throws the recording away. A recording is never uploaded, and nothing of it is logged.
 5. **The mouse pointer** is in the recording, drawn as an arrow, on both systems. There are no keys and no clicks shown. A GIF has no sound; an MP4 has the computer's sound when **Sound** is on (19.2a).
 
-### 19.2a The computer's sound (designed 2026-12-29; built on Windows)
+### 19.2a The computer's sound (designed 2026-12-29; built)
 
 1. For an **MP4** the bar has **Sound**: **Off** or **On**. **Off** at first, since the sound can hold a meeting or the noise of a message that was not meant to be kept. It is kept for the next time, chosen before **Record** and not changed after it. A GIF does not show it; going to GIF and back keeps the choice. It is there for every shape, **Full screen** too.
 2. What is recorded is **what the computer plays**, all of it, whatever program plays it and wherever the frame is: the area chooses the picture, not the sound. **No microphone.** The app's own chimes and rings are recorded if they sound.

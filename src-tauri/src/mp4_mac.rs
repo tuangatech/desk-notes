@@ -1,6 +1,7 @@
 //! The Mac's encoder: AVAssetWriter (H.264 by VideoToolbox, in the system). Frames are given as
 //! BGRA pixel buffers with the time each starts, so a recording that stood still or was paused
-//! keeps its timing. Part of `mp4enc.rs`.
+//! keeps its timing. The computer's sound, when there is some, is a second track (AAC, in the
+//! system too). Part of `mp4enc.rs`.
 
 use std::io;
 use std::path::Path;
@@ -14,7 +15,7 @@ use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2_av_foundation::{
     AVAssetWriter, AVAssetWriterInput, AVAssetWriterInputPixelBufferAdaptor, AVAssetWriterStatus,
-    AVFileTypeMPEG4, AVMediaTypeVideo, AVVideoAverageBitRateKey, AVVideoCodecKey,
+    AVFileTypeMPEG4, AVMediaTypeAudio, AVMediaTypeVideo, AVVideoAverageBitRateKey, AVVideoCodecKey,
     AVVideoCodecTypeH264, AVVideoColorPrimaries_ITU_R_709_2, AVVideoColorPrimaries_P3_D65,
     AVVideoColorPrimariesKey, AVVideoColorPropertiesKey, AVVideoCompressionPropertiesKey,
     AVVideoExpectedSourceFrameRateKey, AVVideoHeightKey, AVVideoMaxKeyFrameIntervalKey,
@@ -22,7 +23,17 @@ use objc2_av_foundation::{
     AVVideoTransferFunctionKey, AVVideoWidthKey, AVVideoYCbCrMatrix_ITU_R_709_2,
     AVVideoYCbCrMatrixKey,
 };
-use objc2_core_media::{CMTime, CMTimeFlags};
+use objc2_avf_audio::{AVEncoderBitRateKey, AVFormatIDKey, AVNumberOfChannelsKey, AVSampleRateKey};
+use objc2_core_audio_types::{
+    AudioStreamBasicDescription, kAudioFormatFlagIsPacked, kAudioFormatFlagIsSignedInteger,
+    kAudioFormatLinearPCM, kAudioFormatMPEG4AAC,
+};
+use objc2_core_foundation::CFRetained;
+use objc2_core_media::{
+    CMAudioFormatDescription, CMAudioFormatDescriptionCreate,
+    CMAudioSampleBufferCreateReadyWithPacketDescriptions, CMBlockBuffer, CMSampleBuffer, CMTime,
+    CMTimeFlags, kCMBlockBufferAssureMemoryNowFlag,
+};
 use objc2_core_video::{
     CVPixelBuffer, CVPixelBufferCreate, CVPixelBufferGetBaseAddress, CVPixelBufferGetBytesPerRow,
     CVPixelBufferLockBaseAddress, CVPixelBufferLockFlags, CVPixelBufferUnlockBaseAddress,
@@ -31,9 +42,12 @@ use objc2_core_video::{
 use objc2_foundation::{NSDictionary, NSNumber, NSString, NSURL};
 
 use super::{Clip, Colours};
+use crate::audio::{self, SoundSpool};
 
 /// How long the encoder may take to say it is ready for the next picture, or to finish.
 const WAIT: Duration = Duration::from_secs(60);
+/// How much sound is given to the writer at a time: half a second.
+const SOUND_PIECE: u64 = audio::RATE / 2;
 /// A key frame this often, in seconds, so that a player can jump about.
 const KEY_FRAME_SECONDS: i32 = 10;
 
@@ -186,13 +200,158 @@ fn pixel_buffer(width: u32, height: u32, rgba: &[u8]) -> Result<Retained<CVPixel
     }
 }
 
+/// What the writer is told about the sound: AAC, 48 kHz stereo, 128 kbit/s.
+fn sound_settings() -> Result<Retained<NSDictionary<NSString, AnyObject>>, String> {
+    let missing = || "the system has no AAC encoder".to_string();
+    unsafe {
+        Ok(NSDictionary::from_retained_objects(
+            &[
+                AVFormatIDKey.ok_or_else(missing)?,
+                AVSampleRateKey.ok_or_else(missing)?,
+                AVNumberOfChannelsKey.ok_or_else(missing)?,
+                AVEncoderBitRateKey.ok_or_else(missing)?,
+            ],
+            &[
+                number(i64::from(kAudioFormatMPEG4AAC)),
+                number(audio::RATE as i64),
+                number(2),
+                number(audio::AAC_BYTES_A_SECOND as i64 * 8),
+            ],
+        ))
+    }
+}
+
+/// How the spool's samples are laid out: 16-bit, left and right side by side.
+fn samples_format() -> Result<CFRetained<CMAudioFormatDescription>, String> {
+    let mut layout = AudioStreamBasicDescription {
+        mSampleRate: audio::RATE as f64,
+        mFormatID: kAudioFormatLinearPCM,
+        mFormatFlags: kAudioFormatFlagIsSignedInteger | kAudioFormatFlagIsPacked,
+        mBytesPerPacket: audio::FRAME_BYTES as u32,
+        mFramesPerPacket: 1,
+        mBytesPerFrame: audio::FRAME_BYTES as u32,
+        mChannelsPerFrame: 2,
+        mBitsPerChannel: 16,
+        mReserved: 0,
+    };
+    let mut made: *const CMAudioFormatDescription = std::ptr::null();
+    // SAFETY: no channel layout and no extra data are given; the result is ours.
+    unsafe {
+        let status = CMAudioFormatDescriptionCreate(
+            None,
+            NonNull::from(&mut layout),
+            0,
+            std::ptr::null(),
+            0,
+            std::ptr::null(),
+            None,
+            NonNull::from(&mut made),
+        );
+        NonNull::new(made.cast_mut())
+            .filter(|_| status == 0)
+            .map(|made| CFRetained::from_raw(made))
+            .ok_or_else(|| format!("the sound could not be described ({status})"))
+    }
+}
+
+/// A piece of the spool as the writer wants it, starting at frame `from`.
+fn sample_buffer(
+    samples: &mut [u8],
+    from: u64,
+    format: &CMAudioFormatDescription,
+) -> Result<CFRetained<CMSampleBuffer>, String> {
+    let failed = |status: i32| format!("a piece of sound could not be made ({status})");
+    let length = samples.len();
+    let bytes = NonNull::new(samples.as_mut_ptr().cast()).ok_or_else(|| failed(0))?;
+    let start = CMTime {
+        value: from as i64,
+        timescale: audio::RATE as i32,
+        flags: CMTimeFlags::Valid,
+        epoch: 0,
+    };
+    // SAFETY: the block gets memory of its own, of the length of the samples, which are copied
+    // into it; what is made is ours.
+    unsafe {
+        let mut block: *mut CMBlockBuffer = std::ptr::null_mut();
+        let status = CMBlockBuffer::create_with_memory_block(
+            None,
+            std::ptr::null_mut(),
+            length,
+            None,
+            std::ptr::null(),
+            0,
+            length,
+            kCMBlockBufferAssureMemoryNowFlag,
+            NonNull::from(&mut block),
+        );
+        let block = NonNull::new(block)
+            .filter(|_| status == 0)
+            .map(|block| CFRetained::from_raw(block))
+            .ok_or_else(|| failed(status))?;
+        let status = CMBlockBuffer::replace_data_bytes(bytes, &block, 0, length);
+        if status != 0 {
+            return Err(failed(status));
+        }
+        let mut made: *mut CMSampleBuffer = std::ptr::null_mut();
+        let status = CMAudioSampleBufferCreateReadyWithPacketDescriptions(
+            None,
+            &block,
+            format,
+            (length / audio::FRAME_BYTES) as _,
+            start,
+            std::ptr::null(),
+            NonNull::from(&mut made),
+        );
+        NonNull::new(made)
+            .filter(|_| status == 0)
+            .map(|made| CFRetained::from_raw(made))
+            .ok_or_else(|| failed(status))
+    }
+}
+
+/// The sound being written: its track, and how far it has got.
+struct Track<'a> {
+    spool: &'a mut SoundSpool,
+    input: Retained<AVAssetWriterInput>,
+    format: CFRetained<CMAudioFormatDescription>,
+    piece: Vec<u8>,
+    /// The next frame of the spool.
+    from: u64,
+}
+
+impl Track<'_> {
+    fn left(&self) -> bool {
+        self.from < self.spool.len()
+    }
+
+    fn ready(&self) -> bool {
+        self.left() && unsafe { self.input.isReadyForMoreMediaData() }
+    }
+
+    /// Appends the next piece; after the last the track is closed, so that the writer no longer
+    /// waits for it. `false` when the writer refuses it.
+    fn append(&mut self) -> Result<bool, String> {
+        self.spool
+            .read(self.from, SOUND_PIECE, &mut self.piece)
+            .map_err(|error| crate::disk::io_text(&error))?;
+        let buffer = sample_buffer(&mut self.piece, self.from, &self.format)?;
+        if !unsafe { self.input.appendSampleBuffer(&buffer) } {
+            return Ok(false);
+        }
+        self.from += (self.piece.len() / audio::FRAME_BYTES) as u64;
+        if !self.left() {
+            unsafe { self.input.markAsFinished() };
+        }
+        Ok(true)
+    }
+}
+
 pub fn encode(
     path: &Path,
     clip: &Clip,
     mut load: impl FnMut(usize, &mut Vec<u8>) -> io::Result<()>,
     mut progress: impl FnMut(usize, usize),
-    // Step A3 of the technical design 21.17.
-    _sound: Option<&mut crate::audio::SoundSpool>,
+    sound: Option<&mut SoundSpool>,
 ) -> Result<(), String> {
     // A writer refuses a file that is there already.
     let _ = std::fs::remove_file(path);
@@ -217,6 +376,29 @@ pub fn encode(
             return Err("the writer takes no video".to_string());
         }
         writer.addInput(&input);
+        let mut track = match sound.filter(|sound| sound.len() > 0) {
+            Some(spool) => {
+                let media = AVMediaTypeAudio.ok_or("the system has no sound writer")?;
+                let settings = sound_settings()?;
+                let input = AVAssetWriterInput::assetWriterInputWithMediaType_outputSettings(
+                    media,
+                    Some(&settings),
+                );
+                input.setExpectsMediaDataInRealTime(false);
+                if !writer.canAddInput(&input) {
+                    return Err("the writer takes no sound".to_string());
+                }
+                writer.addInput(&input);
+                Some(Track {
+                    spool,
+                    input,
+                    format: samples_format()?,
+                    piece: Vec::new(),
+                    from: 0,
+                })
+            }
+            None => None,
+        };
         let failure = |what: &str| {
             let why = writer
                 .error()
@@ -229,25 +411,52 @@ pub fn encode(
         }
         writer.startSessionAtSourceTime(time(0));
 
+        // The two tracks are written in order of time. The writer may not be ready for the one
+        // that is due while it waits for the other, so neither is waited for alone: a still
+        // screen's one long picture would hold the sound back for ever.
         let mut rgba = Vec::new();
-        for (i, &start) in clip.starts.iter().enumerate() {
-            load(i, &mut rgba).map_err(|error| crate::disk::io_text(&error))?;
-            let buffer = pixel_buffer(clip.width, clip.height, &rgba)?;
-            let waited = Instant::now();
-            while !input.isReadyForMoreMediaData() {
+        let mut next = 0;
+        let mut waited = Instant::now();
+        loop {
+            let pictures_left = next < count;
+            let sound_left = track.as_ref().is_some_and(Track::left);
+            if !pictures_left && !sound_left {
+                break;
+            }
+            let picture_due = pictures_left
+                && track.as_ref().is_none_or(|track| {
+                    !track.left() || clip.starts[next] <= track.from * 1000 / audio::RATE
+                });
+            let picture_ready = pictures_left && input.isReadyForMoreMediaData();
+            let sound_ready = track.as_ref().is_some_and(Track::ready);
+            if picture_ready && (picture_due || !sound_ready) {
+                load(next, &mut rgba).map_err(|error| crate::disk::io_text(&error))?;
+                let buffer = pixel_buffer(clip.width, clip.height, &rgba)?;
+                if !adaptor.appendPixelBuffer_withPresentationTime(&buffer, time(clip.starts[next]))
+                {
+                    writer.cancelWriting();
+                    return Err(failure("a picture could not be written"));
+                }
+                next += 1;
+                if next == count {
+                    input.markAsFinished();
+                }
+                progress(next, count);
+            } else if let Some(track) = track.as_mut().filter(|_| sound_ready) {
+                if !track.append()? {
+                    writer.cancelWriting();
+                    return Err(failure("the sound could not be written"));
+                }
+            } else {
                 if waited.elapsed() > WAIT || writer.status() == AVAssetWriterStatus::Failed {
                     writer.cancelWriting();
                     return Err(failure("the encoder stopped"));
                 }
                 std::thread::sleep(Duration::from_millis(2));
+                continue;
             }
-            if !adaptor.appendPixelBuffer_withPresentationTime(&buffer, time(start)) {
-                writer.cancelWriting();
-                return Err(failure("a picture could not be written"));
-            }
-            progress(i + 1, count);
+            waited = Instant::now();
         }
-        input.markAsFinished();
         writer.endSessionAtSourceTime(time(clip.end_ms));
         let (done, finished) = mpsc::channel::<()>();
         let block = RcBlock::new(move || {
@@ -318,6 +527,89 @@ mod tests {
         assert_eq!(&bytes[4..8], b"ftyp");
         assert!(bytes.windows(4).any(|part| part == b"moov"));
         assert!(bytes.len() > 1000);
+    }
+
+    /// Seconds of a 440 Hz tone, as the spool holds them.
+    fn tone(seconds: u64) -> SoundSpool {
+        let samples: Vec<u8> = (0..seconds * audio::RATE)
+            .flat_map(|i| {
+                let t = i as f64 / audio::RATE as f64;
+                let level = ((t * 440.0 * std::f64::consts::TAU).sin() * 8000.0) as i16;
+                [level.to_le_bytes(), level.to_le_bytes()].concat()
+            })
+            .collect();
+        let mut sound = SoundSpool::create().unwrap();
+        sound.add(0, &samples).unwrap();
+        sound
+    }
+
+    /// How long the file says it is, from its `mvhd` box.
+    fn length_ms(bytes: &[u8]) -> u64 {
+        let at = bytes.windows(4).position(|part| part == b"mvhd").unwrap() + 4;
+        let number = |from: usize, len: usize| {
+            bytes[at + from..at + from + len]
+                .iter()
+                .fold(0u64, |n, &byte| n << 8 | u64::from(byte))
+        };
+        // After the version and flags: two dates, the units in a second, the length.
+        let (scale, length) = if bytes[at] == 0 {
+            (number(12, 4), number(16, 4))
+        } else {
+            (number(20, 4), number(24, 8))
+        };
+        length * 1000 / scale
+    }
+
+    /// A still screen is one long picture, and a picture may come long after the one before it:
+    /// the sound between must not be held back, or the writer and the app wait for each other.
+    #[test]
+    fn a_clip_with_sound_has_a_sound_track_and_one_without_has_none() {
+        let cases: [(&[u32], bool); 4] = [
+            (&[20_000], true),
+            (&[125, 15_000, 125], true),
+            (&[125; 40], true),
+            (&[125; 8], false),
+        ];
+        for (delays, with_sound) in cases {
+            let end_ms: u64 = delays.iter().map(|&d| u64::from(d)).sum();
+            let clip = Clip {
+                width: 128,
+                height: 96,
+                bitrate: 200_000,
+                quality: crate::gifenc::Quality::Medium,
+                colours: Colours::Srgb,
+                fps: 8,
+                starts: super::super::starts(delays),
+                end_ms,
+            };
+            let mut sound = with_sound.then(|| tone(end_ms / 1000));
+            if let Some(sound) = sound.as_mut() {
+                sound.finish(end_ms);
+            }
+            let path = std::env::temp_dir()
+                .join(format!("desktop-toolkit-test-{}.mp4", uuid::Uuid::new_v4()));
+            let made = encode(
+                &path,
+                &clip,
+                |_, buffer| {
+                    buffer.clear();
+                    buffer.resize(128 * 96 * 4, 200);
+                    Ok(())
+                },
+                |_, _| {},
+                sound.as_mut(),
+            );
+            let bytes = std::fs::read(&path).unwrap_or_default();
+            let _ = std::fs::remove_file(&path);
+            made.unwrap();
+            assert_eq!(bytes.windows(4).any(|part| part == b"mp4a"), with_sound);
+            // The encoder's own start and end may add a little.
+            let length = length_ms(&bytes);
+            assert!(
+                length.abs_diff(end_ms) <= 100,
+                "{length} ms for {end_ms} ms"
+            );
+        }
     }
 
     #[test]

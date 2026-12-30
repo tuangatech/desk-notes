@@ -40,9 +40,16 @@ objc2 = "0.6"
 # The MP4 (mp4_mac.rs): AVAssetWriter, with the pictures as pixel buffers. Same family as objc2.
 block2 = "0.6"
 objc2-av-foundation = { version = "0.3", default-features = false, features = ["std", "AVAsset", "AVAssetWriter", "AVAssetWriterInput", "AVMediaFormat", "AVVideoSettings", "objc2-core-media", "objc2-core-video", "block2"] }
-objc2-core-media = { version = "0.3", default-features = false, features = ["std", "CMTime"] }
+objc2-core-media = { version = "0.3", default-features = false, features = ["std", "CMTime", "CMBlockBuffer", "CMFormatDescription", "CMSampleBuffer", "CMSync", "objc2-core-audio-types"] }
 objc2-core-video = { version = "0.3", default-features = false, features = ["std", "CVBuffer", "CVImageBuffer", "CVPixelBuffer", "CVReturn"] }
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSDictionary", "NSError", "NSObject", "NSString", "NSURL", "NSValue"] }
+# The computer's sound (audio_mac.rs): a ScreenCaptureKit stream of its own, as xcap's gives
+# pictures only, and the sound track of the MP4. ScreenCaptureKit is already built for xcap.
+objc2-screen-capture-kit = { version = "0.3", default-features = false, features = ["std", "block2", "dispatch2", "objc2-core-media", "SCShareableContent", "SCStream"] }
+objc2-core-audio-types = { version = "0.3", default-features = false, features = ["std", "CoreAudioBaseTypes"] }
+objc2-core-foundation = { version = "0.3", default-features = false, features = ["std"] }
+objc2-avf-audio = { version = "0.3", default-features = false, features = ["std", "AVAudioSettings"] }
+dispatch2 = "0.3"
 
 [target.'cfg(unix)'.dependencies]
 # `statvfs`, for the free space of the temporary folder (disk.rs). Already built for Tauri.

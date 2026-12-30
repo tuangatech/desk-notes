@@ -18,7 +18,7 @@ use windows::Win32::System::Com::{
 };
 use windows::Win32::System::Performance::{QueryPerformanceCounter, QueryPerformanceFrequency};
 
-use super::{FRAME_BYTES, Piece, RATE};
+use super::{FRAME_BYTES, Piece, RATE, stamped};
 
 /// How often the sound that has come is taken.
 const EVERY: Duration = Duration::from_millis(10);
@@ -29,6 +29,10 @@ const BUFFER: i64 = 10_000_000;
 /// What the bar says when the sound cannot be taken (spec 19.2a). What the system said goes to
 /// the terminal: it can be too long for the bar.
 const CANNOT: &str = "Couldn't record the computer's sound";
+
+pub fn available() -> bool {
+    true
+}
 
 pub struct Capture {
     stop: Arc<AtomicBool>,
@@ -173,22 +177,14 @@ fn clock() -> Option<u64> {
     Some((i128::from(count) * 10_000_000 / i128::from(a_second.max(1))) as u64)
 }
 
-/// When the last frame of a packet was played. It is not when the packet is taken: after a
-/// busy moment several wait, each from an earlier time. `first_at` is the system's clock at the
-/// packet's first frame, `now` the same clock at `taken`. A time that cannot be right, further
-/// off than twice the room the system keeps, gives `taken`.
+/// When the last frame of a packet was played. `first_at` is the system's clock at the packet's
+/// first frame, `now` the same clock at `taken`.
 fn ended(taken: Instant, now: u64, first_at: u64, frames: u32) -> Instant {
     let length = u64::from(frames) * 10_000_000 / RATE;
-    let ago = i128::from(now) - i128::from(first_at) - i128::from(length);
-    if ago.unsigned_abs() > 2 * BUFFER as u128 {
-        return taken;
-    }
-    let by = Duration::from_nanos(ago.unsigned_abs() as u64 * 100);
-    if ago >= 0 {
-        taken.checked_sub(by).unwrap_or(taken)
-    } else {
-        taken + by
-    }
+    stamped(
+        taken,
+        i128::from(now) - i128::from(first_at) - i128::from(length),
+    )
 }
 
 #[cfg(test)]
