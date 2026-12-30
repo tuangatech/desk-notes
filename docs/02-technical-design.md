@@ -1353,7 +1353,7 @@ Spec 19.2a. The system captures the sound and the system encodes it (AAC), as fo
 |---|---|---|
 | A0 (done, below) | A trial on Windows, by a debug command: loopback to the spool and into the MP4 | A flash and a beep are together at the start and after 2 minutes; a silent stretch is right |
 | A1 (done) | `audio.rs` with its tests, the setting, the bar | `cargo test` and `npm test` pass |
-| A2 | Windows | The sound rows of 19.5 on Windows |
+| A2 (done, below) | Windows | The sound rows of 19.5 on Windows |
 | A3 | Mac | The same on a Mac |
 
 **Results of A0 (2026-12-29, Windows, debug build, one screen of 2560 × 1600 at 150 %).** Built: `audio.rs`, `audio_win.rs`, the second stream in `mp4_win.rs`, `Job::sound` (always off from the bar until A1), and the trial itself, an ignored test `sound_trial` in `mp4_win.rs`, run by hand while something flashes and beeps.
@@ -1363,6 +1363,17 @@ Spec 19.2a. The system captures the sound and the system encodes it (AAC), as fo
 - **A stalled capture thread** (made to stop for 500 ms now and then): the packets' own times stayed within 2 ms of even, where the times they were taken were up to 0.5 s off.
 - The AAC encoder added no delay, as read back by Media Foundation (a beep was at the same millisecond in the spool and in the file). Not looked at: other players, and by ear.
 - **A clock fault found:** on Windows `xcap` counts a frame's time from the end of its recorder's making (on a Mac from the start), and the app counted from before it: 87 ms here, which made the recorded time that much too long and shortened the trim. Put right in `open_capture`.
+
+**Results of A2 (2026-12-29, Windows, one screen of 2560 × 1600 at 150 %).** The app itself under a test identifier, its bar pressed through the web view's debugging port; the sound from a test page that flashes and beeps every 2 s; the files decoded in Chrome.
+
+- **The bar:** Sound is Off at first, shown for MP4 only, and kept over closing and over GIF. Nothing is cut off or overlaps at clear widths of 240 to 800 px or on a whole screen's panel. While recording the choices are hidden and `rec_set` is refused.
+- **The file:** with Sound on, stereo AAC at 48 kHz and 128 kbit/s (Windows' file properties read the same); with Off, no sound track. A GIF recorded with Sound left On made no sound spool.
+- **In step:** over 120.0 s, ended by itself, each flash was 24 to 93 ms ahead of its beep from start to end, also after a pause (a picture at 30 FPS lasts 33 ms).
+- **Silence and pause:** 15 s with nothing playing was at -86 dB or less, so no microphone is mixed in; nothing of the paused time was heard. A steady tone of 15 s had no gap and no jump.
+- **A sound that cannot be taken** (made to fail by a temporary hook): the bar said **Couldn't record the computer's sound**, nothing started, **OK** brought the choices back, and with Off the recording was made.
+- **Full screen:** 20 s with 10 flashes and 10 beeps, -70 to +31 ms. This needs an optimised build: an unoptimised one keeps about a picture a second, or less, of a screen of this size.
+- **Seen beside it:** the bar's size estimate said 14.5 MB at 110 s of a nearly still picture; the finished file was 2.8 MB.
+- **Not tried:** listening by ear, Windows' media player, Edge, a video file as the source, an output changed or removed during a recording.
 
 **Tests.** `audio.rs`: a gap becomes silence, an overlap is cut, a pause and its trim, the length at the end. Each encoder: a clip with sound has an `mp4a` entry, one without has none.
 
