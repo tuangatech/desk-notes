@@ -21,6 +21,7 @@ import {
 import { recordShortcut } from "./capture-key";
 import { element } from "./dom";
 import { Coalescer } from "./rec-drag";
+import { keepToWindow } from "./rec-fit";
 import {
   FORMATS,
   FPS_CHOICES,
@@ -60,7 +61,11 @@ const parts: Record<string, string> = {
   "rec-south": "#south",
 };
 const selector = parts[here.label];
-if (selector) element(selector).hidden = false;
+if (selector) {
+  const part = element(selector);
+  part.hidden = false;
+  keepToWindow(part, here);
+}
 
 /** The last thing Rust said; what a drag or a click may do depends on it. */
 let view: RecView | null = null;
