@@ -553,6 +553,38 @@ pub(crate) fn above_menu_bar(window: &WebviewWindow) {
 #[cfg(not(target_os = "macos"))]
 pub(crate) fn above_menu_bar(_window: &WebviewWindow) {}
 
+/// A window of this app is not shown over another app's full-screen Space unless it says so:
+/// `FullScreenAuxiliary` (256) allows it, and `CanJoinAllSpaces` (1) puts it in every Space, so
+/// that the recorder's control and border are seen when the app being recorded is in full screen.
+/// The other bits of the behaviour are kept. Main thread only, as above.
+#[cfg(target_os = "macos")]
+pub(crate) fn over_full_screen_apps(window: &WebviewWindow) {
+    use objc2::msg_send;
+    use objc2::runtime::AnyObject;
+    const CAN_JOIN_ALL_SPACES: usize = 1;
+    const FULL_SCREEN_AUXILIARY: usize = 1 << 8;
+    let own = window.clone();
+    let _ = window.run_on_main_thread(move || {
+        let Ok(pointer) = own.ns_window() else {
+            return;
+        };
+        let ns_window: *mut AnyObject = pointer.cast();
+        if ns_window.is_null() {
+            return;
+        }
+        // SAFETY: `ns_window` is this window's own NSWindow, alive as long as `own` is, this
+        // runs on the main thread, and `collectionBehavior` is an NSUInteger (a bit set).
+        unsafe {
+            let behaviour: usize = msg_send![ns_window, collectionBehavior];
+            let wanted = behaviour | CAN_JOIN_ALL_SPACES | FULL_SCREEN_AUXILIARY;
+            let _: () = msg_send![ns_window, setCollectionBehavior: wanted];
+        }
+    });
+}
+
+#[cfg(not(target_os = "macos"))]
+pub(crate) fn over_full_screen_apps(_window: &WebviewWindow) {}
+
 /// Opens the picker `label` over `screen`. It stays hidden until its page has the picture and
 /// says so; the page takes the focus only when `focus` is true (`?focus=1`).
 fn open_picker(
