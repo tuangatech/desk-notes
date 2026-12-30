@@ -7,6 +7,7 @@
 - **Screens with different scaling (Windows).** The recorder's frame stays under the pointer when you drag it from one screen to another.
 - **Capture on screens with different scaling (Windows).** It covers the whole of every screen; on a screen scaled unlike the main one it covered only part of it.
 - **Pause and Stop when recording (Windows).** The last 0.4 second before the click is now left out in full; up to about 0.1 second of it stayed in.
+- **The recorder over a program in full screen (Mac).** Its windows, such as the small control of **Full screen**, show there too.
 
 ## 0.8.0 (2026-12-28)
 
