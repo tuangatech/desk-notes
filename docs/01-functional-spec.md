@@ -1043,7 +1043,7 @@ The frame's header and bar need room round the area, so the frame cannot cover a
 4. Quitting the app while recording throws the recording away. A recording is never uploaded, and nothing of it is logged.
 5. **The mouse pointer** is in the recording, drawn as an arrow, on both systems. There are no keys and no clicks shown. A GIF has no sound; an MP4 has the computer's sound when **Sound** is on (19.2a).
 
-### 19.2a The computer's sound (designed 2026-12-29; built, not tried on a Mac)
+### 19.2a The computer's sound (designed 2026-12-29; built; a whole recording not tried on a Mac)
 
 1. For an **MP4** the bar has **Sound**: **Off** or **On**. **Off** at first, since the sound can hold a meeting or the noise of a message that was not meant to be kept. It is kept for the next time, chosen before **Record** and not changed after it. A GIF does not show it; going to GIF and back keeps the choice. It is there for every shape, **Full screen** too.
 2. What is recorded is **what the computer plays**, all of it, whatever program plays it and wherever the frame is: the area chooses the picture, not the sound. **No microphone.** The app's own chimes and rings are recorded if they sound.

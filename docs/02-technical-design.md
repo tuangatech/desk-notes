@@ -1322,7 +1322,7 @@ Spec 19.1a. `Shape::Full` ("full") is a fifth shape; `Shape::for_format` makes i
 
 **Checked on Windows** (debug build, one screen of 2560 × 1600 at 150 %): with the control and the border on screen over a plain test window, the MP4 had none of their pixels; Pause, Resume, the control moved, the stop keys, Esc and the change between GIF and MP4 worked. Later, with three screens (150 % in the middle, 100 % on each side), every window had its exact place and size: the panel moved by number and by dragging, the border, the small control dragged during a recording, and the normal frame dragged across. With the mouse, the panel, the control and the frame stayed under the pointer across scales. **Not tried:** anything on a Mac (the border over the menu bar, the control over a program in full screen); the frames a second of a whole screen in a release build (21.15: a Retina screen at High gave about half the rate asked).
 
-### 21.17 The computer's sound in an MP4 (designed 2026-12-29; built, not tried on a Mac)
+### 21.17 The computer's sound in an MP4 (designed 2026-12-29; built; on a Mac the capture and the encoder are tried, a whole recording is not)
 
 Spec 19.2a. The system captures the sound and the system encodes it (AAC), as for the H.264 pictures: no codec is shipped. Not `cpal`: it would cover the capture on both systems, but its Mac loopback needs macOS 14.6 (and, as far as is known, a permission of its own), where ScreenCaptureKit needs macOS 13 and the permission the pictures already use. Not FFmpeg or `fdk-aac`: size, licence and patents.
 
@@ -1354,7 +1354,7 @@ Spec 19.2a. The system captures the sound and the system encodes it (AAC), as fo
 | A0 (done, below) | A trial on Windows, by a debug command: loopback to the spool and into the MP4 | A flash and a beep are together at the start and after 2 minutes; a silent stretch is right |
 | A1 (done) | `audio.rs` with its tests, the setting, the bar | `cargo test` and `npm test` pass |
 | A2 (done, below) | Windows | The sound rows of 19.5 on Windows |
-| A3 (built, not tried) | Mac | The same on a Mac |
+| A3 (built, tried in part, below) | Mac | The same on a Mac |
 
 **Results of A0 (2026-12-29, Windows, debug build, one screen of 2560 × 1600 at 150 %).** Built: `audio.rs`, `audio_win.rs`, the second stream in `mp4_win.rs`, `Job::sound` (always off from the bar until A1), and the trial itself, an ignored test `sound_trial` in `mp4_win.rs`, run by hand while something flashes and beeps.
 
@@ -1374,6 +1374,12 @@ Spec 19.2a. The system captures the sound and the system encodes it (AAC), as fo
 - **Full screen:** 20 s with 10 flashes and 10 beeps, -70 to +31 ms. This needs an optimised build: an unoptimised one keeps about a picture a second, or less, of a screen of this size.
 - **Seen beside it:** the bar's size estimate said 14.5 MB at 110 s of a nearly still picture; the finished file was 2.8 MB.
 - **Not tried:** listening by ear, Windows' media player, Edge, a video file as the source, an output changed or removed during a recording.
+
+**Results of A3 (2026-12-29, Mac with Apple Silicon, macOS 27.2.1).** By the tests only, not the app.
+
+- `cargo fmt --check`, `clippy` and `cargo test` pass on the Mac (325 tests, 4 ignored), among them the MP4 writer with an AAC track: one long picture, a gap between two pictures, 40 pictures, and no sound. The loop that takes whichever input is ready does not hang, and the length is within 100 ms.
+- **Capture** (`the_computers_sound_arrives`, run by hand while `afplay` played a system sound for 3 s): started in about 210 ms; 149 pieces, 143 040 frames over 2.96 s; loudest sample 11 761.
+- **Not tried:** a whole recording with **Sound** On, played back; sound in step with the picture (a flash and a beep together), and so the pieces' times against the host's clock; macOS older than 27.
 
 **Tests.** `audio.rs`: a gap becomes silence, an overlap is cut, a pause and its trim, the length at the end. Each encoder: a clip with sound has an `mp4a` entry, one without has none.
 

@@ -1,6 +1,7 @@
 //! The MP4 of a screen recording (spec 19.3, technical design 21.15): H.264, and AAC when the
-//! computer's sound is recorded (21.17), made by the system's own encoders, so that no codec is shipped and its patent licence is the system's
-//! (AVFoundation on a Mac, `mp4_mac.rs`; Media Foundation on Windows, `mp4_win.rs`).
+//! computer's sound is recorded (21.17), made by the system's own encoders, so that no codec is
+//! shipped and its patent licence is the system's (AVFoundation on a Mac, `mp4_mac.rs`; Media
+//! Foundation on Windows, `mp4_win.rs`).
 //!
 //! What is here and tested without a system: the size of the pictures, the bitrate for a quality,
 //! the times of the frames and the estimate of the file. The system's part is in `platform`.

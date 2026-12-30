@@ -4,6 +4,7 @@
 //! need, which `rec.rs` asks about before this is started. Part of `audio.rs`.
 
 use std::ptr::NonNull;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::{Duration, Instant};
 
@@ -49,6 +50,8 @@ pub struct Capture {
 }
 
 impl Drop for Capture {
+    /// Waits for the stream to stop, 5 s at most, so a capture is not to be dropped on the main
+    /// thread: the recorder drops it on its own.
     fn drop(&mut self) {
         let (handler, stopped) = completion();
         unsafe { self.stream.stopCaptureWithCompletionHandler(Some(&handler)) };
@@ -170,6 +173,8 @@ fn shareable_content() -> Result<Retained<SCShareableContent>, String> {
 
 struct Ivars {
     pieces: Sender<Piece>,
+    /// Said once that a piece could not be read, not for each.
+    unread: AtomicBool,
 }
 
 define_class!(
@@ -190,10 +195,18 @@ define_class!(
             sample_buffer: &CMSampleBuffer,
             kind: SCStreamOutputType,
         ) {
-            if kind == SCStreamOutputType::Audio
-                && let Some(piece) = piece(sample_buffer)
-            {
-                let _ = self.ivars().pieces.send(piece);
+            if kind != SCStreamOutputType::Audio {
+                return;
+            }
+            match piece(sample_buffer) {
+                Some(piece) => {
+                    let _ = self.ivars().pieces.send(piece);
+                }
+                None => {
+                    if !self.ivars().unread.swap(true, Ordering::Relaxed) {
+                        eprintln!("recording: the computer's sound: a piece could not be read");
+                    }
+                }
             }
         }
     }
@@ -201,7 +214,10 @@ define_class!(
 
 impl Output {
     fn new(pieces: Sender<Piece>) -> Retained<Self> {
-        let this = Self::alloc().set_ivars(Ivars { pieces });
+        let this = Self::alloc().set_ivars(Ivars {
+            pieces,
+            unread: AtomicBool::new(false),
+        });
         // SAFETY: NSObject's `init` takes nothing and returns the object.
         unsafe { msg_send![super(this), init] }
     }
