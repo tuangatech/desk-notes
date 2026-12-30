@@ -10,6 +10,8 @@ GitHub gave the Mac check no runner, so it did not run; the Windows check passed
 2. Does the control still show over a program in full screen?
 3. After **Cmd+Ctrl+R** has stopped a full-screen recording, is the key free again for other programs? (Your note left this open.)
 
+**The 7.7 GB of temporary space:** the owner is content with it, since the file is deleted afterwards and a nearly full disk stops the recording and saves it. Nothing to change.
+
 ## Request (Windows, 2026-12-29): try Full screen recording (PR 123), never run on a Mac
 
 `main` has PR 123 (`47dac2f`), merged on green checks on both systems. With **MP4** chosen the recorder's Shape has **Full screen** (spec 19.1a, design 21.16), and an MP4 may be 2 minutes long. It is not released. Please build a debug copy from `main`, try the points below, and say what happened in `temp/TODO-Win.md`; fix on a branch.
