@@ -1,12 +1,12 @@
 //! The computer's sound for an MP4 (spec 19.2a, technical design 21.17): where each piece that
 //! the system captures goes, and the temporary file that holds the sound until Stop. The
-//! capture is the system's (`audio_win.rs`); what is here has no system calls.
+//! capture is the system's (`audio_win.rs`, `audio_mac.rs`); what is here has no system calls.
 
 use std::fs::{self, File};
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::PathBuf;
 use std::sync::mpsc::Sender;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 /// Samples a second, each a "frame" of a left and a right value of 16 bits.
 pub const RATE: u64 = 48_000;
@@ -16,9 +16,11 @@ pub const AAC_BYTES_A_SECOND: u64 = 16_000;
 /// A piece that starts this close to where the sound ends is written right after it: pieces
 /// arrive a little unevenly, and a gap or a cut for each would click.
 const TOLERANCE: u64 = RATE / 10;
+/// A time that is further than this from when its piece was taken cannot be right, in units of
+/// 100 ns: two seconds.
+const BELIEVED: u128 = 20_000_000;
 
 /// A piece of sound as it arrived.
-#[cfg_attr(not(windows), allow(dead_code))]
 pub struct Piece {
     /// When its last frame was taken.
     pub ended: Instant,
@@ -26,9 +28,37 @@ pub struct Piece {
     pub samples: Vec<u8>,
 }
 
-/// Whether this computer's sound can be recorded. A Mac's capture is step A3 of the design.
-pub const fn available() -> bool {
-    cfg!(windows)
+/// Whether this computer's sound can be recorded: Windows, and a Mac with macOS 13 or later.
+pub fn available() -> bool {
+    platform::available()
+}
+
+/// When a piece ended: `ago` before the moment it was taken, in units of 100 ns, by the system's
+/// own clock. After a busy moment several pieces wait, each from an earlier time, so the moment
+/// they are taken would not do. A time that cannot be right gives `taken`.
+fn stamped(taken: Instant, ago: i128) -> Instant {
+    if ago.unsigned_abs() > BELIEVED {
+        return taken;
+    }
+    let by = Duration::from_nanos(ago.unsigned_abs() as u64 * 100);
+    if ago >= 0 {
+        taken.checked_sub(by).unwrap_or(taken)
+    } else {
+        taken + by
+    }
+}
+
+/// The two sides of a sound in floating point, as the spool's samples.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn pcm16<'a>(left: impl Iterator<Item = &'a f32>, right: impl Iterator<Item = &'a f32>) -> Vec<u8> {
+    // Louder than full comes out as full.
+    let value = |v: f32| (v.clamp(-1.0, 1.0) * f32::from(i16::MAX)).round() as i16;
+    let mut samples = Vec::new();
+    for (&left, &right) in left.zip(right) {
+        samples.extend_from_slice(&value(left).to_le_bytes());
+        samples.extend_from_slice(&value(right).to_le_bytes());
+    }
+    samples
 }
 
 /// About how many bytes `ms` of sound takes in the MP4.
@@ -79,7 +109,6 @@ impl SoundSpool {
         })
     }
 
-    #[cfg_attr(not(windows), allow(dead_code))]
     /// How many frames are kept.
     pub fn len(&self) -> u64 {
         self.frames
@@ -125,7 +154,6 @@ impl SoundSpool {
         Ok(())
     }
 
-    #[cfg_attr(not(windows), allow(dead_code))]
     /// Puts up to `most` frames from frame `from` in `buffer`; none at the end.
     pub fn read(&mut self, from: u64, most: u64, buffer: &mut Vec<u8>) -> io::Result<()> {
         let count = self.frames.saturating_sub(from).min(most);
@@ -156,14 +184,22 @@ pub fn start(pieces: Sender<Piece>) -> Result<platform::Capture, String> {
 #[path = "audio_win.rs"]
 mod platform;
 
-/// A Mac's capture is step A3 of the design; until then there is no sound there.
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+#[path = "audio_mac.rs"]
+mod platform;
+
+/// Where the sound cannot be taken (Linux is not built for).
+#[cfg(not(any(target_os = "macos", windows)))]
 mod platform {
     use super::Piece;
     use std::sync::mpsc::Sender;
 
     #[allow(dead_code)]
     pub struct Capture;
+
+    pub fn available() -> bool {
+        false
+    }
 
     pub fn start(_pieces: Sender<Piece>) -> Result<Capture, String> {
         Err("Couldn't record the computer's sound".to_string())
@@ -201,6 +237,31 @@ mod tests {
     fn the_first_piece_is_placed_exactly() {
         assert_eq!(placement(0, -100, 480), (0, 100));
         assert_eq!(placement(0, 100, 480), (100, 0));
+    }
+
+    #[test]
+    fn a_piece_that_waited_keeps_its_own_time() {
+        let taken = Instant::now() + Duration::from_secs(60);
+        let ms = Duration::from_millis;
+        assert_eq!(stamped(taken, 2_900_000), taken - ms(290));
+        assert_eq!(stamped(taken, -100_000), taken + ms(10));
+        // From long ago, or from far ahead: not believed.
+        assert_eq!(stamped(taken, 30_000_000), taken);
+        assert_eq!(stamped(taken, -30_000_000), taken);
+    }
+
+    #[test]
+    fn floating_point_samples_are_made_16_bit_and_put_side_by_side() {
+        let left = [0.0f32, 1.0, 2.0];
+        let right = [-1.0f32, 0.5, -2.0];
+        let bytes = pcm16(left.iter(), right.iter());
+        let values: Vec<i16> = bytes
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|pair| i16::from_le_bytes(*pair))
+            .collect();
+        assert_eq!(values, [0, -32767, 32767, 16384, 32767, -32767]);
     }
 
     #[test]
