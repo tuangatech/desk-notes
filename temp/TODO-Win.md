@@ -1,5 +1,16 @@
 # TODO for the Windows Claude session
 
+## Result (Mac, 2026-12-30): Sound in an MP4 on a Mac, the long Full screen recording and the bar
+
+`main` at `fdf0cd7` (PR 130 and 131 in it): `tsc` clean, `vitest` 516 passed (2 skipped), `cargo fmt --check` and `cargo clippy --all-targets --locked -- -D warnings` clean, `cargo test --locked` 325 passed (4 ignored). Tried by the owner in an optimised debug build (macOS 27.2.1, Retina screen, 1920 x 1080 recorded), your points in order. The owner said the rest are rare cases and did not try them.
+1. **Two minutes:** Full screen, **High, 15 FPS, Sound On**, a YouTube video playing, a pause of a few seconds (not 10 s), ended by itself at the limit. By eye and ear the picture and sound were **in step from start to end** and the sound good. Read with AVFoundation: file 56.6 MB; video H.264, 1920 x 1080, 1739 pictures, 120.0 s, about 3.7 Mbit/s, **14.5 a second on average against 15 asked**, no gap over 1 s, first picture at 0.21 s; sound AAC, 120.0 s from 0.0, about 115 kbit/s; the asset 120.0 s. **Not done:** a flash and a beep measured together (so no figure in ms), the 15 s of silence, a pause of 10 s.
+2. **Full screen with Sound On:** the file has the sound (point 1). **Nothing of the panel, the control or the border in the picture** (by the owner's eye).
+3. **Sound Off:** a new recording with Sound Off (13.6 s) has **only a video track** (AVFoundation lists one track, video, 0.85 Mbit/s). The owner points out that Sound cannot be changed once Record is pressed, so "Off after On" means a new recording.
+4. **The bar:** the owner answered yes to Off the first time and kept as Off; not changeable while recording. Not looked at: kept after closing the recorder and after GIF and back, one by one.
+**Not tried:** 5 (the narrowest frame with the Sound row; the earlier 240 pt check, 2026-12-28, was before Sound), 6 the very start with sound already playing, 7 the app's own chime, 8 output muted or turned down, 9 output changed (headphones, Bluetooth), 10 whether macOS asked for more than Screen Recording, 11 macOS 13 or 14. Also not tried in this build: the control over a program in full screen (PR 131's item 2; it was fine in the build before PR 130), the Cmd+Ctrl+R key being free afterwards.
+
+Design 21.17, "Results of A3", now says this. **Please:** open the PR "Sound on a Mac: results of the long recording" (docs only, no AI text, no version bump), merge on green checks and delete the branch. Whether 5 to 11 must be tried before a release is for you and the owner.
+
 ## Result (Mac, 2026-12-29): Full screen recording (PR 123) on a Mac; one fix on `fix/rec-over-full-screen-apps`
 
 `main` at `dcae47c`: `tsc` clean, `vitest` 515, `cargo fmt --check` and `cargo clippy --all-targets --locked -- -D warnings` clean, `cargo test --locked` 321 passed (3 ignored). Tried by the owner in a debug build (macOS 27.2.1, three screens), your points in order:
