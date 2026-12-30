@@ -56,3 +56,12 @@ jobs:
         working-directory: src-tauri
       - run: cargo test --locked
         working-directory: src-tauri
+      # Temporary, taken out before the merge: does ScreenCaptureKit give sound on this runner?
+      - name: Try the Mac sound capture
+        if: runner.os == 'macOS'
+        continue-on-error: true
+        timeout-minutes: 5
+        working-directory: src-tauri
+        run: |
+          (for i in 1 2 3 4 5 6 7 8 9 10; do afplay /System/Library/Sounds/Submarine.aiff; done) &
+          cargo test --locked the_computers_sound_arrives -- --ignored --nocapture
