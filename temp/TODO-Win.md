@@ -1,5 +1,15 @@
 # TODO for the Windows Claude session
 
+## Result (Mac, 2026-12-29): Full screen recording (PR 123) on a Mac; one fix on `fix/rec-over-full-screen-apps`
+
+`main` at `dcae47c`: `tsc` clean, `vitest` 515, `cargo fmt --check` and `cargo clippy --all-targets --locked -- -D warnings` clean, `cargo test --locked` 321 passed (3 ignored). Tried by the owner in a debug build (macOS 27.2.1, three screens), your points in order:
+1. **Nothing of the recorder in the video:** the owner saw none of the panel, control or border in the MP4 (by eye).
+2. **Border:** good. 3. **Control:** good, draggable, Pause and Resume good. 6. **Three screens:** the Screen row, a number and a drag to another screen all worked. 5. **Esc:** good.
+4. **A program in full screen:** **the control did not show over it** (a browser in full screen). **Fixed on the branch:** `capture::over_full_screen_apps` gives each recorder window `FullScreenAuxiliary` and `CanJoinAllSpaces` (called in `show_all`, after `above_menu_bar`); the owner saw the control fully shown after it. **Cmd+Ctrl+R stopped the recording** with that program in front. Not answered: is the key free afterwards.
+7. **Frames and space:** an MP4 of 11 s, High, 30 FPS, of a 1920 × 1080 screen (read with AVFoundation): H.264, 314 frames, 27.5 a second on average (the file says 27.1), 5.2 Mbit/s, 7.4 MB. The temporary file grew **about 64 MB a second** on the Retina screen (2.6 GB in about 40 s), so 2 minutes would be about 7.7 GB. The disk had 584 GB free. Not tried: Medium, GIF, the Retina screen's own file.
+
+Design section 21.16 now says the above. **Please:** open the PR "Show the recorder's control over a program in full screen" (no AI text, no version bump), look that it builds on Windows (the new function does nothing there), merge on green checks and delete the branch. Whether 7.7 GB of temporary space for a 2-minute MP4 is too much is for you and the owner; the bar shows about how big the file will be, not the temporary file.
+
 ## Result (Mac, 2026-12-28): `main` at `bcecad9` on a Mac, and some of the hand checks
 
 **Checks on `main` (`bcecad9`, v0.8.0):** `tsc` clean, `vitest` 510 passed (2 skipped), `cargo fmt --check` clean, `cargo clippy --all-targets --locked -- -D warnings` clean, `cargo test --locked` 308 passed (3 ignored).

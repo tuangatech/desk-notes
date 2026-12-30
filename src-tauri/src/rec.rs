@@ -968,6 +968,7 @@ fn show_all(app: &AppHandle, shown: bool) {
             let _ = if wanted { window.show() } else { window.hide() };
             if wanted {
                 capture::above_menu_bar(&window);
+                capture::over_full_screen_apps(&window);
             }
         }
     }
