@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **The installer has the app's icon (Windows).** The `-setup.exe` file and the uninstaller showed the installer tool's own icon.
 - **Sound in an MP4** (Windows, and a Mac with macOS 13 or later). The recorder's bar has **Sound**: **Off** (at first) or **On**, to record what the computer plays. There is no microphone, and a GIF has no sound.
 - **OK under a recorder's message.** A message of something that went wrong took the place of the bar's choices until **Record** was pressed; **OK** now brings them back.
 - **Record the full screen.** With **MP4** chosen, the recorder's **Shape** has **Full screen**: a panel and a blue border on the screen, red while recording, with a small control for Pause and Stop. Neither is in the video. With two or more screens you pick one by number. **Ctrl+Shift+R** (**Cmd+Ctrl+R** on a Mac) stops it too.
